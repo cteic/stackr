@@ -10,7 +10,7 @@ import { ThemePicker } from '@/components/theme-picker';
 import { MobileNav } from '@/components/mobile-nav';
 import { useAtomValue, useSetAtom } from 'jotai';
 import { hideBalanceAtom, toggleHideBalanceAtom } from '@/lib/settings-store';
-import { isNavLinkActive, NAV_LINK_CLASS } from '@/lib/nav-active';
+import { isNavLinkActive, NAV_LINK_CLASS, NAV_LINK_FOCUS_CLASS } from '@/lib/nav-active';
 
 const NAV_LINKS = [
   { href: '/holdings', label: 'Holdings' },
@@ -32,19 +32,13 @@ export function Header() {
       </Link>
       <nav className="flex items-center gap-3 md:gap-5">
         <div className="hidden items-center gap-5 md:flex">
-          <Button
-            asChild
-            variant="outline"
-            size="sm"
-            className="border-primary/40 text-primary hover:bg-primary/10 hover:text-primary"
+          <Link
+            href="/wallet/add"
+            aria-current={isNavLinkActive(pathname, '/wallet/add') ? 'page' : undefined}
+            className={`border-b border-transparent py-1 text-xs font-medium uppercase tracking-widest text-primary transition-colors ${NAV_LINK_FOCUS_CLASS}`}
           >
-            <Link
-              href="/wallet/add"
-              aria-current={isNavLinkActive(pathname, '/wallet/add') ? 'page' : undefined}
-            >
-              Add Wallet
-            </Link>
-          </Button>
+            Add Wallet
+          </Link>
           {NAV_LINKS.map(({ href, label }) => {
             const active = isNavLinkActive(pathname, href);
             return (
