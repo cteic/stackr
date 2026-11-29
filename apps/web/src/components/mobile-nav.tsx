@@ -9,11 +9,13 @@ import {
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
 } from '@stackr/ui';
 import { isNavLinkActive } from '@/lib/nav-active';
 
-const LINKS: { href: string; label: string; primary?: boolean }[] = [
-  { href: '/wallet/add', label: 'Add Wallet', primary: true },
+const ADD_WALLET_LINK = { href: '/wallet/add', label: 'Add Wallet' };
+
+const LINKS: { href: string; label: string }[] = [
   { href: '/holdings', label: 'Holdings' },
   { href: '/market', label: 'Markets' },
   { href: '/collectibles', label: 'Collectibles' },
@@ -32,6 +34,19 @@ export function MobileNav() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-40">
+        <DropdownMenuItem
+          asChild
+          className="mb-1 justify-center border border-primary/40 font-semibold text-primary"
+        >
+          <Link
+            href={ADD_WALLET_LINK.href}
+            aria-current={isNavLinkActive(pathname, ADD_WALLET_LINK.href) ? 'page' : undefined}
+            className="text-xs uppercase tracking-widest"
+          >
+            {ADD_WALLET_LINK.label}
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
         {LINKS.map(link => {
           const active = isNavLinkActive(pathname, link.href);
           return (
@@ -40,11 +55,7 @@ export function MobileNav() {
                 href={link.href}
                 aria-current={active ? 'page' : undefined}
                 className={`text-xs font-medium uppercase tracking-widest ${
-                  link.primary
-                    ? 'text-primary'
-                    : active
-                      ? 'text-foreground font-semibold'
-                      : 'text-muted-foreground'
+                  active ? 'text-foreground font-semibold' : 'text-muted-foreground'
                 }`}
               >
                 {link.label}
