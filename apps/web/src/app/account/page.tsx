@@ -40,7 +40,7 @@ export default function AccountPage() {
   const supabase = getSupabaseBrowserClient();
 
   return (
-    <NarrowPage>
+    <NarrowPage align="top">
       <div className="space-y-6">
         <h1 className="text-2xl font-bold">Account</h1>
         {supabase === null ? (
