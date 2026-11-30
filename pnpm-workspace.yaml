@@ -4,7 +4,7 @@ packages:
 
 # Supply-chain baseline from cteic/foundry docs/install-policy.md.
 
-# Refuse releases younger than 3 days, the same wait Renovate uses.
+# Refuse releases younger than 3 days, the same wait as the Dependabot cooldown.
 minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
   - '@cteic/*'
@@ -52,6 +52,13 @@ allowBuilds:
   keccak: false
   secp256k1: false
   utf-8-validate: false
+
+# Fail the install when the Node or pnpm version breaks the engines field.
+engineStrict: true
+
+# pnpm 12 otherwise writes a second YAML document into pnpm-lock.yaml,
+# which GitHub's dependency graph and Dependabot read as zero dependencies.
+pmOnFail: ignore
 
 # Moved from .npmrc. pnpm 11 reads only auth and registry settings there.
 autoInstallPeers: true
