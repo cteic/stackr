@@ -22,7 +22,7 @@ export default function SettingsPage() {
   const setCurrency = useSetAtom(currencyAtom);
 
   return (
-    <NarrowPage>
+    <NarrowPage align="top">
       <h1 className="text-2xl font-bold mb-6">Settings</h1>
 
       <Card className="p-4">
