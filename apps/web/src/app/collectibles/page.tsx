@@ -45,19 +45,17 @@ export default function CollectiblesPage() {
         {hasAddresses ? (
           <Collectibles addressesByChain={addressesByChain} hideBalance={hideBalance} />
         ) : (
-          <div className="flex min-h-[50vh] flex-1 flex-col items-center justify-center">
-            <div className="w-full rounded-lg border border-dashed px-6 py-12 text-center text-muted-foreground">
-              <p className="mb-2 text-base">No collectibles to show</p>
-              <p className="text-sm">
-                Add or connect a Stacks wallet to see its collectibles here.{' '}
-                <Link
-                  href="/wallet/add"
-                  className="rounded-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                >
-                  Add a wallet
-                </Link>
-              </p>
-            </div>
+          <div className="w-full rounded-lg border border-dashed px-6 py-12 text-center text-muted-foreground">
+            <p className="mb-2 text-base">No collectibles to show</p>
+            <p className="text-sm">
+              Add or connect a Stacks wallet to see its collectibles here.{' '}
+              <Link
+                href="/wallet/add"
+                className="rounded-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+              >
+                Add a wallet
+              </Link>
+            </p>
           </div>
         )}
       </main>

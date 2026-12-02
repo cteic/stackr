@@ -88,14 +88,12 @@ export default function HoldingsPage() {
         </div>
 
         {holdings.length === 0 ? (
-          <div className="flex min-h-[50vh] flex-1 flex-col items-center justify-center">
-            <div className="w-full rounded-lg border border-dashed py-12 px-6 text-center text-muted-foreground">
-              <p className="text-base mb-2">No holdings yet</p>
-              <p className="text-sm">
-                Add cash savings, stock positions, manual crypto balances, gold, or other assets to
-                track alongside your wallets.
-              </p>
-            </div>
+          <div className="w-full rounded-lg border border-dashed py-12 px-6 text-center text-muted-foreground">
+            <p className="text-base mb-2">No holdings yet</p>
+            <p className="text-sm">
+              Add cash savings, stock positions, manual crypto balances, gold, or other assets to
+              track alongside your wallets.
+            </p>
           </div>
         ) : (
           <>
