@@ -1,6 +1,6 @@
 # Payment activity
 
-A read-only domain package for importing payment-tool receipts and summarising spend. It has no production dependencies, network access, wallet keys or signing methods. The web preview at `/labs/payments` imports this format locally. A payer-side collector is not yet connected.
+A read-only domain package for importing payment-tool receipts and summarising spend. It has no production dependencies, network access, wallet keys or signing methods. The web preview at `/labs/payments` imports this format locally. A local, read-only lnget collector can also stream test-payment snapshots into that preview.
 
 ## Records
 
@@ -40,9 +40,13 @@ The input is a normalised receipt format, not a raw wallet export. A collector m
 
 Each request ID identifies an immutable recorded attempt. Updating its status requires replacing its original record before import; conflicting snapshots of the same request are rejected.
 
-## Next integration
+## Local tracking
 
-Add a payer-side adapter that records request outcome and payment outcome independently, reconciles settlement, and exports only this schema. Keep credentials, invoices, preimages, prompts and full URLs out of that export. Then build a local preview with spend by model, uncertain settlement, and paid-but-failed requests before adding any remote storage.
+The `@stackr/lnget-collector` package reads an explicitly selected test-payment database. Run `pnpm payments:track --db /absolute/path/to/test/events.db --network regtest`, then connect local lnget on the preview page. See [the collector guide](../lnget-collector/README.md) for its source coverage and local-only boundary.
+
+The `./live` export validates versioned regtest/signet snapshots, with size and record limits, source timestamps, omission counts and network consistency. It remains free of platform and network dependencies.
+
+Next, add per-request model instrumentation and independent settlement reconciliation. Cached access and budget refusals are absent from lnget's payment-event table and must not be inferred from it.
 
 ## Checks
 

@@ -9,6 +9,7 @@ import {
   type PaymentActivitySummary,
 } from '@stackr/payment-activity';
 import { exampleRecords } from './example-records';
+import { useLngetTracking } from './use-lnget-tracking';
 
 interface ActivityView {
   records: PaymentRecord[];
@@ -26,12 +27,39 @@ function formatSats(msat: string): string {
 }
 
 export function PaymentActivity() {
-  const [view, setView] = useState<ActivityView | null>(null);
+  const [importedView, setView] = useState<ActivityView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const revision = useRef(0);
+  const tracking = useLngetTracking();
+  const liveSource = tracking.enabled && tracking.snapshot !== null;
+  const view =
+    liveSource && tracking.snapshot
+      ? {
+          records: tracking.snapshot.records,
+          summary: summarizePaymentRecords(tracking.snapshot.records),
+          example: false,
+        }
+      : importedView;
+  let sourceLabel = 'Imported records · ' + (view?.summary.network ?? 'empty export');
+  if (view?.example) sourceLabel = 'Example records · regtest · no real payments';
+  if (liveSource && tracking.snapshot)
+    sourceLabel = 'lnget payments · ' + tracking.snapshot.network + ' · test funds';
+
+  let connectionLabel = 'Connecting to local lnget';
+  if (tracking.snapshot) connectionLabel = 'Watching local lnget payments';
+  if (tracking.error) connectionLabel = 'Reconnecting to local lnget';
+
+  function connect(): void {
+    revision.current += 1;
+    setView(null);
+    setError(null);
+    setLoading(false);
+    tracking.start();
+  }
 
   function loadExample(): void {
+    tracking.stop();
     revision.current += 1;
     setLoading(false);
     setError(null);
@@ -43,6 +71,7 @@ export function PaymentActivity() {
   }
 
   function clear(): void {
+    tracking.stop();
     revision.current += 1;
     setView(null);
     setError(null);
@@ -51,6 +80,7 @@ export function PaymentActivity() {
 
   async function loadFile(file: File | undefined): Promise<void> {
     if (!file) return;
+    tracking.stop();
     const current = ++revision.current;
     setError(null);
     setView(null);
@@ -85,8 +115,8 @@ export function PaymentActivity() {
           See what was paid, what was delivered, and where a request failed.
         </p>
         <p className="text-sm text-foreground/75">
-          Import records from your payment tools. A Bitcoin address alone cannot show Lightning
-          spend or identify a model.
+          Connect local lnget test payments or import records from your payment tools. A Bitcoin
+          address alone cannot show Lightning spend or identify a model.
         </p>
       </header>
       <section
@@ -94,6 +124,19 @@ export function PaymentActivity() {
         className="space-y-4 border-y border-border py-5"
       >
         <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            className={buttonClass}
+            onClick={connect}
+            disabled={tracking.enabled}
+          >
+            Connect local lnget
+          </button>
+          {tracking.enabled && (
+            <button type="button" className={buttonClass} onClick={() => tracking.stop()}>
+              Disconnect lnget
+            </button>
+          )}
           <button type="button" className={buttonClass} onClick={loadExample}>
             Load example records
           </button>
@@ -116,9 +159,27 @@ export function PaymentActivity() {
         </div>
         <p className="text-sm text-foreground/75">
           Records stay in this page’s memory and disappear on reload. This view does not upload
-          them. Use a normalised export without keys, preimages, invoices or authorisation headers.
+          them. Local tracking reads the selected test-payment database. Use a normalised export
+          without keys, preimages, invoices or authorisation headers.
         </p>
       </section>
+      {tracking.enabled && (
+        <section aria-label="lnget connection" className="space-y-2 text-sm">
+          <p role="status">{connectionLabel}</p>
+          {tracking.snapshot && (
+            <p className="text-foreground/75">
+              Last read:{' '}
+              <time dateTime={tracking.snapshot.observedAt}>{tracking.snapshot.observedAt}</time>.
+              Updates every two seconds.
+            </p>
+          )}
+          {tracking.error && (
+            <p role="alert" aria-label="lnget connection error">
+              {tracking.error}
+            </p>
+          )}
+        </section>
+      )}
       {loading && <p role="status">Reading file…</p>}
       {error && (
         <p
@@ -129,22 +190,19 @@ export function PaymentActivity() {
           {error}
         </p>
       )}
-      {!view && !loading && !error && (
+      {!view && !loading && !error && !tracking.enabled && (
         <p className="text-foreground/75">
-          Load the example to explore paid-but-failed requests, or import your own payment records.
+          Connect the local tracker, load an example, or import your own payment records.
         </p>
       )}
       {view && (
         <>
           <div role="status" className="border-l-4 border-chain-btc pl-4 text-sm">
-            <p className="font-semibold">
-              {view.example
-                ? 'Example records · regtest · no real payments'
-                : `Imported records · ${view.summary.network ?? 'empty export'}`}
-            </p>
+            <p className="font-semibold">{sourceLabel}</p>
             <p className="mt-1 text-foreground/75">
-              Imported claims, not independently verified settlement. Model labels come from the
-              payment tool.
+              {liveSource
+                ? 'Read from lnget, without independent node verification. The network is configured for this collector; model labels are unavailable.'
+                : 'Imported claims, not independently verified settlement. Model labels come from the payment tool.'}
             </p>
           </div>
           <section aria-label="Payment summary">
@@ -157,7 +215,9 @@ export function PaymentActivity() {
                 </dd>
               </div>
               <div>
-                <dt className="text-sm text-foreground/75">Payments / requests</dt>
+                <dt className="text-sm text-foreground/75">
+                  {liveSource ? 'Settled / payment events' : 'Payments / requests'}
+                </dt>
                 <dd className="mt-1 text-xl">
                   {view.summary.payments} / {view.summary.requests}
                 </dd>
@@ -172,8 +232,22 @@ export function PaymentActivity() {
               </div>
             </dl>
             <p className="mt-5 text-sm text-foreground/75">
-              {view.summary.cached} cached requests · {view.summary.refused} refused requests.
-              Uncertain payments are excluded from reported spend.
+              {liveSource ? (
+                'lnget does not log cached access or budget refusals. Uncertain payments are excluded from reported spend.'
+              ) : (
+                <>
+                  {view.summary.cached} cached requests · {view.summary.refused} refused requests.
+                  Uncertain payments are excluded from reported spend.
+                </>
+              )}
+              {liveSource && tracking.snapshot && (
+                <>
+                  {' '}
+                  Only the latest 1,000 payment events are read. {tracking.snapshot.omitted}{' '}
+                  unsupported records omitted.
+                  {tracking.snapshot.truncated && ' Earlier events are outside this window.'}
+                </>
+              )}
             </p>
           </section>
           <section aria-labelledby="model-spend-heading" className="space-y-3">
@@ -200,7 +274,7 @@ export function PaymentActivity() {
           </section>
           <section aria-labelledby="requests-heading" className="space-y-3">
             <h2 id="requests-heading" className="text-xl font-semibold">
-              Requests
+              {liveSource ? 'Payment events' : 'Requests'}
             </h2>
             <div className="overflow-x-auto">
               <table className="block w-full text-left text-sm sm:table">

@@ -56,6 +56,21 @@ export class PaymentActivityPage {
     await expect(this.page.getByText('Reported spend')).toHaveCount(0);
   }
 
+  async connectLnget(): Promise<void> {
+    await this.page.getByRole('button', { name: 'Connect local lnget' }).click();
+  }
+
+  async expectLiveSpend(amount: string): Promise<void> {
+    await expect(
+      this.page.getByRole('region', { name: 'Payment summary' }).getByText(amount, { exact: true }),
+    ).toBeVisible();
+    await expect(this.page.getByText('lnget payments · regtest · test funds')).toBeVisible();
+  }
+
+  async expectDisconnected(): Promise<void> {
+    await expect(this.page.getByText('Watching local lnget payments')).toHaveCount(0);
+  }
+
   async capture(): Promise<void> {
     await this.page.screenshot({ path: '/private/tmp/stackr-agent-payments.png', fullPage: true });
     await this.page.setViewportSize({ width: 375, height: 812 });

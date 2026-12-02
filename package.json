@@ -23,7 +23,8 @@
     "test:e2e": "turbo run test:e2e --filter=@stackr/web",
     "clean": "turbo run clean && rm -rf node_modules",
     "prepare": "husky",
-    "test:e2e:mobile": "maestro test apps/mobile/.maestro"
+    "test:e2e:mobile": "maestro test apps/mobile/.maestro",
+    "payments:track": "turbo run build --filter=@stackr/lnget-collector && node packages/lnget-collector/dist/cli.js"
   },
   "devDependencies": {
     "@commitlint/cli": "^19.6.1",

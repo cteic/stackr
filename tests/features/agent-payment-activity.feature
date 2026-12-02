@@ -12,3 +12,12 @@ Feature: Agent payment activity
     Given the person opens agent payment activity
     When they import an export containing a preimage
     Then the unsafe export is rejected without displaying its contents
+
+  @web
+  Scenario: Track newly recorded payments automatically
+    Given the person opens agent payment activity
+    When they connect local lnget
+    Then the recorded payment appears
+    Then a new payment appears without refreshing the page
+    When they clear the records
+    Then automatic tracking is disconnected

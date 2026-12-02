@@ -1,5 +1,6 @@
 import { test as base, expect } from '@playwright/test';
 import { PaymentActivityPage } from './payment-activity.page';
+import { exampleRecords } from '../../src/app/labs/payments/example-records';
 
 interface PaymentActivityFixtures {
   activity: PaymentActivityPage;
@@ -41,4 +42,47 @@ test('agent-payment-activity.feature: Reject an export containing a payment secr
     activity.importUnsafe());
   await test.step('Then the unsafe export is rejected without displaying its contents', () =>
     activity.expectRejection());
+});
+
+test('agent-payment-activity.feature: Track newly recorded payments automatically', async ({
+  activity,
+  page,
+}) => {
+  let reads = 0;
+  const first = exampleRecords[0];
+  if (!first) throw new Error('Missing payment fixture.');
+  await page.route('**/api/payment-activity', route => {
+    reads += 1;
+    const records = [
+      { ...first, model: null, agentId: null, feeMsat: '0', requestStatus: 'succeeded' },
+    ];
+    if (reads > 1)
+      records.push({
+        ...records[0],
+        ...first,
+        id: 'second',
+        model: null,
+        agentId: null,
+        feeMsat: '0',
+        requestStatus: 'succeeded',
+        paymentHash: 'b'.repeat(64),
+      });
+    return route.fulfill({
+      json: {
+        version: 1,
+        network: 'regtest',
+        observedAt: new Date().toISOString(),
+        omitted: 0,
+        truncated: false,
+        records,
+      },
+    });
+  });
+  await test.step('Given the person opens agent payment activity', () => activity.open());
+  await test.step('When they connect local lnget', () => activity.connectLnget());
+  await test.step('Then the recorded payment appears', () => activity.expectLiveSpend('100 sats'));
+  await test.step('Then a new payment appears without refreshing the page', () =>
+    activity.expectLiveSpend('200 sats'));
+  await test.step('When they clear the records', () => activity.clearRecords());
+  await test.step('Then automatic tracking is disconnected', () => activity.expectDisconnected());
 });
