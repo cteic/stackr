@@ -30,6 +30,7 @@
     "@stackr/controllers": "workspace:*",
     "@stackr/features": "workspace:*",
     "@stackr/models": "workspace:*",
+    "@stackr/payment-activity": "workspace:*",
     "@stackr/queries": "workspace:*",
     "@stackr/services": "workspace:*",
     "@stackr/ui": "workspace:*",
