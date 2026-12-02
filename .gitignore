@@ -44,3 +44,7 @@ coverage/
 
 # Supabase CLI local state
 supabase/.temp/
+
+# Explain decoder build output (scripts/build-explain-wasm.mjs). About 10 MB,
+# built locally from the decoder source; never committed.
+apps/web/public/wasm/

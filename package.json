@@ -21,6 +21,7 @@
     "test:unit:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "turbo run test:e2e --filter=@stackr/web",
+    "wasm:explain": "node scripts/build-explain-wasm.mjs",
     "clean": "turbo run clean && rm -rf node_modules",
     "prepare": "husky",
     "test:e2e:mobile": "maestro test apps/mobile/.maestro"
