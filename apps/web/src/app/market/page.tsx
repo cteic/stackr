@@ -2,7 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { DepthChart, PriceChart } from '@stackr/charts/react';
-import type { DataPoint } from '@stackr/charts';
+import {
+  calculatePriceStudies,
+  type DataPoint,
+  type PriceStudies,
+  type PriceStudySelection,
+} from '@stackr/charts/core';
 import { useLiveTicks, useOrderbook, usePriceHistory, useStockPriceHistory } from '@stackr/queries';
 import { formatChange, formatFiat } from '@stackr/services';
 import type { Chain, Currency } from '@stackr/models';
@@ -44,11 +49,20 @@ interface ChartBodyProps {
   isError: boolean;
   onRetry: () => void;
   points: DataPoint[];
+  studies: PriceStudies;
   currency: Currency;
   rangeDays: number;
 }
 
-function ChartBody({ isLoading, isError, onRetry, points, currency, rangeDays }: ChartBodyProps) {
+function ChartBody({
+  isLoading,
+  isError,
+  onRetry,
+  points,
+  studies,
+  currency,
+  rangeDays,
+}: ChartBodyProps) {
   if (isLoading) {
     return <Skeleton width="100%" height={360} />;
   }
@@ -72,13 +86,53 @@ function ChartBody({ isLoading, isError, onRetry, points, currency, rangeDays }:
     );
   }
   return (
-    <div data-testid="price-chart" className="w-full">
-      <PriceChart
-        data={points}
-        height={360}
-        formatValue={value => formatFiat(value, currency)}
-        formatTime={ms => formatAxisTime(ms, rangeDays)}
-      />
+    <PriceChart
+      data={points}
+      studies={studies}
+      height={360}
+      formatValue={value => formatFiat(value, currency)}
+      formatTime={ms => formatAxisTime(ms, rangeDays)}
+    />
+  );
+}
+
+interface StudyControlsProps {
+  selection: PriceStudySelection;
+  studies: PriceStudies;
+  showHistoryHint: boolean;
+  onToggle: (study: keyof PriceStudySelection) => void;
+}
+
+const STUDIES: { key: keyof PriceStudySelection; label: string }[] = [
+  { key: 'bollinger', label: 'Bollinger Bands' },
+  { key: 'ema', label: 'EMA 20' },
+  { key: 'rsi', label: 'RSI 14' },
+];
+
+function StudyControls({ selection, studies, showHistoryHint, onToggle }: StudyControlsProps) {
+  const needsHistory =
+    showHistoryHint && STUDIES.some(({ key }) => selection[key] && (studies[key]?.length ?? 0) < 2);
+  return (
+    <div className="mb-3 space-y-2">
+      <div role="group" aria-label="Chart indicators" className="flex flex-wrap gap-2">
+        {STUDIES.map(({ key, label }) => (
+          <Button
+            key={key}
+            type="button"
+            size="sm"
+            variant={selection[key] ? 'primary' : 'outline'}
+            aria-pressed={selection[key]}
+            onClick={() => onToggle(key)}
+          >
+            {label}
+          </Button>
+        ))}
+      </div>
+      {needsHistory && (
+        <p role="status" className="text-xs text-muted-foreground">
+          Some indicators need more price history. Try a longer range.
+        </p>
+      )}
     </div>
   );
 }
@@ -101,6 +155,15 @@ export default function MarketsPage() {
   const [selectedId, setSelectedId] = useState('');
   const [rangeDays, setRangeDays] = useState(7);
   const [mode, setMode] = useState<'mock' | 'live'>('live');
+  const [selection, setSelection] = useState<PriceStudySelection>({
+    bollinger: false,
+    ema: false,
+    rsi: false,
+  });
+
+  function toggleStudy(study: keyof PriceStudySelection) {
+    setSelection(previous => ({ ...previous, [study]: !previous[study] }));
+  }
 
   const selected = findAsset(options, selectedId) ?? options[0];
   const range = CHART_RANGES.find(r => r.days === rangeDays) ?? CHART_RANGES[1];
@@ -116,6 +179,7 @@ export default function MarketsPage() {
   const stockSymbol = selected?.kind === 'stock' ? selected.symbol : undefined;
   const isStock = stockSymbol !== undefined;
   const isCrypto = cryptoChain !== undefined;
+  const quoteCurrency = isStock ? 'usd' : currency;
 
   // Kraken only quotes the crypto pairs; stocks keep the chart but get no book
   // and no live tail. The book pair falls back to BTC for stocks so the hooks
@@ -144,6 +208,10 @@ export default function MarketsPage() {
   );
   // CoinGecko owns the history; Kraken supplies the live tail appended here.
   const points = useMemo(() => appendLiveTicks(polledPoints, ticks), [polledPoints, ticks]);
+  const studies = useMemo(
+    () => calculatePriceStudies(polledPoints, selection),
+    [polledPoints, selection],
+  );
 
   const last = points[points.length - 1]?.y;
   const first = points[0]?.y;
@@ -202,7 +270,7 @@ export default function MarketsPage() {
           </div>
         </div>
 
-        <div className="mb-4 flex items-center gap-2">
+        <div className="mb-4 flex flex-wrap items-center gap-2">
           {CHART_RANGES.map(r => {
             const allowed = selected ? isRangeAllowed(selected, r) : true;
             const active = r.days === rangeDays;
@@ -233,7 +301,7 @@ export default function MarketsPage() {
                 {last !== undefined && (
                   <div className="flex items-baseline gap-2">
                     <span className="font-mono text-lg font-semibold">
-                      {formatFiat(last, currency)}
+                      {formatFiat(last, quoteCurrency)}
                     </span>
                     {changePct !== undefined && (
                       <span
@@ -246,21 +314,33 @@ export default function MarketsPage() {
                 )}
               </div>
 
-              <ChartBody
-                isLoading={activeQuery.isLoading}
-                isError={activeQuery.isError}
-                onRetry={() => activeQuery.refetch()}
-                points={points}
-                currency={currency}
-                rangeDays={rangeDays}
-              />
+              <div data-testid="price-chart" className="w-full">
+                <StudyControls
+                  selection={selection}
+                  studies={studies}
+                  onToggle={toggleStudy}
+                  showHistoryHint={!activeQuery.isLoading && !activeQuery.isError}
+                />
+                <ChartBody
+                  isLoading={activeQuery.isLoading}
+                  isError={activeQuery.isError}
+                  onRetry={() => activeQuery.refetch()}
+                  points={points}
+                  studies={studies}
+                  currency={quoteCurrency}
+                  rangeDays={rangeDays}
+                />
+              </div>
             </Card>
 
             {isCrypto && (
-              <Card className="p-4">
-                <div className="mb-3 text-sm font-semibold">Depth Chart — {selected?.label}</div>
+              <Card className="p-4" role="region" aria-labelledby="depth-chart-title">
+                <h2 id="depth-chart-title" className="mb-3 text-sm font-semibold">
+                  Depth Chart — {selected?.label}
+                </h2>
                 {orderbook ? (
                   <DepthChart
+                    key={pair}
                     bids={orderbook.bids}
                     asks={orderbook.asks}
                     dimensions={{ height: 260 }}

@@ -26,3 +26,8 @@ export { generateBidPath, generateAskPath, generateDepthLinePath } from './depth
 export { computeAxisTicks, type TickData } from './axis.js';
 export { computeGridLines, type GridLineData } from './grid.js';
 export { bisectNearest } from './tooltip-math.js';
+export {
+  calculatePriceStudies,
+  type PriceStudies,
+  type PriceStudySelection,
+} from './price-studies.js';

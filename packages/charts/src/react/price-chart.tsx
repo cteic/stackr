@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from 'react';
 import type { DataPoint } from '../core/types.js';
-import { createLinearScale, computeDomainFromPoints } from '../core/scales.js';
+import type { PriceStudies } from '../core/price-studies.js';
+import { createLinearScale, computeDomain } from '../core/scales.js';
 import { generateLinePath } from '../core/line.js';
 import { generateAreaPath } from '../core/area.js';
 import { computeAxisTicks } from '../core/axis.js';
@@ -10,10 +11,12 @@ import { Axis } from './axis.js';
 import { Grid } from './grid.js';
 import { Crosshair } from './crosshair.js';
 import { ChartTooltip } from './tooltip.js';
+import { PriceStudyLayers, RsiPane, RSI_PANE_HEIGHT } from './price-study-layers.js';
 
 export interface PriceChartProps {
   /** Time-series points — `x` is a timestamp (ms), `y` is the price. */
   data: DataPoint[];
+  studies?: PriceStudies;
   height?: number;
   lineColor?: string;
   /** Area gradient colour; defaults to `lineColor`. */
@@ -36,6 +39,7 @@ const DEFAULT_WIDTH = 640;
  */
 export function PriceChart({
   data,
+  studies,
   height = 360,
   lineColor = chartColors.line,
   fillColor,
@@ -63,11 +67,22 @@ export function PriceChart({
   }, []);
 
   const fill = fillColor ?? lineColor;
+  const rsi = studies?.rsi;
+  const showRsi = rsi !== undefined && rsi.length >= 2;
+  const fullHeight = height + (showRsi ? RSI_PANE_HEIGHT : 0);
 
   const geometry = useMemo(() => {
     if (data.length < 2) return null;
 
-    const { xDomain, yDomain } = computeDomainFromPoints(data);
+    const xDomain = computeDomain(data.map(point => point.x));
+    const yDomain = computeDomain(
+      [
+        ...data.map(point => point.y),
+        ...(studies?.bollinger ?? []).flatMap(point => [point.lower, point.upper]),
+        ...(studies?.ema ?? []).map(point => point.y),
+      ],
+      0.05,
+    );
     const scaleX = createLinearScale({
       domain: xDomain,
       range: [margin.left, width - margin.right],
@@ -86,7 +101,7 @@ export function PriceChart({
       linePath: generateLinePath(data, scaleX, scaleY, interpolation),
       areaPath: generateAreaPath(data, scaleX, scaleY, baseline, interpolation),
     };
-  }, [data, width, height, interpolation]);
+  }, [data, studies, width, height, interpolation]);
 
   const hover = useMemo(() => {
     if (!geometry || hoverX === null) return null;
@@ -112,7 +127,8 @@ export function PriceChart({
     return <div ref={containerRef} className={className} style={{ width: '100%', height }} />;
   }
 
-  const xTicks = computeAxisTicks(geometry.xDomain, geometry.scaleX, 6, formatTime);
+  const timeTickCount = width < 420 ? 3 : 6;
+  const xTicks = computeAxisTicks(geometry.xDomain, geometry.scaleX, timeTickCount, formatTime);
   const yTicks = computeAxisTicks(geometry.yDomain, geometry.scaleY, 5, formatValue);
 
   // Keep the tooltip box inside the plot area near the edges.
@@ -124,11 +140,11 @@ export function PriceChart({
       <svg
         ref={svgRef}
         width={width}
-        height={height}
-        viewBox={`0 0 ${width} ${height}`}
+        height={fullHeight}
+        viewBox={`0 0 ${width} ${fullHeight}`}
         onMouseMove={handleMove}
         onMouseLeave={handleLeave}
-        style={{ display: 'block' }}
+        style={{ display: 'block', maxWidth: '100%' }}
       >
         <defs>
           <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
@@ -151,6 +167,10 @@ export function PriceChart({
           />
         )}
 
+        {studies && (
+          <PriceStudyLayers studies={studies} scaleX={geometry.scaleX} scaleY={geometry.scaleY} />
+        )}
+
         <Axis
           domain={geometry.yDomain}
           scale={geometry.scaleY}
@@ -166,9 +186,19 @@ export function PriceChart({
           orientation="bottom"
           position={height - margin.bottom}
           length={width - margin.left - margin.right}
-          tickCount={6}
+          tickCount={timeTickCount}
           formatTick={formatTime}
         />
+
+        {showRsi && (
+          <RsiPane
+            data={rsi}
+            scaleX={geometry.scaleX}
+            left={margin.left}
+            right={width - margin.right}
+            top={height}
+          />
+        )}
 
         {hover && (
           <>

@@ -13,6 +13,11 @@ interface UseOrderbookOptions {
   liveInterval?: number;
 }
 
+interface BookSnapshot {
+  mode: 'mock' | 'live';
+  book: OrderBook;
+}
+
 export function useOrderbook({
   pair,
   mode = 'mock',
@@ -20,14 +25,14 @@ export function useOrderbook({
   midPrice = 50000,
   liveInterval = 250,
 }: UseOrderbookOptions) {
-  const [orderbook, setOrderbook] = useState<OrderBook | null>(null);
+  const [snapshot, setSnapshot] = useState<BookSnapshot | null>(null);
   const wsRef = useRef<{ close: () => void } | null>(null);
 
   const startMock = useCallback(() => {
     const update = () => {
       // Add slight price variation
       const variation = midPrice * (0.998 + Math.random() * 0.004);
-      setOrderbook(generateMockOrderBook(variation, 25, pair));
+      setSnapshot({ mode: 'mock', book: generateMockOrderBook(variation, 25, pair) });
     };
     update();
     const interval = setInterval(update, mockInterval);
@@ -41,7 +46,7 @@ export function useOrderbook({
     let published = false;
     const flush = () => {
       if (latest) {
-        setOrderbook(latest);
+        setSnapshot({ mode: 'live', book: latest });
         latest = null;
       }
     };
@@ -66,5 +71,6 @@ export function useOrderbook({
     return cleanup;
   }, [mode, startLive, startMock]);
 
+  const orderbook = snapshot?.mode === mode && snapshot.book.pair === pair ? snapshot.book : null;
   return { orderbook };
 }
