@@ -69,12 +69,14 @@ overrides:
   node-forge: ^1.4.1
   flatted: ^3.4.2
   '@babel/plugin-transform-modules-systemjs': '>=7.29.4'
-  ws@>=8.0.0 <8.21.0: 8.21.0
-  ws@>=7.0.0 <7.5.11: 7.5.11
-  ws@>=6.0.0 <6.2.4: 6.2.4
+  ws@>=8.0.0 <8.23.0: 8.23.0
+  ws@>=7.0.0 <7.5.14: 7.5.14
+  ws@>=6.0.0 <6.2.7: 6.2.7
+  cross-spawn@>=7.0.0 <7.1.0: 7.1.0
+  cross-spawn@<6.0.7: 6.0.7
   form-data@>=4.0.0 <4.0.6: 4.0.6
   hono@<4.12.25: '>=4.12.25'
-  tar: ^7.5.19
+  tar: ^7.5.24
   '@xmldom/xmldom': ^0.9.12
   fast-uri: ^4.1.4
   postcss: ^8.5.18
@@ -109,6 +111,30 @@ auditConfig:
     - GHSA-w3rx-r6r6-pgpr
     - GHSA-5p2g-fcmc-qvqq
     - GHSA-mrhx-c7xc-m3w5
+    # tar: 18 advisories fixed only in tar 8, which removes callbacks and Node
+    # streams. tar reaches this repo through @expo/cli 0.22 (Expo SDK 52) and
+    # cacache 18, which need the 7.x API, so an override to 8 breaks them. tar
+    # runs in developer and CI tooling only, never in the web bundle or the
+    # shipped mobile app. Exit: upgrade Expo. Its current CLI and cacache 21
+    # no longer depend on tar. Delete this block when that lands.
+    - GHSA-25mm-r35j-6hgm
+    - GHSA-3wwj-8j6r-q339
+    - GHSA-4pf9-5fpx-xmr6
+    - GHSA-6wwr-g865-f46r
+    - GHSA-72fp-85cc-g945
+    - GHSA-7c32-79xj-j3jp
+    - GHSA-98v3-7xjr-fg83
+    - GHSA-9hmx-4f52-v64x
+    - GHSA-ffhw-4r4q-5cwv
+    - GHSA-gvrf-jx37-rjv5
+    - GHSA-hqgx-p3r3-2cfg
+    - GHSA-jmj2-9c5q-vw73
+    - GHSA-mhqm-9wj8-w7r4
+    - GHSA-mpg7-vg3p-wc3m
+    - GHSA-qv2w-fc3h-pm27
+    - GHSA-rgjp-p5j7-w36x
+    - GHSA-wpwg-r92p-fjjh
+    - GHSA-xm6h-2993-3ch9
 
 packageExtensions:
   next:
