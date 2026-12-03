@@ -30,13 +30,9 @@ import {
  */
 
 type RootActions =
-  | PreferencesControllerActions
-  | PortfolioControllerActions
-  | WalletConnectionControllerActions;
+  PreferencesControllerActions | PortfolioControllerActions | WalletConnectionControllerActions;
 type RootEvents =
-  | PreferencesControllerEvents
-  | PortfolioControllerEvents
-  | WalletConnectionControllerEvents;
+  PreferencesControllerEvents | PortfolioControllerEvents | WalletConnectionControllerEvents;
 
 const RATES: Record<Currency, number> = {
   usd: 1,
@@ -59,25 +55,22 @@ function setup() {
   const preferences = new PreferencesController({
     messenger: messenger.getRestricted<PreferencesControllerMessenger>(),
   });
-  const fetchBalance = vi.fn(
-    async (chain: Chain, address: string): Promise<Balance> => ({
+  const fetchBalance = vi.fn(async (chain: Chain, address: string): Promise<Balance> => ({
+    chain,
+    address,
+    rawBalance: BALANCES[address],
+    balance: BALANCES[address],
+    updatedAt: new Date().toISOString(),
+  }));
+  const fetchPrices = vi.fn(async (chains: Chain[], currency: Currency): Promise<Price[]> =>
+    chains.map(chain => ({
       chain,
-      address,
-      rawBalance: BALANCES[address],
-      balance: BALANCES[address],
+      usdPrice: USD_PRICE[chain],
+      fiatPrice: USD_PRICE[chain] * RATES[currency],
+      currency,
+      change24h: 0,
       updatedAt: new Date().toISOString(),
-    }),
-  );
-  const fetchPrices = vi.fn(
-    async (chains: Chain[], currency: Currency): Promise<Price[]> =>
-      chains.map(chain => ({
-        chain,
-        usdPrice: USD_PRICE[chain],
-        fiatPrice: USD_PRICE[chain] * RATES[currency],
-        currency,
-        change24h: 0,
-        updatedAt: new Date().toISOString(),
-      })),
+    })),
   );
   const portfolio = new PortfolioController({
     messenger: messenger.getRestricted<PortfolioControllerMessenger>(),
@@ -172,25 +165,22 @@ describe('WalletConnectionController → PortfolioController coordination', () =
     new PreferencesController({
       messenger: messenger.getRestricted<PreferencesControllerMessenger>(),
     });
-    const fetchBalance = vi.fn(
-      async (chain: Chain, address: string): Promise<Balance> => ({
+    const fetchBalance = vi.fn(async (chain: Chain, address: string): Promise<Balance> => ({
+      chain,
+      address,
+      rawBalance: BALANCES[address] ?? '0',
+      balance: BALANCES[address] ?? '0',
+      updatedAt: new Date().toISOString(),
+    }));
+    const fetchPrices = vi.fn(async (chains: Chain[], currency: Currency): Promise<Price[]> =>
+      chains.map(chain => ({
         chain,
-        address,
-        rawBalance: BALANCES[address] ?? '0',
-        balance: BALANCES[address] ?? '0',
+        usdPrice: USD_PRICE[chain],
+        fiatPrice: USD_PRICE[chain] * RATES[currency],
+        currency,
+        change24h: 0,
         updatedAt: new Date().toISOString(),
-      }),
-    );
-    const fetchPrices = vi.fn(
-      async (chains: Chain[], currency: Currency): Promise<Price[]> =>
-        chains.map(chain => ({
-          chain,
-          usdPrice: USD_PRICE[chain],
-          fiatPrice: USD_PRICE[chain] * RATES[currency],
-          currency,
-          change24h: 0,
-          updatedAt: new Date().toISOString(),
-        })),
+      })),
     );
     const portfolio = new PortfolioController({
       messenger: messenger.getRestricted<PortfolioControllerMessenger>(),

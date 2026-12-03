@@ -1,7 +1,7 @@
 import { getDefaultConfig } from '@rainbow-me/rainbowkit';
 import { metaMaskWallet } from '@rainbow-me/rainbowkit/wallets';
 import { mainnet } from 'wagmi/chains';
-import { createConfig, http } from 'wagmi';
+import { createConfig, http, type Config } from 'wagmi';
 import { mock } from 'wagmi/connectors';
 import { resolveEthRpcUrl } from '@stackr/services';
 
@@ -27,7 +27,7 @@ const transports = {
   [mainnet.id]: http(resolveEthRpcUrl()),
 };
 
-export const wagmiConfig =
+export const wagmiConfig: Config =
   process.env.NEXT_PUBLIC_E2E_MOCK_WALLET === 'true'
     ? createConfig({
         chains: [mainnet],
