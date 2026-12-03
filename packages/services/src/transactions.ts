@@ -67,17 +67,22 @@ type BlockstreamTx = z.infer<typeof BlockstreamTxSchema>;
 /**
  * Net effect of one Bitcoin tx on a watched address, in sats: what its outputs
  * pay the address minus what its inputs spend from it. A send that returns
- * change nets to minus (amount sent + fee). Mirrors `computeBtcNetEffect` in
- * `@stackr/features`, which services cannot import.
+ * change nets to minus (amount sent + fee). Missing watched amounts make the
+ * net unknowable; never impute them as zero.
  */
-export function computeBtcAddressNet(tx: BlockstreamTx, address: string): number {
-  const spent = tx.vin
-    .filter(i => i.prevout?.scriptpubkey_address === address)
-    .reduce((sum, i) => sum + (i.prevout?.value ?? 0), 0);
-  const received = tx.vout
-    .filter(o => o.scriptpubkey_address === address)
-    .reduce((sum, o) => sum + (o.value ?? 0), 0);
-  return received - spent;
+export function computeBtcAddressNet(tx: BlockstreamTx, address: string): number | null {
+  let net = 0;
+  for (const { prevout } of tx.vin) {
+    if (prevout?.scriptpubkey_address !== address) continue;
+    if (prevout.value === undefined) return null;
+    net -= prevout.value;
+  }
+  for (const output of tx.vout) {
+    if (output.scriptpubkey_address !== address) continue;
+    if (output.value === undefined) return null;
+    net += output.value;
+  }
+  return net;
 }
 
 /**
@@ -90,21 +95,24 @@ export function computeBtcAddressNet(tx: BlockstreamTx, address: string): number
 export function normalizeBtcTransactions(txs: BlockstreamTx[], address: string): Transaction[] {
   const normalized = txs.slice(0, 20).map(tx => {
     const net = computeBtcAddressNet(tx, address);
-    // A zero net on a tx the address funded means the input values were
-    // missing; keep it a send rather than report "received 0".
     const funded = tx.vin.some(i => i.prevout?.scriptpubkey_address === address);
-    const isReceive = net > 0 || (net === 0 && !funded);
+    const type = net === null ? 'unknown' : net > 0 || (net === 0 && !funded) ? 'receive' : 'send';
 
-    const counterparty = isReceive
-      ? (tx.vin.find(i => i.prevout?.scriptpubkey_address !== address)?.prevout
-          ?.scriptpubkey_address ?? 'unknown')
-      : (tx.vout.find(o => o.scriptpubkey_address !== address)?.scriptpubkey_address ?? 'unknown');
+    let counterparty = 'unknown';
+    if (type === 'receive') {
+      counterparty =
+        tx.vin.find(i => i.prevout?.scriptpubkey_address !== address)?.prevout
+          ?.scriptpubkey_address ?? 'unknown';
+    } else if (type === 'send') {
+      counterparty =
+        tx.vout.find(o => o.scriptpubkey_address !== address)?.scriptpubkey_address ?? 'unknown';
+    }
 
     return {
       hash: tx.txid,
       chain: 'btc' as const,
-      type: isReceive ? ('receive' as const) : ('send' as const),
-      amount: formatBaseUnits(Math.abs(net), 8),
+      type,
+      amount: net === null ? null : formatBaseUnits(Math.abs(net), 8),
       counterparty,
       timestamp: tx.status?.block_time
         ? new Date(tx.status.block_time * 1000).toISOString()
