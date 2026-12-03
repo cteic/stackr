@@ -12,7 +12,7 @@ import { RiskPill } from './risk-pill';
 const protocolLabels: Record<Protocol, string> = {
   'aave-v3': 'Aave v3',
   kamino: 'Kamino',
-  zest: 'Zest',
+  zest: 'Zest V1 (legacy)',
   granite: 'Granite',
   arkadiko: 'Arkadiko',
 };
@@ -35,8 +35,9 @@ export function LiquidationHealth({
   addressesByChain,
   hideBalance = false,
 }: LiquidationHealthProps) {
-  const { positions, isLoading, isFetching, isError, refresh } =
+  const { positions, zestV2Positions, isLoading, isFetching, isError, refresh } =
     useHealthPositions(addressesByChain);
+  const hasPositions = positions.length > 0 || zestV2Positions.length > 0;
 
   return (
     <Card className="mt-4 p-4">
@@ -53,18 +54,24 @@ export function LiquidationHealth({
 
       {isError && (
         <Callout variant="error" className="mb-3">
-          {positions.length === 0
+          {!hasPositions
             ? "Couldn't check lending positions — one or more protocol reads failed."
             : 'Some protocol reads failed — positions below may be incomplete.'}
         </Callout>
       )}
 
-      {isLoading ? (
+      {isLoading && hasPositions && (
+        <p role="status" className="mb-2 text-xs text-muted-foreground">
+          Checking other protocols…
+        </p>
+      )}
+
+      {isLoading && !hasPositions ? (
         <div className="flex flex-col gap-2">
           <Skeleton height="3.5em" />
           <Skeleton height="3.5em" />
         </div>
-      ) : positions.length === 0 ? (
+      ) : !hasPositions ? (
         isError ? null : (
           <p className="py-6 text-center text-sm text-muted-foreground">
             No lending positions detected
@@ -104,6 +111,34 @@ export function LiquidationHealth({
                   </div>
                 </div>
                 <RiskPill risk={position.liquidationRisk} />
+              </div>
+            </li>
+          ))}
+          {zestV2Positions.map(position => (
+            <li
+              key={`zest-v2:${position.address}`}
+              className="flex items-start gap-3 rounded-md border border-border p-3"
+            >
+              <ChainAvatar chain="stx" size="sm" />
+              <div className="min-w-0">
+                <Badge variant="default">Zest V2</Badge>
+                <div className="mt-1 text-xs text-muted-foreground">
+                  Stacks &middot; <span className="font-mono">{maskAddress(position.address)}</span>
+                </div>
+                <p className="mt-2 text-sm text-foreground">
+                  {position.debtAssetCount > 0 ? 'Loan detected' : 'Collateral detected'}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  USD values, liquidation risk and alerts aren’t available for Zest V2 in Stackr.
+                </p>
+                <a
+                  className="mt-1 inline-block text-xs text-foreground underline"
+                  href="https://app.zestprotocol.com/market/main"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Check position on Zest (opens in a new tab)
+                </a>
               </div>
             </li>
           ))}

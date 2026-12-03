@@ -34,6 +34,7 @@ feature('liquidation health', () => {
   scenario('a failed read with no positions shows an error, not a false "no positions"', () => {
     given('every adapter read failed and none returned a position', () => {
       useHealthPositionsMock.mockReturnValue({
+        zestV2Positions: [],
         positions: [],
         isLoading: false,
         isFetching: false,
@@ -51,6 +52,7 @@ feature('liquidation health', () => {
   scenario('a partial failure shows positions alongside an incompleteness warning', () => {
     given('one adapter failed but another returned a position', () => {
       useHealthPositionsMock.mockReturnValue({
+        zestV2Positions: [],
         positions: [POSITION],
         isLoading: false,
         isFetching: false,
@@ -68,6 +70,7 @@ feature('liquidation health', () => {
   scenario('no error and no positions still reads as genuinely empty', () => {
     given('every adapter succeeded and found nothing', () => {
       useHealthPositionsMock.mockReturnValue({
+        zestV2Positions: [],
         positions: [],
         isLoading: false,
         isFetching: false,
@@ -79,6 +82,33 @@ feature('liquidation health', () => {
     then('it shows the plain empty state with no error callout', () => {
       expect(screen.queryByRole('alert')).toBeNull();
       expect(screen.getByText('No lending positions detected')).toBeTruthy();
+    });
+  });
+
+  scenario('a current Zest loan is visible without inventing values or risk', () => {
+    given('the V2 vault detects a loan, even though no priced adapter found a position', () => {
+      useHealthPositionsMock.mockReturnValue({
+        positions: [],
+        zestV2Positions: [
+          {
+            address: 'SP2J6ZY48GV1EZ5V2V5RB9MP66SW86PYKKNRV9EJ7',
+            collateralAssetCount: 1,
+            debtAssetCount: 1,
+          },
+        ],
+        isLoading: false,
+        isFetching: false,
+        isError: false,
+        refresh: vi.fn(),
+      });
+    });
+    when('the card renders', () => render(<LiquidationHealth addressesByChain={{}} />));
+    then('the loan appears with an explicit coverage limit and no empty-state message', () => {
+      expect(screen.getByText('Zest V2')).toBeTruthy();
+      expect(screen.getByText('Loan detected')).toBeTruthy();
+      expect(screen.getByText(/liquidation risk and alerts aren’t available/i)).toBeTruthy();
+      expect(screen.queryByText(/no lending positions/i)).toBeNull();
+      expect(screen.queryByText(/\$0\.00/)).toBeNull();
     });
   });
 });
