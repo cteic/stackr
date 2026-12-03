@@ -106,6 +106,26 @@ describe('runSweep', () => {
     ]);
   });
 
+  it('skips an oversized legacy Stacks address without using another user’s read budget', async () => {
+    const legacy = subscription({
+      id: '44444444-4444-4444-8444-444444444444',
+      user_id: '55555555-5555-4555-8555-555555555555',
+      watched_wallets: { chain: 'stx', address: `SP${'1'.repeat(40)}`, label: null },
+    });
+    const valid = subscription();
+    const deps = makeDeps({
+      listSubscriptions: async () => [legacy, valid],
+      readPosition: vi.fn(async () => position(0.9)),
+    });
+
+    const summary = await runSweep(deps, { maxPositionReads: 1 });
+
+    expect(summary).toMatchObject({ positionsRead: 1, failures: 1, skipped: 0, deliveries: 1 });
+    expect(deps.readPosition).toHaveBeenCalledWith('zest', 'stx', valid.watched_wallets.address);
+    expect(deps.saveState).toHaveBeenCalledTimes(1);
+    expect(deps.saveState).toHaveBeenCalledWith(SUB, expect.any(Object));
+  });
+
   it('still records state when the user has no push subscriptions', async () => {
     const deps = makeDeps({ listPushSubscriptions: async () => [] });
     await runSweep(deps);
