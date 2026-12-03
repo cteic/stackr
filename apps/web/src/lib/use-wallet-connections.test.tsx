@@ -40,18 +40,16 @@ interface SolanaWalletFixture {
   disconnecting: boolean;
 }
 
-const solana = vi.hoisted(
-  (): SolanaWalletFixture => ({
-    select: vi.fn(),
-    connect: vi.fn<() => Promise<void>>(),
-    disconnect: vi.fn(),
-    wallet: null,
-    wallets: [],
-    connected: false,
-    connecting: false,
-    disconnecting: false,
-  }),
-);
+const solana = vi.hoisted((): SolanaWalletFixture => ({
+  select: vi.fn(),
+  connect: vi.fn<() => Promise<void>>(),
+  disconnect: vi.fn(),
+  wallet: null,
+  wallets: [],
+  connected: false,
+  connecting: false,
+  disconnecting: false,
+}));
 vi.mock('@solana/wallet-adapter-react', () => ({
   useWallet: () => solana,
 }));
