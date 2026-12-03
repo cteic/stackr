@@ -65,6 +65,24 @@ feature('liquidation health', () => {
     });
   });
 
+  scenario('a pending read shows a row-shaped skeleton, not the empty state', () => {
+    given('positions have not resolved yet', () => {
+      useHealthPositionsMock.mockReturnValue({
+        positions: [],
+        isLoading: true,
+        isFetching: true,
+        isError: false,
+        refresh: vi.fn(),
+      });
+    });
+    when('the card renders', () => render(<LiquidationHealth addressesByChain={{}} />));
+    then('it shows placeholder rows instead of the empty or error state', () => {
+      expect(screen.getByTestId('liquidation-skeleton')).toBeTruthy();
+      expect(screen.queryByText('No lending positions detected')).toBeNull();
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+  });
+
   scenario('no error and no positions still reads as genuinely empty', () => {
     given('every adapter succeeded and found nothing', () => {
       useHealthPositionsMock.mockReturnValue({

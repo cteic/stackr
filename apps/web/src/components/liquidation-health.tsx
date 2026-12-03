@@ -60,10 +60,29 @@ export function LiquidationHealth({
       )}
 
       {isLoading ? (
-        <div className="flex flex-col gap-2">
-          <Skeleton height="3.5em" />
-          <Skeleton height="3.5em" />
-        </div>
+        <ul className="flex flex-col gap-2" aria-hidden="true" data-testid="liquidation-skeleton">
+          {[0, 1].map(key => (
+            <li
+              key={key}
+              className="flex items-center justify-between gap-3 rounded-md border border-border p-3"
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                <Skeleton width={24} height={24} borderRadius={9999} />
+                <div className="min-w-0 space-y-1.5">
+                  <Skeleton width={70} height="1.1em" borderRadius={9999} />
+                  <Skeleton width={130} height="0.75em" />
+                </div>
+              </div>
+              <div className="flex items-center gap-4">
+                <div className="space-y-1.5 text-right">
+                  <Skeleton width={90} height="0.75em" />
+                  <Skeleton width={80} height="0.75em" />
+                </div>
+                <Skeleton width={64} height="1.5em" borderRadius={9999} />
+              </div>
+            </li>
+          ))}
+        </ul>
       ) : positions.length === 0 ? (
         isError ? null : (
           <p className="py-6 text-center text-sm text-muted-foreground">
