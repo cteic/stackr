@@ -2,8 +2,8 @@
 
 import type { Wallet } from '@stackr/models';
 import { chainMeta } from '@stackr/models';
-import { getExplorerUrl } from '@stackr/services';
 import { Card, Skeleton, ChainAvatar } from '@stackr/ui';
+import { TxRowLink } from '@/components/tx-row-link';
 import { useActivityState } from '@/lib/controllers/activity-controller-provider';
 
 function formatRelativeTime(isoDate: string): string {
@@ -17,6 +17,9 @@ function formatRelativeTime(isoDate: string): string {
   if (days < 30) return `${days}d ago`;
   return new Date(isoDate).toLocaleDateString();
 }
+
+const ROW_CLASS =
+  'flex items-center justify-between gap-3 rounded-md p-3 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
 
 /**
  * A thin mirror of the ActivityController's merged feed. The controller owns the
@@ -56,12 +59,7 @@ export function RecentActivity({ wallets }: { wallets: Wallet[] }) {
               const received = activity.direction === 'incoming';
               return (
                 <li key={`${chain}:${activity.hash}`}>
-                  <a
-                    href={getExplorerUrl(chain, 'tx', activity.hash)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-between gap-3 rounded-md p-3 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                  >
+                  <TxRowLink chain={chain} hash={activity.hash} className={ROW_CLASS}>
                     <span className="flex min-w-0 items-center gap-2">
                       <ChainAvatar chain={chain} size="sm" />
                       <span
@@ -86,7 +84,7 @@ export function RecentActivity({ wallets }: { wallets: Wallet[] }) {
                         {formatRelativeTime(activity.timestamp)}
                       </span>
                     </span>
-                  </a>
+                  </TxRowLink>
                 </li>
               );
             })}
