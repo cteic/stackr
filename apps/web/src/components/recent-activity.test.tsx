@@ -37,6 +37,26 @@ afterEach(() => {
 });
 
 describe('RecentActivity', () => {
+  it('does not present an incomplete Bitcoin transfer as a send or receive', () => {
+    const incomplete: Activity = {
+      ...ACTIVITY,
+      chain: 'btc',
+      source: 'btc',
+      type: 'unknown',
+      amount: null,
+      direction: 'unknown',
+      category: 'unknown',
+    };
+    mockUseActivityState.mockReturnValue({ items: [incomplete], status: 'ready' });
+
+    render(<RecentActivity wallets={[WALLET]} />);
+
+    const row = screen.getByRole('link');
+    expect(row.textContent).toContain('Direction unavailable');
+    expect(row.textContent).toContain('Amount unavailable');
+    expect(row.textContent).not.toMatch(/Sent|Received|0 BTC/);
+  });
+
   it('gives each row a focus-visible ring so keyboard users can see where they are', () => {
     mockUseActivityState.mockReturnValue({ items: [ACTIVITY], status: 'ready' });
 

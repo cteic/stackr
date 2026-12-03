@@ -54,6 +54,7 @@ export function RecentActivity({ wallets }: { wallets: Wallet[] }) {
               const chain = activity.source;
               const meta = chainMeta[chain];
               const received = activity.direction === 'incoming';
+              const unknown = activity.direction === 'unknown';
               return (
                 <li key={`${chain}:${activity.hash}`}>
                   <a
@@ -65,9 +66,9 @@ export function RecentActivity({ wallets }: { wallets: Wallet[] }) {
                     <span className="flex min-w-0 items-center gap-2">
                       <ChainAvatar chain={chain} size="sm" />
                       <span
-                        className={`text-sm font-medium ${received ? 'text-success' : 'text-destructive'}`}
+                        className={`text-sm font-medium ${unknown ? 'text-muted-foreground' : received ? 'text-success' : 'text-destructive'}`}
                       >
-                        {received ? '↓ Received' : '↑ Sent'}
+                        {unknown ? 'Direction unavailable' : received ? '↓ Received' : '↑ Sent'}
                       </span>
                       {!activity.confirmed && (
                         <span className="rounded-sm bg-warning/15 px-1 text-xs text-warning">
@@ -79,8 +80,9 @@ export function RecentActivity({ wallets }: { wallets: Wallet[] }) {
                       <span
                         className={`font-mono text-xs ${received ? 'text-success' : 'text-foreground'}`}
                       >
-                        {received ? '+' : '−'}
-                        {activity.amount} {meta.symbol}
+                        {activity.amount === null
+                          ? 'Amount unavailable'
+                          : `${received ? '+' : '−'}${activity.amount} ${meta.symbol}`}
                       </span>
                       <span className="text-xs text-muted-foreground">
                         {formatRelativeTime(activity.timestamp)}

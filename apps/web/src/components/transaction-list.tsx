@@ -62,9 +62,13 @@ export function TransactionList({ transactions, chain, isLoading }: TransactionL
             titleLeft={
               <div className="flex items-center gap-2">
                 <span
-                  className={`text-sm font-medium ${tx.type === 'receive' ? 'text-success' : 'text-destructive'}`}
+                  className={`text-sm font-medium ${tx.type === 'unknown' ? 'text-muted-foreground' : tx.type === 'receive' ? 'text-success' : 'text-destructive'}`}
                 >
-                  {tx.type === 'receive' ? '\u2193 Received' : '\u2191 Sent'}
+                  {tx.type === 'unknown'
+                    ? 'Direction unavailable'
+                    : tx.type === 'receive'
+                      ? '\u2193 Received'
+                      : '\u2191 Sent'}
                 </span>
                 {!tx.confirmed && (
                   <span className="text-xs text-warning bg-warning/15 px-1 rounded-sm">
@@ -88,8 +92,9 @@ export function TransactionList({ transactions, chain, isLoading }: TransactionL
               <span
                 className={`font-mono text-xs ${tx.type === 'receive' ? 'text-success' : 'text-foreground'}`}
               >
-                {tx.type === 'receive' ? '+' : '-'}
-                {tx.amount} {meta.symbol}
+                {tx.amount === null
+                  ? 'Amount unavailable'
+                  : `${tx.type === 'receive' ? '+' : '-'}${tx.amount} ${meta.symbol}`}
               </span>
             }
             captionRight={

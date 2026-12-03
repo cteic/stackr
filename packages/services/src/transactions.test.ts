@@ -39,7 +39,7 @@ describe('normalizeBtcTransactions', () => {
     ]);
   });
 
-  it('treats a tx with no output to the address as a send and falls back to now for pending', () => {
+  it('does not report zero for missing watched input amounts with no change', () => {
     const txs = [
       {
         txid: 'tx2',
@@ -50,7 +50,101 @@ describe('normalizeBtcTransactions', () => {
     ];
 
     const [tx] = normalizeBtcTransactions(txs, ME);
-    expect(tx).toMatchObject({ type: 'send', counterparty: 'bc1qdest', confirmed: false });
+    expect(tx).toMatchObject({
+      type: 'unknown',
+      amount: null,
+      counterparty: 'unknown',
+      confirmed: false,
+    });
+  });
+
+  it('does not label partial watched input data and watched change as a receive', () => {
+    const [tx] = normalizeBtcTransactions(
+      [
+        {
+          txid: 'missing-input',
+          vin: [
+            { prevout: { scriptpubkey_address: ME, value: 5_000_000 } },
+            { prevout: { scriptpubkey_address: ME } },
+          ],
+          vout: [{ scriptpubkey_address: ME, value: 10_000_000 }],
+        },
+      ],
+      ME,
+    );
+    expect(tx).toMatchObject({ type: 'unknown', amount: null, counterparty: 'unknown' });
+  });
+
+  it('does not label incomplete watched outputs as a send', () => {
+    const [tx] = normalizeBtcTransactions(
+      [
+        {
+          txid: 'missing-output',
+          vin: [{ prevout: { scriptpubkey_address: ME, value: 5_000_000 } }],
+          vout: [{ scriptpubkey_address: ME }],
+        },
+      ],
+      ME,
+    );
+    expect(tx).toMatchObject({ type: 'unknown', amount: null });
+  });
+
+  it('labels a send that returns change as a send of spent minus change, fee included', () => {
+    const txs = [
+      {
+        txid: 'tx3',
+        vout: [
+          { scriptpubkey_address: 'bc1qdest', value: 30_000_000 },
+          { scriptpubkey_address: ME, value: 19_990_000 },
+        ],
+        vin: [{ prevout: { scriptpubkey_address: ME, value: 50_000_000 } }],
+        status: { confirmed: true, block_time: 1_700_000_000 },
+      },
+    ];
+
+    const [tx] = normalizeBtcTransactions(txs, ME);
+    expect(tx).toMatchObject({ type: 'send', amount: '0.30010000', counterparty: 'bc1qdest' });
+  });
+
+  it('nets several watched inputs against the change output', () => {
+    const txs = [
+      {
+        txid: 'tx4',
+        vout: [
+          { scriptpubkey_address: 'bc1qdest', value: 70_000 },
+          { scriptpubkey_address: ME, value: 28_000 },
+        ],
+        vin: [
+          { prevout: { scriptpubkey_address: ME, value: 60_000 } },
+          { prevout: { scriptpubkey_address: ME, value: 40_000 } },
+        ],
+        status: { confirmed: true, block_time: 1_700_000_000 },
+      },
+    ];
+
+    const [tx] = normalizeBtcTransactions(txs, ME);
+    expect(tx).toMatchObject({ type: 'send', amount: '0.00072000' });
+  });
+
+  it('reports a receive as the net when the watched address also funded part of it', () => {
+    const txs = [
+      {
+        txid: 'tx5',
+        vout: [{ scriptpubkey_address: ME, value: 150_000 }],
+        vin: [
+          { prevout: { scriptpubkey_address: 'bc1qpayjoin', value: 101_000 } },
+          { prevout: { scriptpubkey_address: ME, value: 50_000 } },
+        ],
+        status: { confirmed: true, block_time: 1_700_000_000 },
+      },
+    ];
+
+    const [tx] = normalizeBtcTransactions(txs, ME);
+    expect(tx).toMatchObject({
+      type: 'receive',
+      amount: '0.00100000',
+      counterparty: 'bc1qpayjoin',
+    });
   });
 });
 
