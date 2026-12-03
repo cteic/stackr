@@ -56,7 +56,7 @@ export interface WalletConnection {
  * Leather and Slush have no adapter-level provider, so this hook owns both
  * writing their addresses into the store and restoring them after a refresh.
  */
-export function useWalletConnections(): WalletConnection[] {
+export function useWalletConnections(onManualSolanaConnect: () => void): WalletConnection[] {
   const { connectors, connectAsync } = useConnect();
   const { disconnect: disconnectEvm } = useDisconnect();
   const solana = useWallet();
@@ -104,18 +104,56 @@ export function useWalletConnections(): WalletConnection[] {
     };
   }, [slushInstalled, setConnectedAddresses]);
 
-  // --- Solana: connect after the provider has selected the wallet ---
-  // `select()` only swaps the active adapter; the connect has to wait for that
-  // swap to land, so the intent is parked in a ref and acted on by the effect.
-  const wantSolanaRef = useRef<WalletName | null>(null);
-  const { select, connect: solConnect, wallet: solWallet, connected: solConnected } = solana;
+  // Keep the click pending while the provider switches its selected adapter.
+  // WalletLayer disables the provider's automatic path for manual attempts,
+  // so only one connection runs and its result reaches the connect modal.
+  const solanaSelectionRef = useRef<{
+    name: WalletName;
+    resolve: () => void;
+    reject: (error: unknown) => void;
+    timer: ReturnType<typeof setTimeout>;
+  } | null>(null);
+  const {
+    select,
+    connect: solConnect,
+    wallet: solWallet,
+    connected: solConnected,
+    connecting: solConnecting,
+    disconnecting: solDisconnecting,
+  } = solana;
   useEffect(() => {
-    const wanted = wantSolanaRef.current;
-    if (wanted !== null && solWallet?.adapter.name === wanted && !solConnected) {
-      wantSolanaRef.current = null;
-      void solConnect().catch(() => undefined);
+    const selection = solanaSelectionRef.current;
+    if (
+      !selection ||
+      solWallet?.adapter.name !== selection.name ||
+      solConnecting ||
+      solDisconnecting
+    ) {
+      return;
     }
-  }, [solWallet, solConnected, solConnect]);
+    solanaSelectionRef.current = null;
+    clearTimeout(selection.timer);
+    // The adapter's own state is current even if React is still publishing
+    // the previous wallet's connected flag.
+    if (solWallet.adapter.connected) {
+      selection.resolve();
+    } else {
+      // Let the provider's effects subscribe to the new adapter before an
+      // already-authorised extension can synchronously emit "connect".
+      void Promise.resolve().then(solConnect).then(selection.resolve, selection.reject);
+    }
+  }, [solWallet, solConnecting, solDisconnecting, solConnect]);
+
+  useEffect(
+    () => () => {
+      const selection = solanaSelectionRef.current;
+      if (!selection) return;
+      solanaSelectionRef.current = null;
+      clearTimeout(selection.timer);
+      selection.reject(new Error('Wallet selection interrupted.'));
+    },
+    [],
+  );
 
   const connectMetaMask = useCallback(async () => {
     const connector = connectors.find(c => c.name === 'MetaMask') ?? connectors[0];
@@ -124,15 +162,35 @@ export function useWalletConnections(): WalletConnection[] {
   }, [connectors, connectAsync]);
 
   const connectSolana = useCallback(
-    (name: WalletName) => {
-      if (solWallet?.adapter.name === name) {
-        void solConnect().catch(() => undefined);
-      } else {
-        wantSolanaRef.current = name;
-        select(name);
+    async (name: WalletName) => {
+      onManualSolanaConnect();
+      if (solanaSelectionRef.current) {
+        throw new Error('Already waiting for a wallet selection.');
       }
+      if (solWallet?.adapter.name === name && !solConnecting && !solDisconnecting) {
+        await solConnect();
+        return;
+      }
+
+      await new Promise<void>((resolve, reject) => {
+        // Bound provider selection, not the time the user has to approve in
+        // their extension. If selection stalls the modal can offer a retry.
+        const timer = setTimeout(() => {
+          solanaSelectionRef.current = null;
+          reject(new Error('Wallet selection timed out.'));
+        }, 5000);
+        solanaSelectionRef.current = { name, resolve, reject, timer };
+        if (solWallet?.adapter.name === name) return;
+        try {
+          select(name);
+        } catch (error) {
+          solanaSelectionRef.current = null;
+          clearTimeout(timer);
+          reject(error);
+        }
+      });
     },
-    [solWallet, solConnect, select],
+    [onManualSolanaConnect, select, solWallet, solConnecting, solDisconnecting, solConnect],
   );
 
   const connectLeather = useCallback(async () => {

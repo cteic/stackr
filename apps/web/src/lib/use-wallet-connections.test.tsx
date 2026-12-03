@@ -1,29 +1,43 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { getDefaultStore } from 'jotai';
+import { WalletConnectModal } from '@/components/wallet-connect-modal';
+import { walletModalOpenAtom } from '@/lib/wallet-modal-store';
 import { clearConnectedAddressesAtom, connectedAddressesAtom } from '@/lib/wallet-store';
 
 import { useWalletConnections, type WalletConnection } from './use-wallet-connections';
 
 const store = getDefaultStore();
+const noOp = () => undefined;
 
-/**
- * The wagmi / Solana-adapter halves of the hook need their provider trees, so
- * they are stubbed to "nothing connected" — this suite covers the hook-owned
- * Slush path: registry entry, connect-into-store, restore, disconnect.
- */
+// These suites exercise app wiring without opening an extension, making
+// network requests or using a real wallet. The modal is real.
 vi.mock('wagmi', () => ({
   useConnect: () => ({ connectors: [], connectAsync: vi.fn() }),
   useDisconnect: () => ({ disconnect: vi.fn() }),
 }));
+const solana = vi.hoisted(() => ({
+  select: vi.fn(),
+  connect: vi.fn<() => Promise<void>>(),
+  disconnect: vi.fn(),
+  wallet: null as { adapter: { name: string; connected: boolean } } | null,
+  connected: false,
+  connecting: false,
+  disconnecting: false,
+}));
 vi.mock('@solana/wallet-adapter-react', () => ({
-  useWallet: () => ({
-    select: vi.fn(),
-    connect: vi.fn(),
-    disconnect: vi.fn(),
-    wallet: null,
-    connected: false,
-  }),
+  useWallet: () => solana,
+}));
+vi.mock('@/lib/stackr-link', () => ({
+  useStackrLinkConnection: () => ({ available: false, connected: false }),
 }));
 vi.mock('@/lib/stacks-connect', () => ({
   connectStacksWallet: vi.fn(async () => null),
@@ -75,7 +89,7 @@ describe('useWalletConnections — Slush (sui)', () => {
   });
 
   it('exposes a Slush entry contributing the sui chain', () => {
-    const { result } = renderHook(() => useWalletConnections());
+    const { result } = renderHook(() => useWalletConnections(noOp));
 
     const entry = slushEntry(result.current);
     expect(entry.name).toBe('Slush');
@@ -85,7 +99,7 @@ describe('useWalletConnections — Slush (sui)', () => {
   });
 
   it('connect() writes the discovered address into the wallet store', async () => {
-    const { result } = renderHook(() => useWalletConnections());
+    const { result } = renderHook(() => useWalletConnections(noOp));
 
     await act(async () => {
       await slushEntry(result.current).connect();
@@ -97,7 +111,7 @@ describe('useWalletConnections — Slush (sui)', () => {
 
   it('leaves the store untouched when the user cancels the connect', async () => {
     mocks.connectSuiWallet.mockResolvedValue(null);
-    const { result } = renderHook(() => useWalletConnections());
+    const { result } = renderHook(() => useWalletConnections(noOp));
 
     await act(async () => {
       await slushEntry(result.current).connect();
@@ -107,7 +121,7 @@ describe('useWalletConnections — Slush (sui)', () => {
   });
 
   it('disconnect() clears the sui addresses and forgets the wallet session', async () => {
-    const { result } = renderHook(() => useWalletConnections());
+    const { result } = renderHook(() => useWalletConnections(noOp));
     await act(async () => {
       await slushEntry(result.current).connect();
     });
@@ -125,9 +139,89 @@ describe('useWalletConnections — Slush (sui)', () => {
     mocks.isSuiWalletRemembered.mockReturnValue(true);
     mocks.restoreSuiWallet.mockResolvedValue([mocks.address]);
 
-    const { result } = renderHook(() => useWalletConnections());
+    const { result } = renderHook(() => useWalletConnections(noOp));
 
     await waitFor(() => expect(store.get(connectedAddressesAtom).sui).toEqual([mocks.address]));
     expect(slushEntry(result.current).connected).toBe(true);
+  });
+});
+
+describe('Wallet connect dialog: Phantom', () => {
+  const onManualSolanaConnect = vi.fn();
+  const element = () => <WalletConnectModal onManualSolanaConnect={onManualSolanaConnect} />;
+  const phantom = { adapter: { name: 'Phantom', connected: false } };
+
+  beforeEach(() => {
+    solana.select.mockReset();
+    solana.connect.mockReset().mockResolvedValue(undefined);
+    solana.wallet = null;
+    solana.connecting = false;
+    mocks.isSuiWalletAvailable.mockReturnValue(false);
+    mocks.isSuiWalletRemembered.mockReturnValue(false);
+    mocks.subscribeSuiWalletAvailability.mockReturnValue(noOp);
+    vi.stubGlobal('phantom', {});
+    store.set(walletModalOpenAtom, true);
+    onManualSolanaConnect.mockClear();
+  });
+
+  afterEach(() => {
+    cleanup();
+    store.set(walletModalOpenAtom, false);
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it('surfaces a rejection from an already selected wallet and supports retry', async () => {
+    solana.wallet = phantom;
+    solana.connect.mockRejectedValueOnce(new Error('User rejected'));
+
+    render(element());
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+
+    const error = await screen.findByRole('alert');
+    expect(error.textContent).toContain('Connection failed or was cancelled.');
+    expect(
+      screen.getByRole('link', { name: 'add a watch-only address' }).getAttribute('href'),
+    ).toBe('/wallet/add');
+    expect(solana.select).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    await waitFor(() => expect(solana.connect).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(onManualSolanaConnect).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps waiting through selection and shows an error when the new wallet rejects', async () => {
+    solana.connect.mockRejectedValueOnce(new Error('User cancelled'));
+    const { rerender } = render(element());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    expect(onManualSolanaConnect).toHaveBeenCalledOnce();
+    expect(solana.select).toHaveBeenCalledWith('Phantom');
+    expect(solana.connect).not.toHaveBeenCalled();
+    expect(
+      (screen.getByRole('button', { name: 'Connecting…' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+
+    solana.wallet = phantom;
+    rerender(element());
+    await screen.findByRole('alert');
+    expect(solana.connect).toHaveBeenCalledOnce();
+    expect((screen.getByRole('button', { name: 'Connect' }) as HTMLButtonElement).disabled).toBe(
+      false,
+    );
+  });
+
+  it('releases pending state when the provider never selects the requested adapter', async () => {
+    vi.useFakeTimers();
+    render(element());
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    await act(async () => vi.advanceTimersByTimeAsync(5000));
+
+    expect(screen.getByRole('alert').textContent).toContain('Connection failed');
+    expect(solana.connect).not.toHaveBeenCalled();
+    expect((screen.getByRole('button', { name: 'Connect' }) as HTMLButtonElement).disabled).toBe(
+      false,
+    );
   });
 });

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useAtom } from 'jotai';
 import {
   Button,
@@ -39,21 +40,31 @@ function ChainIconStack({ chains }: { chains: readonly Chain[] }) {
   );
 }
 
-export function WalletConnectModal() {
-  const wallets = useWalletConnections();
+export function WalletConnectModal({
+  onManualSolanaConnect,
+}: {
+  onManualSolanaConnect: () => void;
+}) {
+  const wallets = useWalletConnections(onManualSolanaConnect);
   const stackrLink = useStackrLinkConnection();
   const [open, setOpen] = useAtom(walletModalOpenAtom);
   const [view, setView] = useState<'list' | 'link'>('list');
   const [pending, setPending] = useState<WalletId | null>(null);
-  const [error, setError] = useState<{ id: WalletId; message: string } | null>(null);
+  const [error, setError] = useState<{ id: WalletId; action: 'connect' | 'disconnect' } | null>(
+    null,
+  );
 
-  async function run(id: WalletId, action: () => void | Promise<void>) {
+  async function run(
+    id: WalletId,
+    action: 'connect' | 'disconnect',
+    attempt: () => void | Promise<void>,
+  ) {
     setPending(id);
     setError(null);
     try {
-      await action();
+      await attempt();
     } catch {
-      setError({ id, message: 'Connection failed or was rejected — try again.' });
+      setError({ id, action });
     } finally {
       setPending(null);
     }
@@ -139,8 +150,8 @@ export function WalletConnectModal() {
                       size="sm"
                       variant="ghost"
                       className="shrink-0"
-                      onClick={() => run(wallet.id, wallet.disconnect)}
-                      disabled={pending === wallet.id}
+                      onClick={() => run(wallet.id, 'disconnect', wallet.disconnect)}
+                      disabled={pending !== null}
                     >
                       Disconnect
                     </Button>
@@ -148,7 +159,7 @@ export function WalletConnectModal() {
                     <Button
                       size="sm"
                       className="shrink-0"
-                      onClick={() => run(wallet.id, wallet.connect)}
+                      onClick={() => run(wallet.id, 'connect', wallet.connect)}
                       disabled={pending !== null}
                     >
                       {pending === wallet.id ? 'Connecting…' : 'Connect'}
@@ -164,7 +175,21 @@ export function WalletConnectModal() {
 
                 {error?.id === wallet.id ? (
                   <p role="alert" className="mt-2 text-xs text-destructive">
-                    {error.message}
+                    {error.action === 'connect' ? (
+                      <>
+                        Connection failed or was cancelled. Try again or{' '}
+                        <Link
+                          className="underline"
+                          href="/wallet/add"
+                          onClick={() => setOpen(false)}
+                        >
+                          add a watch-only address
+                        </Link>
+                        .
+                      </>
+                    ) : (
+                      'Could not disconnect. Try again.'
+                    )}
                   </p>
                 ) : (
                   !wallet.installed &&
