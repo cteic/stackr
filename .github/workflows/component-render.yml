@@ -1,0 +1,119 @@
+name: Component render
+
+# Measures React render cost of the Storybook stories tagged `perf` on each
+# pull request and posts the change against the base as one comment. A report,
+# not a budget: the job fails only if the measuring itself breaks.
+#
+# The base and the pull request are built and measured in the same job, on the
+# same runner, with the pull request's copy of scripts/measure-render.mjs.
+# Shared runners are noisy, so read a change under 10% as noise until runs on
+# dev show how far the medians drift. See docs/perf/component-baseline.md.
+
+on:
+  pull_request:
+
+concurrency:
+  group: component-render-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  measure:
+    name: Measure
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    outputs:
+      comment: ${{ steps.report.outputs.written }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          # The pull request checkout is a merge commit. Its first parent is
+          # the base branch tip.
+          fetch-depth: 2
+
+      - uses: ./.github/actions/provision
+
+      - name: Install Chromium
+        run: pnpm --filter @stackr/web exec playwright install --with-deps chromium
+
+      - name: Build Storybook
+        run: |
+          pnpm turbo run build --filter=@stackr/web^...
+          pnpm --filter @stackr/web build-storybook
+
+      # Fails harmlessly while the base has no Storybook. The report then shows
+      # this pull request without a comparison.
+      - name: Build and measure the base
+        id: base
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          git rev-parse --verify --quiet 'HEAD^2' > /dev/null
+          git worktree add --detach "$RUNNER_TEMP/base" 'HEAD^1'
+          (
+            cd "$RUNNER_TEMP/base"
+            pnpm install --frozen-lockfile
+            pnpm turbo run build --filter=@stackr/web^...
+            pnpm --filter @stackr/web build-storybook
+          )
+          node scripts/measure-render.mjs --build-dir "$RUNNER_TEMP/base/apps/web/storybook-static" --json render-base.json
+
+      - name: Measure
+        run: |
+          set -euo pipefail
+          args=(--build-dir apps/web/storybook-static --json render.json --markdown render.md)
+          if [ -s render-base.json ]; then
+            args+=(--base render-base.json)
+          fi
+          node scripts/measure-render.mjs "${args[@]}"
+
+      - name: Report
+        id: report
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/comment"
+          if [ -s render-base.json ]; then
+            compared="Compared with \`$BASE_REF\` at \`$(git rev-parse --short 'HEAD^1')\`, measured in the same job."
+          else
+            compared="No base measurement: the base has no perf stories yet."
+          fi
+          {
+            echo '### Component render'
+            echo
+            echo "$compared"
+            echo
+            cat render.md
+          } > "$RUNNER_TEMP/comment/comment.md"
+          cat "$RUNNER_TEMP/comment/comment.md" >> "$GITHUB_STEP_SUMMARY"
+          echo "written=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: component-render-comment
+          path: ${{ runner.temp }}/comment/comment.md
+          retention-days: 1
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: component-render
+          path: render*.json
+          retention-days: 30
+
+  comment:
+    name: Comment
+    needs: measure
+    if: ${{ !cancelled() && needs.measure.outputs.comment == 'true' }}
+    permissions:
+      pull-requests: write
+    # Foundry's shared comment step: one comment per pull request, edited in
+    # place by later runs. Pinned to the same foundry commit as bundle-size.yml.
+    uses: cteic/foundry/.github/workflows/sticky-comment.yml@2e2913a83533c2fa8b37152e56c447b97196cb16
+    with:
+      marker: component-render
+      artifact: component-render-comment
