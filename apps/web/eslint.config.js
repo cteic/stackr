@@ -1,6 +1,7 @@
 import { next } from '@stackr/eslint-config';
 
 export default [
+  { ignores: ['storybook-static/'] },
   ...next,
   {
     // NFT media is served from arbitrary, non-enumerable IPFS gateways, which
