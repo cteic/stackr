@@ -12,7 +12,11 @@ import { getDefaultStore } from 'jotai';
 import { WalletReadyState } from '@solana/wallet-adapter-base';
 import { WalletConnectModal } from '@/components/wallet-connect-modal';
 import { walletModalOpenAtom } from '@/lib/wallet-modal-store';
-import { clearConnectedAddressesAtom, connectedAddressesAtom } from '@/lib/wallet-store';
+import {
+  browserWalletAddressesAtom,
+  clearConnectedAddressesAtom,
+  connectedAddressesAtom,
+} from '@/lib/wallet-store';
 
 import { useWalletConnections, type WalletConnection } from './use-wallet-connections';
 
@@ -158,7 +162,9 @@ describe('Wallet connect dialog: Phantom', () => {
     solana.connect.mockReset().mockResolvedValue(undefined);
     solana.wallet = null;
     solana.wallets = [];
+    solana.connected = false;
     solana.connecting = false;
+    solana.disconnecting = false;
     mocks.isSuiWalletAvailable.mockReturnValue(false);
     mocks.isSuiWalletRemembered.mockReturnValue(false);
     mocks.subscribeSuiWalletAvailability.mockReturnValue(noOp);
@@ -170,6 +176,7 @@ describe('Wallet connect dialog: Phantom', () => {
   afterEach(() => {
     cleanup();
     store.set(walletModalOpenAtom, false);
+    store.set(browserWalletAddressesAtom, {});
     vi.unstubAllGlobals();
     vi.useRealTimers();
   });
@@ -227,6 +234,60 @@ describe('Wallet connect dialog: Phantom', () => {
         .getAllByRole('link', { name: 'Install' })
         .some(link => link.getAttribute('href') === 'https://phantom.app/download'),
     ).toBe(false);
+  });
+
+  it.each([true, false])(
+    'waits for Phantom approval past the selection timeout (already selected: %s)',
+    async alreadySelected => {
+      vi.useFakeTimers();
+      if (alreadySelected) {
+        solana.wallet = phantom;
+        solana.connecting = true;
+      }
+      const { rerender } = render(element());
+      fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+      if (!alreadySelected) {
+        expect(solana.select).toHaveBeenCalledWith('Phantom');
+        solana.wallet = phantom;
+        solana.connecting = true;
+        rerender(element());
+      }
+
+      await act(async () => vi.advanceTimersByTimeAsync(5001));
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(
+        (screen.getByRole('button', { name: 'Connecting…' }) as HTMLButtonElement).disabled,
+      ).toBe(true);
+
+      await act(async () => {
+        solana.wallet = { adapter: { name: 'Phantom', connected: true } };
+        solana.connected = true;
+        solana.connecting = false;
+        store.set(browserWalletAddressesAtom, { sol: ['11111111111111111111111111111111'] });
+        rerender(element());
+      });
+
+      expect(screen.getByRole('button', { name: 'Disconnect' })).toBeTruthy();
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(solana.connect).not.toHaveBeenCalled();
+    },
+  );
+
+  it('releases pending state when the selected adapter is removed', async () => {
+    solana.wallet = phantom;
+    solana.connecting = true;
+    const { rerender } = render(element());
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+
+    solana.wallet = null;
+    solana.connecting = false;
+    rerender(element());
+
+    expect((await screen.findByRole('alert')).textContent).toContain('Connection failed');
+    expect((screen.getByRole('button', { name: 'Connect' }) as HTMLButtonElement).disabled).toBe(
+      false,
+    );
+    expect(solana.connect).not.toHaveBeenCalled();
   });
 
   it('releases pending state when the provider never selects the requested adapter', async () => {

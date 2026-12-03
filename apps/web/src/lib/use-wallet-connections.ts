@@ -113,7 +113,7 @@ export function useWalletConnections(onManualSolanaConnect: () => void): WalletC
     name: WalletName;
     resolve: () => void;
     reject: (error: unknown) => void;
-    timer: ReturnType<typeof setTimeout>;
+    timer: ReturnType<typeof setTimeout> | null;
   } | null>(null);
   const {
     select,
@@ -125,16 +125,23 @@ export function useWalletConnections(onManualSolanaConnect: () => void): WalletC
   } = solana;
   useEffect(() => {
     const selection = solanaSelectionRef.current;
-    if (
-      !selection ||
-      solWallet?.adapter.name !== selection.name ||
-      solConnecting ||
-      solDisconnecting
-    ) {
+    if (!selection) return;
+    if (solWallet?.adapter.name !== selection.name) {
+      // The requested adapter was selected, but it changed while we waited.
+      if (selection.timer === null) {
+        solanaSelectionRef.current = null;
+        selection.reject(new Error('Wallet selection interrupted.'));
+      }
       return;
     }
+    // A selected adapter no longer needs a deadline. An existing extension
+    // request can remain pending while the user decides whether to approve.
+    if (selection.timer !== null) {
+      clearTimeout(selection.timer);
+      selection.timer = null;
+    }
+    if (solConnecting || solDisconnecting) return;
     solanaSelectionRef.current = null;
-    clearTimeout(selection.timer);
     // The adapter's own state is current even if React is still publishing
     // the previous wallet's connected flag.
     if (solWallet.adapter.connected) {
@@ -151,7 +158,7 @@ export function useWalletConnections(onManualSolanaConnect: () => void): WalletC
       const selection = solanaSelectionRef.current;
       if (!selection) return;
       solanaSelectionRef.current = null;
-      clearTimeout(selection.timer);
+      if (selection.timer !== null) clearTimeout(selection.timer);
       selection.reject(new Error('Wallet selection interrupted.'));
     },
     [],
@@ -177,12 +184,15 @@ export function useWalletConnections(onManualSolanaConnect: () => void): WalletC
       await new Promise<void>((resolve, reject) => {
         // Bound provider selection, not the time the user has to approve in
         // their extension. If selection stalls the modal can offer a retry.
+        if (solWallet?.adapter.name === name) {
+          solanaSelectionRef.current = { name, resolve, reject, timer: null };
+          return;
+        }
         const timer = setTimeout(() => {
           solanaSelectionRef.current = null;
           reject(new Error('Wallet selection timed out.'));
         }, 5000);
         solanaSelectionRef.current = { name, resolve, reject, timer };
-        if (solWallet?.adapter.name === name) return;
         try {
           select(name);
         } catch (error) {
