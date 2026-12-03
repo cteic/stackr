@@ -1,34 +1,37 @@
-/**
- * Module surface of `expo-local-authentication` the gate consumes — injected
- * at the composition root so the native module never enters node-run tests.
- */
+import type { authenticateAsync } from 'expo-local-authentication';
+
+/** Injected so Node tests do not load the native module. */
 export interface LocalAuthModule {
-  hasHardwareAsync(): Promise<boolean>;
-  isEnrolledAsync(): Promise<boolean>;
-  authenticateAsync(options?: {
-    promptMessage?: string;
-    cancelLabel?: string;
-    disableDeviceFallback?: boolean;
-  }): Promise<{ success: boolean }>;
+  authenticateAsync: typeof authenticateAsync;
 }
 
 export type RevealAuthResult = 'passed' | 'failed' | 'unavailable';
 
-/**
- * Device re-auth immediately before the phrase reveal: biometric with the OS
- * passcode fallback (`disableDeviceFallback` stays false). `unavailable`
- * means the device cannot gate at all (no hardware or nothing enrolled) —
- * the flow then requires an explicit unprotected-device acknowledgement
- * instead of silently skipping the gate.
- */
-export async function authenticateForReveal(module: LocalAuthModule): Promise<RevealAuthResult> {
-  if (!(await module.hasHardwareAsync()) || !(await module.isEnrolledAsync())) {
-    return 'unavailable';
+/** Ask the OS to authenticate the device owner, with passcode fallback. */
+export async function authenticateForReveal(
+  module: LocalAuthModule,
+  platform: string,
+): Promise<RevealAuthResult> {
+  try {
+    const result = await module.authenticateAsync({
+      promptMessage: 'Unlock your recovery phrase',
+      cancelLabel: 'Cancel',
+      disableDeviceFallback: false,
+    });
+
+    if (result.success === true) return 'passed';
+
+    // Expo reports these only for a missing passcode on iOS or an unsecured
+    // keyguard on Android. Other errors must not open the warning path.
+    if (
+      (platform === 'ios' && result.error === 'passcode_not_set') ||
+      (platform === 'android' && result.error === 'not_enrolled')
+    ) {
+      return 'unavailable';
+    }
+  } catch {
+    // Native bridge errors are authentication failures too.
   }
-  const result = await module.authenticateAsync({
-    promptMessage: 'Unlock your recovery phrase',
-    cancelLabel: 'Cancel',
-    disableDeviceFallback: false,
-  });
-  return result.success ? 'passed' : 'failed';
+
+  return 'failed';
 }
