@@ -201,7 +201,7 @@ export function PaymentActivity() {
             <p className="font-semibold">{sourceLabel}</p>
             <p className="mt-1 text-foreground/75">
               {liveSource
-                ? 'Read from lnget, without independent node verification. The network is configured for this collector; model labels are unavailable.'
+                ? 'Read from lnget, without independent node verification. Agent and model labels come from the payment runner; unmatched payments remain unknown.'
                 : 'Imported claims, not independently verified settlement. Model labels come from the payment tool.'}
             </p>
           </div>
@@ -272,6 +272,20 @@ export function PaymentActivity() {
               </div>
             ))}
           </section>
+          <section aria-labelledby="agent-spend-heading" className="space-y-3">
+            <h2 id="agent-spend-heading" className="text-xl font-semibold">
+              Spend by agent
+            </h2>
+            {view.summary.byAgent.map(group => (
+              <div
+                key={group.agentId ?? ''}
+                className="flex flex-wrap justify-between gap-3 border-b border-border py-3"
+              >
+                <span className="break-all">{group.agentId ?? 'Unknown agent'}</span>
+                <span>{formatSats(group.spentMsat)}</span>
+              </div>
+            ))}
+          </section>
           <section aria-labelledby="requests-heading" className="space-y-3">
             <h2 id="requests-heading" className="text-xl font-semibold">
               {liveSource ? 'Payment events' : 'Requests'}
@@ -302,6 +316,11 @@ export function PaymentActivity() {
                           <span className="mt-1 block text-foreground/75">
                             {record.model ?? 'Unknown model'}
                           </span>
+                          {record.agentId && (
+                            <span className="mt-1 block text-xs text-foreground/75">
+                              Agent: {record.agentId}
+                            </span>
+                          )}
                           <span className="mt-1 block text-xs text-foreground/75">{record.id}</span>
                           <time
                             dateTime={record.occurredAt}

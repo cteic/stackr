@@ -13,6 +13,10 @@
     "./live": {
       "types": "./dist/live.d.ts",
       "import": "./dist/live.js"
+    },
+    "./attribution": {
+      "types": "./dist/attribution.d.ts",
+      "import": "./dist/attribution.js"
     }
   },
   "files": [

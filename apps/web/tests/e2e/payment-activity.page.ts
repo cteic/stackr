@@ -11,7 +11,9 @@ export class PaymentActivityPage {
     this.example = page.getByRole('button', { name: 'Load example records' });
     this.clear = page.getByRole('button', { name: 'Clear records' });
     this.importFile = page.getByLabel('Import payment records');
-    this.spend = page.getByText('151 sats', { exact: true });
+    this.spend = page
+      .getByRole('region', { name: 'Payment summary' })
+      .getByText('151 sats', { exact: true });
     this.alert = page.getByRole('alert', { name: 'Payment import error' });
   }
 
@@ -65,6 +67,17 @@ export class PaymentActivityPage {
       this.page.getByRole('region', { name: 'Payment summary' }).getByText(amount, { exact: true }),
     ).toBeVisible();
     await expect(this.page.getByText('lnget payments · regtest · test funds')).toBeVisible();
+  }
+
+  async expectAttribution(): Promise<void> {
+    const models = this.page.getByRole('region', { name: 'Spend by model' });
+    await expect(models.getByText('ollama/qwen3.5:9b-q8_0', { exact: true })).toBeVisible();
+    await expect(models.getByText('100 sats', { exact: false })).toBeVisible();
+    await expect(models.getByText('Unknown model', { exact: true })).toBeVisible();
+    const agents = this.page.getByRole('region', { name: 'Spend by agent' });
+    await expect(agents.getByText('quote-agent', { exact: true })).toBeVisible();
+    await expect(agents.getByText('Unknown agent', { exact: true })).toBeVisible();
+    await expect(agents.getByText('100 sats', { exact: true })).toBeVisible();
   }
 
   async expectDisconnected(): Promise<void> {

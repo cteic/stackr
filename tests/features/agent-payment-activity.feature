@@ -21,3 +21,9 @@ Feature: Agent payment activity
     Then a new payment appears without refreshing the page
     When they clear the records
     Then automatic tracking is disconnected
+
+  @web
+  Scenario: Show recorded agent and model spend alongside unknown payments
+    Given recorded and unattributed payments
+    When local tracking connects
+    Then costs retain their recorded identities

@@ -22,7 +22,7 @@ The launcher binds the viewer and collector to `127.0.0.1`. It creates a random 
 
 The collector opens the database with `readOnly: true`, disables extension loading, and sets a connection-local busy timeout. Its fixed SELECT projects only the required fields. Full URLs are reduced to HTTP origins, removing credentials, paths and queries. Error messages, preimages, invoices, authorisation headers and unknown fields are never exported. No response is cached. Imported records and snapshots are validated again before reaching the browser.
 
-Agent and model labels are always unknown because the source does not supply them. No signing or payment API is exposed. Source origins and payment hashes may still identify activity; the local view is not a public sharing format.
+Agent and model labels come from a paired, private `events.db.stackr-attribution.jsonl` journal written by the optional local payment runner. Each claim must match the network, event ID and payment hash exactly. Missing, invalid or disputed claims stay unknown; payment amounts are preserved. These are runner-reported labels, not cryptographic proof of model execution. No signing or payment API is exposed. Source origins and payment hashes may still identify activity; the local view is not a public sharing format.
 
 ## Accounting
 
@@ -34,7 +34,7 @@ Agent and model labels are always unknown because the source does not supply the
 - The latest 1,000 events are read in ID order. Totals cover that window, not lifetime spend. Truncation and omitted unsupported rows are visible.
 - Cached access and budget refusals are not logged as payment events by lnget. Their absence is not evidence that no requests happened. HTTP outcome belongs to the request that paid; a later successful cached retry does not update that event. A failed delivery therefore does not establish that the overall agent task failed.
 
-The collector reads lnget's reported payment status. It does not independently verify every payment with a Lightning node. Reconciliation, per-request agent/model instrumentation, and broader request logging are separate work.
+The collector reads lnget's reported payment status. It does not independently verify every payment with a Lightning node. Independent node reconciliation and broader request logging remain separate work. The collector cannot import the payment controller; an ESLint rule enforces that boundary.
 
 ## Checks
 

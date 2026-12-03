@@ -29,12 +29,12 @@ The input is a normalised receipt format, not a raw wallet export. A collector m
 
 ## Summaries
 
-`summarizePaymentRecords(records)` revalidates input and returns the network, request counts, confirmed payments, total spend including fees, fees, refused requests, cached access, uncertain payments, paid requests that failed, and explicit model attribution.
+`summarizePaymentRecords(records)` revalidates input and returns the network, request counts, confirmed payments, total spend including fees, fees, refused requests, cached access, uncertain payments, paid requests that failed, and spend grouped by model and agent.
 
 - A settled payment counts even if resource delivery failed.
 - Cached access and refusals do not claim a new payment.
 - Uncertain payments are counted separately and excluded from confirmed spend.
-- Identical request IDs and repeated payment hashes are deduplicated. Conflicting records are rejected; disputed model attribution becomes unknown.
+- Identical request IDs and repeated payment hashes are deduplicated. Conflicting records are rejected; disputed model or agent attribution becomes unknown.
 - Mixed networks are rejected. Summarise mainnet and test networks independently.
 - These are imported claims. Parsing validates their structure and consistency, not their authenticity or settlement with a node. Spend is not a wallet balance.
 
@@ -46,7 +46,7 @@ The `@stackr/lnget-collector` package reads an explicitly selected test-payment 
 
 The `./live` export validates versioned regtest/signet snapshots, with size and record limits, source timestamps, omission counts and network consistency. It remains free of platform and network dependencies.
 
-Next, add per-request model instrumentation and independent settlement reconciliation. Cached access and budget refusals are absent from lnget's payment-event table and must not be inferred from it.
+The `./attribution` export validates the local runner journal and joins claims to settled receipts by network, event ID and payment hash. Ambiguous labels become unknown. Independent settlement reconciliation remains separate work. Cached access and budget refusals are absent from lnget's payment-event table and must not be inferred from it.
 
 ## Checks
 

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { DatabaseSync } from 'node:sqlite';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openLngetReader } from './reader.js';
@@ -120,5 +120,34 @@ describe('read-only lnget database', () => {
   it('does not create a missing database', () => {
     const source = fixture();
     expect(() => openLngetReader(source.path + '.missing', 'regtest')).toThrow();
+  });
+  it('loads exact runner labels as they arrive, without altering unrelated records', () => {
+    const source = fixture();
+    source.insert(1);
+    source.insert(2);
+    const reader = readerFor(source.path);
+    expect(reader.snapshot().records.every(record => record.model === null)).toBe(true);
+    const claim = {
+      version: 1,
+      network: 'regtest',
+      eventId: '1',
+      paymentHash: 'a'.repeat(63) + '1',
+      agentId: 'quote-agent',
+      model: 'ollama/qwen-test',
+      runId: '11111111-1111-4111-8111-111111111111',
+      requestId: '22222222-2222-4222-8222-222222222222',
+      recordedAt: '2026-12-03T09:00:00.000Z',
+    };
+    writeFileSync(source.path + '.stackr-attribution.jsonl', JSON.stringify(claim), {
+      mode: 0o600,
+    });
+    expect(reader.snapshot().records.find(record => record.id === 'lnget:1')).toMatchObject({
+      agentId: 'quote-agent',
+      model: 'ollama/qwen-test',
+    });
+    expect(reader.snapshot().records.find(record => record.id === 'lnget:2')?.model).toBeNull();
+    writeFileSync(source.path + '.stackr-attribution.jsonl', '{incomplete');
+    expect(reader.snapshot().records.every(record => record.model === null)).toBe(true);
+    expect(reader.snapshot().records).toHaveLength(2);
   });
 });

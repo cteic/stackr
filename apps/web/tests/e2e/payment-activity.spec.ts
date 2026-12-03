@@ -86,3 +86,39 @@ test('agent-payment-activity.feature: Track newly recorded payments automaticall
   await test.step('When they clear the records', () => activity.clearRecords());
   await test.step('Then automatic tracking is disconnected', () => activity.expectDisconnected());
 });
+
+test('agent-payment-activity.feature: Show recorded agent and model spend alongside unknown payments', async ({
+  activity,
+  page,
+}) => {
+  const first = exampleRecords[0];
+  if (!first) throw new Error('Missing payment fixture.');
+  await page.route('**/api/payment-activity', route =>
+    route.fulfill({
+      json: {
+        version: 1,
+        network: 'regtest',
+        observedAt: new Date().toISOString(),
+        omitted: 0,
+        truncated: false,
+        records: [
+          { ...first, model: 'ollama/qwen3.5:9b-q8_0', agentId: 'quote-agent', feeMsat: '0' },
+          {
+            ...first,
+            id: 'legacy',
+            paymentHash: 'b'.repeat(64),
+            model: null,
+            agentId: null,
+            amountMsat: '200000',
+            feeMsat: '0',
+          },
+        ],
+      },
+    }),
+  );
+  await test.step('Given recorded and unattributed payments', () => activity.open());
+  await test.step('When local tracking connects', () => activity.connectLnget());
+  await test.step('Then costs retain their recorded identities', () =>
+    activity.expectAttribution());
+  await activity.expectLiveSpend('300 sats');
+});

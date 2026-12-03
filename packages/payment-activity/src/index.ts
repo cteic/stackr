@@ -28,10 +28,17 @@ export interface PaymentActivitySummary {
   cached: number;
   unknownPayments: number;
   byModel: ModelSpend[];
+  byAgent: AgentSpend[];
 }
 
 export interface ModelSpend {
   model: string | null;
+  payments: number;
+  spentMsat: string;
+}
+
+export interface AgentSpend {
+  agentId: string | null;
   payments: number;
   spentMsat: string;
 }
@@ -192,17 +199,21 @@ export function summarizePaymentRecords(input: readonly PaymentRecord[]): Paymen
     )
       throw new Error('Conflicting records share a payment hash.');
     const model = previous && previous.model !== record.model ? null : record.model;
-    payments.set(key, { ...record, model });
+    const agentId = previous && previous.agentId !== record.agentId ? null : record.agentId;
+    payments.set(key, { ...record, model, agentId });
   }
   let spent = 0n;
   let fees = 0n;
   const models = new Map<string | null, { payments: number; spent: bigint }>();
+  const agents = new Map<string | null, { payments: number; spent: bigint }>();
   for (const payment of payments.values()) {
     const total = BigInt(payment.amountMsat) + BigInt(payment.feeMsat);
     spent += total;
     fees += BigInt(payment.feeMsat);
     const group = models.get(payment.model) ?? { payments: 0, spent: 0n };
     models.set(payment.model, { payments: group.payments + 1, spent: group.spent + total });
+    const agent = agents.get(payment.agentId) ?? { payments: 0, spent: 0n };
+    agents.set(payment.agentId, { payments: agent.payments + 1, spent: agent.spent + total });
   }
   const requests = [...attempts.values()];
   return {
@@ -217,6 +228,11 @@ export function summarizePaymentRecords(input: readonly PaymentRecord[]): Paymen
     refused: requests.filter(record => record.requestStatus === 'refused').length,
     cached: requests.filter(record => record.cacheHit).length,
     unknownPayments: requests.filter(record => record.paymentStatus === 'unknown').length,
+    byAgent: [...agents].map(([agentId, group]) => ({
+      agentId,
+      payments: group.payments,
+      spentMsat: group.spent.toString(),
+    })),
     byModel: [...models].map(([model, group]) => ({
       model,
       payments: group.payments,

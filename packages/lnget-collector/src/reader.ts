@@ -1,4 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
+import { attributePayment } from '@stackr/payment-activity/attribution';
+import { readAttributions } from './attribution.js';
 import {
   parsePaymentRecords,
   type PaymentRecord,
@@ -104,10 +106,11 @@ export function openLngetReader(path: string, network: TestPaymentNetwork): Lnge
       snapshot() {
         const rows = statement.all();
         const records: PaymentRecord[] = [];
+        const attributions = readAttributions(path);
         let omitted = 0;
         for (const row of rows.slice(0, LNGET_RECORD_LIMIT)) {
           try {
-            records.push(normalizeEvent(row, network));
+            records.push(attributePayment(normalizeEvent(row, network), attributions));
           } catch {
             omitted += 1;
           }

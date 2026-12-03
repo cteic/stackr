@@ -1,5 +1,5 @@
 import { afterEach, describe as feature, it as scenario, expect, vi } from 'vitest';
-import { render, screen, fireEvent, cleanup, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, waitFor, act, within } from '@testing-library/react';
 import { bdd } from '@/lib/bdd';
 import { PaymentActivity } from './payment-activity';
 import { exampleRecords } from './example-records';
@@ -18,7 +18,9 @@ feature('agent payment activity', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Load example records' })),
     );
     then('payment and delivery are reported separately', () => {
-      expect(screen.getByText('151 sats')).toBeTruthy();
+      expect(
+        within(screen.getByRole('region', { name: 'Payment summary' })).getByText('151 sats'),
+      ).toBeTruthy();
       expect(screen.getByText('Paid but failed')).toBeTruthy();
       expect(screen.getByText('failed')).toBeTruthy();
       expect(screen.getByText(/Example records/)).toBeTruthy();
@@ -162,7 +164,9 @@ feature('automatic lnget tracking', () => {
       await vi.advanceTimersByTimeAsync(6000);
     });
     expect(fetcher).toHaveBeenCalledTimes(2);
-    expect(screen.getByText('151 sats')).toBeTruthy();
+    expect(
+      within(screen.getByRole('region', { name: 'Payment summary' })).getByText('151 sats'),
+    ).toBeTruthy();
   });
 
   scenario('ignores a delayed response after disconnecting', async () => {
@@ -185,3 +189,52 @@ feature('automatic lnget tracking', () => {
     expect(screen.queryByText('Watching local lnget payments')).toBeNull();
   });
 });
+
+scenario(
+  'groups live spend by recorded model and agent while retaining unknown payments',
+  async () => {
+    const first = exampleRecords[0];
+    if (!first) throw new Error('Missing fixture.');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({
+          version: 1,
+          network: 'regtest',
+          observedAt: '2026-12-03T09:00:00.000Z',
+          omitted: 0,
+          truncated: false,
+          records: [
+            { ...first, model: 'ollama/qwen3.5:9b-q8_0', agentId: 'quote-agent', feeMsat: '0' },
+            {
+              ...first,
+              id: 'legacy',
+              paymentHash: 'b'.repeat(64),
+              model: null,
+              agentId: null,
+              feeMsat: '0',
+              amountMsat: '200000',
+            },
+          ],
+        }),
+      ),
+    );
+    render(<PaymentActivity />);
+    fireEvent.click(screen.getByRole('button', { name: 'Connect local lnget' }));
+    await waitFor(() =>
+      expect(screen.getByRole('region', { name: 'Spend by model' }).textContent).toContain(
+        'ollama/qwen3.5:9b-q8_0',
+      ),
+    );
+    const models = screen.getByRole('region', { name: 'Spend by model' });
+    expect(models.textContent).toContain('Unknown model');
+    expect(models.textContent).toContain('200 sats');
+    expect(models.textContent).toContain('100 sats');
+    const agents = screen.getByRole('region', { name: 'Spend by agent' });
+    expect(agents.textContent).toContain('quote-agent');
+    expect(agents.textContent).toContain('Unknown agent');
+    expect(screen.getByRole('region', { name: 'Payment summary' }).textContent).toContain(
+      '300 sats',
+    );
+  },
+);
