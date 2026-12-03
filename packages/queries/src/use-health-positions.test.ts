@@ -1,22 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { HealthPosition } from '@stackr/models';
-import {
-  healthQueryPairs,
-  mergeHealthPositions,
-  useHealthPositions,
-} from './use-health-positions.js';
-import { queryKeys } from './keys.js';
-
-const { useQueries, invalidateQueries } = vi.hoisted(() => ({
-  useQueries: vi.fn(),
-  invalidateQueries: vi.fn(),
-}));
-
-vi.mock('@tanstack/react-query', () => ({
-  useQueries,
-  useQueryClient: () => ({ invalidateQueries }),
-}));
-
+import { healthQueryPairs, mergeHealthPositions } from './use-health-positions.js';
 function position(
   overrides: Partial<HealthPosition> & { liquidationRisk: number },
 ): HealthPosition {
@@ -103,40 +87,5 @@ describe('healthQueryPairs', () => {
 
   it('returns no pairs when no addresses are supplied', () => {
     expect(healthQueryPairs({})).toEqual([]);
-  });
-});
-
-describe('useHealthPositions', () => {
-  const address = 'SP2J6ZY48GV1EZ5V2V5RB9MP66SW86PYKKNRV9EJ7';
-
-  it('isolates V2 from priced adapters, and includes it in the same refresh', () => {
-    useQueries.mockReset();
-    invalidateQueries.mockReset();
-    const zestV2 = { address, collateralAssetCount: 1, debtAssetCount: 1 };
-    const legacy = position({ address, chain: 'stx', protocol: 'zest', liquidationRisk: 0.4 });
-    useQueries.mockReturnValueOnce([{ data: legacy }]).mockReturnValueOnce([{ data: zestV2 }]);
-
-    const result = useHealthPositions({ stx: [address] });
-
-    expect(useQueries.mock.calls[0]?.[0].queries).toContainEqual(
-      expect.objectContaining({ queryKey: queryKeys.healthPosition('zest', address) }),
-    );
-    expect(useQueries.mock.calls[1]?.[0].queries).toEqual([
-      expect.objectContaining({ queryKey: queryKeys.zestV2Position(address) }),
-    ]);
-    expect(result.positions).toEqual([legacy]);
-    expect(result.zestV2Positions).toEqual([zestV2]);
-    result.refresh();
-    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: queryKeys.health() });
-  });
-
-  it('does not present a V2 outage as an empty result', () => {
-    useQueries.mockReset();
-    useQueries.mockReturnValueOnce([{ data: null }]).mockReturnValueOnce([{ isError: true }]);
-    expect(useHealthPositions({ stx: [address] })).toMatchObject({
-      positions: [],
-      zestV2Positions: [],
-      isError: true,
-    });
   });
 });

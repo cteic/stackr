@@ -1,22 +1,15 @@
-import { describe as feature, it as scenario, expect, vi, afterEach } from 'vitest';
+import { describe as feature, it as scenario, expect, afterEach } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
 import { bdd } from '../lib/bdd';
 import type { HealthPosition } from '@stackr/models';
 
 const { given, when, then } = bdd;
 
-const useHealthPositionsMock = vi.fn();
+import type { UseHealthPositionsResult } from '@stackr/queries';
+import { LiquidationHealthCard } from './liquidation-health-card';
 
-vi.mock('@stackr/queries', () => ({
-  useHealthPositions: (...args: unknown[]) => useHealthPositionsMock(...args),
-}));
-
-import { LiquidationHealth } from './liquidation-health';
-
-afterEach(() => {
-  cleanup();
-  useHealthPositionsMock.mockReset();
-});
+let health: UseHealthPositionsResult;
+afterEach(cleanup);
 
 const POSITION: HealthPosition = {
   chain: 'eth',
@@ -33,16 +26,16 @@ const POSITION: HealthPosition = {
 feature('liquidation health', () => {
   scenario('a failed read with no positions shows an error, not a false "no positions"', () => {
     given('every adapter read failed and none returned a position', () => {
-      useHealthPositionsMock.mockReturnValue({
+      health = {
         zestV2Positions: [],
         positions: [],
         isLoading: false,
         isFetching: false,
         isError: true,
-        refresh: vi.fn(),
-      });
+        refresh: () => undefined,
+      };
     });
-    when('the card renders', () => render(<LiquidationHealth addressesByChain={{}} />));
+    when('the card renders', () => render(<LiquidationHealthCard {...health} />));
     then('it surfaces the failure alone, without a redundant empty-state message', () => {
       expect(screen.getByRole('alert').textContent).toMatch(/couldn't check lending positions/i);
       expect(screen.queryByText(/no lending positions/i)).toBeNull();
@@ -51,16 +44,16 @@ feature('liquidation health', () => {
 
   scenario('a partial failure shows positions alongside an incompleteness warning', () => {
     given('one adapter failed but another returned a position', () => {
-      useHealthPositionsMock.mockReturnValue({
+      health = {
         zestV2Positions: [],
         positions: [POSITION],
         isLoading: false,
         isFetching: false,
         isError: true,
-        refresh: vi.fn(),
-      });
+        refresh: () => undefined,
+      };
     });
-    when('the card renders', () => render(<LiquidationHealth addressesByChain={{}} />));
+    when('the card renders', () => render(<LiquidationHealthCard {...health} />));
     then('the position is shown next to a warning that results may be incomplete', () => {
       expect(screen.getByRole('alert').textContent).toMatch(/may be incomplete/i);
       expect(screen.getByText('Aave v3')).toBeTruthy();
@@ -69,16 +62,16 @@ feature('liquidation health', () => {
 
   scenario('no error and no positions still reads as genuinely empty', () => {
     given('every adapter succeeded and found nothing', () => {
-      useHealthPositionsMock.mockReturnValue({
+      health = {
         zestV2Positions: [],
         positions: [],
         isLoading: false,
         isFetching: false,
         isError: false,
-        refresh: vi.fn(),
-      });
+        refresh: () => undefined,
+      };
     });
-    when('the card renders', () => render(<LiquidationHealth addressesByChain={{}} />));
+    when('the card renders', () => render(<LiquidationHealthCard {...health} />));
     then('it shows the plain empty state with no error callout', () => {
       expect(screen.queryByRole('alert')).toBeNull();
       expect(screen.getByText('No lending positions detected')).toBeTruthy();
@@ -87,7 +80,7 @@ feature('liquidation health', () => {
 
   scenario('a current Zest loan is visible without inventing values or risk', () => {
     given('the V2 vault detects a loan, even though no priced adapter found a position', () => {
-      useHealthPositionsMock.mockReturnValue({
+      health = {
         positions: [],
         zestV2Positions: [
           {
@@ -99,10 +92,10 @@ feature('liquidation health', () => {
         isLoading: false,
         isFetching: false,
         isError: false,
-        refresh: vi.fn(),
-      });
+        refresh: () => undefined,
+      };
     });
-    when('the card renders', () => render(<LiquidationHealth addressesByChain={{}} />));
+    when('the card renders', () => render(<LiquidationHealthCard {...health} />));
     then('the loan appears with an explicit coverage limit and no empty-state message', () => {
       expect(screen.getByText('Zest V2')).toBeTruthy();
       expect(screen.getByText('Loan detected')).toBeTruthy();
