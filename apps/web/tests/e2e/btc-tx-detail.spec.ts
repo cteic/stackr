@@ -61,10 +61,22 @@ test('a Bitcoin activity row opens the in-app transaction page', async ({ page }
   await page.getByRole('button', { name: 'Add Wallet' }).click();
   await expect(page.getByRole('heading', { name: 'Recent activity' })).toBeVisible();
 
-  await page
-    .getByRole('link', { name: /Received/ })
-    .first()
-    .click();
+  const row = page.getByRole('link', { name: /Received/ }).first();
+  await expect(row).toBeVisible();
+  const before = await row.evaluate(element => getComputedStyle(element).boxShadow);
+  // Navigate with the keyboard rather than asserting the CSS class.
+  for (let step = 0; step < 60; step++) {
+    await page.keyboard.press('Tab');
+    if (await row.evaluate(element => document.activeElement === element)) break;
+  }
+  await expect(row).toBeFocused();
+  await expect
+    .poll(() => row.evaluate(element => getComputedStyle(element).boxShadow))
+    .not.toBe(before);
+  await expect
+    .poll(() => row.evaluate(element => getComputedStyle(element).boxShadow))
+    .not.toBe('none');
+  await page.keyboard.press('Enter');
 
   await expect(page).toHaveURL(new RegExp(`/tx/btc/${TXID}$`), { timeout: 30_000 });
   await expect(page.getByRole('heading', { name: 'Bitcoin transaction' })).toBeVisible();

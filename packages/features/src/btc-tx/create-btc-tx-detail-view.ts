@@ -3,19 +3,20 @@ import { formatBaseUnits } from '@stackr/services';
 
 const BTC_DECIMALS = 8;
 
-export type NetEffectDirection = 'incoming' | 'outgoing' | 'self' | 'none';
+export type NetEffectDirection = 'incoming' | 'outgoing' | 'self' | 'none' | 'unknown';
 
 export interface BtcNetEffect {
   /** Sats the watched addresses spent as inputs. */
-  spent: number;
+  spent: number | null;
   /** Sats the watched addresses received as outputs (change included). */
   received: number;
   /** received - spent. Negative when the wallet paid out. */
-  net: number;
+  net: number | null;
   /**
    * `incoming`: net gain. `outgoing`: net loss. `self`: watched addresses on
-   * both sides and every output pays a watched address, so only the fee left
-   * the wallet. `none`: no watched address is involved.
+   * both sides with no external input or output, so only the fee left the
+   * wallet. `none`: no watched address is involved. `unknown`: a watched
+   * input value was missing.
    */
   direction: NetEffectDirection;
 }
@@ -31,18 +32,22 @@ export function computeBtcNetEffect(
   tx: BtcTransaction,
   watched: ReadonlySet<string>,
 ): BtcNetEffect {
-  const spent = tx.inputs
-    .filter(i => i.address !== null && watched.has(i.address))
-    .reduce((sum, i) => sum + (i.value ?? 0), 0);
+  const watchedInputs = tx.inputs.filter(i => i.address !== null && watched.has(i.address));
   const received = tx.outputs
     .filter(o => o.address !== null && watched.has(o.address))
     .reduce((sum, o) => sum + o.value, 0);
+  let spent = 0;
+  for (const input of watchedInputs) {
+    if (input.value === null) return { spent: null, received, net: null, direction: 'unknown' };
+    spent += input.value;
+  }
   const net = received - spent;
 
   let direction: NetEffectDirection = 'none';
   if (spent > 0 || received > 0) {
     const allOutputsWatched = tx.outputs.every(o => o.address !== null && watched.has(o.address));
-    if (spent > 0 && allOutputsWatched) direction = 'self';
+    if (spent > 0 && watchedInputs.length === tx.inputs.length && allOutputsWatched)
+      direction = 'self';
     else direction = net >= 0 ? 'incoming' : 'outgoing';
   }
 
@@ -72,7 +77,7 @@ export type BtcTxStatusView =
   | {
       confirmed: true;
       blockHeight: number;
-      blockTime: string;
+      blockTimeText: string;
       /** Null until the chain tip is known. */
       confirmations: number | null;
     }
@@ -92,7 +97,7 @@ export interface BtcTxDetailView {
   outputs: BtcTxRowView[];
   totalOutText: string;
   netEffect: BtcNetEffect;
-  /** Signed BTC string, e.g. "+0.00057300" or "-0.01000300". Null when no watched address is involved. */
+  /** Signed BTC string, or null when the net effect is unknown or no watched address is involved. */
   netEffectText: string | null;
   flags: BtcTransaction['flags'];
 }
@@ -155,14 +160,13 @@ export function createBtcTxDetailView(
     ? {
         confirmed: true,
         blockHeight: tx.status.blockHeight,
-        blockTime: tx.status.blockTime,
+        blockTimeText: new Date(tx.status.blockTime).toLocaleString(),
         confirmations: confirmationsFor(tx.status.blockHeight, tipHeight),
       }
     : { confirmed: false };
 
-  let sign = '';
-  if (netEffect.net > 0) sign = '+';
-  if (netEffect.net < 0) sign = '-';
+  const net = netEffect.net;
+  const sign = net === null || net === 0 ? '' : net > 0 ? '+' : '-';
 
   return {
     txid: tx.txid,
@@ -178,7 +182,7 @@ export function createBtcTxDetailView(
     totalOutText: formatSats(totalOut),
     netEffect,
     netEffectText:
-      netEffect.direction === 'none' ? null : `${sign}${formatSats(Math.abs(netEffect.net))}`,
+      net === null || netEffect.direction === 'none' ? null : `${sign}${formatSats(Math.abs(net))}`,
     flags: tx.flags,
   };
 }

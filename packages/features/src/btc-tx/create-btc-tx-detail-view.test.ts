@@ -84,6 +84,33 @@ describe('computeBtcNetEffect', () => {
     expect(effect).toEqual({ spent: 100_000, received: 99_700, net: -300, direction: 'self' });
   });
 
+  it('does not call an externally funded net gain a self transfer', () => {
+    const effect = computeBtcNetEffect(
+      tx([input(ME, 100_000), input(THEM, 100_000)], [output(0, ME, 199_700)]),
+      new Set([ME]),
+    );
+    expect(effect).toEqual({
+      spent: 100_000,
+      received: 199_700,
+      net: 99_700,
+      direction: 'incoming',
+    });
+  });
+
+  it('reports unknown for partial watched input values', () => {
+    const incomplete = tx(
+      [input(ME, 5_000_000), { ...input(ME, 0), value: null }],
+      [output(0, ME, 10_000_000)],
+    );
+    expect(computeBtcNetEffect(incomplete, new Set([ME]))).toEqual({
+      spent: null,
+      received: 10_000_000,
+      net: null,
+      direction: 'unknown',
+    });
+    expect(createBtcTxDetailView(incomplete, [ME], null).netEffectText).toBeNull();
+  });
+
   it('reports none when no watched address is involved', () => {
     const effect = computeBtcNetEffect(
       tx([input(THEM, 100_000)], [output(0, THEM, 99_700)]),

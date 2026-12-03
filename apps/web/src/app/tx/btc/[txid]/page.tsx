@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { BtcTxidSchema } from '@stackr/models';
 import { BtcTxDetail } from '@/components/btc-tx-detail';
 
 interface BtcTxPageProps {
@@ -13,5 +15,7 @@ export const metadata: Metadata = {
 
 export default async function BtcTxPage({ params }: BtcTxPageProps) {
   const { txid } = await params;
-  return <BtcTxDetail txid={txid} />;
+  const parsed = BtcTxidSchema.safeParse(txid);
+  if (!parsed.success) notFound();
+  return <BtcTxDetail txid={parsed.data} />;
 }

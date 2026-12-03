@@ -43,32 +43,27 @@ const EsploraTxSchema = z.object({
     }),
   ),
   vout: z.array(EsploraScriptSchema),
-  status: z.object({
-    confirmed: z.boolean(),
-    block_height: z.number().optional(),
-    block_hash: z.string().optional(),
-    block_time: z.number().optional(),
-  }),
+  status: z.discriminatedUnion('confirmed', [
+    z.object({
+      confirmed: z.literal(true),
+      block_height: z.number().int().nonnegative(),
+      block_hash: BtcTxidSchema,
+      block_time: z.number().int().nonnegative().max(8_640_000_000_000),
+    }),
+    z.object({ confirmed: z.literal(false) }),
+  ]),
 });
 
 export type EsploraTx = z.infer<typeof EsploraTxSchema>;
 
 function normalizeStatus(status: EsploraTx['status']): BtcTransaction['status'] {
-  const { confirmed, block_height, block_hash, block_time } = status;
-  if (
-    confirmed &&
-    block_height !== undefined &&
-    block_hash !== undefined &&
-    block_time !== undefined
-  ) {
-    return {
-      confirmed: true,
-      blockHeight: block_height,
-      blockHash: block_hash,
-      blockTime: new Date(block_time * 1000).toISOString(),
-    };
-  }
-  return { confirmed: false };
+  if (!status.confirmed) return { confirmed: false };
+  return {
+    confirmed: true,
+    blockHeight: status.block_height,
+    blockHash: status.block_hash,
+    blockTime: new Date(status.block_time * 1000).toISOString(),
+  };
 }
 
 /**

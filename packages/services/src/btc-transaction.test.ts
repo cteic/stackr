@@ -128,6 +128,18 @@ describe('fetchBtcTransaction', () => {
     await expect(fetchBtcTransaction(TXID)).rejects.toThrow(/ingress/);
   });
 
+  it('rejects confirmed data with incomplete block details rather than labelling it pending', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ ...CONFIRMED, status: { confirmed: true } }), {
+          status: 200,
+        }),
+      ),
+    );
+    await expect(fetchBtcTransaction(TXID)).rejects.toThrow(/ingress/);
+  });
+
   it('returns the normalised tx for a valid response', async () => {
     vi.stubGlobal(
       'fetch',

@@ -98,13 +98,26 @@ describe('BtcTxDetail', () => {
   it('highlights only the outputs that pay a watched address', () => {
     txResult.mockReturnValue({ data: CONFIRMED, isError: false });
 
-    const { container } = renderWithWallet();
+    renderWithWallet();
 
-    const mine = container.querySelectorAll('[data-mine="true"]');
-    expect(mine).toHaveLength(1);
-    const [row] = mine;
-    if (!(row instanceof HTMLElement)) throw new Error('expected one highlighted row');
-    expect(within(row).getByText(ME)).toBeTruthy();
+    const watched = screen.getByText(ME).closest('li');
+    if (!watched) throw new Error('expected a row for the watched address');
+    expect(within(watched).getByText('(yours)')).toBeTruthy();
+    for (const address of screen.getAllByText(SENDER)) {
+      const row = address.closest('li');
+      if (!row) throw new Error('expected a row for the other address');
+      expect(within(row).queryByText('(yours)')).toBeNull();
+    }
+  });
+
+  it('does not display a fabricated wallet net effect from an incomplete watched input', () => {
+    txResult.mockReturnValue({
+      data: { ...CONFIRMED, inputs: [{ ...CONFIRMED.inputs[0], address: ME, value: null }] },
+      isError: false,
+    });
+    renderWithWallet();
+    expect(screen.getByText('Net effect on your wallet: unavailable.')).toBeTruthy();
+    expect(screen.queryByText('+0.00057300 BTC')).toBeNull();
   });
 
   it('shows a mempool tx as unconfirmed with its RBF flag and no block fields', () => {
