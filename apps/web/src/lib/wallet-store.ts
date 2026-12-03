@@ -51,14 +51,32 @@ export const walletsAtom = atom(
   },
 );
 
-/**
- * Addresses discovered by connecting a browser wallet, keyed by chain.
- *
- * Deliberately not persisted: wagmi and the Solana wallet adapters own
- * reconnection, and a stale address written here would outlive the connection
- * it came from.
- */
-export const connectedAddressesAtom = atom<Partial<Record<Chain, string[]>>>({});
+type ConnectedAddresses = Partial<Record<Chain, string[]>>;
+
+// Browser adapters and direct sessions (Stackr Link, Leather, Slush) publish
+// separately. Disconnecting or switching a browser wallet must not erase a
+// mobile-paired wallet's addresses for the same chain.
+const directConnectedAddressesAtom = atom<ConnectedAddresses>({});
+export const browserWalletAddressesAtom = atom<Pick<ConnectedAddresses, 'eth' | 'sol'>>({});
+
+/** The combined, non-persisted view of all connected wallet addresses. */
+export const connectedAddressesAtom = atom(
+  get => {
+    const direct = get(directConnectedAddressesAtom);
+    const browser = get(browserWalletAddressesAtom);
+    if (!browser.eth?.length && !browser.sol?.length) return direct;
+    const merged = { ...direct };
+    for (const chain of ['eth', 'sol'] as const) {
+      const addresses = browser[chain];
+      if (addresses?.length) merged[chain] = [...new Set([...addresses, ...(direct[chain] ?? [])])];
+    }
+    return merged;
+  },
+  (_get, set, addresses: ConnectedAddresses) => {
+    set(directConnectedAddressesAtom, addresses);
+    set(browserWalletAddressesAtom, {});
+  },
+);
 
 export const addWalletAtom = atom(null, (get, set, input: CreateWallet) => {
   set(walletsAtom, [
@@ -88,12 +106,12 @@ export const updateLabelAtom = atom(null, (get, set, id: string, label: string) 
 export const setConnectedAddressesAtom = atom(
   null,
   (get, set, chain: Chain, addresses: string[]) => {
-    set(connectedAddressesAtom, { ...get(connectedAddressesAtom), [chain]: addresses });
+    set(directConnectedAddressesAtom, { ...get(directConnectedAddressesAtom), [chain]: addresses });
   },
 );
 
 export const clearConnectedAddressesAtom = atom(null, (get, set, chain: Chain) => {
-  const next = { ...get(connectedAddressesAtom) };
+  const next = { ...get(directConnectedAddressesAtom) };
   delete next[chain];
-  set(connectedAddressesAtom, next);
+  set(directConnectedAddressesAtom, next);
 });

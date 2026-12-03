@@ -3,15 +3,10 @@ import { PhantomWalletAdapter, PhantomWalletName } from '@solana/wallet-adapter-
 import { SolflareWalletAdapter, SolflareWalletName } from '@solana/wallet-adapter-solflare';
 
 /**
- * One adapter instance per supported Solana wallet, shared by the Solana
- * `WalletProvider` and by the Solana wallet source adapters. Both must wrap the
- * *same* instances so each adapter's `connect`/`disconnect` events — whoever
- * triggers them — reach the WalletConnectionController. Built lazily on first
- * use, which keeps the constructors off the module-evaluation path.
- *
- * Phantom re-emits `connect` with the new key when the user switches accounts
- * in the extension, and `disconnect` when the key goes away, so account changes
- * arrive through the same two events the source adapter already listens to.
+ * Stable fallback adapters for supported Solana wallets. WalletProvider can
+ * prefer a same-name Wallet Standard adapter; connection state in the
+ * portfolio follows its active adapter rather than assuming this instance
+ * was selected.
  */
 
 /** The Solana wallets the app offers. Adding one is a single entry here. */
