@@ -17,7 +17,7 @@
     "clean": "rm -rf .expo .expo-export node_modules"
   },
   "dependencies": {
-    "@babel/runtime": "^7.25.0",
+    "@babel/runtime": "^8.1.4",
     "@ethersproject/shims": "^5.8.0",
     "@privy-io/expo": "0.70.0",
     "@privy-io/expo-native-extensions": "0.0.12",

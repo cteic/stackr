@@ -114,8 +114,8 @@ importers:
   apps/mobile:
     dependencies:
       '@babel/runtime':
-        specifier: ^7.25.0
-        version: 7.28.6
+        specifier: ^8.1.4
+        version: 8.1.4
       '@ethersproject/shims':
         specifier: ^5.8.0
         version: 5.8.0
@@ -797,10 +797,10 @@ importers:
         version: 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react-native:
         specifier: '*'
-        version: 0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10)
+        version: 0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(bufferutil@4.1.0)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10)
       tamagui:
         specifier: 2.0.0-rc.42
-        version: 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
+        version: 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(bufferutil@4.1.0)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
     devDependencies:
       '@stackr/eslint-config':
         specifier: workspace:*
@@ -1890,6 +1890,9 @@ packages:
   '@babel/runtime@7.29.7':
     resolution: {integrity: sha512-Nq8OhGWiZIZGV6hLHoyAKLLcJihP/xFeBMGJoUrxTX2psI8dCifzLhZISFb+VWS3wFMRDmCGw5R+dOySCqPLhw==}
     engines: {node: '>=6.9.0'}
+
+  '@babel/runtime@8.1.4':
+    resolution: {integrity: sha512-bJicjBos1Jtm3LT39yhIHiG9aI2MSwnUnRdZi/yms/QfJ4Jl53MzwmvZsdn04RwBhi9Re6Ot8vt5QZTThC5vQA==}
 
   '@babel/template@7.29.7':
     resolution: {integrity: sha512-puq+Gf35oI24FeN11LkoUQFqv9uwNeWpxXZi/Ji3rRIoKAzKnxRaZ+Gkj0vKS9ZCiTESfng1N9LyOyXvo+m+Gg==}
@@ -13198,6 +13201,8 @@ snapshots:
 
   '@babel/runtime@7.29.7': {}
 
+  '@babel/runtime@8.1.4': {}
+
   '@babel/template@7.29.7':
     dependencies:
       '@babel/code-frame': 7.29.7
@@ -14057,11 +14062,11 @@ snapshots:
       react: 18.3.1
       react-native: 0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(bufferutil@4.1.0)(react@18.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10)
 
-  '@floating-ui/react-native@0.10.9(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)':
+  '@floating-ui/react-native@0.10.9(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(bufferutil@4.1.0)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)':
     dependencies:
       '@floating-ui/core': 1.7.5
       react: 19.3.1
-      react-native: 0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10)
+      react-native: 0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(bufferutil@4.1.0)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10)
 
   '@floating-ui/utils@0.2.11': {}
 
@@ -15392,12 +15397,12 @@ snapshots:
     optionalDependencies:
       '@types/react': 18.3.31
 
-  '@react-native/virtualized-lists@0.76.9(@types/react@18.3.31)(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)':
+  '@react-native/virtualized-lists@0.76.9(@types/react@18.3.31)(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(bufferutil@4.1.0)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)':
     dependencies:
       invariant: 2.2.4
       nullthrows: 1.1.1
       react: 19.3.1
-      react-native: 0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10)
+      react-native: 0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(bufferutil@4.1.0)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10)
     optionalDependencies:
       '@types/react': 18.3.31
 
@@ -18045,10 +18050,10 @@ snapshots:
       - react-dom
       - react-native
 
-  '@tamagui/context-menu@2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)':
+  '@tamagui/context-menu@2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(bufferutil@4.1.0)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)':
     dependencies:
-      '@tamagui/create-menu': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
-      '@tamagui/popover': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
+      '@tamagui/create-menu': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(bufferutil@4.1.0)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
+      '@tamagui/popover': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(bufferutil@4.1.0)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
       '@tamagui/use-callback-ref': 2.0.0-rc.42(react@19.3.1)
       '@tamagui/use-controllable-state': 2.0.0-rc.42(react@19.3.1)
       '@tamagui/web': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -18121,7 +18126,7 @@ snapshots:
       - react-dom
       - react-native
 
-  '@tamagui/create-menu@2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)':
+  '@tamagui/create-menu@2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(bufferutil@4.1.0)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)':
     dependencies:
       '@tamagui/animate': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tamagui/animate-presence': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -18133,8 +18138,8 @@ snapshots:
       '@tamagui/get-token': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tamagui/image': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tamagui/native': 2.0.0-rc.42(react@19.3.1)
-      '@tamagui/popover': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
-      '@tamagui/popper': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
+      '@tamagui/popover': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(bufferutil@4.1.0)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
+      '@tamagui/popper': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(bufferutil@4.1.0)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
       '@tamagui/portal': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tamagui/remove-scroll': 2.0.0-rc.42(react@19.3.1)
       '@tamagui/roving-focus': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -18262,10 +18267,10 @@ snapshots:
       - react-dom
       - react-native
 
-  '@tamagui/floating@2.0.0-rc.42(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)':
+  '@tamagui/floating@2.0.0-rc.42(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(bufferutil@4.1.0)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)':
     dependencies:
       '@floating-ui/react-dom': 2.1.8(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@floating-ui/react-native': 0.10.9(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
+      '@floating-ui/react-native': 0.10.9(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(bufferutil@4.1.0)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
       '@tamagui/use-event': 2.0.0-rc.42(react@19.3.1)
       react: 19.3.1
     transitivePeerDependencies:
@@ -18625,13 +18630,13 @@ snapshots:
       - react-dom
       - react-native
 
-  '@tamagui/menu@2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)':
+  '@tamagui/menu@2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(bufferutil@4.1.0)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)':
     dependencies:
       '@tamagui/core': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@tamagui/create-menu': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
+      '@tamagui/create-menu': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(bufferutil@4.1.0)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
       '@tamagui/helpers': 2.0.0-rc.42(react@19.3.1)
-      '@tamagui/popover': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
-      '@tamagui/popper': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
+      '@tamagui/popover': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(bufferutil@4.1.0)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
+      '@tamagui/popper': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(bufferutil@4.1.0)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
       '@tamagui/use-controllable-state': 2.0.0-rc.42(react@19.3.1)
       '@tamagui/web': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
@@ -18682,7 +18687,7 @@ snapshots:
       - react-dom
       - react-native
 
-  '@tamagui/popover@2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)':
+  '@tamagui/popover@2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(bufferutil@4.1.0)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)':
     dependencies:
       '@tamagui/adapt': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tamagui/animate': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -18691,11 +18696,11 @@ snapshots:
       '@tamagui/constants': 2.0.0-rc.42(react@19.3.1)
       '@tamagui/core': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tamagui/dismissable': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@tamagui/floating': 2.0.0-rc.42(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
+      '@tamagui/floating': 2.0.0-rc.42(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(bufferutil@4.1.0)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
       '@tamagui/focus-scope': 2.0.0-rc.42(react@19.3.1)
       '@tamagui/helpers': 2.0.0-rc.42(react@19.3.1)
       '@tamagui/polyfill-dev': 2.0.0-rc.42
-      '@tamagui/popper': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
+      '@tamagui/popper': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(bufferutil@4.1.0)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
       '@tamagui/portal': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tamagui/remove-scroll': 2.0.0-rc.42(react@19.3.1)
       '@tamagui/scroll-view': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -18726,12 +18731,12 @@ snapshots:
       - react-dom
       - react-native
 
-  '@tamagui/popper@2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)':
+  '@tamagui/popper@2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(bufferutil@4.1.0)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)':
     dependencies:
       '@tamagui/compose-refs': 2.0.0-rc.42(react@19.3.1)
       '@tamagui/constants': 2.0.0-rc.42(react@19.3.1)
       '@tamagui/core': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@tamagui/floating': 2.0.0-rc.42(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
+      '@tamagui/floating': 2.0.0-rc.42(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(bufferutil@4.1.0)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
       '@tamagui/get-token': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tamagui/stacks': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tamagui/start-transition': 2.0.0-rc.42(react@19.3.1)
@@ -18983,7 +18988,7 @@ snapshots:
       - '@types/react'
       - react-native
 
-  '@tamagui/select@2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)':
+  '@tamagui/select@2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(bufferutil@4.1.0)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)':
     dependencies:
       '@tamagui/adapt': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tamagui/animate-presence': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -18992,7 +18997,7 @@ snapshots:
       '@tamagui/core': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tamagui/create-context': 2.0.0-rc.42(react@19.3.1)
       '@tamagui/dismissable': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@tamagui/floating': 2.0.0-rc.42(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
+      '@tamagui/floating': 2.0.0-rc.42(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(bufferutil@4.1.0)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
       '@tamagui/focus-scope': 2.0.0-rc.42(react@19.3.1)
       '@tamagui/focusable': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tamagui/get-token': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -19482,17 +19487,17 @@ snapshots:
       - react-dom
       - react-native
 
-  '@tamagui/tooltip@2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)':
+  '@tamagui/tooltip@2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(bufferutil@4.1.0)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)':
     dependencies:
       '@tamagui/compose-refs': 2.0.0-rc.42(react@19.3.1)
       '@tamagui/core': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tamagui/create-context': 2.0.0-rc.42(react@19.3.1)
-      '@tamagui/floating': 2.0.0-rc.42(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
+      '@tamagui/floating': 2.0.0-rc.42(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(bufferutil@4.1.0)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
       '@tamagui/get-token': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tamagui/helpers': 2.0.0-rc.42(react@19.3.1)
       '@tamagui/polyfill-dev': 2.0.0-rc.42
-      '@tamagui/popover': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
-      '@tamagui/popper': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
+      '@tamagui/popover': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(bufferutil@4.1.0)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
+      '@tamagui/popper': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(bufferutil@4.1.0)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
       '@tamagui/stacks': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tamagui/text': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tamagui/use-controllable-state': 2.0.0-rc.42(react@19.3.1)
@@ -25364,7 +25369,7 @@ snapshots:
       - supports-color
       - utf-8-validate
 
-  react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10):
+  react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(bufferutil@4.1.0)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10):
     dependencies:
       '@jest/create-cache-key-function': 29.7.0
       '@react-native/assets-registry': 0.76.9
@@ -25373,7 +25378,7 @@ snapshots:
       '@react-native/gradle-plugin': 0.76.9
       '@react-native/js-polyfills': 0.76.9
       '@react-native/normalize-colors': 0.76.9
-      '@react-native/virtualized-lists': 0.76.9(@types/react@18.3.31)(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
+      '@react-native/virtualized-lists': 0.76.9(@types/react@18.3.31)(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(bufferutil@4.1.0)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
       abort-controller: 3.0.0
       anser: 1.4.10
       ansi-regex: 5.0.1
@@ -26309,7 +26314,7 @@ snapshots:
       - react-dom
       - react-native
 
-  tamagui@2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1):
+  tamagui@2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(bufferutil@4.1.0)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1):
     dependencies:
       '@tamagui/accordion': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tamagui/adapt': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -26323,10 +26328,10 @@ snapshots:
       '@tamagui/collapsible': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tamagui/compose-refs': 2.0.0-rc.42(react@19.3.1)
       '@tamagui/constants': 2.0.0-rc.42(react@19.3.1)
-      '@tamagui/context-menu': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
+      '@tamagui/context-menu': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(bufferutil@4.1.0)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
       '@tamagui/core': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tamagui/create-context': 2.0.0-rc.42(react@19.3.1)
-      '@tamagui/create-menu': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
+      '@tamagui/create-menu': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(bufferutil@4.1.0)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
       '@tamagui/dialog': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tamagui/element': 2.0.0-rc.42(react@19.3.1)
       '@tamagui/elements': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -26344,16 +26349,16 @@ snapshots:
       '@tamagui/label': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tamagui/linear-gradient': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tamagui/list-item': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@tamagui/menu': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
+      '@tamagui/menu': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(bufferutil@4.1.0)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
       '@tamagui/polyfill-dev': 2.0.0-rc.42
-      '@tamagui/popover': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
-      '@tamagui/popper': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
+      '@tamagui/popover': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(bufferutil@4.1.0)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
+      '@tamagui/popper': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(bufferutil@4.1.0)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
       '@tamagui/portal': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tamagui/progress': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tamagui/radio-group': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tamagui/react-native-media-driver': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tamagui/scroll-view': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@tamagui/select': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
+      '@tamagui/select': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(bufferutil@4.1.0)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
       '@tamagui/separator': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tamagui/shapes': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tamagui/sheet': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -26367,7 +26372,7 @@ snapshots:
       '@tamagui/theme': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tamagui/toast': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tamagui/toggle-group': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@tamagui/tooltip': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
+      '@tamagui/tooltip': 2.0.0-rc.42(@types/react@18.3.31)(react-dom@19.3.1(react@19.3.1))(react-native@0.76.9(@babel/core@7.29.0(supports-color@10.2.2))(@babel/preset-env@7.29.0(@babel/core@7.29.0(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@18.3.31)(bufferutil@4.1.0)(react@19.3.1)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.1)
       '@tamagui/use-controllable-state': 2.0.0-rc.42(react@19.3.1)
       '@tamagui/use-debounce': 2.0.0-rc.42(react@19.3.1)
       '@tamagui/use-force-update': 2.0.0-rc.42(react@19.3.1)
