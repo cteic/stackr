@@ -1,0 +1,73 @@
+/** Decoder results as the Go module sends them: BOLT 11 "1 cup coffee" and BIP 143. Fresh copy per call. */
+export function coffeeInvoiceResult(): Record<string, unknown> {
+  return {
+    kind: 'invoice',
+    headline: 'Pay 250,000 sats to 03e715...d9ad for "1 cup coffee". Expired 1 Jun 2017.',
+    invoice: {
+      network: 'mainnet',
+      amount_msat: '250000000',
+      description: '1 cup coffee',
+      payment_hash: '0001020304050607080900010203040506070809000102030405060708090102',
+      payee: '03e7156ae33b0a208d0744199163177e909e80176e55d97a2f221ede0f934dd9ad',
+      created_at: '2017-06-01T10:57:38Z',
+      expiry_seconds: 60,
+      expires_at: '2017-06-01T10:58:38Z',
+      expired: true,
+      min_final_cltv_delta: 24,
+      route_hints: 0,
+      blinded_paths: 0,
+      features: [
+        { bit: 8, name: 'tlv-onion', required: true },
+        { bit: 14, name: 'payment-addr', required: true },
+      ],
+    },
+  };
+}
+
+export function segwitTransactionResult(): Record<string, unknown> {
+  return {
+    kind: 'transaction',
+    headline: 'Moves 9.999966 BTC from 1 input to 2 outputs. Segwit, locktime at block 1,170.',
+    transaction: {
+      network: 'mainnet',
+      txid: 'ef48d9d0f595052e0f8cdcf825f7a5e50b6a388a81f206f3f4846e5ecd7a0c23',
+      wtxid: '680f483b2bf6c5dcbf111e69e885ba248a41a5e92070cfb0afec3cfc49a9fabb',
+      version: 1,
+      locktime: 1170,
+      locktime_meaning:
+        'block 1,170 (it can be mined from block 1,171 on; whether the chain has reached that height needs the current block height, which a raw transaction does not include)',
+      locktime_status: 'height',
+      coinbase: false,
+      segwit: true,
+      size_bytes: 251,
+      stripped_bytes: 142,
+      weight: 677,
+      vsize: 170,
+      signals_rbf: false,
+      inputs: [
+        {
+          outpoint: '77541aeb3c4dac9260b68f74f44c973081a9d4cb2ebe8038b2d70faa201b6bdb:1',
+          sequence: 4294967294,
+          signals_rbf: false,
+          witness_items: 2,
+          coinbase: false,
+        },
+      ],
+      outputs: [
+        {
+          value_sats: '199996600',
+          script_hex: '76a914a457b684d7f0d539a46a45bbc043f35b59d0d96388ac',
+          script_type: 'P2PKH (legacy)',
+          address: '1Fyxts6r24DpEieygQiNnWxUdb18ANa5p7',
+        },
+        {
+          value_sats: '800000000',
+          script_hex: '76a914fd270b1ee6abcaea97fea7ad0402e8bd8ad6d77c88ac',
+          script_type: 'P2PKH (legacy)',
+          address: '1Q5YjKVj5yQWHBBsyEBamkfph3cA6G9KK8',
+        },
+      ],
+      total_out_sats: '999996600',
+    },
+  };
+}
