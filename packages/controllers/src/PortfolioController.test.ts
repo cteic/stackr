@@ -33,29 +33,26 @@ const RATES: Record<Currency, number> = {
 const USD_PRICE: Record<Chain, number> = { btc: 100, eth: 50, sol: 10, stx: 2, sui: 3 };
 
 function makeFetchPrices() {
-  return vi.fn(
-    async (chains: Chain[], currency: Currency): Promise<Price[]> =>
-      chains.map(chain => ({
-        chain,
-        usdPrice: USD_PRICE[chain],
-        fiatPrice: USD_PRICE[chain] * RATES[currency],
-        currency,
-        change24h: 10,
-        updatedAt: new Date().toISOString(),
-      })),
+  return vi.fn(async (chains: Chain[], currency: Currency): Promise<Price[]> =>
+    chains.map(chain => ({
+      chain,
+      usdPrice: USD_PRICE[chain],
+      fiatPrice: USD_PRICE[chain] * RATES[currency],
+      currency,
+      change24h: 10,
+      updatedAt: new Date().toISOString(),
+    })),
   );
 }
 
 function makeFetchBalance(balances: Record<string, string>) {
-  return vi.fn(
-    async (chain: Chain, address: string): Promise<Balance> => ({
-      chain,
-      address,
-      rawBalance: balances[address] ?? '0',
-      balance: balances[address] ?? '0',
-      updatedAt: new Date().toISOString(),
-    }),
-  );
+  return vi.fn(async (chain: Chain, address: string): Promise<Balance> => ({
+    chain,
+    address,
+    rawBalance: balances[address] ?? '0',
+    balance: balances[address] ?? '0',
+    updatedAt: new Date().toISOString(),
+  }));
 }
 
 function setup(options: {

@@ -5,13 +5,7 @@
  * the verified state can only be reached through the quiz.
  */
 export type BackupStage =
-  | 'intro'
-  | 'authenticating'
-  | 'unprotected-warning'
-  | 'hold'
-  | 'revealed'
-  | 'quiz'
-  | 'verified';
+  'intro' | 'authenticating' | 'unprotected-warning' | 'hold' | 'revealed' | 'quiz' | 'verified';
 
 export type BackupEvent =
   | { type: 'begin' }

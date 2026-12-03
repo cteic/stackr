@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { DepthOrder, ChartDimensions } from '../core/types.js';
-import { createLinearScale, computeDomain } from '../core/scales.js';
-import { generateBidPath, generateAskPath, generateDepthLinePath } from '../core/depth-chart.js';
+import { createLinearScale } from '../core/scales.js';
+import {
+  computeDepthChartDomains,
+  generateBidPath,
+  generateAskPath,
+  generateDepthLinePath,
+  type DepthChartDomains,
+} from '../core/depth-chart.js';
 import { chartColors } from '../utils/color.js';
 import { ChartContainer } from './chart-container.js';
 
@@ -47,16 +53,21 @@ export function DepthChart({
     return () => observer.disconnect();
   }, []);
 
+  // A live book changes its price range and total depth on every message.
+  // Refitting the axes each time makes the whole chart jump, so the domains
+  // are held until the data leaves them or shrinks well inside them.
+  const [held, setHeld] = useState<DepthChartDomains | null>(null);
+  const hasOrders = bids.length > 0 || asks.length > 0;
+  const domains = computeDepthChartDomains(bids, asks, held);
+  if (domains !== held) setHeld(domains);
+
   const { bidAreaPath, askAreaPath, bidLine, askLine, midPrice } = useMemo(() => {
-    if (bids.length === 0 && asks.length === 0) {
+    if (!hasOrders || !domains) {
       return { bidAreaPath: '', askAreaPath: '', bidLine: '', askLine: '', midPrice: 0 };
     }
 
-    const allPrices = [...bids.map(o => o.price), ...asks.map(o => o.price)];
-    const allAmounts = [...bids.map(o => o.cumulativeAmount), ...asks.map(o => o.cumulativeAmount)];
-
-    const priceDomain = computeDomain(allPrices, 0.02);
-    const amountDomain: [number, number] = [0, Math.max(...allAmounts, 1)];
+    const priceDomain = domains.price;
+    const amountDomain = domains.amount;
 
     const scaleX = createLinearScale({
       domain: priceDomain,
@@ -80,7 +91,7 @@ export function DepthChart({
       askLine: generateDepthLinePath(asks, scaleX, scaleY, true),
       midPrice: scaleX(mid),
     };
-  }, [bids, asks, width, height, margin]);
+  }, [bids, asks, hasOrders, domains, width, height, margin]);
 
   return (
     <div ref={containerRef} className={className} style={{ width: '100%' }}>

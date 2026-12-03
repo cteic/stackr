@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page, type WebSocketRoute } from '@playwright/test';
 
 const now = Date.now();
 // 24 hourly points, gently rising — enough for the chart to render (needs >= 2).
@@ -7,7 +7,7 @@ const mockPrices = Array.from({ length: 24 }, (_, i) => [
   50_000 + i * 100,
 ]);
 
-async function mockCoinGecko(page: import('@playwright/test').Page) {
+async function mockCoinGecko(page: Page) {
   await page.route('**/api.coingecko.com/**', route =>
     route.fulfill({ json: { prices: mockPrices } }),
   );
@@ -56,4 +56,91 @@ test('legacy /charts route redirects to the combined markets page', async ({ pag
 
   await expect(page).toHaveURL(/\/market/);
   await expect(page.getByRole('heading', { name: 'Markets' })).toBeVisible();
+});
+
+test('toggles price indicators on a narrow screen without overflowing', async ({ page }) => {
+  await mockCoinGecko(page);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/market');
+
+  const controls = page.getByRole('group', { name: 'Chart indicators' });
+  const chart = page.getByTestId('price-chart');
+  for (const name of ['Bollinger Bands', 'EMA 20', 'RSI 14']) {
+    const button = controls.getByRole('button', { name });
+    const indicator = chart.getByRole('img', { name });
+    await expect(button).toHaveAttribute('aria-pressed', 'false');
+    await button.click();
+    await expect(indicator).toBeVisible();
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+
+  await controls.getByRole('button', { name: 'Bollinger Bands' }).click();
+  await expect(chart.getByRole('img', { name: 'Bollinger Bands' })).toHaveCount(0);
+  await expect(chart.getByRole('img', { name: 'RSI 14' })).toBeVisible();
+});
+
+test('keeps the depth scale steady as nearby book levels change', async ({ page }) => {
+  await mockCoinGecko(page);
+  const feed: { book?: WebSocketRoute } = {};
+  await page.routeWebSocket('wss://ws.kraken.com/v2', socket => {
+    socket.onMessage(message => {
+      if (typeof message !== 'string' || !message.includes('"channel":"book"')) return;
+      feed.book = socket;
+      socket.send(
+        JSON.stringify({
+          channel: 'book',
+          type: 'snapshot',
+          data: [
+            {
+              bids: [
+                { price: 49_800, qty: 1 },
+                { price: 49_990, qty: 2 },
+              ],
+              asks: [
+                { price: 50_010, qty: 2 },
+                { price: 50_200, qty: 1 },
+              ],
+            },
+          ],
+        }),
+      );
+    });
+  });
+  await page.goto('/market');
+
+  const depth = page.getByRole('region', { name: /Depth Chart/ });
+  const midpoint = depth.locator('line');
+  await expect(midpoint).toHaveAttribute('x1', /[0-9]/);
+  await expect
+    .poll(() =>
+      depth.locator('svg').evaluate(svg => {
+        const width = svg.parentElement?.clientWidth;
+        return width !== undefined && Math.abs(Number(svg.getAttribute('width')) - width) < 1;
+      }),
+    )
+    .toBe(true);
+  const before = await midpoint.getAttribute('x1');
+  const original = depth.locator('path').first();
+  const originalPath = await original.getAttribute('d');
+  if (!feed.book || before === null || originalPath === null)
+    throw new Error('Expected the live depth snapshot');
+  feed.book.send(
+    JSON.stringify({
+      channel: 'book',
+      type: 'update',
+      data: [
+        {
+          bids: [{ price: 49_990, qty: 1.8 }],
+          asks: [
+            { price: 50_200, qty: 0 },
+            { price: 50_204, qty: 1 },
+          ],
+        },
+      ],
+    }),
+  );
+
+  await expect(page.getByText('$50,204.00', { exact: true })).toBeVisible();
+  await expect(original).not.toHaveAttribute('d', originalPath);
+  await expect(midpoint).toHaveAttribute('x1', before);
 });

@@ -136,10 +136,7 @@ export function useController(
 export function useController(controller: ActivityController): ActivityControllerState;
 export function useController(
   controller:
-    | PreferencesController
-    | PortfolioController
-    | WalletConnectionController
-    | ActivityController,
+    PreferencesController | PortfolioController | WalletConnectionController | ActivityController,
 ):
   | PreferencesControllerState
   | PortfolioControllerState

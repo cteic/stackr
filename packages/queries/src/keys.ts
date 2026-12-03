@@ -22,6 +22,8 @@ export const queryKeys = {
   transactionsAll: () => [...queryKeys.all, 'transactions'] as const,
   transactions: (chain: Chain, address: string) =>
     [...queryKeys.transactionsAll(), chain, address] as const,
+  btcTransaction: (txid: string) => [...queryKeys.all, 'btc-transaction', txid] as const,
+  btcTipHeight: () => [...queryKeys.all, 'btc-tip-height'] as const,
   prices: () => [...queryKeys.all, 'prices'] as const,
   pricesByChains: (chains: Chain[], currency: Currency = 'usd') =>
     [...queryKeys.prices(), currency, ...chains] as const,

@@ -1,4 +1,30 @@
 import type { DepthOrder } from './types.js';
+import { computeDomain, holdDomain } from './scales.js';
+
+export interface DepthChartDomains {
+  price: [number, number];
+  amount: [number, number];
+}
+
+/** Refit live book axes only when bounds actually change. */
+export function computeDepthChartDomains(
+  bids: DepthOrder[],
+  asks: DepthOrder[],
+  held: DepthChartDomains | null,
+): DepthChartDomains | null {
+  if (bids.length === 0 && asks.length === 0) return held;
+
+  const orders = [...bids, ...asks];
+  const price = holdDomain(held?.price ?? null, computeDomain(orders.map(o => o.price)), {
+    padding: 0.05,
+  });
+  const amount = holdDomain(
+    held?.amount ?? null,
+    [0, Math.max(...orders.map(o => o.cumulativeAmount), 1)],
+    { padding: 0.15, anchorMin: true },
+  );
+  return held && price === held.price && amount === held.amount ? held : { price, amount };
+}
 import { moveTo, lineTo, verticalTo, horizontalTo, closePath } from './paths.js';
 
 /**
