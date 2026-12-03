@@ -43,7 +43,13 @@ const BlockstreamTxSchema = z.object({
   ),
   vin: z.array(
     z.object({
-      prevout: z.object({ scriptpubkey_address: z.string().optional() }).nullable().optional(),
+      prevout: z
+        .object({
+          scriptpubkey_address: z.string().optional(),
+          value: z.number().optional(),
+        })
+        .nullable()
+        .optional(),
     }),
   ),
   status: z
@@ -59,30 +65,46 @@ const BlockstreamTxListSchema = z.array(BlockstreamTxSchema);
 type BlockstreamTx = z.infer<typeof BlockstreamTxSchema>;
 
 /**
+ * Net effect of one Bitcoin tx on a watched address, in sats: what its outputs
+ * pay the address minus what its inputs spend from it. A send that returns
+ * change nets to minus (amount sent + fee). Mirrors `computeBtcNetEffect` in
+ * `@stackr/features`, which services cannot import.
+ */
+export function computeBtcAddressNet(tx: BlockstreamTx, address: string): number {
+  const spent = tx.vin
+    .filter(i => i.prevout?.scriptpubkey_address === address)
+    .reduce((sum, i) => sum + (i.prevout?.value ?? 0), 0);
+  const received = tx.vout
+    .filter(o => o.scriptpubkey_address === address)
+    .reduce((sum, o) => sum + (o.value ?? 0), 0);
+  return received - spent;
+}
+
+/**
  * Normalize Blockstream txs into domain `Transaction`s. Bitcoin has no
- * "from/to" — direction is inferred from whether any output pays the watched
- * address, and the amount is the sum of the relevant outputs. Pure (no
- * network) so the UTXO direction logic is unit-testable.
+ * "from/to", so direction comes from the net effect on the watched address:
+ * watched outputs minus watched inputs. A positive net is a receive of the
+ * net; a negative net is a send of its size, fee included. Pure (no network)
+ * so the UTXO direction logic is unit-testable.
  */
 export function normalizeBtcTransactions(txs: BlockstreamTx[], address: string): Transaction[] {
   const normalized = txs.slice(0, 20).map(tx => {
-    const isReceive = tx.vout.some(o => o.scriptpubkey_address === address);
-
-    const amount = tx.vout
-      .filter(o =>
-        isReceive ? o.scriptpubkey_address === address : o.scriptpubkey_address !== address,
-      )
-      .reduce((sum, o) => sum + (o.value ?? 0), 0);
+    const net = computeBtcAddressNet(tx, address);
+    // A zero net on a tx the address funded means the input values were
+    // missing; keep it a send rather than report "received 0".
+    const funded = tx.vin.some(i => i.prevout?.scriptpubkey_address === address);
+    const isReceive = net > 0 || (net === 0 && !funded);
 
     const counterparty = isReceive
-      ? (tx.vin[0]?.prevout?.scriptpubkey_address ?? 'unknown')
+      ? (tx.vin.find(i => i.prevout?.scriptpubkey_address !== address)?.prevout
+          ?.scriptpubkey_address ?? 'unknown')
       : (tx.vout.find(o => o.scriptpubkey_address !== address)?.scriptpubkey_address ?? 'unknown');
 
     return {
       hash: tx.txid,
       chain: 'btc' as const,
       type: isReceive ? ('receive' as const) : ('send' as const),
-      amount: formatBaseUnits(amount, 8),
+      amount: formatBaseUnits(Math.abs(net), 8),
       counterparty,
       timestamp: tx.status?.block_time
         ? new Date(tx.status.block_time * 1000).toISOString()
