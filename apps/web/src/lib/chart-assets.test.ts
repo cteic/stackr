@@ -10,6 +10,8 @@ import {
   cryptoPair,
   findAsset,
   formatAxisTime,
+  getMarketChangeClass,
+  getMarketChartColumnSpan,
   isRangeAllowed,
   toDataPoints,
 } from './chart-assets';
@@ -149,5 +151,17 @@ feature('live tick tail', () => {
       expect(canAppendLiveTicks('eur')).toBe(false);
       expect(canAppendLiveTicks('gbp')).toBe(false);
     });
+  });
+});
+
+feature('market chart layout', () => {
+  scenario('reserves an order book column only for crypto assets', () => {
+    expect(getMarketChartColumnSpan(true)).toBe('lg:col-span-2');
+    expect(getMarketChartColumnSpan(false)).toBe('lg:col-span-3');
+  });
+
+  scenario('uses distinct classes for price gains and losses', () => {
+    expect(getMarketChangeClass(0)).toBe('text-success');
+    expect(getMarketChangeClass(-1)).toBe('text-destructive');
   });
 });

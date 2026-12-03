@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { DepthOrder, ChartDimensions } from '../core/types.js';
-import { createLinearScale, computeDomain, holdDomain } from '../core/scales.js';
-import { generateBidPath, generateAskPath, generateDepthLinePath } from '../core/depth-chart.js';
+import { createLinearScale } from '../core/scales.js';
+import {
+  computeDepthChartDomains,
+  generateBidPath,
+  generateAskPath,
+  generateDepthLinePath,
+  type DepthChartDomains,
+} from '../core/depth-chart.js';
 import { chartColors } from '../utils/color.js';
 import { ChartContainer } from './chart-container.js';
 
@@ -50,26 +56,10 @@ export function DepthChart({
   // A live book changes its price range and total depth on every message.
   // Refitting the axes each time makes the whole chart jump, so the domains
   // are held until the data leaves them or shrinks well inside them.
-  const [held, setHeld] = useState<{
-    price: [number, number];
-    amount: [number, number];
-  } | null>(null);
-
+  const [held, setHeld] = useState<DepthChartDomains | null>(null);
   const hasOrders = bids.length > 0 || asks.length > 0;
-  let domains = held;
-  if (hasOrders) {
-    const allPrices = [...bids.map(o => o.price), ...asks.map(o => o.price)];
-    const allAmounts = [...bids.map(o => o.cumulativeAmount), ...asks.map(o => o.cumulativeAmount)];
-    const price = holdDomain(held?.price ?? null, computeDomain(allPrices), { padding: 0.05 });
-    const amount = holdDomain(held?.amount ?? null, [0, Math.max(...allAmounts, 1)], {
-      padding: 0.15,
-      anchorMin: true,
-    });
-    if (price !== held?.price || amount !== held?.amount) {
-      domains = { price, amount };
-      setHeld(domains);
-    }
-  }
+  const domains = computeDepthChartDomains(bids, asks, held);
+  if (domains !== held) setHeld(domains);
 
   const { bidAreaPath, askAreaPath, bidLine, askLine, midPrice } = useMemo(() => {
     if (!hasOrders || !domains) {

@@ -87,7 +87,10 @@ describe('holdDomain', () => {
     expect(holdDomain(held, [0, 60], { anchorMin: true })).toEqual([0, 66]);
   });
 
-  it('handles a zero-width domain', () => {
-    expect(holdDomain(null, [5, 5])).toEqual([4.9, 5.1]);
+  it('settles when a one-price order book repeats', () => {
+    const held = holdDomain(null, [5, 5], { padding: 0.05 });
+    expect(held).toEqual([4.95, 5.05]);
+    expect(holdDomain(held, [5, 5], { padding: 0.05 })).toBe(held);
+    expect(holdDomain(held, [6, 6], { padding: 0.05 })).toEqual([5.95, 6.05]);
   });
 });

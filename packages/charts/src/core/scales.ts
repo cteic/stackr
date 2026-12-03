@@ -42,7 +42,12 @@ export function holdDomain(
   }
 
   const pad = (nextSpan || 1) * padding;
-  return [anchorMin ? next[0] : next[0] - pad, next[1] + pad];
+  const refitMin = anchorMin ? next[0] : next[0] - pad;
+  const refitMax = next[1] + pad;
+  // A single quoted price never fills the padded domain, but the refit
+  // still has identical bounds. Keep its identity so render-time state settles.
+  if (held?.[0] === refitMin && held[1] === refitMax) return held;
+  return [refitMin, refitMax];
 }
 
 export function computeDomainFromPoints(points: DataPoint[]): {
