@@ -45,6 +45,14 @@ async function settle(): Promise<void> {
   await nextFrame();
 }
 
+// The preview has one completion signal, shared by all scenario instances.
+let currentRun: symbol | undefined;
+
+function clearCompletion() {
+  delete document.body.dataset.perfDone;
+  delete window.__perfResult;
+}
+
 export function PerfScenario({ name, steps, render, interact }: PerfScenarioProps) {
   const [step, setStep] = useState(0);
   const stepRef = useRef(0);
@@ -54,10 +62,13 @@ export function PerfScenario({ name, steps, render, interact }: PerfScenarioProp
   const interactRef = useRef(interact);
 
   useEffect(() => {
-    let cancelled = false;
+    const owner = Symbol();
+    currentRun = owner;
+    clearCompletion();
+
     async function run() {
       await settle();
-      for (let next = 1; next <= steps && !cancelled; next++) {
+      for (let next = 1; next <= steps && currentRun === owner; next++) {
         stepRef.current = next;
         const root = rootRef.current;
         const act = interactRef.current;
@@ -68,13 +79,15 @@ export function PerfScenario({ name, steps, render, interact }: PerfScenarioProp
         }
         await settle();
       }
-      if (cancelled) return;
+      if (currentRun !== owner) return;
       window.__perfResult = { scenario: name, steps, commits: commits.current };
       document.body.dataset.perfDone = 'true';
     }
     void run();
     return () => {
-      cancelled = true;
+      if (currentRun !== owner) return;
+      currentRun = undefined;
+      clearCompletion();
     };
   }, [name, steps]);
 
