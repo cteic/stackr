@@ -8,3 +8,4 @@ runFeature('wallet-connect.feature');
 runFeature('stackr-link-pairing.feature');
 runFeature('solana-portfolio.feature');
 runFeature('legal-pages.feature');
+runFeature('explain-box.feature');

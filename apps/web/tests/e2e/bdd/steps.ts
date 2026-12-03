@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { expect, type Page } from '@playwright/test';
 import { defineStep, type StepContext } from './runner';
 
@@ -484,4 +486,69 @@ defineStep(/^the non-custodial notice is visible$/, async ({ page }) => {
   const notice = page.getByRole('note', { name: 'Non-custodial' });
   await expect(notice).toBeVisible();
   await expect(notice).toContainText('never leave it');
+});
+
+// --- Explain box ------------------------------------------------------------
+//
+// The decoder is a gitignored local build (scripts/build-explain-wasm.mjs), so
+// CI never has it. The unavailable scenario stubs the manifest to 404 so it
+// runs the same everywhere; the decoding scenarios skip when it is not built.
+
+const EXPLAIN_MANIFEST = path.resolve('public/wasm/explain/go-wasm.json');
+
+defineStep(/^the explain decoder is not deployed$/, async ({ page }) => {
+  await page.route('**/wasm/explain/go-wasm.json', route =>
+    route.fulfill({ status: 404, body: 'Not found' }),
+  );
+});
+
+defineStep(/^the explain decoder is built$/, async ({ testInfo }) => {
+  testInfo.skip(
+    !fs.existsSync(EXPLAIN_MANIFEST),
+    'Build the decoder with EXPLAIN_DECODER_DIR=<dir> pnpm wasm:explain to run this scenario.',
+  );
+});
+
+defineStep(
+  /^they watch the Bitcoin address "([^"]+)" as "([^"]+)"$/,
+  async ({ page }, address, label) => {
+    const wallet = {
+      id: '00000000-0000-4000-8000-000000000001',
+      label,
+      chain: 'btc',
+      address,
+      createdAt: '2026-12-01T00:00:00.000Z',
+    };
+    await page.addInitScript(
+      value => {
+        window.localStorage.setItem('stackr-wallets', value);
+      },
+      JSON.stringify({ state: { wallets: [wallet] }, version: 1 }),
+    );
+  },
+);
+
+defineStep(/^they open the explain box$/, async ({ page }) => {
+  await page.goto('/labs/explain');
+  await expect(page.getByRole('heading', { level: 1, name: 'Explain' })).toBeVisible();
+});
+
+defineStep(/^they explain the "([^"]+)" example$/, async ({ page }, label) => {
+  const example = page.getByRole('button', { name: new RegExp(label) });
+  await expect(example).toBeEnabled({ timeout: 60_000 });
+  await example.click();
+});
+
+defineStep(/^the explain box says the decoder is unavailable$/, async ({ page }) => {
+  await expect(page.getByText('The decoder is not available on this site yet.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Explain', exact: true })).toBeDisabled();
+});
+
+defineStep(/^the explanation starts with "([^"]+)"$/, async ({ page }, text) => {
+  await expect(page.getByTestId('explain-result')).toContainText(text);
+});
+
+defineStep(/^an output is marked "([^"]+)"$/, async ({ page }, text) => {
+  const outputs = page.getByRole('table', { name: 'Transaction outputs' });
+  await expect(outputs.getByText(text, { exact: true })).toBeVisible();
 });
