@@ -105,6 +105,27 @@ async function callWalletSummary(
   return { content: [{ type: 'text', text }] };
 }
 
+async function registerWalletTool(
+  modelContext: ModelContext,
+  controller: AbortController,
+): Promise<void> {
+  try {
+    await modelContext.registerTool(
+      {
+        name: TOOL_NAME,
+        description:
+          'Read the current balance of a public blockchain address on Bitcoin, Stacks, Ethereum, Solana or Sui, valued at the live spot price. Watch-only public data.',
+        inputSchema: INPUT_SCHEMA,
+        execute: (args, options) => callWalletSummary(args, options?.signal ?? controller.signal),
+      },
+      { signal: controller.signal },
+    );
+  } catch {
+    if (!controller.signal.aborted)
+      console.warn('Wallet-summary tool registration is unavailable.');
+  }
+}
+
 export function WebMcpRegistrar() {
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -116,16 +137,7 @@ export function WebMcpRegistrar() {
     // drops the tool when the controller aborts.
     const controller = new AbortController();
 
-    modelContext.registerTool(
-      {
-        name: TOOL_NAME,
-        description:
-          'Read the current balance of a public blockchain address on Bitcoin, Stacks, Ethereum, Solana or Sui, valued at the live spot price. Watch-only public data.',
-        inputSchema: INPUT_SCHEMA,
-        execute: (args, options) => callWalletSummary(args, options?.signal ?? controller.signal),
-      },
-      { signal: controller.signal },
-    );
+    void registerWalletTool(modelContext, controller);
 
     return () => controller.abort();
   }, []);
