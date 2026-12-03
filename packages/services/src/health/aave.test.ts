@@ -96,15 +96,14 @@ describe('normalizeAaveAccountData', () => {
 
 describe('fetchAavePosition', () => {
   it('reads through the injected viem read and normalizes the result', async () => {
-    const read = vi.fn(
-      async (): Promise<AaveAccountData> =>
-        accountData({
-          collateralBase: 2_000n * 10n ** 8n,
-          debtBase: 1_000n * 10n ** 8n,
-          liqThresholdBps: 8_000n,
-          ltvBps: 7_000n,
-          healthFactor: 2n * 10n ** 18n, // HF 2.0
-        }),
+    const read = vi.fn(async (): Promise<AaveAccountData> =>
+      accountData({
+        collateralBase: 2_000n * 10n ** 8n,
+        debtBase: 1_000n * 10n ** 8n,
+        liqThresholdBps: 8_000n,
+        ltvBps: 7_000n,
+        healthFactor: 2n * 10n ** 18n, // HF 2.0
+      }),
     );
 
     const position = await fetchAavePosition('0x00000000219ab540356cBB839Cbe05303d7705Fa', read);

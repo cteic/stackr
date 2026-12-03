@@ -1,6 +1,6 @@
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 import type { Chain, HealthPosition } from '@stackr/models';
-import { healthAdapters } from '@stackr/services';
+import { fetchZestV2Position, healthAdapters, type ZestV2Position } from '@stackr/services';
 import { queryKeys } from './keys.js';
 import { retryRemoteRead } from './retry.js';
 
@@ -24,6 +24,8 @@ const HEALTH_STALE_TIME = 5 * 60 * 1000;
 export interface UseHealthPositionsResult {
   /** Merged, non-empty positions across every adapter × address, riskiest first. */
   positions: HealthPosition[];
+  /** Current Zest positions with presence verified separately from pricing. */
+  zestV2Positions: ZestV2Position[];
   /** True while any position is loading for the first time. */
   isLoading: boolean;
   /** True while any position is (re)fetching, e.g. after a manual refresh. */
@@ -87,11 +89,27 @@ export function useHealthPositions(
     })),
   });
 
+  // Don't register unpriced V2 positions as a health adapter: the alert
+  // worker uses that same registry and requires a verified risk threshold.
+  const zestV2Queries = useQueries({
+    queries: (addressesByChain.stx ?? []).map(address => ({
+      queryKey: queryKeys.zestV2Position(address),
+      queryFn: () => fetchZestV2Position(address),
+      staleTime: HEALTH_STALE_TIME,
+      refetchOnWindowFocus: true,
+      retry: retryRemoteRead,
+    })),
+  });
+  const allQueries = [...queries, ...zestV2Queries];
+
   return {
     positions: mergeHealthPositions(queries.map(query => query.data)),
-    isLoading: queries.some(query => query.isLoading),
-    isFetching: queries.some(query => query.isFetching),
-    isError: queries.some(query => query.isError),
+    zestV2Positions: zestV2Queries
+      .map(query => query.data)
+      .filter((position): position is ZestV2Position => position != null),
+    isLoading: allQueries.some(query => query.isLoading),
+    isFetching: allQueries.some(query => query.isFetching),
+    isError: allQueries.some(query => query.isError),
     refresh: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.health() });
     },

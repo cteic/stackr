@@ -121,8 +121,7 @@ export type PortfolioControllerRefreshAction = {
 };
 
 export type PortfolioControllerActions =
-  | PortfolioControllerGetStateAction
-  | PortfolioControllerRefreshAction;
+  PortfolioControllerGetStateAction | PortfolioControllerRefreshAction;
 
 export type PortfolioControllerStateChangeEvent = ControllerStateChangeEvent<
   'PortfolioController',
@@ -134,8 +133,7 @@ export type PortfolioControllerEvents = PortfolioControllerStateChangeEvent;
 /** Actions/events this controller is allowed to reach on the shared messenger. */
 type AllowedActions = PreferencesControllerGetStateAction;
 type AllowedEvents =
-  | PreferencesControllerStateChangeEvent
-  | WalletConnectionControllerStateChangeEvent;
+  PreferencesControllerStateChangeEvent | WalletConnectionControllerStateChangeEvent;
 
 /**
  * The messenger this controller is handed. It can speak its own actions/events
