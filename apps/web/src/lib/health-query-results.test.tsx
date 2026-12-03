@@ -41,7 +41,11 @@ function mount() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retryDelay: 1 } } });
   clients.push(queryClient);
   function Wrapper({ children }: { children: ReactNode }) {
-    return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+    return (
+      <QueryClientProvider client={queryClient}>
+        <>{children}</>
+      </QueryClientProvider>
+    );
   }
   return renderHook(() => useHealthPositions({ stx: [address] }), { wrapper: Wrapper }).result;
 }
