@@ -90,6 +90,13 @@ export {
 } from './transactions.js';
 export { getExplorerUrl } from './explorers.js';
 export {
+  fetchBtcTransaction,
+  fetchBtcTipHeight,
+  normalizeBtcTransaction,
+  getMempoolTxUrl,
+  type EsploraTx,
+} from './btc-transaction.js';
+export {
   searchStocks,
   fetchStockQuote,
   fetchStockQuotes,

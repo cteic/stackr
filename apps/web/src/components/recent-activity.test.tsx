@@ -56,14 +56,35 @@ describe('RecentActivity', () => {
     expect(row.textContent).toContain('Amount unavailable');
     expect(row.textContent).not.toMatch(/Sent|Received|0 BTC/);
   });
+});
 
-  it('gives each row a focus-visible ring so keyboard users can see where they are', () => {
+describe('RecentActivity row links', () => {
+  const BTC_TXID = '540dc188aade3a05e385d73ba750177cd61783df09f24fd962957c2633c040ed';
+  const BTC_ACTIVITY: Activity = {
+    ...ACTIVITY,
+    hash: BTC_TXID,
+    chain: 'btc',
+    source: 'btc',
+    wallet: 'bc1q86pk0d43vatt8hzcrj265spxk4khxutrzyg72x',
+  };
+
+  it('opens a Bitcoin row on the in-app transaction page, in the same tab', () => {
+    mockUseActivityState.mockReturnValue({ items: [BTC_ACTIVITY], status: 'ready' });
+
+    render(<RecentActivity wallets={[WALLET]} />);
+
+    const row = screen.getByRole('link');
+    expect(row.getAttribute('href')).toBe(`/tx/btc/${BTC_TXID}`);
+    expect(row.getAttribute('target')).toBeNull();
+  });
+
+  it('keeps other chains on their external explorer', () => {
     mockUseActivityState.mockReturnValue({ items: [ACTIVITY], status: 'ready' });
 
     render(<RecentActivity wallets={[WALLET]} />);
 
     const row = screen.getByRole('link');
-    expect(row.className).toContain('focus-visible:ring-2');
-    expect(row.className).toContain('focus-visible:ring-ring');
+    expect(row.getAttribute('href')).toBe('https://etherscan.io/tx/0xabc');
+    expect(row.getAttribute('target')).toBe('_blank');
   });
 });

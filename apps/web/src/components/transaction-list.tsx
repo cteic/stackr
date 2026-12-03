@@ -2,8 +2,8 @@
 
 import type { Transaction, Chain } from '@stackr/models';
 import { chainMeta } from '@stackr/models';
-import { getExplorerUrl } from '@stackr/services';
 import { ItemLayout, Skeleton } from '@stackr/ui';
+import { TxRowLink } from '@/components/tx-row-link';
 
 interface TransactionListProps {
   transactions: Transaction[];
@@ -51,11 +51,10 @@ export function TransactionList({ transactions, chain, isLoading }: TransactionL
   return (
     <div className="flex flex-col gap-1">
       {transactions.map(tx => (
-        <a
+        <TxRowLink
           key={tx.hash}
-          href={getExplorerUrl(chain, 'tx', tx.hash)}
-          target="_blank"
-          rel="noopener noreferrer"
+          chain={chain}
+          hash={tx.hash}
           className="block p-3 rounded-md transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
           <ItemLayout
@@ -103,7 +102,7 @@ export function TransactionList({ transactions, chain, isLoading }: TransactionL
               </span>
             }
           />
-        </a>
+        </TxRowLink>
       ))}
     </div>
   );
