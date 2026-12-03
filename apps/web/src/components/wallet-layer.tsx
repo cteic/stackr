@@ -22,8 +22,8 @@ import { getSolanaWalletAdapters } from '@/lib/solana-wallet-instance';
  * nearest React Query client.
  */
 export function WalletLayer() {
-  // Share the same adapter instances with the WalletConnectionController's
-  // Solana sources, so their connect/disconnect events reach the controller.
+  // Stable fallback adapters; the provider may prefer Wallet Standard.
+  // The bridge follows whichever adapter is active in the provider.
   const solanaWallets = useMemo(() => getSolanaWalletAdapters(), []);
   // Restore a remembered wallet on load. From the first explicit click, the
   // dialog owns connection attempts and awaits failures instead of racing

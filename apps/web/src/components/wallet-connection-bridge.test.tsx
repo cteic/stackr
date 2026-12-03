@@ -1,7 +1,8 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, render } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, render } from '@testing-library/react';
 import { getDefaultStore } from 'jotai';
 import {
+  browserWalletAddressesAtom,
   clearConnectedAddressesAtom,
   connectedAddressesAtom,
   setConnectedAddressesAtom,
@@ -10,6 +11,28 @@ import {
 import { WalletConnectionBridge } from './wallet-connection-bridge';
 
 const store = getDefaultStore();
+const provider = vi.hoisted(() => ({ wallet: null as { adapter: unknown } | null }));
+vi.mock('@solana/wallet-adapter-react', () => ({ useWallet: () => provider }));
+
+function makePhantom() {
+  const handlers = { connect: new Set<() => void>(), disconnect: new Set<() => void>() };
+  let address: string | null = null;
+  return {
+    name: 'Phantom',
+    get publicKey() {
+      const current = address;
+      return current ? { toBase58: () => current } : null;
+    },
+    connect: async () => undefined,
+    disconnect: async () => undefined,
+    on: (event: keyof typeof handlers, callback: () => void) => handlers[event].add(callback),
+    off: (event: keyof typeof handlers, callback: () => void) => handlers[event].delete(callback),
+    announce(next: string | null) {
+      address = next;
+      handlers[next ? 'connect' : 'disconnect'].forEach(callback => callback());
+    },
+  };
+}
 
 /**
  * The bridge replaces the two `*-address-sync` components, so its guarantee is
@@ -20,13 +43,12 @@ const store = getDefaultStore();
 describe('WalletConnectionBridge', () => {
   afterEach(() => {
     cleanup();
-    store.set(clearConnectedAddressesAtom, 'eth');
-    store.set(clearConnectedAddressesAtom, 'sol');
+    provider.wallet = null;
+    store.set(connectedAddressesAtom, {});
   });
 
   it('clears the bridged chains on mount when nothing is connected', () => {
-    store.set(setConnectedAddressesAtom, 'eth', ['0xstale']);
-    store.set(setConnectedAddressesAtom, 'sol', ['SoLstale']);
+    store.set(browserWalletAddressesAtom, { eth: ['0xstale'], sol: ['SoLstale'] });
 
     render(<WalletConnectionBridge />);
 
@@ -41,5 +63,37 @@ describe('WalletConnectionBridge', () => {
 
     expect(store.get(connectedAddressesAtom).stx).toEqual(['SP123']);
     store.set(clearConnectedAddressesAtom, 'stx');
+  });
+
+  it('mirrors the provider adapter through connect, account switch and disconnect', () => {
+    const standardPhantom = makePhantom();
+    provider.wallet = { adapter: standardPhantom };
+    store.set(setConnectedAddressesAtom, 'sol', ['LinkedSol']);
+    store.set(setConnectedAddressesAtom, 'eth', ['LinkedEth']);
+
+    render(<WalletConnectionBridge />);
+
+    act(() => standardPhantom.announce('FirstPhantom'));
+    expect(store.get(connectedAddressesAtom).sol).toEqual(['FirstPhantom', 'LinkedSol']);
+    act(() => standardPhantom.announce('SecondPhantom'));
+    expect(store.get(connectedAddressesAtom).sol).toEqual(['SecondPhantom', 'LinkedSol']);
+    act(() => standardPhantom.announce(null));
+    expect(store.get(connectedAddressesAtom).sol).toEqual(['LinkedSol']);
+    expect(store.get(connectedAddressesAtom).eth).toEqual(['LinkedEth']);
+  });
+
+  it('switches subscriptions when the provider replaces a same-name adapter', () => {
+    const first = makePhantom();
+    first.announce('LegacyPhantom');
+    provider.wallet = { adapter: first };
+    const { rerender } = render(<WalletConnectionBridge />);
+    expect(store.get(connectedAddressesAtom).sol).toEqual(['LegacyPhantom']);
+
+    const next = makePhantom();
+    next.announce('StandardPhantom');
+    provider.wallet = { adapter: next };
+    rerender(<WalletConnectionBridge />);
+    act(() => first.announce('ObsoletePhantom'));
+    expect(store.get(connectedAddressesAtom).sol).toEqual(['StandardPhantom']);
   });
 });

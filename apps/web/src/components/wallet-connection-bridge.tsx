@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { useWallet } from '@solana/wallet-adapter-react';
 import {
   Messenger,
   WalletConnectionController,
@@ -10,9 +11,8 @@ import {
   type WalletConnectionControllerMessenger,
   type WalletConnectionControllerState,
 } from '@stackr/controllers';
-import type { Chain } from '@stackr/models';
 import { useSetAtom } from 'jotai';
-import { clearConnectedAddressesAtom, setConnectedAddressesAtom } from '@/lib/wallet-store';
+import { browserWalletAddressesAtom } from '@/lib/wallet-store';
 import { wagmiConfig } from '@/lib/wagmi-config';
 import { getSolanaWallets } from '@/lib/solana-wallet-instance';
 import { createEvmWalletAdapter } from '@/lib/wallet-adapters/evm-wallet-adapter';
@@ -35,11 +35,11 @@ import { createSolanaWalletAdapter } from '@/lib/wallet-adapters/solana-wallet-a
  * `watchAccount` and the Solana adapter's listeners are never registered during
  * a server render, and both are torn down on unmount.
  */
-const BRIDGED_CHAINS: Chain[] = ['eth', 'sol'];
-
 export function WalletConnectionBridge() {
-  const setConnectedAddresses = useSetAtom(setConnectedAddressesAtom);
-  const clearConnectedAddresses = useSetAtom(clearConnectedAddressesAtom);
+  const setBrowserAddresses = useSetAtom(browserWalletAddressesAtom);
+  const { wallet } = useWallet();
+  const activeAdapter = wallet?.adapter;
+  const activeWalletId = getSolanaWallets().find(entry => entry.name === activeAdapter?.name)?.id;
 
   useEffect(() => {
     const messenger = new Messenger<
@@ -50,35 +50,35 @@ export function WalletConnectionBridge() {
       messenger: messenger.getRestricted<WalletConnectionControllerMessenger>(),
       adapters: [
         createEvmWalletAdapter(wagmiConfig),
-        // One source per Solana wallet brand: the controller keys state by
-        // source id, so Phantom and Solflare stay independently observable.
-        ...getSolanaWallets().map(entry =>
-          createSolanaWalletAdapter(entry.adapter, `solana:${entry.id}`),
-        ),
+        // WalletProvider can substitute a Wallet Standard adapter for a
+        // same-name legacy adapter. Listen to the one actually in use.
+        ...(activeAdapter && activeWalletId
+          ? [createSolanaWalletAdapter(activeAdapter, `solana:${activeWalletId}`)]
+          : []),
       ],
     });
 
     function mirror(state: WalletConnectionControllerState) {
-      for (const chain of BRIDGED_CHAINS) {
-        const addresses = selectAccountsByChain(state, chain).map(account => account.address);
-        if (addresses.length > 0) {
-          setConnectedAddresses(chain, addresses);
-        } else {
-          clearConnectedAddresses(chain);
-        }
-      }
+      const eth = selectAccountsByChain(state, 'eth').map(account => account.address);
+      const sol = selectAccountsByChain(state, 'sol').map(account => account.address);
+      setBrowserAddresses({
+        ...(eth.length ? { eth } : {}),
+        ...(sol.length ? { sol } : {}),
+      });
     }
 
     const unsubscribe = messenger.subscribe('WalletConnectionController:stateChange', mirror);
     // Capture connections that were already live before mount (wagmi reconnect,
     // Solana autoConnect) — the equivalent of the old sync components' effect.
     controller.syncFromAdapters();
+    mirror(controller.state);
 
     return () => {
       unsubscribe();
       controller.destroy();
+      setBrowserAddresses({});
     };
-  }, [setConnectedAddresses, clearConnectedAddresses]);
+  }, [activeAdapter, activeWalletId, setBrowserAddresses]);
 
   return null;
 }

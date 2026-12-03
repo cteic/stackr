@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useConnect, useDisconnect } from 'wagmi';
 import { useWallet } from '@solana/wallet-adapter-react';
-import type { WalletName } from '@solana/wallet-adapter-base';
+import { WalletReadyState, type WalletName } from '@solana/wallet-adapter-base';
 import type { Chain } from '@stackr/models';
 import { useAtomValue, useSetAtom } from 'jotai';
 import {
+  browserWalletAddressesAtom,
   clearConnectedAddressesAtom,
   connectedAddressesAtom,
   setConnectedAddressesAtom,
@@ -63,6 +64,7 @@ export function useWalletConnections(onManualSolanaConnect: () => void): WalletC
   const setConnectedAddresses = useSetAtom(setConnectedAddressesAtom);
   const clearConnectedAddresses = useSetAtom(clearConnectedAddressesAtom);
   const connectedAddresses = useAtomValue(connectedAddressesAtom);
+  const browserAddresses = useAtomValue(browserWalletAddressesAtom);
 
   // --- Detect installed extensions (client-only) ---
   const [installed, setInstalled] = useState<Record<WalletId, boolean>>({
@@ -224,7 +226,7 @@ export function useWalletConnections(onManualSolanaConnect: () => void): WalletC
       id: 'metamask',
       name: 'MetaMask',
       chains: ['eth'],
-      connected: has('eth'),
+      connected: Boolean(browserAddresses.eth?.length),
       installed: installed.metamask,
       installUrl: INSTALL_URLS.metamask,
       connect: connectMetaMask,
@@ -237,8 +239,16 @@ export function useWalletConnections(onManualSolanaConnect: () => void): WalletC
       id: entry.id,
       name: entry.label,
       chains: ['sol'],
-      connected: solConnected && solWallet?.adapter.name === entry.name && has('sol'),
-      installed: installed[entry.id],
+      connected:
+        solConnected &&
+        solWallet?.adapter.name === entry.name &&
+        Boolean(browserAddresses.sol?.length),
+      installed:
+        installed[entry.id] ||
+        solana.wallets.some(
+          wallet =>
+            wallet.adapter.name === entry.name && wallet.readyState === WalletReadyState.Installed,
+        ),
       installUrl: INSTALL_URLS[entry.id],
       connect: () => connectSolana(entry.name),
       disconnect: () => solana.disconnect(),

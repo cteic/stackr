@@ -9,6 +9,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { getDefaultStore } from 'jotai';
+import { WalletReadyState } from '@solana/wallet-adapter-base';
 import { WalletConnectModal } from '@/components/wallet-connect-modal';
 import { walletModalOpenAtom } from '@/lib/wallet-modal-store';
 import { clearConnectedAddressesAtom, connectedAddressesAtom } from '@/lib/wallet-store';
@@ -29,6 +30,7 @@ const solana = vi.hoisted(() => ({
   connect: vi.fn<() => Promise<void>>(),
   disconnect: vi.fn(),
   wallet: null as { adapter: { name: string; connected: boolean } } | null,
+  wallets: [] as { adapter: { name: string }; readyState: WalletReadyState }[],
   connected: false,
   connecting: false,
   disconnecting: false,
@@ -155,6 +157,7 @@ describe('Wallet connect dialog: Phantom', () => {
     solana.select.mockReset();
     solana.connect.mockReset().mockResolvedValue(undefined);
     solana.wallet = null;
+    solana.wallets = [];
     solana.connecting = false;
     mocks.isSuiWalletAvailable.mockReturnValue(false);
     mocks.isSuiWalletRemembered.mockReturnValue(false);
@@ -210,6 +213,20 @@ describe('Wallet connect dialog: Phantom', () => {
     expect((screen.getByRole('button', { name: 'Connect' }) as HTMLButtonElement).disabled).toBe(
       false,
     );
+  });
+
+  it('offers Connect for a registered Phantom without a legacy window global', () => {
+    vi.unstubAllGlobals();
+    solana.wallets = [{ ...phantom, readyState: WalletReadyState.Installed }];
+
+    render(element());
+
+    expect(screen.getByRole('button', { name: 'Connect' })).toBeTruthy();
+    expect(
+      screen
+        .getAllByRole('link', { name: 'Install' })
+        .some(link => link.getAttribute('href') === 'https://phantom.app/download'),
+    ).toBe(false);
   });
 
   it('releases pending state when the provider never selects the requested adapter', async () => {
