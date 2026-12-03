@@ -7,6 +7,7 @@ export { usePriceHistory } from './use-price-history.js';
 export { useOrderbook } from './use-orderbook.js';
 export { useLiveTicks } from './use-live-ticks.js';
 export { useTransactions } from './use-transactions.js';
+export { useBtcTransaction, useBtcTipHeight } from './use-btc-transaction.js';
 export { useTokenPositions, type UseTokenPositionsOptions } from './use-token-positions.js';
 export {
   useHealthPositions,
