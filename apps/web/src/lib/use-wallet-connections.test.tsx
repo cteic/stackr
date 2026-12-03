@@ -29,16 +29,29 @@ vi.mock('wagmi', () => ({
   useConnect: () => ({ connectors: [], connectAsync: vi.fn() }),
   useDisconnect: () => ({ disconnect: vi.fn() }),
 }));
-const solana = vi.hoisted(() => ({
-  select: vi.fn(),
-  connect: vi.fn<() => Promise<void>>(),
-  disconnect: vi.fn(),
-  wallet: null as { adapter: { name: string; connected: boolean } } | null,
-  wallets: [] as { adapter: { name: string }; readyState: WalletReadyState }[],
-  connected: false,
-  connecting: false,
-  disconnecting: false,
-}));
+interface SolanaWalletFixture {
+  select: ReturnType<typeof vi.fn>;
+  connect: ReturnType<typeof vi.fn<() => Promise<void>>>;
+  disconnect: ReturnType<typeof vi.fn>;
+  wallet: { adapter: { name: string; connected: boolean } } | null;
+  wallets: { adapter: { name: string }; readyState: WalletReadyState }[];
+  connected: boolean;
+  connecting: boolean;
+  disconnecting: boolean;
+}
+
+const solana = vi.hoisted(
+  (): SolanaWalletFixture => ({
+    select: vi.fn(),
+    connect: vi.fn<() => Promise<void>>(),
+    disconnect: vi.fn(),
+    wallet: null,
+    wallets: [],
+    connected: false,
+    connecting: false,
+    disconnecting: false,
+  }),
+);
 vi.mock('@solana/wallet-adapter-react', () => ({
   useWallet: () => solana,
 }));
@@ -152,6 +165,12 @@ describe('useWalletConnections — Slush (sui)', () => {
   });
 });
 
+function getDialogButton(name: string): HTMLButtonElement {
+  const button = screen.getByRole('button', { name });
+  if (!(button instanceof HTMLButtonElement)) throw new Error(`expected native button: ${name}`);
+  return button;
+}
+
 describe('Wallet connect dialog: Phantom', () => {
   const onManualSolanaConnect = vi.fn();
   const element = () => <WalletConnectModal onManualSolanaConnect={onManualSolanaConnect} />;
@@ -185,7 +204,7 @@ describe('Wallet connect dialog: Phantom', () => {
     solana.wallet = phantom;
     solana.connect.mockRejectedValueOnce(new Error('User rejected'));
 
-    render(element());
+    const { rerender } = render(element());
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
 
     const error = await screen.findByRole('alert');
@@ -195,10 +214,29 @@ describe('Wallet connect dialog: Phantom', () => {
     ).toBe('/wallet/add');
     expect(solana.select).not.toHaveBeenCalled();
 
+    solana.connect.mockImplementationOnce(async () => {
+      solana.wallet = { adapter: { name: 'Phantom', connected: true } };
+      solana.connected = true;
+      store.set(browserWalletAddressesAtom, { sol: ['11111111111111111111111111111111'] });
+      rerender(element());
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
-    await waitFor(() => expect(solana.connect).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
-    expect(onManualSolanaConnect).toHaveBeenCalledTimes(2);
+    expect(await screen.findByRole('button', { name: 'Disconnect' })).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('closes the dialog when the user chooses the watch-only fallback', async () => {
+    solana.wallet = phantom;
+    solana.connect.mockRejectedValueOnce(new Error('User rejected'));
+
+    render(element());
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    const fallback = await screen.findByRole('link', { name: 'add a watch-only address' });
+    // The test checks the dialog transition, not Next.js route navigation.
+    fallback.addEventListener('click', event => event.preventDefault());
+    fireEvent.click(fallback);
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
   it('keeps waiting through selection and shows an error when the new wallet rejects', async () => {
@@ -209,17 +247,13 @@ describe('Wallet connect dialog: Phantom', () => {
     expect(onManualSolanaConnect).toHaveBeenCalledOnce();
     expect(solana.select).toHaveBeenCalledWith('Phantom');
     expect(solana.connect).not.toHaveBeenCalled();
-    expect(
-      (screen.getByRole('button', { name: 'Connecting…' }) as HTMLButtonElement).disabled,
-    ).toBe(true);
+    expect(getDialogButton('Connecting…').disabled).toBe(true);
 
     solana.wallet = phantom;
     rerender(element());
     await screen.findByRole('alert');
     expect(solana.connect).toHaveBeenCalledOnce();
-    expect((screen.getByRole('button', { name: 'Connect' }) as HTMLButtonElement).disabled).toBe(
-      false,
-    );
+    expect(getDialogButton('Connect').disabled).toBe(false);
   });
 
   it('offers Connect for a registered Phantom without a legacy window global', () => {
@@ -255,9 +289,7 @@ describe('Wallet connect dialog: Phantom', () => {
 
       await act(async () => vi.advanceTimersByTimeAsync(5001));
       expect(screen.queryByRole('alert')).toBeNull();
-      expect(
-        (screen.getByRole('button', { name: 'Connecting…' }) as HTMLButtonElement).disabled,
-      ).toBe(true);
+      expect(getDialogButton('Connecting…').disabled).toBe(true);
 
       await act(async () => {
         solana.wallet = { adapter: { name: 'Phantom', connected: true } };
@@ -284,9 +316,7 @@ describe('Wallet connect dialog: Phantom', () => {
     rerender(element());
 
     expect((await screen.findByRole('alert')).textContent).toContain('Connection failed');
-    expect((screen.getByRole('button', { name: 'Connect' }) as HTMLButtonElement).disabled).toBe(
-      false,
-    );
+    expect(getDialogButton('Connect').disabled).toBe(false);
     expect(solana.connect).not.toHaveBeenCalled();
   });
 
@@ -298,8 +328,6 @@ describe('Wallet connect dialog: Phantom', () => {
 
     expect(screen.getByRole('alert').textContent).toContain('Connection failed');
     expect(solana.connect).not.toHaveBeenCalled();
-    expect((screen.getByRole('button', { name: 'Connect' }) as HTMLButtonElement).disabled).toBe(
-      false,
-    );
+    expect(getDialogButton('Connect').disabled).toBe(false);
   });
 });

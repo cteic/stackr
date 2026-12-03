@@ -11,7 +11,11 @@ import {
 import { WalletConnectionBridge } from './wallet-connection-bridge';
 
 const store = getDefaultStore();
-const provider = vi.hoisted(() => ({ wallet: null as { adapter: unknown } | null }));
+interface WalletProviderFixture {
+  wallet: { adapter: unknown } | null;
+}
+
+const provider = vi.hoisted((): WalletProviderFixture => ({ wallet: null }));
 vi.mock('@solana/wallet-adapter-react', () => ({ useWallet: () => provider }));
 
 function makePhantom() {
