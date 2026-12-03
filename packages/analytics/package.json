@@ -23,7 +23,7 @@
   },
   "dependencies": {
     "@stackr/models": "workspace:*",
-    "posthog-js": "^1.375.0"
+    "posthog-js": "^1.456.0"
   },
   "devDependencies": {
     "@stackr/tsconfig-config": "workspace:*",
