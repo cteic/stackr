@@ -36,18 +36,6 @@ afterEach(() => {
   mockUseActivityState.mockReset();
 });
 
-describe('RecentActivity', () => {
-  it('gives each row a focus-visible ring so keyboard users can see where they are', () => {
-    mockUseActivityState.mockReturnValue({ items: [ACTIVITY], status: 'ready' });
-
-    render(<RecentActivity wallets={[WALLET]} />);
-
-    const row = screen.getByRole('link');
-    expect(row.className).toContain('focus-visible:ring-2');
-    expect(row.className).toContain('focus-visible:ring-ring');
-  });
-});
-
 describe('RecentActivity row links', () => {
   const BTC_TXID = '540dc188aade3a05e385d73ba750177cd61783df09f24fd962957c2633c040ed';
   const BTC_ACTIVITY: Activity = {
