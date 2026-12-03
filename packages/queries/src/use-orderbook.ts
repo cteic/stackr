@@ -9,6 +9,8 @@ interface UseOrderbookOptions {
   mode?: 'mock' | 'live';
   mockInterval?: number;
   midPrice?: number;
+  /** Minimum gap between live renders, in ms. The socket can send many updates a second. */
+  liveInterval?: number;
 }
 
 export function useOrderbook({
@@ -16,6 +18,7 @@ export function useOrderbook({
   mode = 'mock',
   mockInterval = 500,
   midPrice = 50000,
+  liveInterval = 250,
 }: UseOrderbookOptions) {
   const [orderbook, setOrderbook] = useState<OrderBook | null>(null);
   const wsRef = useRef<{ close: () => void } | null>(null);
@@ -32,10 +35,31 @@ export function useOrderbook({
   }, [pair, mockInterval, midPrice]);
 
   const startLive = useCallback(() => {
-    const ws = createKrakenOrderBookWs(pair, setOrderbook);
+    // Keep only the newest book and publish it on a timer, so a burst of
+    // socket messages costs one render and the book stays readable.
+    let latest: OrderBook | null = null;
+    let published = false;
+    const flush = () => {
+      if (latest) {
+        setOrderbook(latest);
+        latest = null;
+      }
+    };
+    const ws = createKrakenOrderBookWs(pair, book => {
+      latest = book;
+      // The first book publishes at once so the page never waits on the timer.
+      if (!published) {
+        published = true;
+        flush();
+      }
+    });
     wsRef.current = ws;
-    return () => ws.close();
-  }, [pair]);
+    const timer = setInterval(flush, liveInterval);
+    return () => {
+      clearInterval(timer);
+      ws.close();
+    };
+  }, [pair, liveInterval]);
 
   useEffect(() => {
     const cleanup = mode === 'live' ? startLive() : startMock();

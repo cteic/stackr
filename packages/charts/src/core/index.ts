@@ -13,6 +13,7 @@ export {
   createLinearScale,
   computeDomain,
   computeDomainFromPoints,
+  holdDomain,
   niceNumber,
   niceTicks,
 } from './scales.js';
