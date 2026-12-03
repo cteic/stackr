@@ -24,9 +24,8 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    # ci/measurement-workflows at cteic/foundry#11. Move to a commit on
-    # foundry's dev branch once that pull request merges.
-    uses: cteic/foundry/.github/workflows/bundle-size.yml@9d9275fb526b50ad82a9fdf8010e874cde16e2e4
+    # Pinned to a commit on foundry's dev branch.
+    uses: cteic/foundry/.github/workflows/bundle-size.yml@2e2913a83533c2fa8b37152e56c447b97196cb16
     with:
       build-dir: apps/web/.next
       build-command: pnpm turbo run build --filter=@stackr/web...
