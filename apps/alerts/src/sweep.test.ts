@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { HealthPosition } from '@stackr/models';
-import type { PushSubscriptionRow, SweepSubscription } from './supabase.js';
+import {
+  fetchPushSubscriptions,
+  fetchSweepSubscriptions,
+  type PushSubscriptionRow,
+  type SweepSubscription,
+} from './supabase.js';
 import { buildPayload, runSweep, type SweepDeps } from './sweep.js';
 
 const NOW = new Date('2026-07-03T12:00:00.000Z');
@@ -66,6 +71,64 @@ function makeDeps(overrides: Partial<SweepDeps> = {}): SweepDeps {
 }
 
 describe('runSweep', () => {
+  it('delivers valid alerts when the shared Supabase batches include malformed rows', async () => {
+    const otherUser = '44444444-4444-4444-8444-444444444444';
+    const malformed = subscription({
+      id: '55555555-5555-4555-8555-555555555555',
+      user_id: otherUser,
+      watched_wallets: { chain: 'stx', address: '', label: null },
+    });
+    const otherSubscription = subscription({
+      id: '66666666-6666-4666-8666-666666666666',
+      user_id: otherUser,
+    });
+    const malformedPush = {
+      ...pushRow(),
+      id: '77777777-7777-4777-8777-777777777777',
+      user_id: otherUser,
+    };
+    const config = {
+      url: 'https://supabase.example.test',
+      serviceRoleKey: 'test-key',
+      fetchImpl: async (url: string) =>
+        Response.json(
+          new URL(url).pathname.endsWith('/alert_subscriptions')
+            ? [malformed, subscription(), otherSubscription]
+            : [
+                { ...malformedPush, endpoint: 'invalid endpoint' },
+                { ...malformedPush, id: '88888888-8888-4888-8888-888888888888', p256dh: '' },
+                { ...malformedPush, id: '99999999-9999-4999-8999-999999999999', auth_key: '' },
+                pushRow(),
+              ],
+        ),
+    };
+    const deps = makeDeps({
+      listSubscriptions: () => fetchSweepSubscriptions(config),
+      listPushSubscriptions: userIds => fetchPushSubscriptions(config, userIds),
+    });
+
+    const summary = await runSweep(deps);
+
+    expect(summary.subscriptions).toBe(2);
+    expect(summary.deliveries).toBe(1);
+    expect(deps.sendPush).toHaveBeenCalledExactlyOnceWith(pushRow(), expect.anything());
+    expect(deps.saveState).toHaveBeenCalledWith(SUB, expect.objectContaining({ band: 'warn' }));
+    expect(deps.saveState).not.toHaveBeenCalledWith(malformed.id, expect.anything());
+  });
+
+  it('fails the sweep when Supabase returns an unexpected response shape', async () => {
+    const deps = makeDeps({
+      listSubscriptions: () =>
+        fetchSweepSubscriptions({
+          url: 'https://supabase.example.test',
+          serviceRoleKey: 'test-key',
+          fetchImpl: async () => Response.json({ rows: [] }),
+        }),
+    });
+
+    await expect(runSweep(deps)).rejects.toThrow('expected an array from alert_subscriptions');
+  });
+
   it('escalation: sends the push, saves state, and logs a delivered event', async () => {
     const deps = makeDeps();
     const summary = await runSweep(deps);

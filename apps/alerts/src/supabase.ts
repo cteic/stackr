@@ -100,6 +100,26 @@ function assertUuid(value: string, label: string): void {
   }
 }
 
+function parseRows<T>(data: unknown, schema: z.ZodType<T>, table: string): T[] {
+  if (!Array.isArray(data)) {
+    throw new Error(`alerts: expected an array from ${table}`);
+  }
+
+  // Rows from different users share a response. One invalid row must not stop the sweep.
+  const rows: T[] = [];
+  for (const row of data) {
+    const parsed = schema.safeParse(row);
+    if (parsed.success) {
+      rows.push(parsed.data);
+    }
+  }
+  const invalid = data.length - rows.length;
+  if (invalid > 0) {
+    console.warn(`alerts: skipped ${invalid} invalid rows from ${table}`);
+  }
+  return rows;
+}
+
 const SUBSCRIPTION_SELECT =
   'id,user_id,protocol,warn_threshold,critical_threshold,cooldown_seconds,last_band,last_alerted_at,watched_wallets(chain,address,label)';
 
@@ -114,7 +134,7 @@ export async function fetchSweepSubscriptions(
     'GET',
     `alert_subscriptions?select=${SUBSCRIPTION_SELECT}&order=last_alerted_at.asc.nullsfirst`,
   );
-  return z.array(SweepSubscriptionSchema).parse(data);
+  return parseRows(data, SweepSubscriptionSchema, 'alert_subscriptions');
 }
 
 export async function fetchPushSubscriptions(
@@ -131,7 +151,7 @@ export async function fetchPushSubscriptions(
     'GET',
     `push_subscriptions?select=id,user_id,endpoint,p256dh,auth_key&platform=eq.web&${filter}`,
   );
-  return z.array(PushSubscriptionRowSchema).parse(data);
+  return parseRows(data, PushSubscriptionRowSchema, 'push_subscriptions');
 }
 
 export async function saveSubscriptionState(
