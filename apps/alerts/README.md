@@ -10,7 +10,20 @@ verified against the RFC's Appendix A test vector.
 Supabase is the system of record (`supabase/migrations/`); this Worker is the
 only holder of the service-role key. It exposes no HTTP surface.
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:c5935b1cc52f2f34cf69af22774b8748027cfb3f911e42e9db64fd6b67bb1a74 -->
+
+## Database rollout
+
+Apply `0003_alert_sweep_scheduling.sql` before deploying the Worker. It adds a
+service role only batch claim that rotates across users and remembers scheduled
+subscriptions even when reads fail. A claim leaves notification and cooldown
+state unchanged.
+
 ## First deploy
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ```bash
 # 1. Secrets (from apps/alerts). Generate the VAPID pair once:

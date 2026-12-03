@@ -51,9 +51,14 @@ function position(liquidationRisk: number): HealthPosition {
   };
 }
 
-function makeDeps(overrides: Partial<SweepDeps> = {}): SweepDeps {
+function makeDeps({
+  subscriptions = [subscription()],
+  ...overrides
+}: Partial<SweepDeps> & {
+  subscriptions?: SweepSubscription[];
+} = {}): SweepDeps {
   return {
-    listSubscriptions: async () => [subscription()],
+    claimSubscriptions: async () => ({ total: subscriptions.length, subscriptions }),
     listPushSubscriptions: async () => [pushRow()],
     readPosition: async () => position(0.9),
     sendPush: vi.fn(async () => ({ ok: true, gone: false })),
@@ -119,9 +124,7 @@ describe('runSweep', () => {
   it('stays silent (no push, no state write) inside the cooldown window', async () => {
     const alertedAt = new Date(NOW.getTime() - 1000).toISOString();
     const deps = makeDeps({
-      listSubscriptions: async () => [
-        subscription({ last_band: 'warn', last_alerted_at: alertedAt }),
-      ],
+      subscriptions: [subscription({ last_band: 'warn', last_alerted_at: alertedAt })],
     });
 
     const summary = await runSweep(deps);
@@ -134,9 +137,7 @@ describe('runSweep', () => {
 
   it('a repaid position (adapter returns null) becomes a one-time recovery notice', async () => {
     const deps = makeDeps({
-      listSubscriptions: async () => [
-        subscription({ last_band: 'critical', last_alerted_at: NOW.toISOString() }),
-      ],
+      subscriptions: [subscription({ last_band: 'critical', last_alerted_at: NOW.toISOString() })],
       readPosition: async () => null,
     });
 
@@ -178,7 +179,7 @@ describe('runSweep', () => {
   it('fetches push subscriptions once per sweep across users', async () => {
     const listPushSubscriptions = vi.fn(async () => [pushRow()]);
     const deps = makeDeps({
-      listSubscriptions: async () => [subscription(), subscription({ protocol: 'granite' })],
+      subscriptions: [subscription(), subscription({ protocol: 'granite' })],
       listPushSubscriptions,
     });
 
@@ -194,7 +195,7 @@ describe('runSweep', () => {
   it('deduplicates identical positions — one read serves every subscription on it', async () => {
     const readPosition = vi.fn(async () => position(0.9));
     const deps = makeDeps({
-      listSubscriptions: async () => [subscription({ id: SUB }), subscription({ id: SUB2 })],
+      subscriptions: [subscription({ id: SUB }), subscription({ id: SUB2 })],
       readPosition,
     });
 
@@ -205,27 +206,21 @@ describe('runSweep', () => {
     expect(summary.notified).toBe(2); // both subscriptions still evaluated
   });
 
-  it('defers subscriptions past the per-invocation read budget without touching their state', async () => {
+  it('passes the read budget to the claim and reports subscriptions that were deferred', async () => {
+    const claimSubscriptions = vi.fn(async () => ({ total: 2, subscriptions: [subscription()] }));
     const readPosition = vi.fn(async () => position(0.9));
-    const saveState = vi.fn(async () => undefined);
-    const deps = makeDeps({
-      listSubscriptions: async () => [
-        subscription({ id: SUB, protocol: 'zest' }),
-        subscription({ id: SUB2, protocol: 'granite' }), // distinct position key
-      ],
-      readPosition,
-      saveState,
-    });
+    const deps = makeDeps({ claimSubscriptions, readPosition });
 
     const summary = await runSweep(deps, { maxPositionReads: 1 });
 
+    expect(claimSubscriptions).toHaveBeenCalledWith(1);
     expect(readPosition).toHaveBeenCalledTimes(1);
+    expect(summary.subscriptions).toBe(2);
     expect(summary.positionsRead).toBe(1);
     expect(summary.skipped).toBe(1);
     expect(summary.notified).toBe(1);
-    // Only the processed subscription's dedupe state advances.
-    expect(saveState).toHaveBeenCalledTimes(1);
-    expect(saveState).toHaveBeenCalledWith(SUB, expect.anything());
+    expect(deps.saveState).toHaveBeenCalledTimes(1);
+    expect(deps.saveState).toHaveBeenCalledWith(SUB, expect.anything());
   });
 
   it('a shared read failure defers every subscription on that position, no state written', async () => {
@@ -233,7 +228,7 @@ describe('runSweep', () => {
       throw new Error('Hiro API error: 503');
     });
     const deps = makeDeps({
-      listSubscriptions: async () => [subscription({ id: SUB }), subscription({ id: SUB2 })],
+      subscriptions: [subscription({ id: SUB }), subscription({ id: SUB2 })],
       readPosition,
     });
 
@@ -266,7 +261,7 @@ describe('runSweep', () => {
         },
       }),
     );
-    const deps = makeDeps({ listSubscriptions: async () => subs, readPosition });
+    const deps = makeDeps({ subscriptions: subs, readPosition });
 
     await runSweep(deps, { readConcurrency: 2 });
 

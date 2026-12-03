@@ -5,7 +5,7 @@ import { RiskBandSchema } from './types.js';
 
 /**
  * Service-role access to the Supabase REST interface. The service-role key
- * bypasses RLS, so this module is deliberately tiny and explicit: four reads/
+ * bypasses RLS, so this module is deliberately tiny and explicit: queries and
  * writes the sweep needs, every response schema-validated, every row id
  * checked as a UUID before it is interpolated into a filter.
  */
@@ -100,21 +100,21 @@ function assertUuid(value: string, label: string): void {
   }
 }
 
-const SUBSCRIPTION_SELECT =
-  'id,user_id,protocol,warn_threshold,critical_threshold,cooldown_seconds,last_band,last_alerted_at,watched_wallets(chain,address,label)';
+const SweepBatchSchema = z.object({
+  total: z.number().int().nonnegative(),
+  subscriptions: z.array(SweepSubscriptionSchema),
+});
 
-export async function fetchSweepSubscriptions(
+export type SweepBatch = z.infer<typeof SweepBatchSchema>;
+
+export async function claimSweepSubscriptions(
   config: SupabaseServiceConfig,
-): Promise<SweepSubscription[]> {
-  // Least-recently-alerted first (never-alerted rows lead): when a sweep is
-  // capped by the per-invocation read budget, the deferred tail rotates to the
-  // front next tick, so no subscription starves.
-  const data = await request(
-    config,
-    'GET',
-    `alert_subscriptions?select=${SUBSCRIPTION_SELECT}&order=last_alerted_at.asc.nullsfirst`,
-  );
-  return z.array(SweepSubscriptionSchema).parse(data);
+  maxPositions: number,
+): Promise<SweepBatch> {
+  const data = await request(config, 'POST', 'rpc/claim_alert_sweep', {
+    max_positions: maxPositions,
+  });
+  return SweepBatchSchema.parse(data);
 }
 
 export async function fetchPushSubscriptions(
