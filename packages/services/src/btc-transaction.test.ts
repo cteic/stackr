@@ -12,7 +12,7 @@ const SENDER = 'bc1qgstp56wymznm97rq3wunts029m34fgaf29rm4f';
 const ME = 'bc1q86pk0d43vatt8hzcrj265spxk4khxutrzyg72x';
 
 /** Trimmed copy of the live Esplora response for TXID (block 937462). */
-const CONFIRMED: EsploraTx = {
+const CONFIRMED = {
   txid: TXID,
   version: 2,
   locktime: 0,
@@ -39,7 +39,7 @@ const CONFIRMED: EsploraTx = {
     block_hash: '00000000000000000000489f7e8a727a576767e20bb3b7b67eedf51fcaab5401',
     block_time: 1_771_541_848,
   },
-};
+} satisfies EsploraTx;
 
 afterEach(() => {
   vi.unstubAllGlobals();
