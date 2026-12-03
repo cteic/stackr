@@ -23,7 +23,7 @@
   },
   "dependencies": {
     "@stackr/models": "workspace:*",
-    "viem": "^2.21.54",
+    "viem": "^2.58.8",
     "zod": "^4.6.6"
   },
   "devDependencies": {
