@@ -18,7 +18,7 @@
     "@tamagui/animations-react-native": "2.0.0-rc.42",
     "@tamagui/core": "2.0.0-rc.42",
     "@tamagui/shorthands": "2.0.0-rc.42",
-    "@tamagui/web": "2.0.0-rc.42",
+    "@tamagui/web": "3.3.3",
     "tamagui": "2.0.0-rc.42"
   },
   "peerDependencies": {
