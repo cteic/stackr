@@ -74,7 +74,7 @@ function TxStatusCard({ view }: TxStatusCardProps) {
         <p className="mt-3 text-sm">
           Net effect on your wallet:{' '}
           <span
-            className={`font-mono ${view.netEffect.direction !== 'outgoing' ? 'text-success' : 'text-destructive'}`}
+            className={`font-mono ${(view.netEffect.net ?? 0) >= 0 ? 'text-success' : 'text-destructive'}`}
           >
             {view.netEffectText} BTC
           </span>
