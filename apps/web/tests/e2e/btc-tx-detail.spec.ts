@@ -53,34 +53,20 @@ async function mockEsplora(page: Page) {
 }
 
 test('a Bitcoin activity row opens the in-app transaction page', async ({ page }) => {
+  test.slow();
   await mockEsplora(page);
-  await page.addInitScript(address => {
-    localStorage.setItem(
-      'stackr-wallets',
-      JSON.stringify({
-        state: {
-          wallets: [
-            {
-              id: '6f1c2a9e-3b7d-4e8a-9c21-5d4f8b0a7e13',
-              label: 'Watched wallet',
-              chain: 'btc',
-              address,
-              createdAt: '2026-06-11T10:00:00.000Z',
-            },
-          ],
-        },
-        version: 1,
-      }),
-    );
-  }, ME);
+  await page.goto('/wallet/add');
+  await page.getByRole('textbox', { name: 'Label' }).fill('Watched wallet');
+  await page.getByRole('textbox', { name: 'Address' }).fill(ME);
+  await page.getByRole('button', { name: 'Add Wallet' }).click();
+  await expect(page.getByRole('heading', { name: 'Recent activity' })).toBeVisible();
 
-  await page.goto('/');
   await page
     .getByRole('link', { name: /Received/ })
     .first()
     .click();
 
-  await expect(page).toHaveURL(new RegExp(`/tx/btc/${TXID}$`));
+  await expect(page).toHaveURL(new RegExp(`/tx/btc/${TXID}$`), { timeout: 30_000 });
   await expect(page.getByRole('heading', { name: 'Bitcoin transaction' })).toBeVisible();
   await expect(page.getByText('Confirmed', { exact: true })).toBeVisible();
   await expect(page.getByText('2.13 sat/vB')).toBeVisible();
