@@ -5,11 +5,7 @@
  * still needs creating after login (Privy creates them lazily).
  */
 export type OnboardingPhase =
-  | 'unconfigured'
-  | 'booting'
-  | 'signed-out'
-  | 'preparing-wallets'
-  | 'ready';
+  'unconfigured' | 'booting' | 'signed-out' | 'preparing-wallets' | 'ready';
 
 export type WalletCreateAction = 'create-ethereum' | 'create-solana' | 'none';
 
