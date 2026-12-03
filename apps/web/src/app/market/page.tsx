@@ -31,6 +31,7 @@ import {
   appendLiveTicks,
   assetId,
   buildAssetOptions,
+  canAppendLiveTicks,
   cryptoPair,
   findAsset,
   formatAxisTime,
@@ -124,7 +125,7 @@ export default function MarketsPage() {
   const liveEnabled = isCrypto && mode === 'live';
 
   const { orderbook } = useOrderbook({ pair, mode: bookMode, midPrice });
-  const ticks = useLiveTicks(pair, liveEnabled);
+  const ticks = useLiveTicks(pair, liveEnabled && canAppendLiveTicks(currency));
 
   // Live by default, but never a dead screen: an empty live book past the
   // fallback delay drops the page to mock (the toggle stays for retrying).
@@ -155,7 +156,7 @@ export default function MarketsPage() {
     <>
       <Header />
       <main className="w-full mx-auto max-w-6xl px-4 py-6">
-        <div className="mb-6 flex items-center justify-between gap-2">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-2xl font-bold">Markets</h1>
           <div className="flex items-center gap-2">
             <Select
@@ -222,27 +223,29 @@ export default function MarketsPage() {
           })}
         </div>
 
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          <Card className={`flex flex-col p-4 ${isCrypto ? 'lg:col-span-2' : 'lg:col-span-3'}`}>
-            <div className="mb-3 flex items-baseline justify-between">
-              <div className="text-sm font-semibold">{selected?.label ?? '—'}</div>
-              {last !== undefined && (
-                <div className="flex items-baseline gap-2">
-                  <span className="font-mono text-lg font-semibold">
-                    {formatFiat(last, currency)}
-                  </span>
-                  {changePct !== undefined && (
-                    <span
-                      className={`font-mono text-xs ${changePct >= 0 ? 'text-success' : 'text-destructive'}`}
-                    >
-                      {formatChange(changePct)}
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
+          <div
+            className={`flex min-w-0 flex-col gap-4 ${isCrypto ? 'lg:col-span-2' : 'lg:col-span-3'}`}
+          >
+            <Card className="p-4">
+              <div className="mb-3 flex items-baseline justify-between gap-3">
+                <div className="text-sm font-semibold">{selected?.label ?? '—'}</div>
+                {last !== undefined && (
+                  <div className="flex items-baseline gap-2">
+                    <span className="font-mono text-lg font-semibold">
+                      {formatFiat(last, currency)}
                     </span>
-                  )}
-                </div>
-              )}
-            </div>
+                    {changePct !== undefined && (
+                      <span
+                        className={`font-mono text-xs ${changePct >= 0 ? 'text-success' : 'text-destructive'}`}
+                      >
+                        {formatChange(changePct)}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
 
-            <div className="flex w-full flex-1 items-center justify-center">
               <ChartBody
                 isLoading={activeQuery.isLoading}
                 isError={activeQuery.isError}
@@ -251,11 +254,26 @@ export default function MarketsPage() {
                 currency={currency}
                 rangeDays={rangeDays}
               />
-            </div>
-          </Card>
+            </Card>
+
+            {isCrypto && (
+              <Card className="p-4">
+                <div className="mb-3 text-sm font-semibold">Depth Chart — {selected?.label}</div>
+                {orderbook ? (
+                  <DepthChart
+                    bids={orderbook.bids}
+                    asks={orderbook.asks}
+                    dimensions={{ height: 260 }}
+                  />
+                ) : (
+                  <Skeleton width="100%" height={260} />
+                )}
+              </Card>
+            )}
+          </div>
 
           {isCrypto && (
-            <div className="flex flex-col gap-4">
+            <div className="min-w-0">
               {orderbook ? (
                 <Orderbook orderbook={orderbook} />
               ) : (
@@ -264,18 +282,6 @@ export default function MarketsPage() {
                   <Skeleton width="100%" height={340} />
                 </Card>
               )}
-              <Card className="p-4">
-                <div className="mb-3 text-sm font-semibold">Depth Chart — {selected?.label}</div>
-                {orderbook ? (
-                  <DepthChart
-                    bids={orderbook.bids}
-                    asks={orderbook.asks}
-                    dimensions={{ height: 300 }}
-                  />
-                ) : (
-                  <Skeleton width="100%" height={300} />
-                )}
-              </Card>
             </div>
           )}
         </div>
