@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HealthPosition } from '@stackr/models';
 import { healthQueryPairs, mergeHealthPositions } from './use-health-positions.js';
-
 function position(
   overrides: Partial<HealthPosition> & { liquidationRisk: number },
 ): HealthPosition {

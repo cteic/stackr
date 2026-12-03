@@ -13,6 +13,7 @@ export const queryKeys = {
   health: () => [...queryKeys.all, 'health'] as const,
   healthPosition: (protocol: Protocol, address: string) =>
     [...queryKeys.health(), protocol, address] as const,
+  zestV2Position: (address: string) => [...queryKeys.health(), 'zest-v2', address] as const,
   balances: () => [...queryKeys.all, 'balance'] as const,
   balance: (chain: Chain, address: string) => [...queryKeys.balances(), chain, address] as const,
   tokenPositionsAll: () => [...queryKeys.all, 'token-positions'] as const,

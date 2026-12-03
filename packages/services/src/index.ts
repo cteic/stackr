@@ -120,6 +120,7 @@ export {
   type KaminoObligation,
 } from './health/kamino.js';
 export { fetchZestPosition, normalizeZestGlobalData, zestHealthAdapter } from './health/zest.js';
+export { fetchZestV2Position, type ZestV2Position } from './health/zest-v2.js';
 export {
   fetchArkadikoPosition,
   normalizeArkadikoVaults,
