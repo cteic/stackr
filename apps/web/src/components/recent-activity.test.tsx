@@ -36,6 +36,28 @@ afterEach(() => {
   mockUseActivityState.mockReset();
 });
 
+describe('RecentActivity', () => {
+  it('does not present an incomplete Bitcoin transfer as a send or receive', () => {
+    const incomplete: Activity = {
+      ...ACTIVITY,
+      chain: 'btc',
+      source: 'btc',
+      type: 'unknown',
+      amount: null,
+      direction: 'unknown',
+      category: 'unknown',
+    };
+    mockUseActivityState.mockReturnValue({ items: [incomplete], status: 'ready' });
+
+    render(<RecentActivity wallets={[WALLET]} />);
+
+    const row = screen.getByRole('link');
+    expect(row.textContent).toContain('Direction unavailable');
+    expect(row.textContent).toContain('Amount unavailable');
+    expect(row.textContent).not.toMatch(/Sent|Received|0 BTC/);
+  });
+});
+
 describe('RecentActivity row links', () => {
   const BTC_TXID = '540dc188aade3a05e385d73ba750177cd61783df09f24fd962957c2633c040ed';
   const BTC_ACTIVITY: Activity = {
