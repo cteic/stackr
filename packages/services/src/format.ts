@@ -1,14 +1,40 @@
 import type { Currency } from '@stackr/models';
 import { currencyMeta } from '@stackr/models';
 
+// Building an Intl.NumberFormat costs far more than formatting with one, and
+// list rows and chart ticks format hundreds of values per render. Each
+// formatter is built once per distinct option set and reused.
+const fiatFormatters = new Map<Currency, Intl.NumberFormat>();
+const cryptoFormatters = new Map<number, Intl.NumberFormat>();
+
+function fiatFormatter(currency: Currency): Intl.NumberFormat {
+  let formatter = fiatFormatters.get(currency);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(currencyMeta[currency].locale, {
+      style: 'currency',
+      currency: currency.toUpperCase(),
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+    fiatFormatters.set(currency, formatter);
+  }
+  return formatter;
+}
+
+function cryptoFormatter(decimals: number): Intl.NumberFormat {
+  let formatter = cryptoFormatters.get(decimals);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat('en-US', {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: decimals,
+    });
+    cryptoFormatters.set(decimals, formatter);
+  }
+  return formatter;
+}
+
 export function formatFiat(value: number, currency: Currency = 'usd'): string {
-  const meta = currencyMeta[currency];
-  return new Intl.NumberFormat(meta.locale, {
-    style: 'currency',
-    currency: currency.toUpperCase(),
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(value);
+  return fiatFormatter(currency).format(value);
 }
 
 /** @deprecated Use formatFiat(value, 'usd') instead */
@@ -20,10 +46,7 @@ export function formatCrypto(value: number | string, decimals: number = 6): stri
   const num = typeof value === 'string' ? parseFloat(value) : value;
   if (isNaN(num)) return '0';
 
-  return new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: decimals,
-  }).format(num);
+  return cryptoFormatter(decimals).format(num);
 }
 
 export function formatChange(change: number): string {
