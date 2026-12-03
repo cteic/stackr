@@ -1,5 +1,5 @@
 import { chainMeta } from '@stackr/models';
-import type { Chain, PriceHistoryPoint } from '@stackr/models';
+import type { Chain, Currency, PriceHistoryPoint } from '@stackr/models';
 import type { DataPoint } from '@stackr/charts';
 import type { Tick } from '@stackr/services';
 
@@ -108,6 +108,16 @@ export function appendLiveTicks(history: DataPoint[], ticks: Tick[]): DataPoint[
     .filter(tick => tick.timestamp > lastX)
     .map(tick => ({ x: tick.timestamp, y: tick.price }));
   return tail.length > 0 ? [...history, ...tail] : history;
+}
+
+/**
+ * Whether the live tick tail may be appended to a history series quoted in
+ * `currency`. Kraken ticks are always in USD (see `cryptoPair`), so appending
+ * them to a EUR or GBP series would draw a false jump at the end of the line
+ * and report a USD price under another currency's symbol.
+ */
+export function canAppendLiveTicks(currency: Currency): boolean {
+  return currency === 'usd';
 }
 
 /** Axis/tooltip time label, granularity chosen to suit the selected range. */

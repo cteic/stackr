@@ -6,6 +6,7 @@ import {
   appendLiveTicks,
   assetId,
   buildAssetOptions,
+  canAppendLiveTicks,
   cryptoPair,
   findAsset,
   formatAxisTime,
@@ -140,5 +141,13 @@ feature('live tick tail', () => {
   scenario('returns history unchanged when every tick predates the last point', () => {
     const ticks = [{ timestamp: 1_500, price: 99 }];
     then('nothing is appended', () => expect(appendLiveTicks(history, ticks)).toEqual(history));
+  });
+
+  scenario('only a US dollar chart takes the US dollar tick tail', () => {
+    then('a USD series may be extended', () => expect(canAppendLiveTicks('usd')).toBe(true));
+    and('a EUR or GBP series is left as polled', () => {
+      expect(canAppendLiveTicks('eur')).toBe(false);
+      expect(canAppendLiveTicks('gbp')).toBe(false);
+    });
   });
 });
