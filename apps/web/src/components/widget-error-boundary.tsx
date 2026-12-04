@@ -1,7 +1,7 @@
 'use client';
 
-import { Component, type ReactNode } from 'react';
 import { Card } from '@stackr/ui';
+import { Component, type ReactNode } from 'react';
 
 interface WidgetErrorBoundaryProps {
   /** Widget name shown in the fallback so the user knows what degraded. */
@@ -23,13 +23,13 @@ export class WidgetErrorBoundary extends Component<
   WidgetErrorBoundaryProps,
   WidgetErrorBoundaryState
 > {
-  state: WidgetErrorBoundaryState = { hasError: false };
+  override state: WidgetErrorBoundaryState = { hasError: false };
 
   static getDerivedStateFromError(): WidgetErrorBoundaryState {
     return { hasError: true };
   }
 
-  render() {
+  override render() {
     if (this.state.hasError) {
       return (
         <Card className="border-dashed p-4">
