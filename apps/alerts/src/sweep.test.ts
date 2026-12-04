@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { HealthPosition } from '@stackr/models';
-import type { PushSubscriptionRow, SweepSubscription } from './supabase.js';
+import {
+  claimSweepSubscriptions,
+  fetchPushSubscriptions,
+  type PushSubscriptionRow,
+  type SweepSubscription,
+} from './supabase.js';
 import { buildPayload, runSweep, type SweepDeps } from './sweep.js';
 
 const NOW = new Date('2026-07-03T12:00:00.000Z');
@@ -51,9 +56,14 @@ function position(liquidationRisk: number): HealthPosition {
   };
 }
 
-function makeDeps(overrides: Partial<SweepDeps> = {}): SweepDeps {
+function makeDeps({
+  subscriptions = [subscription()],
+  ...overrides
+}: Partial<SweepDeps> & {
+  subscriptions?: SweepSubscription[];
+} = {}): SweepDeps {
   return {
-    listSubscriptions: async () => [subscription()],
+    claimSubscriptions: async () => ({ total: subscriptions.length, invalid: 0, subscriptions }),
     listPushSubscriptions: async () => [pushRow()],
     readPosition: async () => position(0.9),
     sendPush: vi.fn(async () => ({ ok: true, gone: false })),
@@ -66,6 +76,86 @@ function makeDeps(overrides: Partial<SweepDeps> = {}): SweepDeps {
 }
 
 describe('runSweep', () => {
+  it('skips malformed claimed and push rows without dropping valid deliveries', async () => {
+    const otherUser = '44444444-4444-4444-8444-444444444444';
+    const malformed = subscription({
+      id: '55555555-5555-4555-8555-555555555555',
+      user_id: otherUser,
+      watched_wallets: { chain: 'stx', address: '', label: null },
+    });
+    const config = {
+      url: 'https://supabase.example.test',
+      serviceRoleKey: 'test-key',
+      fetchImpl: async (url: string) =>
+        Response.json(
+          new URL(url).pathname.endsWith('/rpc/claim_alert_sweep')
+            ? { total: 4, invalid_subscriptions: 1, subscriptions: [malformed, subscription()] }
+            : [{ ...pushRow(), endpoint: 'invalid endpoint' }, pushRow()],
+        ),
+    };
+    const deps = makeDeps({
+      claimSubscriptions: max => claimSweepSubscriptions(config, max),
+      listPushSubscriptions: userIds => fetchPushSubscriptions(config, userIds),
+    });
+
+    const summary = await runSweep(deps);
+
+    expect(summary).toEqual({
+      subscriptions: 4,
+      positionsRead: 1,
+      notified: 1,
+      deliveries: 1,
+      failures: 2,
+      skipped: 1,
+    });
+    expect(deps.sendPush).toHaveBeenCalledExactlyOnceWith(pushRow(), expect.anything());
+    expect(deps.saveState).toHaveBeenCalledExactlyOnceWith(SUB, expect.anything());
+  });
+
+  it('rejects a malformed batch envelope before reading positions', async () => {
+    const readPosition = vi.fn(async () => position(0.9));
+    const deps = makeDeps({
+      readPosition,
+      claimSubscriptions: max =>
+        claimSweepSubscriptions(
+          {
+            url: 'https://supabase.example.test',
+            serviceRoleKey: 'test-key',
+            fetchImpl: async () =>
+              Response.json({
+                total: 1,
+                invalid_subscriptions: 1,
+                subscriptions: [subscription()],
+              }),
+          },
+          max,
+        ),
+    });
+
+    await expect(runSweep(deps)).rejects.toThrow('inconsistent claim batch counts');
+    expect(readPosition).not.toHaveBeenCalled();
+  });
+
+  it('does not read a malformed Stacks address even if the RPC returns it', async () => {
+    const readPosition = vi.fn(async () => position(0.9));
+    const invalid = subscription({
+      id: '99999999-9999-4999-8999-999999999999',
+      watched_wallets: { chain: 'stx', address: 'invalid', label: null },
+    });
+    const deps = makeDeps({ subscriptions: [invalid, subscription()], readPosition });
+
+    const summary = await runSweep(deps, { maxPositionReads: 1 });
+
+    expect(readPosition).toHaveBeenCalledExactlyOnceWith(
+      'zest',
+      'stx',
+      subscription().watched_wallets.address,
+    );
+    expect(summary.failures).toBe(1);
+    expect(summary.positionsRead).toBe(1);
+    expect(summary.skipped).toBe(0);
+  });
+
   it('escalation: sends the push, saves state, and logs a delivered event', async () => {
     const deps = makeDeps();
     const summary = await runSweep(deps);
@@ -119,9 +209,7 @@ describe('runSweep', () => {
   it('stays silent (no push, no state write) inside the cooldown window', async () => {
     const alertedAt = new Date(NOW.getTime() - 1000).toISOString();
     const deps = makeDeps({
-      listSubscriptions: async () => [
-        subscription({ last_band: 'warn', last_alerted_at: alertedAt }),
-      ],
+      subscriptions: [subscription({ last_band: 'warn', last_alerted_at: alertedAt })],
     });
 
     const summary = await runSweep(deps);
@@ -134,9 +222,7 @@ describe('runSweep', () => {
 
   it('a repaid position (adapter returns null) becomes a one-time recovery notice', async () => {
     const deps = makeDeps({
-      listSubscriptions: async () => [
-        subscription({ last_band: 'critical', last_alerted_at: NOW.toISOString() }),
-      ],
+      subscriptions: [subscription({ last_band: 'critical', last_alerted_at: NOW.toISOString() })],
       readPosition: async () => null,
     });
 
@@ -178,7 +264,7 @@ describe('runSweep', () => {
   it('fetches push subscriptions once per sweep across users', async () => {
     const listPushSubscriptions = vi.fn(async () => [pushRow()]);
     const deps = makeDeps({
-      listSubscriptions: async () => [subscription(), subscription({ protocol: 'granite' })],
+      subscriptions: [subscription(), subscription({ protocol: 'granite' })],
       listPushSubscriptions,
     });
 
@@ -194,7 +280,7 @@ describe('runSweep', () => {
   it('deduplicates identical positions — one read serves every subscription on it', async () => {
     const readPosition = vi.fn(async () => position(0.9));
     const deps = makeDeps({
-      listSubscriptions: async () => [subscription({ id: SUB }), subscription({ id: SUB2 })],
+      subscriptions: [subscription({ id: SUB }), subscription({ id: SUB2 })],
       readPosition,
     });
 
@@ -205,27 +291,25 @@ describe('runSweep', () => {
     expect(summary.notified).toBe(2); // both subscriptions still evaluated
   });
 
-  it('defers subscriptions past the per-invocation read budget without touching their state', async () => {
+  it('passes the read budget to the claim and reports subscriptions that were deferred', async () => {
+    const claimSubscriptions = vi.fn(async () => ({
+      total: 2,
+      invalid: 0,
+      subscriptions: [subscription()],
+    }));
     const readPosition = vi.fn(async () => position(0.9));
-    const saveState = vi.fn(async () => undefined);
-    const deps = makeDeps({
-      listSubscriptions: async () => [
-        subscription({ id: SUB, protocol: 'zest' }),
-        subscription({ id: SUB2, protocol: 'granite' }), // distinct position key
-      ],
-      readPosition,
-      saveState,
-    });
+    const deps = makeDeps({ claimSubscriptions, readPosition });
 
     const summary = await runSweep(deps, { maxPositionReads: 1 });
 
+    expect(claimSubscriptions).toHaveBeenCalledWith(1);
     expect(readPosition).toHaveBeenCalledTimes(1);
+    expect(summary.subscriptions).toBe(2);
     expect(summary.positionsRead).toBe(1);
     expect(summary.skipped).toBe(1);
     expect(summary.notified).toBe(1);
-    // Only the processed subscription's dedupe state advances.
-    expect(saveState).toHaveBeenCalledTimes(1);
-    expect(saveState).toHaveBeenCalledWith(SUB, expect.anything());
+    expect(deps.saveState).toHaveBeenCalledTimes(1);
+    expect(deps.saveState).toHaveBeenCalledWith(SUB, expect.anything());
   });
 
   it('a shared read failure defers every subscription on that position, no state written', async () => {
@@ -233,7 +317,7 @@ describe('runSweep', () => {
       throw new Error('Hiro API error: 503');
     });
     const deps = makeDeps({
-      listSubscriptions: async () => [subscription({ id: SUB }), subscription({ id: SUB2 })],
+      subscriptions: [subscription({ id: SUB }), subscription({ id: SUB2 })],
       readPosition,
     });
 
@@ -266,7 +350,7 @@ describe('runSweep', () => {
         },
       }),
     );
-    const deps = makeDeps({ listSubscriptions: async () => subs, readPosition });
+    const deps = makeDeps({ subscriptions: subs, readPosition });
 
     await runSweep(deps, { readConcurrency: 2 });
 

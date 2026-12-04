@@ -70,6 +70,14 @@ describe('validateAddress', () => {
       expect(validateAddress('stx', 'ST2CY5V39NHDPWSXMW9QDT3HC3GD6Q6XX4CFRK9AG').valid).toBe(true);
     });
 
+    it('accepts a shorter address with leading zero bytes', () => {
+      expect(validateAddress('stx', 'SP000000000000000000002Q6VF78').valid).toBe(true);
+    });
+
+    it('rejects a c32 body longer than 39 characters', () => {
+      expect(validateAddress('stx', `SP${'1'.repeat(40)}`).valid).toBe(false);
+    });
+
     it('rejects invalid STX address', () => {
       const result = validateAddress('stx', 'bc1qtest');
       expect(result.valid).toBe(false);
