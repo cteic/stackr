@@ -1,15 +1,11 @@
+import type { authenticateAsync } from 'expo-local-authentication';
+
 /**
  * Module surface of `expo-local-authentication` the gate consumes — injected
  * at the composition root so the native module never enters node-run tests.
  */
 export interface LocalAuthModule {
-  hasHardwareAsync(): Promise<boolean>;
-  isEnrolledAsync(): Promise<boolean>;
-  authenticateAsync(options?: {
-    promptMessage?: string;
-    cancelLabel?: string;
-    disableDeviceFallback?: boolean;
-  }): Promise<{ success: boolean }>;
+  authenticateAsync: typeof authenticateAsync;
 }
 
 export type RevealAuthResult = 'passed' | 'failed' | 'unavailable';
@@ -21,14 +17,28 @@ export type RevealAuthResult = 'passed' | 'failed' | 'unavailable';
  * the flow then requires an explicit unprotected-device acknowledgement
  * instead of silently skipping the gate.
  */
-export async function authenticateForReveal(module: LocalAuthModule): Promise<RevealAuthResult> {
-  if (!(await module.hasHardwareAsync()) || !(await module.isEnrolledAsync())) {
-    return 'unavailable';
+export async function authenticateForReveal(
+  module: LocalAuthModule,
+  platform: string,
+): Promise<RevealAuthResult> {
+  try {
+    const result = await module.authenticateAsync({
+      promptMessage: 'Unlock your recovery phrase',
+      cancelLabel: 'Cancel',
+      disableDeviceFallback: false,
+    });
+
+    if (result.success === true) return 'passed';
+
+    if (
+      (platform === 'ios' && result.error === 'passcode_not_set') ||
+      (platform === 'android' && result.error === 'not_enrolled')
+    ) {
+      return 'unavailable';
+    }
+  } catch {
+    return 'failed';
   }
-  const result = await module.authenticateAsync({
-    promptMessage: 'Unlock your recovery phrase',
-    cancelLabel: 'Cancel',
-    disableDeviceFallback: false,
-  });
-  return result.success ? 'passed' : 'failed';
+
+  return 'failed';
 }
