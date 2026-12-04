@@ -18,7 +18,7 @@ Measure render cost per component under realistic updates, fix the worst offende
 4. Cached `Intl.NumberFormat` and `Intl.DateTimeFormat` instances, which were rebuilt on every formatted value.
 5. Added a CI job that measures each pull request against its base in one job and posts the change as a comment.
 
-Each fix has a regression test that fails on the old code. All five steps landed in PR_LINK.
+Each fix has a regression test that fails on the old code. All five steps landed in [cteic/stackr#284](https://github.com/cteic/stackr/pull/284).
 
 ## Result
 
