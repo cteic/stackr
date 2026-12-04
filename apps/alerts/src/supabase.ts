@@ -5,7 +5,7 @@ import { RiskBandSchema } from './types.js';
 
 /**
  * Service-role access to the Supabase REST interface. The service-role key
- * bypasses RLS, so this module is deliberately tiny and explicit: four reads/
+ * bypasses RLS, so this module is deliberately tiny and explicit: queries and
  * writes the sweep needs, every response schema-validated, every row id
  * checked as a UUID before it is interpolated into a filter.
  */
@@ -100,29 +100,82 @@ function assertUuid(value: string, label: string): void {
   }
 }
 
-const SUBSCRIPTION_SELECT =
-  'id,user_id,protocol,warn_threshold,critical_threshold,cooldown_seconds,last_band,last_alerted_at,watched_wallets(chain,address,label)';
+function parseRows<T>(
+  data: unknown,
+  schema: z.ZodType<T>,
+  table: string,
+  onRejected?: (row: unknown) => void,
+): T[] {
+  if (!Array.isArray(data)) {
+    throw new Error(`alerts: expected an array from ${table}`);
+  }
 
-export async function fetchSweepSubscriptions(
-  config: SupabaseServiceConfig,
-): Promise<SweepSubscription[]> {
-  // Least-recently-alerted first (never-alerted rows lead): when a sweep is
-  // capped by the per-invocation read budget, the deferred tail rotates to the
-  // front next tick, so no subscription starves.
-  const data = await request(
-    config,
-    'GET',
-    `alert_subscriptions?select=${SUBSCRIPTION_SELECT}&order=last_alerted_at.asc.nullsfirst`,
-  );
-  return z.array(SweepSubscriptionSchema).parse(data);
+  // Rows from different users share a response. One invalid row must not stop the sweep.
+  const rows: T[] = [];
+  for (const row of data) {
+    const parsed = schema.safeParse(row);
+    if (parsed.success) {
+      rows.push(parsed.data);
+    } else {
+      onRejected?.(row);
+    }
+  }
+  const invalid = data.length - rows.length;
+  if (invalid > 0) {
+    console.warn(`alerts: skipped ${invalid} invalid rows from ${table}`);
+  }
+  return rows;
 }
+
+const SweepBatchSchema = z.object({
+  total: z.number().int().nonnegative(),
+  invalid_subscriptions: z.number().int().nonnegative(),
+  subscriptions: z.array(z.unknown()),
+});
+
+export interface SweepBatch {
+  total: number;
+  invalid: number;
+  subscriptions: SweepSubscription[];
+}
+
+export async function claimSweepSubscriptions(
+  config: SupabaseServiceConfig,
+  maxPositions: number,
+): Promise<SweepBatch> {
+  const data = await request(config, 'POST', 'rpc/claim_alert_sweep', {
+    max_positions: maxPositions,
+  });
+  const batch = SweepBatchSchema.parse(data);
+  if (batch.invalid_subscriptions + batch.subscriptions.length > batch.total) {
+    throw new Error('alerts: inconsistent claim batch counts');
+  }
+  const subscriptions = parseRows(
+    batch.subscriptions,
+    SweepSubscriptionSchema,
+    'claim_alert_sweep',
+  );
+  return {
+    total: batch.total,
+    invalid: batch.invalid_subscriptions + batch.subscriptions.length - subscriptions.length,
+    subscriptions,
+  };
+}
+
+export interface PushSubscriptionBatch {
+  rows: PushSubscriptionRow[];
+  rejectedUserIds: ReadonlySet<string>;
+}
+
+const PushSubscriptionOwnerSchema = PushSubscriptionRowSchema.pick({ user_id: true });
 
 export async function fetchPushSubscriptions(
   config: SupabaseServiceConfig,
   userIds: string[],
-): Promise<PushSubscriptionRow[]> {
+): Promise<PushSubscriptionBatch> {
+  const rejectedUserIds = new Set<string>();
   if (userIds.length === 0) {
-    return [];
+    return { rows: [], rejectedUserIds };
   }
   userIds.forEach(id => assertUuid(id, 'user id'));
   const filter = `user_id=in.(${userIds.join(',')})`;
@@ -131,7 +184,13 @@ export async function fetchPushSubscriptions(
     'GET',
     `push_subscriptions?select=id,user_id,endpoint,p256dh,auth_key&platform=eq.web&${filter}`,
   );
-  return z.array(PushSubscriptionRowSchema).parse(data);
+  const rows = parseRows(data, PushSubscriptionRowSchema, 'push_subscriptions', row => {
+    const owner = PushSubscriptionOwnerSchema.safeParse(row);
+    if (owner.success) {
+      rejectedUserIds.add(owner.data.user_id);
+    }
+  });
+  return { rows, rejectedUserIds };
 }
 
 export async function saveSubscriptionState(

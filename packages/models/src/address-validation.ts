@@ -16,8 +16,10 @@ const patterns: Record<Chain, { regex: RegExp; description: string }> = {
     description: 'ETH address must start with 0x followed by 40 hex characters',
   },
   stx: {
-    regex: /^(SP|ST)[0-9A-Z]{33,}$/,
-    description: 'STX address must start with SP or ST',
+    // c32check encodes 24 bytes in 24–39 characters, plus the two-character prefix.
+    // I, L and O are accepted aliases for 1, 1 and 0.
+    regex: /^(SP|ST)[0-9A-TV-Z]{24,39}$/,
+    description: 'STX address must start with SP or ST and have a 24–39 character c32 body',
   },
   sol: {
     regex: /^[1-9A-HJ-NP-Za-km-z]{32,44}$/,
@@ -31,6 +33,10 @@ const patterns: Record<Chain, { regex: RegExp; description: string }> = {
 };
 
 export function validateAddress(chain: Chain, address: string): ValidationResult {
+  if (chain === 'stx' && address.length > 41) {
+    return { valid: false, error: patterns.stx.description };
+  }
+
   if (!address.trim()) {
     return { valid: false, error: 'Address is required' };
   }

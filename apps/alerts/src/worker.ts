@@ -3,7 +3,7 @@ import { readPosition } from './health.js';
 import {
   deletePushSubscription,
   fetchPushSubscriptions,
-  fetchSweepSubscriptions,
+  claimSweepSubscriptions,
   insertAlertEvents,
   saveSubscriptionState,
   type SupabaseServiceConfig,
@@ -56,7 +56,7 @@ const worker = {
 
     const summary = await runSweep(
       {
-        listSubscriptions: () => fetchSweepSubscriptions(config),
+        claimSubscriptions: maxPositions => claimSweepSubscriptions(config, maxPositions),
         listPushSubscriptions: userIds => fetchPushSubscriptions(config, userIds),
         readPosition,
         sendPush: (target, payload) =>
