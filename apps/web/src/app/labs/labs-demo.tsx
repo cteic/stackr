@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Badge, Button, Callout, Card } from '@stackr/ui';
 import { chainMeta, currencyMeta, type Chain, type Currency } from '@stackr/models';
 import { formatFiat, getExplorerUrl } from '@stackr/services';
@@ -140,6 +141,10 @@ function LabsContent() {
           Experimental sandbox. These controllers are self-contained and not connected to the rest
           of Stackr — the dashboard still runs on Jotai + React Query. See ADR 0013.
         </Callout>
+
+        <Link href="/labs/lightning" className="w-fit rounded-sm text-sm underline">
+          Lightning receipts
+        </Link>
 
         {/* PreferencesController — the source of truth for display preferences */}
         <Card className="flex flex-col gap-4 p-5">
