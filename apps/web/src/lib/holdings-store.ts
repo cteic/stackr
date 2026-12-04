@@ -1,17 +1,18 @@
-import { atom } from 'jotai';
 import { HoldingSchema } from '@stackr/models';
 import type {
-  Holding,
+  AssetCategory,
+  AssetHolding,
   CashHolding,
-  StockHolding,
+  Chain,
   CryptoHolding,
+  Currency,
   GoldHolding,
   GoldUnit,
-  AssetHolding,
-  AssetCategory,
-  Currency,
-  Chain,
+  Holding,
+  StockHolding,
 } from '@stackr/models';
+import { atom } from 'jotai';
+
 import { persistedAtom } from './persisted-atom';
 
 // Bumped to 1 when the crypto variant landed and to 2 for the gold and asset
@@ -42,17 +43,17 @@ const { valueAtom: persistedHoldingsAtom, rehydrate: rehydrateHoldings } =
     'stackr-holdings',
     PERSIST_VERSION,
     { holdings: [] },
-    migrateHoldings,
+    migrateHoldings
   );
 
 export { rehydrateHoldings };
 
 /** Every manually-entered position: cash, stock, crypto, gold and self-valued assets. */
 export const holdingsAtom = atom(
-  get => get(persistedHoldingsAtom).holdings,
+  (get) => get(persistedHoldingsAtom).holdings,
   (_get, set, holdings: Holding[]) => {
     set(persistedHoldingsAtom, { holdings });
-  },
+  }
 );
 
 interface CashHoldingInput {
@@ -168,7 +169,7 @@ export const addAssetHoldingAtom = atom(null, (get, set, input: AssetHoldingInpu
 export const removeHoldingAtom = atom(null, (get, set, id: string) => {
   set(
     holdingsAtom,
-    get(holdingsAtom).filter(h => h.id !== id),
+    get(holdingsAtom).filter((h) => h.id !== id)
   );
 });
 
@@ -177,7 +178,7 @@ export const updateHoldingAtom = atom(
   (get, set, id: string, updates: Partial<Omit<Holding, 'id' | 'type' | 'createdAt'>>) => {
     set(
       holdingsAtom,
-      get(holdingsAtom).map(h => (h.id === id ? { ...h, ...updates } : h)),
+      get(holdingsAtom).map((h) => (h.id === id ? { ...h, ...updates } : h))
     );
-  },
+  }
 );

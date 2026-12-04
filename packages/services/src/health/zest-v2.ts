@@ -21,7 +21,7 @@ export interface ZestV2Position {
 function countActiveAssets(
   position: Record<string, ClarityValue>,
   key: 'collateral' | 'debt',
-  quantityField: 'amount' | 'scaled',
+  quantityField: 'amount' | 'scaled'
 ): number {
   const list = position[key];
   if (list?.kind !== 'list' || list.values.length > 64) {
@@ -56,7 +56,7 @@ function countActiveAssets(
  */
 export async function fetchZestV2Position(
   address: string,
-  deps: CallReadDeps = {},
+  deps: CallReadDeps = {}
 ): Promise<ZestV2Position | null> {
   assertValidAddress('stx', address);
   const account = { kind: 'standard-principal', address } as const;
@@ -68,7 +68,7 @@ export async function fetchZestV2Position(
       functionArgs: [account, { kind: 'uint', value: ALL_POSITION_BITS }],
       sender: address,
     },
-    deps,
+    deps
   );
   return parseZestV2VaultPosition(result, account);
 }
@@ -77,7 +77,7 @@ type PositionAccount = Extract<ClarityArg, { kind: 'standard-principal' | 'contr
 
 export function parseZestV2VaultPosition(
   result: ClarityValue,
-  account: PositionAccount,
+  account: PositionAccount
 ): ZestV2Position | null {
   if (
     result.kind === 'response' &&

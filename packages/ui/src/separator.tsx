@@ -1,5 +1,6 @@
-import { forwardRef, type ComponentPropsWithoutRef, type ElementRef } from 'react';
 import * as SeparatorPrimitive from '@radix-ui/react-separator';
+import { forwardRef, type ComponentPropsWithoutRef, type ElementRef } from 'react';
+
 import { cn } from './lib/utils.js';
 
 export const Separator = forwardRef<
@@ -13,7 +14,7 @@ export const Separator = forwardRef<
     className={cn(
       'shrink-0 bg-border',
       orientation === 'horizontal' ? 'h-px w-full' : 'h-full w-px',
-      className,
+      className
     )}
     {...props}
   />

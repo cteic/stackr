@@ -1,12 +1,12 @@
-import { describe as feature, it as scenario, expect } from 'vitest';
+import { expect, describe as feature, it as scenario } from 'vitest';
+
 import { bdd } from './bdd';
-const { then, and } = bdd;
 import {
-  CHART_RANGES,
   appendLiveTicks,
   assetId,
   buildAssetOptions,
   canAppendLiveTicks,
+  CHART_RANGES,
   cryptoPair,
   findAsset,
   formatAxisTime,
@@ -15,6 +15,8 @@ import {
   isRangeAllowed,
   toDataPoints,
 } from './chart-assets';
+
+const { then, and } = bdd;
 
 feature('chart asset options', () => {
   scenario('falls back to the core chains when nothing is tracked', () => {
@@ -26,7 +28,7 @@ feature('chart asset options', () => {
         'crypto:sol',
         'crypto:stx',
         'crypto:sui',
-      ]),
+      ])
     );
   });
 
@@ -37,7 +39,7 @@ feature('chart asset options', () => {
       stockSymbols: [],
     });
     then('eth is listed once, in first-seen order', () =>
-      expect(options.map(assetId)).toEqual(['crypto:eth', 'crypto:btc']),
+      expect(options.map(assetId)).toEqual(['crypto:eth', 'crypto:btc'])
     );
   });
 
@@ -48,7 +50,7 @@ feature('chart asset options', () => {
       stockSymbols: ['AAPL', 'AAPL', 'TSLA'],
     });
     then('stocks follow crypto and are deduped', () =>
-      expect(options.map(assetId)).toEqual(['crypto:btc', 'stock:AAPL', 'stock:TSLA']),
+      expect(options.map(assetId)).toEqual(['crypto:btc', 'stock:AAPL', 'stock:TSLA'])
     );
   });
 });
@@ -65,10 +67,10 @@ feature('asset id round-trip', () => {
         kind: 'stock',
         symbol: 'NVDA',
         label: 'NVDA',
-      }),
+      })
     );
     and('an unknown id resolves to undefined', () =>
-      expect(findAsset(options, 'crypto:doge')).toBeUndefined(),
+      expect(findAsset(options, 'crypto:doge')).toBeUndefined()
     );
   });
 });
@@ -89,26 +91,26 @@ feature('range availability', () => {
 feature('data + time formatting', () => {
   scenario('history maps to x/y chart points', () => {
     then('timestamp becomes x and price becomes y', () =>
-      expect(toDataPoints([{ timestamp: 1000, price: 12.5 }])).toEqual([{ x: 1000, y: 12.5 }]),
+      expect(toDataPoints([{ timestamp: 1000, price: 12.5 }])).toEqual([{ x: 1000, y: 12.5 }])
     );
   });
 
   scenario('axis time granularity follows the selected range', () => {
     const ms = Date.UTC(2026, 4, 21, 14, 30);
     then('a 1-day range shows a time of day', () =>
-      expect(formatAxisTime(ms, 1)).toMatch(/\d{1,2}:\d{2}/),
+      expect(formatAxisTime(ms, 1)).toMatch(/\d{1,2}:\d{2}/)
     );
     and('a 1-year range shows a 2-digit year', () => expect(formatAxisTime(ms, 365)).toMatch(/26/));
     and('each label matches the toLocale* output it replaced', () => {
       const date = new Date(ms);
       expect(formatAxisTime(ms, 1)).toBe(
-        date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+        date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
       );
       expect(formatAxisTime(ms, 7)).toBe(
-        date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
       );
       expect(formatAxisTime(ms, 365)).toBe(
-        date.toLocaleDateString('en-US', { month: 'short', year: '2-digit' }),
+        date.toLocaleDateString('en-US', { month: 'short', year: '2-digit' })
       );
     });
   });
@@ -119,7 +121,7 @@ feature('crypto pair mapping', () => {
     then('btc maps to BTC/USD', () => expect(cryptoPair('btc').pair).toBe('BTC/USD'));
     and('stx maps to STX/USD', () => expect(cryptoPair('stx').pair).toBe('STX/USD'));
     and('a mid price is provided for the mock book', () =>
-      expect(cryptoPair('eth').midPrice).toBeGreaterThan(0),
+      expect(cryptoPair('eth').midPrice).toBeGreaterThan(0)
     );
   });
 });
@@ -132,7 +134,7 @@ feature('live tick tail', () => {
 
   scenario('returns history unchanged when there are no ticks', () => {
     then('the original series is returned', () =>
-      expect(appendLiveTicks(history, [])).toEqual(history),
+      expect(appendLiveTicks(history, [])).toEqual(history)
     );
   });
 
@@ -148,7 +150,7 @@ feature('live tick tail', () => {
         { x: 2_000, y: 11 },
         { x: 3_000, y: 12 },
         { x: 4_000, y: 13 },
-      ]),
+      ])
     );
   });
 

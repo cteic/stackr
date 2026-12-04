@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { ActivitySchema } from './activity.js';
 import { TransactionSchema, type Transaction } from './transaction.js';
 
@@ -51,7 +52,7 @@ describe('ActivitySchema', () => {
         wallet: '0xme',
         direction: 'sideways',
         category: 'transfer',
-      }),
+      })
     ).toThrow();
   });
 
@@ -63,7 +64,7 @@ describe('ActivitySchema', () => {
         wallet: '0xme',
         direction: 'incoming',
         category: 'transfer',
-      }),
+      })
     ).toThrow();
   });
 });

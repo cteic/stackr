@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest';
-import { createLinearScale, computeDomain, holdDomain, niceTicks, niceNumber } from './scales.js';
+import { describe, expect, it } from 'vitest';
+
+import { computeDomain, createLinearScale, holdDomain, niceNumber, niceTicks } from './scales.js';
 
 describe('createLinearScale', () => {
   it('maps domain to range linearly', () => {

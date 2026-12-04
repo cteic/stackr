@@ -1,6 +1,6 @@
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { InMemoryLinkHub, WalletLinkSession, type AnnouncedAddress } from '@stackr/wallet-link';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
  * Exercises the web pairing hook against a real `WalletLinkSession` peer — the
@@ -60,7 +60,7 @@ describe('useStackrLinkPairing — real WalletLinkSession peer', () => {
 
     const wallet = await WalletLinkSession.join(
       hub.connect(),
-      requireQrText(result.current.qrText),
+      requireQrText(result.current.qrText)
     );
     await wallet.announceAddresses([
       { chain: 'stx', address: STX_ADDRESS, label: 'Stackr Wallet' },
@@ -83,7 +83,7 @@ describe('useStackrLinkPairing — real WalletLinkSession peer', () => {
 
     const wallet = await WalletLinkSession.join(
       hub.connect(),
-      requireQrText(result.current.qrText),
+      requireQrText(result.current.qrText)
     );
     await wallet.disconnect();
 

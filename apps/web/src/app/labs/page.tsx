@@ -7,7 +7,7 @@ import dynamic from 'next/dynamic';
  * adapters), so the whole demo loads as its own client chunk instead of
  * adding those libraries to this route's first load.
  */
-const LabsDemo = dynamic(() => import('./labs-demo').then(module => module.LabsDemo), {
+const LabsDemo = dynamic(() => import('./labs-demo').then((module) => module.LabsDemo), {
   ssr: false,
 });
 

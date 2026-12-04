@@ -1,6 +1,6 @@
-import { ImageResponse } from 'next/og';
 import { readFileSync } from 'fs';
 import { join } from 'path';
+import { ImageResponse } from 'next/og';
 
 export const alt = 'Stackr — Cross-chain Web3 portfolio for self-custody';
 export const size = { width: 1200, height: 630 };
@@ -113,6 +113,6 @@ export default async function OGImage() {
             ],
           }
         : {}),
-    },
+    }
   );
 }

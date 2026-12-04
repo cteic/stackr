@@ -1,7 +1,8 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
-import { fetchSolTokenPositions, normalizeSolTokenPositions } from './sol-tokens.js';
-import { resolveTokenMeta, truncateMint } from './sol-token-registry.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
 import { isServiceException } from './service-error.js';
+import { resolveTokenMeta, truncateMint } from './sol-token-registry.js';
+import { fetchSolTokenPositions, normalizeSolTokenPositions } from './sol-tokens.js';
 
 const OWNER = '9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM';
 const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
@@ -68,7 +69,7 @@ describe('normalizeSolTokenPositions', () => {
     const positions = normalizeSolTokenPositions(
       OWNER,
       [account(USDC, '1000000', 6), account(USDC, '500000', 6)],
-      NOW,
+      NOW
     );
 
     expect(positions).toHaveLength(1);
@@ -79,10 +80,10 @@ describe('normalizeSolTokenPositions', () => {
     const positions = normalizeSolTokenPositions(
       OWNER,
       [account(USDC, '0', 6), account(BONK, '100000', 5)],
-      NOW,
+      NOW
     );
 
-    expect(positions.map(p => p.symbol)).toEqual(['BONK']);
+    expect(positions.map((p) => p.symbol)).toEqual(['BONK']);
   });
 
   it('orders positions by size across mints with different decimals', () => {
@@ -90,10 +91,10 @@ describe('normalizeSolTokenPositions', () => {
       OWNER,
       // 1 USDC (6dp) vs 500 BONK (5dp) — the larger scaled amount comes first.
       [account(USDC, '1000000', 6), account(BONK, '50000000', 5)],
-      NOW,
+      NOW
     );
 
-    expect(positions.map(p => p.symbol)).toEqual(['BONK', 'USDC']);
+    expect(positions.map((p) => p.symbol)).toEqual(['BONK', 'USDC']);
   });
 
   it('orders positions correctly for a mint with more than 36 decimals', () => {
@@ -102,11 +103,11 @@ describe('normalizeSolTokenPositions', () => {
     const positions = normalizeSolTokenPositions(
       OWNER,
       [account(USDC, '1000000', 6), account(BONK, '5' + '0'.repeat(40), 40)],
-      NOW,
+      NOW
     );
 
     // 5e40 base units at 40dp is 5 tokens; 1e6 at 6dp is 1 token.
-    expect(positions.map(p => p.symbol)).toEqual(['BONK', 'USDC']);
+    expect(positions.map((p) => p.symbol)).toEqual(['BONK', 'USDC']);
   });
 
   it('returns an empty list for an account holding nothing', () => {
@@ -120,7 +121,7 @@ describe('fetchSolTokenPositions', () => {
     vi.stubGlobal('fetch', async (_url: string, init?: { body?: string }) => {
       sentBodies.push(init?.body ?? '');
       return Response.json(
-        batchResponse([account(USDC, '2000000', 6)], [account(BONK, '300000', 5)]),
+        batchResponse([account(USDC, '2000000', 6)], [account(BONK, '300000', 5)])
       );
     });
 
@@ -130,7 +131,7 @@ describe('fetchSolTokenPositions', () => {
     expect(sentBodies).toHaveLength(1);
     const body: unknown = JSON.parse(sentBodies[0]);
     expect(Array.isArray(body)).toBe(true);
-    expect(positions.map(p => p.symbol).sort()).toEqual(['BONK', 'USDC']);
+    expect(positions.map((p) => p.symbol).sort()).toEqual(['BONK', 'USDC']);
   });
 
   it('resolves to an empty list for an account with no token accounts', async () => {
@@ -158,7 +159,7 @@ describe('fetchSolTokenPositions', () => {
       Response.json([
         { jsonrpc: '2.0', id: 0, result: { value: [account(USDC, '2000000', 6)] } },
         { jsonrpc: '2.0', id: 1, error: { message: 'program unavailable' } },
-      ]),
+      ])
     );
 
     // Half a portfolio must not resolve as a complete one.
@@ -168,7 +169,7 @@ describe('fetchSolTokenPositions', () => {
 
   it('rejects a batch that is missing one of the requested programs', async () => {
     vi.stubGlobal('fetch', async () =>
-      Response.json([{ jsonrpc: '2.0', id: 0, result: { value: [account(USDC, '2000000', 6)] } }]),
+      Response.json([{ jsonrpc: '2.0', id: 0, result: { value: [account(USDC, '2000000', 6)] } }])
     );
 
     const error: unknown = await fetchSolTokenPositions(OWNER).catch((e: unknown) => e);

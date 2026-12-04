@@ -1,9 +1,9 @@
-import type { WalletAccount, WalletSourceAdapter } from '@stackr/controllers';
 import {
   connectStacksWallet,
   disconnectStacksWallet,
   readStacksAddresses,
 } from '@/lib/stacks-connect';
+import type { WalletAccount, WalletSourceAdapter } from '@stackr/controllers';
 
 /**
  * Stacks wallet source — wraps `stacks-connect`. This is the case that makes

@@ -1,9 +1,10 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Chain, Protocol } from '@stackr/models';
+import type { SupabaseClient } from '@supabase/supabase-js';
+
 import {
   AlertSubscriptionListSchema,
-  type AlertSubscriptionRow,
   WatchedWalletRowSchema,
+  type AlertSubscriptionRow,
 } from './types';
 
 /**
@@ -16,7 +17,7 @@ const SUBSCRIPTION_SELECT =
   'id, protocol, warn_threshold, critical_threshold, cooldown_seconds, created_at, watched_wallets ( id, chain, address, label )';
 
 export async function listAlertSubscriptions(
-  supabase: SupabaseClient,
+  supabase: SupabaseClient
 ): Promise<AlertSubscriptionRow[]> {
   const { data, error } = await supabase
     .from('alert_subscriptions')
@@ -48,7 +49,7 @@ export interface CreateAlertSubscriptionInput {
  */
 export async function createAlertSubscriptions(
   supabase: SupabaseClient,
-  input: CreateAlertSubscriptionInput,
+  input: CreateAlertSubscriptionInput
 ): Promise<void> {
   const { data, error } = await supabase
     .from('watched_wallets')
@@ -59,7 +60,7 @@ export async function createAlertSubscriptions(
         address: input.address,
         label: input.label,
       },
-      { onConflict: 'user_id,chain,address' },
+      { onConflict: 'user_id,chain,address' }
     )
     .select('id, chain, address, label')
     .single();
@@ -73,7 +74,7 @@ export async function createAlertSubscriptions(
     throw new Error('alerts: wallet row failed validation');
   }
 
-  const rows = input.protocols.map(protocol => ({
+  const rows = input.protocols.map((protocol) => ({
     user_id: input.userId,
     wallet_id: wallet.data.id,
     protocol,
@@ -90,7 +91,7 @@ export async function createAlertSubscriptions(
 
 export async function deleteAlertSubscription(
   supabase: SupabaseClient,
-  subscriptionId: string,
+  subscriptionId: string
 ): Promise<void> {
   const { error } = await supabase.from('alert_subscriptions').delete().eq('id', subscriptionId);
   if (error) {
@@ -107,7 +108,7 @@ export interface PushSubscriptionInsert {
 
 export async function savePushSubscription(
   supabase: SupabaseClient,
-  input: PushSubscriptionInsert,
+  input: PushSubscriptionInsert
 ): Promise<void> {
   const { error } = await supabase.from('push_subscriptions').upsert(
     {
@@ -117,7 +118,7 @@ export async function savePushSubscription(
       p256dh: input.p256dh,
       auth_key: input.authKey,
     },
-    { onConflict: 'user_id,endpoint' },
+    { onConflict: 'user_id,endpoint' }
   );
   if (error) {
     throw new Error(`alerts: failed to save push subscription — ${error.message}`);
@@ -126,7 +127,7 @@ export async function savePushSubscription(
 
 export async function deletePushSubscription(
   supabase: SupabaseClient,
-  endpoint: string,
+  endpoint: string
 ): Promise<void> {
   const { error } = await supabase.from('push_subscriptions').delete().eq('endpoint', endpoint);
   if (error) {

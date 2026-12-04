@@ -1,7 +1,9 @@
-import { describe as feature, it as scenario, expect } from 'vitest';
+import { expect, describe as feature, it as scenario } from 'vitest';
+
 import { bdd } from './bdd';
-const { then } = bdd;
 import { detectInstalledWallets } from './wallet-detect';
+
+const { then } = bdd;
 
 feature('wallet detection — which extensions are installed', () => {
   scenario('detects MetaMask from an injected ethereum provider', () => {

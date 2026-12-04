@@ -1,11 +1,3 @@
-import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
-import { Platform, Share, View } from 'react-native';
-import * as Clipboard from 'expo-clipboard';
-import * as LocalAuthentication from 'expo-local-authentication';
-import { useFocusEffect } from 'expo-router';
-import * as ScreenCapture from 'expo-screen-capture';
-import { createHoldToConfirm } from '@stackr/wallet-ui';
-import { Button, Input, ScrollView, Text, XStack, YStack } from 'tamagui';
 import {
   backupFlowReducer,
   checkQuizAnswers,
@@ -17,6 +9,14 @@ import { getSigner } from '@/lib/local-wallet-singleton';
 import { buildShareMessage, createExpiringClipboard } from '@/lib/phrase-export';
 import { createScreenGuard } from '@/lib/screen-guard';
 import { useBackupStatus } from '@/lib/use-backup-status';
+import { createHoldToConfirm } from '@stackr/wallet-ui';
+import * as Clipboard from 'expo-clipboard';
+import * as LocalAuthentication from 'expo-local-authentication';
+import { useFocusEffect } from 'expo-router';
+import * as ScreenCapture from 'expo-screen-capture';
+import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
+import { Platform, Share, View } from 'react-native';
+import { Button, Input, ScrollView, Text, XStack, YStack } from 'tamagui';
 
 const screenGuard = createScreenGuard(ScreenCapture);
 const expiringClipboard = createExpiringClipboard(Clipboard, (fn, ms) => {
@@ -36,7 +36,7 @@ function HoldToReveal({ onReveal }: { onReveal: () => void }) {
   const [progress, setProgress] = useState(0);
   const hold = useMemo(
     () => createHoldToConfirm({ holdMs: 1200, onConfirm: onReveal, onProgress: setProgress }),
-    [onReveal],
+    [onReveal]
   );
   useEffect(() => hold.dispose, [hold]);
 
@@ -95,7 +95,7 @@ export default function BackupScreen() {
     useCallback(() => {
       void refreshBackup();
       return leave;
-    }, [refreshBackup, leave]),
+    }, [refreshBackup, leave])
   );
 
   async function begin(): Promise<void> {
@@ -109,7 +109,7 @@ export default function BackupScreen() {
   const reveal = useCallback((): void => {
     void getSigner()
       .revealMnemonic()
-      .then(mnemonic => {
+      .then((mnemonic) => {
         setWords(mnemonic.split(' '));
         dispatch({ type: 'hold-confirmed' });
       });
@@ -273,7 +273,7 @@ export default function BackupScreen() {
               </Paragraph>
               <Input
                 value={quizAnswers[0]}
-                onChangeText={value => setQuizAnswers([value, quizAnswers[1]])}
+                onChangeText={(value) => setQuizAnswers([value, quizAnswers[1]])}
                 placeholder={`Word #${quizIndexes[0] + 1}`}
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -284,7 +284,7 @@ export default function BackupScreen() {
               />
               <Input
                 value={quizAnswers[1]}
-                onChangeText={value => setQuizAnswers([quizAnswers[0], value])}
+                onChangeText={(value) => setQuizAnswers([quizAnswers[0], value])}
                 placeholder={`Word #${quizIndexes[1] + 1}`}
                 autoCapitalize="none"
                 autoCorrect={false}

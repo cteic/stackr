@@ -1,6 +1,6 @@
+import type { WalletAccount, WalletSourceAdapter } from '@stackr/controllers';
 import type { Config } from 'wagmi';
 import { connect, disconnect, getAccount, getConnectors, watchAccount } from 'wagmi/actions';
-import type { WalletAccount, WalletSourceAdapter } from '@stackr/controllers';
 
 /**
  * EVM wallet source — a thin wrapper over wagmi's imperative core actions.

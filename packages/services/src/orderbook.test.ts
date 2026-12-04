@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import {
   applyBookFrame,
   bookStateToLadders,
@@ -20,14 +21,14 @@ describe('serializeOrderBook', () => {
         [103, 2],
         [104, 3],
       ],
-      'BTC/USD',
+      'BTC/USD'
     );
 
-    expect(book.bids.map(b => b.price)).toEqual([102, 101, 100]);
-    expect(book.bids.map(b => b.cumulativeAmount)).toEqual([2, 5, 6]);
+    expect(book.bids.map((b) => b.price)).toEqual([102, 101, 100]);
+    expect(book.bids.map((b) => b.cumulativeAmount)).toEqual([2, 5, 6]);
 
-    expect(book.asks.map(a => a.price)).toEqual([103, 104, 105]);
-    expect(book.asks.map(a => a.cumulativeAmount)).toEqual([2, 5, 6]);
+    expect(book.asks.map((a) => a.price)).toEqual([103, 104, 105]);
+    expect(book.asks.map((a) => a.cumulativeAmount)).toEqual([2, 5, 6]);
 
     expect(book.pair).toBe('BTC/USD');
     // Egress schema guarantees a valid ISO timestamp.
@@ -37,7 +38,7 @@ describe('serializeOrderBook', () => {
 
 function snapshotFrame(
   bids: Array<[number, number]>,
-  asks: Array<[number, number]>,
+  asks: Array<[number, number]>
 ): KrakenWebSocketMessage {
   return {
     channel: 'book',
@@ -54,7 +55,7 @@ function snapshotFrame(
 
 function updateFrame(
   bids: Array<[number, number]>,
-  asks: Array<[number, number]>,
+  asks: Array<[number, number]>
 ): KrakenWebSocketMessage {
   return { ...snapshotFrame(bids, asks), type: 'update' };
 }
@@ -72,9 +73,9 @@ describe('applyBookFrame', () => {
         [
           [101, 1.5],
           [102, 3],
-        ],
+        ]
       ),
-      25,
+      25
     );
 
     expect(changed).toBe(true);
@@ -96,9 +97,9 @@ describe('applyBookFrame', () => {
           [101, 1],
           [102, 2],
           [103, 3],
-        ],
+        ]
       ),
-      25,
+      25
     );
 
     // The regression: a single-level update must not collapse the book to one row.
@@ -119,9 +120,9 @@ describe('applyBookFrame', () => {
           [100, 1],
           [99, 2],
         ],
-        [[101, 1]],
+        [[101, 1]]
       ),
-      25,
+      25
     );
 
     const changed = applyBookFrame(state, updateFrame([[99, 0]], []), 25);
@@ -156,9 +157,9 @@ describe('applyBookFrame', () => {
           [102, 1],
           [103, 1],
           [104, 1],
-        ],
+        ]
       ),
-      2,
+      2
     );
 
     // Bids keep the highest prices, asks keep the lowest.
@@ -196,17 +197,17 @@ describe('bookStateToLadders', () => {
         [
           [102, 3],
           [101, 1.5],
-        ],
+        ]
       ),
-      25,
+      25
     );
 
     const { bids, asks } = bookStateToLadders(state);
     const book = serializeOrderBook(bids, asks, 'BTC/USD');
 
-    expect(book.bids.map(b => b.price)).toEqual([100, 99]);
-    expect(book.bids.map(b => b.cumulativeAmount)).toEqual([1, 3]);
-    expect(book.asks.map(a => a.price)).toEqual([101, 102]);
-    expect(book.asks.map(a => a.cumulativeAmount)).toEqual([1.5, 4.5]);
+    expect(book.bids.map((b) => b.price)).toEqual([100, 99]);
+    expect(book.bids.map((b) => b.cumulativeAmount)).toEqual([1, 3]);
+    expect(book.asks.map((a) => a.price)).toEqual([101, 102]);
+    expect(book.asks.map((a) => a.cumulativeAmount)).toEqual([1.5, 4.5]);
   });
 });

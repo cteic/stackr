@@ -1,17 +1,21 @@
 import { describe, expect, it, vi } from 'vitest';
+
 import { authenticateForReveal, type LocalAuthModule } from './device-auth';
 
 describe('authenticateForReveal', () => {
-  it.each(['ios', 'android'])('allows the OS to authenticate by passcode on %s', async platform => {
-    const authenticateAsync = vi.fn<LocalAuthModule['authenticateAsync']>().mockResolvedValue({
-      success: true,
-    });
+  it.each(['ios', 'android'])(
+    'allows the OS to authenticate by passcode on %s',
+    async (platform) => {
+      const authenticateAsync = vi.fn<LocalAuthModule['authenticateAsync']>().mockResolvedValue({
+        success: true,
+      });
 
-    expect(await authenticateForReveal({ authenticateAsync }, platform)).toBe('passed');
-    expect(authenticateAsync).toHaveBeenCalledWith(
-      expect.objectContaining({ disableDeviceFallback: false }),
-    );
-  });
+      expect(await authenticateForReveal({ authenticateAsync }, platform)).toBe('passed');
+      expect(authenticateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({ disableDeviceFallback: false })
+      );
+    }
+  );
 
   it.each([
     ['ios', 'passcode_not_set'],

@@ -1,8 +1,8 @@
-import { describe as feature, it as scenario, expect, beforeEach } from 'vitest';
 import { AssetHoldingSchema, CryptoHoldingSchema, GoldHoldingSchema } from '@stackr/models';
-import { bdd } from './bdd';
-const { given, when, then, and } = bdd;
 import { getDefaultStore } from 'jotai';
+import { beforeEach, expect, describe as feature, it as scenario } from 'vitest';
+
+import { bdd } from './bdd';
 import {
   addAssetHoldingAtom,
   addCryptoHoldingAtom,
@@ -12,6 +12,8 @@ import {
   removeHoldingAtom,
   updateHoldingAtom,
 } from './holdings-store';
+
+const { given, when, then, and } = bdd;
 
 const store = getDefaultStore();
 
@@ -27,7 +29,7 @@ feature('manual crypto holdings', () => {
         chain: 'btc',
         quantity: 0.5,
         label: 'Kraken balance',
-      }),
+      })
     );
     then('it is stored as a valid crypto holding', () => {
       const [holding, ...rest] = store.get(holdingsAtom);
@@ -45,7 +47,7 @@ feature('manual crypto holdings', () => {
 
   scenario('the label is optional', () => {
     when('a position is added without a label', () =>
-      store.set(addCryptoHoldingAtom, { chain: 'eth', quantity: 2 }),
+      store.set(addCryptoHoldingAtom, { chain: 'eth', quantity: 2 })
     );
     then('the holding has no label key', () => {
       const [holding] = store.get(holdingsAtom);
@@ -55,7 +57,7 @@ feature('manual crypto holdings', () => {
 
   scenario('a crypto position can be removed by id', () => {
     given('a stored Solana position', () =>
-      store.set(addCryptoHoldingAtom, { chain: 'sol', quantity: 10 }),
+      store.set(addCryptoHoldingAtom, { chain: 'sol', quantity: 10 })
     );
     when('it is removed by id', () => {
       const { id } = store.get(holdingsAtom)[0];
@@ -70,7 +72,7 @@ feature('manual crypto holdings', () => {
 feature('crypto quantity validation', () => {
   scenario('a zero quantity is rejected', () => {
     when('a position with zero quantity is added', () =>
-      store.set(addCryptoHoldingAtom, { chain: 'btc', quantity: 0 }),
+      store.set(addCryptoHoldingAtom, { chain: 'btc', quantity: 0 })
     );
     then('nothing is stored', () => {
       expect(store.get(holdingsAtom)).toHaveLength(0);
@@ -89,7 +91,7 @@ feature('crypto quantity validation', () => {
 
   scenario('a negative quantity is rejected', () => {
     when('a position with a negative quantity is added', () =>
-      store.set(addCryptoHoldingAtom, { chain: 'eth', quantity: -1 }),
+      store.set(addCryptoHoldingAtom, { chain: 'eth', quantity: -1 })
     );
     then('nothing is stored', () => {
       expect(store.get(holdingsAtom)).toHaveLength(0);
@@ -110,7 +112,7 @@ feature('crypto quantity validation', () => {
 feature('gold holdings', () => {
   scenario('a gold position round-trips through the store', () => {
     when('a troy-ounce position is added with a label', () =>
-      store.set(addGoldHoldingAtom, { quantity: 2.5, unit: 'oz', label: 'Coins' }),
+      store.set(addGoldHoldingAtom, { quantity: 2.5, unit: 'oz', label: 'Coins' })
     );
     then('it is stored as a valid gold holding', () => {
       const [holding, ...rest] = store.get(holdingsAtom);
@@ -125,7 +127,7 @@ feature('gold holdings', () => {
 
   scenario('the label is optional and grams are accepted', () => {
     when('a gram position is added without a label', () =>
-      store.set(addGoldHoldingAtom, { quantity: 100, unit: 'g' }),
+      store.set(addGoldHoldingAtom, { quantity: 100, unit: 'g' })
     );
     then('the holding has no label key and keeps its unit', () => {
       const [holding] = store.get(holdingsAtom);
@@ -155,7 +157,7 @@ feature('manual asset holdings', () => {
         value: 350_000,
         currency: 'eur',
         notes: 'Purchase price',
-      }),
+      })
     );
     then('it is stored as a valid asset holding', () => {
       const [holding, ...rest] = store.get(holdingsAtom);
@@ -177,7 +179,7 @@ feature('manual asset holdings', () => {
         category: 'vehicle',
         value: 12_000,
         currency: 'usd',
-      }),
+      })
     );
     then('the holding has no notes key', () => {
       const [holding] = store.get(holdingsAtom);
@@ -212,7 +214,7 @@ feature('manual asset holdings', () => {
         category: 'property',
         value: 350_000,
         currency: 'eur',
-      }),
+      })
     );
     when('its value is updated', () => {
       const { id } = store.get(holdingsAtom)[0];
@@ -241,8 +243,8 @@ feature('persisted store migration', () => {
     given('a version 0 store holding a cash position plus a corrupt record', () =>
       localStorage.setItem(
         'stackr-holdings',
-        JSON.stringify({ state: { holdings: [cash, { type: 'bogus' }] }, version: 0 }),
-      ),
+        JSON.stringify({ state: { holdings: [cash, { type: 'bogus' }] }, version: 0 })
+      )
     );
     when('the store rehydrates under the current version', async () => {
       await rehydrateHoldings(store);
@@ -254,7 +256,7 @@ feature('persisted store migration', () => {
     });
     and('a crypto position can still be added afterwards', () => {
       store.set(addCryptoHoldingAtom, { chain: 'stx', quantity: 100 });
-      const types = store.get(holdingsAtom).map(h => h.type);
+      const types = store.get(holdingsAtom).map((h) => h.type);
       expect(types).toEqual(['cash', 'crypto']);
     });
   });
@@ -270,8 +272,8 @@ feature('persisted store migration', () => {
     given('a version 1 store holding a crypto position', () =>
       localStorage.setItem(
         'stackr-holdings',
-        JSON.stringify({ state: { holdings: [cryptoRecord] }, version: 1 }),
-      ),
+        JSON.stringify({ state: { holdings: [cryptoRecord] }, version: 1 })
+      )
     );
     when('the store rehydrates under version 2', async () => {
       await rehydrateHoldings(store);
@@ -287,7 +289,7 @@ feature('persisted store migration', () => {
         value: 350_000,
         currency: 'eur',
       });
-      const types = store.get(holdingsAtom).map(h => h.type);
+      const types = store.get(holdingsAtom).map((h) => h.type);
       expect(types).toEqual(['crypto', 'gold', 'asset']);
     });
   });

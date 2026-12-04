@@ -1,9 +1,9 @@
 'use client';
 
+import { maskFiat } from '@/lib/mask-fiat';
 import type { Chain } from '@stackr/models';
 import { isRateLimitError, useTokenPositions } from '@stackr/queries';
 import { Callout, Card, ItemLayout, Skeleton } from '@stackr/ui';
-import { maskFiat } from '@/lib/mask-fiat';
 
 interface TokenPositionsProps {
   chain: Chain;
@@ -61,7 +61,7 @@ export function TokenPositions({ chain, address, hideBalance = false }: TokenPos
           </p>
         ) : (
           <ul className="flex flex-col gap-1">
-            {positions.map(position => (
+            {positions.map((position) => (
               <li key={position.tokenId} className="rounded-md p-3">
                 <ItemLayout
                   titleLeft={

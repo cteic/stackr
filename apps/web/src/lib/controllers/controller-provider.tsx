@@ -1,13 +1,10 @@
 'use client';
 
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useState,
-  useSyncExternalStore,
-  type ReactNode,
-} from 'react';
+import { getSolanaWallets } from '@/lib/solana-wallet-instance';
+import { wagmiConfig } from '@/lib/wagmi-config';
+import { createEvmWalletAdapter } from '@/lib/wallet-adapters/evm-wallet-adapter';
+import { createSolanaWalletAdapter } from '@/lib/wallet-adapters/solana-wallet-adapter';
+import { createStacksWalletAdapter } from '@/lib/wallet-adapters/stacks-wallet-adapter';
 import {
   ActivityController,
   Messenger,
@@ -31,11 +28,14 @@ import {
   type WalletConnectionControllerMessenger,
   type WalletConnectionControllerState,
 } from '@stackr/controllers';
-import { wagmiConfig } from '@/lib/wagmi-config';
-import { getSolanaWallets } from '@/lib/solana-wallet-instance';
-import { createEvmWalletAdapter } from '@/lib/wallet-adapters/evm-wallet-adapter';
-import { createSolanaWalletAdapter } from '@/lib/wallet-adapters/solana-wallet-adapter';
-import { createStacksWalletAdapter } from '@/lib/wallet-adapters/stacks-wallet-adapter';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
 
 /**
  * Bridges the controller/messenger world into React for the /labs demo. The
@@ -88,8 +88,8 @@ export function ControllerProvider({ children }: { children: ReactNode }) {
       messenger: messenger.getRestricted<WalletConnectionControllerMessenger>(),
       adapters: [
         createEvmWalletAdapter(wagmiConfig),
-        ...getSolanaWallets().map(entry =>
-          createSolanaWalletAdapter(entry.adapter, `solana:${entry.id}`),
+        ...getSolanaWallets().map((entry) =>
+          createSolanaWalletAdapter(entry.adapter, `solana:${entry.id}`)
         ),
         createStacksWalletAdapter(),
       ],
@@ -131,12 +131,12 @@ export function useControllers(): Controllers {
 export function useController(controller: PreferencesController): PreferencesControllerState;
 export function useController(controller: PortfolioController): PortfolioControllerState;
 export function useController(
-  controller: WalletConnectionController,
+  controller: WalletConnectionController
 ): WalletConnectionControllerState;
 export function useController(controller: ActivityController): ActivityControllerState;
 export function useController(
   controller:
-    PreferencesController | PortfolioController | WalletConnectionController | ActivityController,
+    PreferencesController | PortfolioController | WalletConnectionController | ActivityController
 ):
   | PreferencesControllerState
   | PortfolioControllerState
@@ -147,7 +147,7 @@ export function useController(
   const subscribe = (onStoreChange: () => void) =>
     messenger.subscribe(
       `${controller.name}:stateChange` as PreferencesControllerEvents['type'],
-      onStoreChange,
+      onStoreChange
     );
 
   const getSnapshot = () => controller.state;

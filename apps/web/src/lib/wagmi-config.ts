@@ -1,9 +1,9 @@
 import { getDefaultConfig } from '@rainbow-me/rainbowkit';
 import { metaMaskWallet } from '@rainbow-me/rainbowkit/wallets';
-import { mainnet } from 'wagmi/chains';
-import { createConfig, http, type Config } from 'wagmi';
-import { mock } from 'wagmi/connectors';
 import { resolveEthRpcUrl } from '@stackr/services';
+import { createConfig, http, type Config } from 'wagmi';
+import { mainnet } from 'wagmi/chains';
+import { mock } from 'wagmi/connectors';
 
 // RainbowKit's getDefaultConfig requires a non-empty projectId even when the
 // wallet list excludes WalletConnect — set a placeholder so SSR prerender

@@ -1,5 +1,5 @@
-import type { Signer } from './contracts/signer';
 import type { LocalAddresses } from './accounts';
+import type { Signer } from './contracts/signer';
 import { ensureLocalSeed, type EnsureSeedResult } from './local-seed';
 
 export type LocalWalletStatus = 'idle' | 'preparing' | 'ready' | 'error';

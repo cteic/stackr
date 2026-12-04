@@ -1,9 +1,9 @@
 'use client';
 
-import type { Transaction, Chain } from '@stackr/models';
+import { TxRowLink } from '@/components/tx-row-link';
+import type { Chain, Transaction } from '@stackr/models';
 import { chainMeta } from '@stackr/models';
 import { ItemLayout, Skeleton } from '@stackr/ui';
-import { TxRowLink } from '@/components/tx-row-link';
 
 interface TransactionListProps {
   transactions: Transaction[];
@@ -50,7 +50,7 @@ export function TransactionList({ transactions, chain, isLoading }: TransactionL
 
   return (
     <div className="flex flex-col gap-1">
-      {transactions.map(tx => (
+      {transactions.map((tx) => (
         <TxRowLink
           key={tx.hash}
           chain={chain}

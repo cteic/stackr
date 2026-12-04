@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchTransactions } from './transactions';
+
 import { isServiceException } from './service-error';
 import {
+  fetchTransactions,
   normalizeBtcTransactions,
   normalizeEthTransactions,
-  normalizeStxTransactions,
-  normalizeSolTransactions,
   normalizeSolTransactionDetail,
+  normalizeSolTransactions,
+  normalizeStxTransactions,
   normalizeSuiTransactions,
 } from './transactions';
 
@@ -70,7 +71,7 @@ describe('normalizeBtcTransactions', () => {
           vout: [{ scriptpubkey_address: ME, value: 10_000_000 }],
         },
       ],
-      ME,
+      ME
     );
     expect(tx).toMatchObject({ type: 'unknown', amount: null, counterparty: 'unknown' });
   });
@@ -84,7 +85,7 @@ describe('normalizeBtcTransactions', () => {
           vout: [{ scriptpubkey_address: ME }],
         },
       ],
-      ME,
+      ME
     );
     expect(tx).toMatchObject({ type: 'unknown', amount: null });
   });
@@ -232,12 +233,12 @@ describe('normalizeSolTransactionDetail', () => {
     preBalances: number[],
     postBalances: number[],
     fee = 5_000,
-    err: unknown = null,
+    err: unknown = null
   ) {
     return {
       transaction: {
         signatures: ['sig1'],
-        message: { accountKeys: accountKeys.map(pubkey => ({ pubkey })) },
+        message: { accountKeys: accountKeys.map((pubkey) => ({ pubkey })) },
       },
       meta: { fee, preBalances, postBalances, err },
       blockTime: BLOCK_TIME,
@@ -248,7 +249,7 @@ describe('normalizeSolTransactionDetail', () => {
     // The owner is not the fee payer here, so no fee is added back.
     const tx = normalizeSolTransactionDetail(
       ME,
-      detail([THEM, ME], [3_000_000_000, 0], [1_999_995_000, 1_000_000_000]),
+      detail([THEM, ME], [3_000_000_000, 0], [1_999_995_000, 1_000_000_000])
     );
 
     expect(tx).toMatchObject({
@@ -264,7 +265,7 @@ describe('normalizeSolTransactionDetail', () => {
   it('excludes the fee when the owner paid it, so a send reports the transfer', () => {
     const tx = normalizeSolTransactionDetail(
       ME,
-      detail([ME, THEM], [2_000_000_000, 0], [999_995_000, 1_000_000_000]),
+      detail([ME, THEM], [2_000_000_000, 0], [999_995_000, 1_000_000_000])
     );
 
     expect(tx).toMatchObject({
@@ -285,7 +286,7 @@ describe('normalizeSolTransactionDetail', () => {
   it('marks a failed transaction unconfirmed', () => {
     const tx = normalizeSolTransactionDetail(
       ME,
-      detail([ME, THEM], [1_000_000_000, 0], [999_995_000, 0], 5_000, { InstructionError: [] }),
+      detail([ME, THEM], [1_000_000_000, 0], [999_995_000, 0], 5_000, { InstructionError: [] })
     );
 
     expect(tx?.confirmed).toBe(false);
@@ -368,7 +369,7 @@ describe('normalizeSuiTransactions', () => {
     ];
 
     const result = normalizeSuiTransactions(txs, SUI_ME);
-    expect(result.map(t => t.hash)).toEqual(['new', 'old']);
+    expect(result.map((t) => t.hash)).toEqual(['new', 'old']);
   });
 
   it('falls back to amount 0 and sender-based direction when no SUI moves for the address', () => {

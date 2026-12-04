@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { getTransactionRowDestination } from './transaction-row-destination';
 
 describe('getTransactionRowDestination', () => {

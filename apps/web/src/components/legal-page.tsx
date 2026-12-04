@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react';
 import { Header } from '@/components/header';
 import { LEGAL_LAST_UPDATED, SUPPORT_EMAIL } from '@/lib/legal';
 import { resolveSiteUrl } from '@/lib/site';
 import { breadcrumbSchema, JsonLd } from '@/lib/structured-data';
+import type { ReactNode } from 'react';
 
 interface LegalPageProps {
   title: string;
@@ -27,7 +27,7 @@ export function LegalPage({ title, path, intro, children }: LegalPageProps) {
             { name: 'Portfolio', path: '/' },
             { name: title, path },
           ],
-          resolveSiteUrl(),
+          resolveSiteUrl()
         )}
       />
       <Header />

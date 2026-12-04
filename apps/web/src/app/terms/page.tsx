@@ -1,7 +1,7 @@
-import type { Metadata } from 'next';
 import { LegalList, LegalPage, LegalSection, SupportMailLink } from '@/components/legal-page';
 import { OPERATOR_COUNTRY, OPERATOR_NAME } from '@/lib/legal';
 import { SITE_NAME } from '@/lib/site';
+import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: `Terms of Service — ${SITE_NAME}`,

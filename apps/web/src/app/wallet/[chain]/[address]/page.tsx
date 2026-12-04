@@ -1,6 +1,6 @@
-import type { Metadata } from 'next';
-import { chainMeta, ChainSchema } from '@stackr/models';
 import { WalletDetailView } from '@/components/wallet-detail-view';
+import { chainMeta, ChainSchema } from '@stackr/models';
+import type { Metadata } from 'next';
 
 interface WalletDetailPageProps {
   params: Promise<{ chain: string; address: string }>;

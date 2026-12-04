@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { DepthOrder, ChartDimensions } from '../core/types.js';
-import { createLinearScale } from '../core/scales.js';
+
 import {
   computeDepthChartDomains,
-  generateBidPath,
   generateAskPath,
+  generateBidPath,
   generateDepthLinePath,
   type DepthChartDomains,
 } from '../core/depth-chart.js';
+import { createLinearScale } from '../core/scales.js';
+import type { ChartDimensions, DepthOrder } from '../core/types.js';
 import { chartColors } from '../utils/color.js';
 import { ChartContainer } from './chart-container.js';
 
@@ -45,7 +46,7 @@ export function DepthChart({
     const el = containerRef.current;
     if (!el) return;
     if (el.clientWidth > 0) setWidth(el.clientWidth);
-    const observer = new ResizeObserver(entries => {
+    const observer = new ResizeObserver((entries) => {
       const entry = entries[0];
       if (entry && entry.contentRect.width > 0) setWidth(entry.contentRect.width);
     });
@@ -80,8 +81,8 @@ export function DepthChart({
 
     const baseline = height - margin.bottom;
 
-    const bestBid = bids.length > 0 ? Math.max(...bids.map(b => b.price)) : 0;
-    const bestAsk = asks.length > 0 ? Math.min(...asks.map(a => a.price)) : 0;
+    const bestBid = bids.length > 0 ? Math.max(...bids.map((b) => b.price)) : 0;
+    const bestAsk = asks.length > 0 ? Math.min(...asks.map((a) => a.price)) : 0;
     const mid = bestBid && bestAsk ? (bestBid + bestAsk) / 2 : bestBid || bestAsk;
 
     return {

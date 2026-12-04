@@ -3,6 +3,7 @@ import {
   fetchBalance as defaultFetchBalance,
   fetchPrices as defaultFetchPrices,
 } from '@stackr/services';
+
 import {
   BaseController,
   type ControllerGetStateAction,
@@ -14,12 +15,12 @@ import type {
   PreferencesControllerGetStateAction,
   PreferencesControllerStateChangeEvent,
 } from './PreferencesController.js';
+import { selectTotalValue } from './selectors.js';
 import {
   selectConnectedAccounts,
   type WalletConnectionControllerState,
   type WalletConnectionControllerStateChangeEvent,
 } from './WalletConnectionController.js';
-import { selectTotalValue } from './selectors.js';
 
 /**
  * PortfolioController — aggregates watched addresses into a single portfolio
@@ -189,7 +190,7 @@ export class PortfolioController extends BaseController<
 
     this.messagingSystem.registerActionHandler(
       'PortfolioController:refresh',
-      this.refresh.bind(this),
+      this.refresh.bind(this)
     );
 
     // React to preferences via the messenger. Two separate selector
@@ -200,12 +201,12 @@ export class PortfolioController extends BaseController<
     this.messagingSystem.subscribe(
       'PreferencesController:stateChange',
       this.#onDisplayCurrencyChange.bind(this),
-      preferences => preferences.displayCurrency,
+      (preferences) => preferences.displayCurrency
     );
     this.messagingSystem.subscribe(
       'PreferencesController:stateChange',
       this.#onIncludedChainsChange.bind(this),
-      preferences => preferences.includedChains,
+      (preferences) => preferences.includedChains
     );
 
     // React to wallet connections through the messenger, with no reference to
@@ -216,7 +217,7 @@ export class PortfolioController extends BaseController<
     // because that upstream controller did not exist yet. Now it does.
     this.messagingSystem.subscribe(
       'WalletConnectionController:stateChange',
-      this.#onConnectedAccountsChange.bind(this),
+      this.#onConnectedAccountsChange.bind(this)
     );
   }
 
@@ -237,7 +238,7 @@ export class PortfolioController extends BaseController<
 
   async #performRefresh(wallets: WalletRef[]): Promise<void> {
     this.#lastWallets = wallets;
-    this.update(state => {
+    this.update((state) => {
       state.status = 'loading';
     });
 
@@ -246,15 +247,15 @@ export class PortfolioController extends BaseController<
     const preferences = this.messagingSystem.call('PreferencesController:getState');
 
     try {
-      const chains = [...new Set(wallets.map(wallet => wallet.chain))];
+      const chains = [...new Set(wallets.map((wallet) => wallet.chain))];
       const [balances, prices] = await Promise.all([
-        Promise.all(wallets.map(wallet => this.#fetchBalance(wallet.chain, wallet.address))),
+        Promise.all(wallets.map((wallet) => this.#fetchBalance(wallet.chain, wallet.address))),
         chains.length > 0
           ? this.#fetchPrices(chains, preferences.displayCurrency)
           : ([] as Price[]),
       ]);
 
-      const priceByChain = new Map(prices.map(price => [price.chain, price]));
+      const priceByChain = new Map(prices.map((price) => [price.chain, price]));
       const amountByChain = new Map<Chain, number>();
       for (const balance of balances) {
         const current = amountByChain.get(balance.chain) ?? 0;
@@ -277,7 +278,7 @@ export class PortfolioController extends BaseController<
         includedChains: preferences.includedChains,
       });
 
-      this.update(state => {
+      this.update((state) => {
         state.holdings = holdings;
         state.displayCurrency = preferences.displayCurrency;
         state.includedChains = preferences.includedChains;
@@ -286,7 +287,7 @@ export class PortfolioController extends BaseController<
         state.status = 'ready';
       });
     } catch (error) {
-      this.update(state => {
+      this.update((state) => {
         state.status = 'error';
       });
       throw error;
@@ -311,7 +312,7 @@ export class PortfolioController extends BaseController<
    */
   #onIncludedChainsChange(includedChains: Chain[]): void {
     const totalValue = selectTotalValue({ ...this.state, includedChains });
-    this.update(state => {
+    this.update((state) => {
       state.includedChains = includedChains;
       state.totalValue = totalValue;
     });
@@ -326,12 +327,12 @@ export class PortfolioController extends BaseController<
    * one has no single slice to select, so we compare a derived key.)
    */
   #onConnectedAccountsChange(walletConnection: WalletConnectionControllerState): void {
-    const wallets: WalletRef[] = selectConnectedAccounts(walletConnection).map(account => ({
+    const wallets: WalletRef[] = selectConnectedAccounts(walletConnection).map((account) => ({
       chain: account.chain,
       address: account.address,
     }));
     const key = wallets
-      .map(wallet => `${wallet.chain}:${wallet.address}`)
+      .map((wallet) => `${wallet.chain}:${wallet.address}`)
       .sort()
       .join('|');
     if (key === this.#lastConnectedKey) {

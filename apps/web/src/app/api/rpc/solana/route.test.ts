@@ -43,7 +43,7 @@ describe('POST /api/rpc/solana', () => {
   beforeEach(() => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => Response.json({ jsonrpc: '2.0', id: 1, result: { value: 0 } })),
+      vi.fn(async () => Response.json({ jsonrpc: '2.0', id: 1, result: { value: 0 } }))
     );
   });
 
@@ -74,7 +74,7 @@ describe('POST /api/rpc/solana', () => {
 
   it('refuses methods outside the read-only allow-list', async () => {
     const res = await POST(
-      rpcRequest({ jsonrpc: '2.0', id: 1, method: 'sendTransaction', params: [] }),
+      rpcRequest({ jsonrpc: '2.0', id: 1, method: 'sendTransaction', params: [] })
     );
     const body = await res.json();
 
@@ -129,7 +129,7 @@ describe('POST /api/rpc/solana', () => {
       rawRpcRequest(getBalanceCall, {
         'sec-fetch-site': 'same-origin',
         'x-forwarded-for': '198.51.100.4, 70.41.3.18',
-      }),
+      })
     );
 
     expect(res.status).toBe(200);
@@ -164,7 +164,7 @@ describe('POST /api/rpc/solana', () => {
       'fetch',
       vi.fn(async () => {
         throw new Error('connect ECONNREFUSED upstream-with-key');
-      }),
+      })
     );
 
     const res = await POST(rpcRequest(getBalanceCall));
@@ -178,7 +178,7 @@ describe('POST /api/rpc/solana', () => {
     vi.stubEnv('HELIUS_API_KEY', 'secret-key-123');
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => new Response('error for url ?api-key=secret-key-123', { status: 500 })),
+      vi.fn(async () => new Response('error for url ?api-key=secret-key-123', { status: 500 }))
     );
 
     const res = await POST(rpcRequest(getBalanceCall));

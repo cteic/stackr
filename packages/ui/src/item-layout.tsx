@@ -1,5 +1,6 @@
 import type { HTMLAttributes, ReactNode } from 'react';
 import { forwardRef } from 'react';
+
 import { cn } from './lib/utils.js';
 
 export interface ItemLayoutProps extends HTMLAttributes<HTMLDivElement> {
@@ -23,7 +24,7 @@ export const ItemLayout = forwardRef<HTMLDivElement, ItemLayoutProps>(
         </div>
       )}
     </div>
-  ),
+  )
 );
 
 ItemLayout.displayName = 'ItemLayout';

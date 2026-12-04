@@ -1,5 +1,6 @@
-import type { DepthOrder } from './types.js';
+import { closePath, horizontalTo, lineTo, moveTo, verticalTo } from './paths.js';
 import { computeDomain, holdDomain } from './scales.js';
+import type { DepthOrder } from './types.js';
 
 export interface DepthChartDomains {
   price: [number, number];
@@ -10,22 +11,21 @@ export interface DepthChartDomains {
 export function computeDepthChartDomains(
   bids: DepthOrder[],
   asks: DepthOrder[],
-  held: DepthChartDomains | null,
+  held: DepthChartDomains | null
 ): DepthChartDomains | null {
   if (bids.length === 0 && asks.length === 0) return held;
 
   const orders = [...bids, ...asks];
-  const price = holdDomain(held?.price ?? null, computeDomain(orders.map(o => o.price)), {
+  const price = holdDomain(held?.price ?? null, computeDomain(orders.map((o) => o.price)), {
     padding: 0.05,
   });
   const amount = holdDomain(
     held?.amount ?? null,
-    [0, Math.max(...orders.map(o => o.cumulativeAmount), 1)],
-    { padding: 0.15, anchorMin: true },
+    [0, Math.max(...orders.map((o) => o.cumulativeAmount), 1)],
+    { padding: 0.15, anchorMin: true }
   );
   return held && price === held.price && amount === held.amount ? held : { price, amount };
 }
-import { moveTo, lineTo, verticalTo, horizontalTo, closePath } from './paths.js';
 
 /**
  * Generate a step-function area path for depth chart bids.
@@ -36,7 +36,7 @@ export function generateBidPath(
   bids: DepthOrder[],
   scaleX: (v: number) => number,
   scaleY: (v: number) => number,
-  baseline: number,
+  baseline: number
 ): string {
   if (bids.length === 0) return '';
 
@@ -67,7 +67,7 @@ export function generateAskPath(
   asks: DepthOrder[],
   scaleX: (v: number) => number,
   scaleY: (v: number) => number,
-  baseline: number,
+  baseline: number
 ): string {
   if (asks.length === 0) return '';
 
@@ -97,7 +97,7 @@ export function generateDepthLinePath(
   orders: DepthOrder[],
   scaleX: (v: number) => number,
   scaleY: (v: number) => number,
-  ascending: boolean,
+  ascending: boolean
 ): string {
   if (orders.length === 0) return '';
 

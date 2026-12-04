@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+
 import { createSolanaWalletAdapter, type SolanaWalletSource } from './solana-wallet-adapter';
 
 /**
@@ -28,7 +29,7 @@ function createStubWallet(base58 = 'SoLaNa1111') {
       return wallet;
     },
     off: (event, listener) => {
-      listeners[event] = listeners[event].filter(l => l !== listener);
+      listeners[event] = listeners[event].filter((l) => l !== listener);
       return wallet;
     },
   };
@@ -38,7 +39,7 @@ function createStubWallet(base58 = 'SoLaNa1111') {
     setKey: (value: { toBase58(): string } | null) => {
       key = value;
     },
-    fire: (event: 'connect' | 'disconnect') => listeners[event].forEach(l => l()),
+    fire: (event: 'connect' | 'disconnect') => listeners[event].forEach((l) => l()),
     listenerCount: (event: 'connect' | 'disconnect') => listeners[event].length,
   };
 }
@@ -77,7 +78,7 @@ describe('createSolanaWalletAdapter', () => {
     const stub = createStubWallet();
     const adapter = createSolanaWalletAdapter(stub.wallet);
     const received: unknown[] = [];
-    adapter.onAccountsChanged(accounts => received.push(accounts));
+    adapter.onAccountsChanged((accounts) => received.push(accounts));
 
     stub.setKey({ toBase58: () => 'SoLaNa1111' });
     stub.fire('connect');

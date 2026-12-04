@@ -1,5 +1,6 @@
 import type { HTMLAttributes } from 'react';
 import { forwardRef } from 'react';
+
 import { cn } from './lib/utils.js';
 
 export interface AddressDisplayerProps extends HTMLAttributes<HTMLDivElement> {
@@ -27,7 +28,7 @@ export const AddressDisplayer = forwardRef<HTMLDivElement, AddressDisplayerProps
         ))}
       </div>
     );
-  },
+  }
 );
 
 AddressDisplayer.displayName = 'AddressDisplayer';

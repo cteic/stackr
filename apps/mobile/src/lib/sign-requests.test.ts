@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { createSignRequestQueue, createStubTransport, type SignRequest } from './sign-requests';
 
 function request(overrides: Partial<SignRequest>): SignRequest {
@@ -62,6 +63,6 @@ describe('createSignRequestQueue', () => {
 
     await queue.getState().resolve({ id: 'req-1', approved: true });
 
-    expect(queue.getState().queue.map(entry => entry.id)).toEqual(['req-2']);
+    expect(queue.getState().queue.map((entry) => entry.id)).toEqual(['req-2']);
   });
 });

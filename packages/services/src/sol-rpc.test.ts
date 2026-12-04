@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { SOLANA_PROXY_PATH, solanaPublicRpcUrl, resolveSolanaRpcUrl } from './sol-rpc.js';
+
+import { resolveSolanaRpcUrl, SOLANA_PROXY_PATH, solanaPublicRpcUrl } from './sol-rpc.js';
 
 describe('resolveSolanaRpcUrl', () => {
   it('targets the same-origin proxy path in the browser', () => {

@@ -7,7 +7,9 @@ import { healthAdapters } from '@stackr/services';
  * sweep can't actually read.
  */
 export function protocolsForChain(chain: Chain): Protocol[] {
-  return healthAdapters.filter(adapter => adapter.chain === chain).map(adapter => adapter.protocol);
+  return healthAdapters
+    .filter((adapter) => adapter.chain === chain)
+    .map((adapter) => adapter.protocol);
 }
 
 /** Chains with at least one monitorable protocol (eth, sol, stx today). */

@@ -17,7 +17,7 @@ const STX_ADDRESS = 'SP2VCQJGH7PHP2DJK7Z0V48AGBHQAW3R3ZW1QF4N';
 // happy-path cases model a real request; individual tests override as needed.
 function proxyRequest(
   path: string[],
-  init: { method?: string; body?: string; headers?: Record<string, string>; query?: string } = {},
+  init: { method?: string; body?: string; headers?: Record<string, string>; query?: string } = {}
 ): [Request, { params: Promise<{ path: string[] }> }] {
   const request = new Request(`https://stackr.ie/api/hiro/${path.join('/')}${init.query ?? ''}`, {
     method: init.method ?? 'GET',
@@ -39,7 +39,7 @@ describe('/api/hiro/[...path]', () => {
   beforeEach(() => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => Response.json({ balance: '1000000' })),
+      vi.fn(async () => Response.json({ balance: '1000000' }))
     );
   });
 
@@ -102,7 +102,7 @@ describe('/api/hiro/[...path]', () => {
     await GET(
       ...proxyRequest(['extended', 'v1', 'tokens', 'nft', 'holdings'], {
         query: `?principal=${STX_ADDRESS}&limit=200&apikey=client-injected&unanchored=true`,
-      }),
+      })
     );
 
     const upstreamUrl = String(vi.mocked(fetch).mock.calls[0]?.[0]);
@@ -148,7 +148,7 @@ describe('/api/hiro/[...path]', () => {
       ...proxyRequest(callReadPath, {
         method: 'POST',
         body: JSON.stringify({ sender: STX_ADDRESS, arguments: [42] }),
-      }),
+      })
     );
 
     expect(res.status).toBe(400);
@@ -164,7 +164,7 @@ describe('/api/hiro/[...path]', () => {
 
   it('refuses cross-origin requests', async () => {
     const res = await GET(
-      ...proxyRequest(balancePath, { headers: { origin: 'https://evil.example' } }),
+      ...proxyRequest(balancePath, { headers: { origin: 'https://evil.example' } })
     );
 
     expect(res.status).toBe(403);
@@ -173,7 +173,7 @@ describe('/api/hiro/[...path]', () => {
 
   it('refuses cross-site requests flagged by Sec-Fetch-Site', async () => {
     const res = await GET(
-      ...proxyRequest(balancePath, { headers: { 'sec-fetch-site': 'cross-site' } }),
+      ...proxyRequest(balancePath, { headers: { 'sec-fetch-site': 'cross-site' } })
     );
 
     expect(res.status).toBe(403);
@@ -192,7 +192,7 @@ describe('/api/hiro/[...path]', () => {
       'fetch',
       vi.fn(async () => {
         throw new Error('connect ECONNREFUSED upstream-with-key');
-      }),
+      })
     );
 
     const res = await GET(...proxyRequest(balancePath));
@@ -206,7 +206,7 @@ describe('/api/hiro/[...path]', () => {
     vi.stubEnv('HIRO_API_KEY', 'secret-key-123');
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => new Response('key secret-key-123 rejected', { status: 500 })),
+      vi.fn(async () => new Response('key secret-key-123 rejected', { status: 500 }))
     );
 
     const res = await GET(...proxyRequest(balancePath));

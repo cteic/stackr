@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
 import { fetchBalance } from './index';
 
 /** Build a minimal `Response`-like object backing a single fetch call. */
@@ -86,7 +87,7 @@ describe('balance adapters — boundary enforcement', () => {
     mockFetchOnce({ unexpected: true });
 
     await expect(fetchBalance('btc', 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4')).rejects.toThrow(
-      /btc\.fetchBalance\(ingress\)/,
+      /btc\.fetchBalance\(ingress\)/
     );
   });
 
@@ -94,7 +95,7 @@ describe('balance adapters — boundary enforcement', () => {
     mockFetchOnce({ status: '0', message: 'NOTOK', result: 'rate limited' });
 
     await expect(fetchBalance('eth', '0x00000000219ab540356cBB839Cbe05303d7705Fa')).rejects.toThrow(
-      /Etherscan API error: NOTOK/,
+      /Etherscan API error: NOTOK/
     );
   });
 

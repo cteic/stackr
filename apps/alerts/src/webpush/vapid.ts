@@ -12,7 +12,7 @@ const TOKEN_TTL_SECONDS = 12 * 60 * 60;
 
 async function importVapidPrivateKey(
   publicKey: Uint8Array<ArrayBuffer>,
-  privateKey: Uint8Array<ArrayBuffer>,
+  privateKey: Uint8Array<ArrayBuffer>
 ): Promise<CryptoKey> {
   if (publicKey.length !== 65 || publicKey[0] !== 4) {
     throw new Error('vapid: public key must be a 65-byte uncompressed P-256 point');
@@ -31,7 +31,7 @@ async function importVapidPrivateKey(
     },
     { name: 'ECDSA', namedCurve: 'P-256' },
     false,
-    ['sign'],
+    ['sign']
   );
 }
 
@@ -48,7 +48,7 @@ export interface VapidKeys {
 export async function vapidAuthorizationHeader(
   endpoint: string,
   keys: VapidKeys,
-  now: Date,
+  now: Date
 ): Promise<string> {
   const audience = new URL(endpoint).origin;
   const header = base64UrlEncode(utf8Bytes(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
@@ -58,20 +58,20 @@ export async function vapidAuthorizationHeader(
         aud: audience,
         exp: Math.floor(now.getTime() / 1000) + TOKEN_TTL_SECONDS,
         sub: keys.subject,
-      }),
-    ),
+      })
+    )
   );
 
   const signingKey = await importVapidPrivateKey(
     base64UrlDecode(keys.publicKey),
-    base64UrlDecode(keys.privateKey),
+    base64UrlDecode(keys.privateKey)
   );
   const signature = new Uint8Array(
     await crypto.subtle.sign(
       { name: 'ECDSA', hash: 'SHA-256' },
       signingKey,
-      utf8Bytes(`${header}.${claims}`),
-    ),
+      utf8Bytes(`${header}.${claims}`)
+    )
   );
 
   return `vapid t=${header}.${claims}.${base64UrlEncode(signature)}, k=${keys.publicKey}`;

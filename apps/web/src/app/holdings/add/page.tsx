@@ -1,34 +1,6 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import {
-  CurrencySchema,
-  currencyMeta,
-  ChainSchema,
-  chainMeta,
-  GoldUnitSchema,
-  goldUnitMeta,
-  AssetCategorySchema,
-  assetCategoryMeta,
-} from '@stackr/models';
-import type { Currency, Chain, GoldUnit, AssetCategory } from '@stackr/models';
-import { useStockSearch } from '@stackr/queries';
-import {
-  Button,
-  Input,
-  Card,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  Tabs,
-  TabsList,
-  TabsTrigger,
-  TabsContent,
-} from '@stackr/ui';
-import { useSetAtom } from 'jotai';
+import { NarrowPage } from '@/components/narrow-page';
 import {
   addAssetHoldingAtom,
   addCashHoldingAtom,
@@ -36,7 +8,35 @@ import {
   addGoldHoldingAtom,
   addStockHoldingAtom,
 } from '@/lib/holdings-store';
-import { NarrowPage } from '@/components/narrow-page';
+import {
+  assetCategoryMeta,
+  AssetCategorySchema,
+  chainMeta,
+  ChainSchema,
+  currencyMeta,
+  CurrencySchema,
+  goldUnitMeta,
+  GoldUnitSchema,
+} from '@stackr/models';
+import type { AssetCategory, Chain, Currency, GoldUnit } from '@stackr/models';
+import { useStockSearch } from '@stackr/queries';
+import {
+  Button,
+  Card,
+  Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '@stackr/ui';
+import { useSetAtom } from 'jotai';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 
 const currencies = CurrencySchema.options;
 const chains = ChainSchema.options;
@@ -173,7 +173,7 @@ export default function AddHoldingPage() {
               <Input
                 label="Label"
                 value={cashLabel}
-                onChange={e => setCashLabel(e.target.value)}
+                onChange={(e) => setCashLabel(e.target.value)}
                 placeholder="e.g. High-yield savings"
                 required
               />
@@ -183,7 +183,7 @@ export default function AddHoldingPage() {
                 step="0.01"
                 min="0"
                 value={cashAmount}
-                onChange={e => setCashAmount(e.target.value)}
+                onChange={(e) => setCashAmount(e.target.value)}
                 placeholder="10000.00"
                 required
               />
@@ -196,13 +196,13 @@ export default function AddHoldingPage() {
                 </label>
                 <Select
                   value={cashCurrency}
-                  onValueChange={value => setCashCurrency(value as Currency)}
+                  onValueChange={(value) => setCashCurrency(value as Currency)}
                 >
                   <SelectTrigger id="cash-currency">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {currencies.map(c => (
+                    {currencies.map((c) => (
                       <SelectItem key={c} value={c}>
                         {currencyMeta[c].symbol} {currencyMeta[c].name}
                       </SelectItem>
@@ -217,7 +217,7 @@ export default function AddHoldingPage() {
                 min="0"
                 max="100"
                 value={cashRate}
-                onChange={e => setCashRate(e.target.value)}
+                onChange={(e) => setCashRate(e.target.value)}
                 placeholder="4.5"
               />
               <Button type="submit" className="mt-2">
@@ -234,7 +234,7 @@ export default function AddHoldingPage() {
                 <label className="text-sm font-medium text-muted-foreground">Search Stock</label>
                 <Input
                   value={stockQuery}
-                  onChange={e => {
+                  onChange={(e) => {
                     setStockQuery(e.target.value);
                     setSelectedStock(null);
                   }}
@@ -242,7 +242,7 @@ export default function AddHoldingPage() {
                 />
                 {searchResults && searchResults.length > 0 && !selectedStock && (
                   <div className="border rounded-md max-h-48 overflow-auto">
-                    {searchResults.map(r => (
+                    {searchResults.map((r) => (
                       <button
                         key={r.symbol}
                         type="button"
@@ -273,7 +273,7 @@ export default function AddHoldingPage() {
                 step="0.001"
                 min="0"
                 value={shares}
-                onChange={e => setShares(e.target.value)}
+                onChange={(e) => setShares(e.target.value)}
                 placeholder="100"
                 required
               />
@@ -283,7 +283,7 @@ export default function AddHoldingPage() {
                 step="0.01"
                 min="0"
                 value={costBasis}
-                onChange={e => setCostBasis(e.target.value)}
+                onChange={(e) => setCostBasis(e.target.value)}
                 placeholder="150.00"
               />
               <Button type="submit" className="mt-2" disabled={!selectedStock}>
@@ -302,13 +302,13 @@ export default function AddHoldingPage() {
                 </label>
                 <Select
                   value={cryptoChain}
-                  onValueChange={value => setCryptoChain(ChainSchema.parse(value))}
+                  onValueChange={(value) => setCryptoChain(ChainSchema.parse(value))}
                 >
                   <SelectTrigger id="crypto-chain">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {chains.map(c => (
+                    {chains.map((c) => (
                       <SelectItem key={c} value={c}>
                         {chainMeta[c].name} ({chainMeta[c].symbol})
                       </SelectItem>
@@ -322,14 +322,14 @@ export default function AddHoldingPage() {
                 step="any"
                 min="0"
                 value={cryptoQuantity}
-                onChange={e => setCryptoQuantity(e.target.value)}
+                onChange={(e) => setCryptoQuantity(e.target.value)}
                 placeholder={`0.00 ${chainMeta[cryptoChain].symbol}`}
                 required
               />
               <Input
                 label="Label (optional)"
                 value={cryptoLabel}
-                onChange={e => setCryptoLabel(e.target.value)}
+                onChange={(e) => setCryptoLabel(e.target.value)}
                 placeholder="e.g. Kraken balance"
               />
               <Button type="submit" className="mt-2" disabled={!(parseFloat(cryptoQuantity) > 0)}>
@@ -348,7 +348,7 @@ export default function AddHoldingPage() {
                 step="any"
                 min="0"
                 value={goldQuantity}
-                onChange={e => setGoldQuantity(e.target.value)}
+                onChange={(e) => setGoldQuantity(e.target.value)}
                 placeholder={goldUnit === 'oz' ? '2.5' : '100'}
                 required
               />
@@ -358,13 +358,13 @@ export default function AddHoldingPage() {
                 </label>
                 <Select
                   value={goldUnit}
-                  onValueChange={value => setGoldUnit(GoldUnitSchema.parse(value))}
+                  onValueChange={(value) => setGoldUnit(GoldUnitSchema.parse(value))}
                 >
                   <SelectTrigger id="gold-unit">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {goldUnits.map(u => (
+                    {goldUnits.map((u) => (
                       <SelectItem key={u} value={u}>
                         {goldUnitMeta[u].name} ({goldUnitMeta[u].abbrev})
                       </SelectItem>
@@ -375,7 +375,7 @@ export default function AddHoldingPage() {
               <Input
                 label="Label (optional)"
                 value={goldLabel}
-                onChange={e => setGoldLabel(e.target.value)}
+                onChange={(e) => setGoldLabel(e.target.value)}
                 placeholder="e.g. Krugerrand coins"
               />
               <p className="text-xs text-muted-foreground">
@@ -394,7 +394,7 @@ export default function AddHoldingPage() {
               <Input
                 label="Name"
                 value={assetName}
-                onChange={e => setAssetName(e.target.value)}
+                onChange={(e) => setAssetName(e.target.value)}
                 placeholder="e.g. Apartment"
                 required
               />
@@ -407,13 +407,13 @@ export default function AddHoldingPage() {
                 </label>
                 <Select
                   value={assetCategory}
-                  onValueChange={value => setAssetCategory(AssetCategorySchema.parse(value))}
+                  onValueChange={(value) => setAssetCategory(AssetCategorySchema.parse(value))}
                 >
                   <SelectTrigger id="asset-category">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {assetCategories.map(c => (
+                    {assetCategories.map((c) => (
                       <SelectItem key={c} value={c}>
                         {assetCategoryMeta[c].name}
                       </SelectItem>
@@ -427,7 +427,7 @@ export default function AddHoldingPage() {
                 step="0.01"
                 min="0"
                 value={assetValue}
-                onChange={e => setAssetValue(e.target.value)}
+                onChange={(e) => setAssetValue(e.target.value)}
                 placeholder="350000.00"
                 required
               />
@@ -440,13 +440,13 @@ export default function AddHoldingPage() {
                 </label>
                 <Select
                   value={assetCurrency}
-                  onValueChange={value => setAssetCurrency(CurrencySchema.parse(value))}
+                  onValueChange={(value) => setAssetCurrency(CurrencySchema.parse(value))}
                 >
                   <SelectTrigger id="asset-currency">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {currencies.map(c => (
+                    {currencies.map((c) => (
                       <SelectItem key={c} value={c}>
                         {currencyMeta[c].symbol} {currencyMeta[c].name}
                       </SelectItem>
@@ -457,7 +457,7 @@ export default function AddHoldingPage() {
               <Input
                 label="Notes (optional)"
                 value={assetNotes}
-                onChange={e => setAssetNotes(e.target.value)}
+                onChange={(e) => setAssetNotes(e.target.value)}
                 placeholder="e.g. Last valued at purchase"
               />
               <p className="text-xs text-muted-foreground">

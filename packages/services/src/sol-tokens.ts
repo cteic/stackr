@@ -1,11 +1,12 @@
-import { z } from 'zod';
 import type { TokenPosition } from '@stackr/models';
 import { TokenPositionSchema } from '@stackr/models';
+import { z } from 'zod';
+
 import { assertValidAddress } from './address-guard.js';
 import { formatBaseUnits } from './base-units.js';
 import { safeFetch } from './fetch-wrapper.js';
-import { ServiceException } from './service-error.js';
 import type { TokenPositionAdapter } from './ports.js';
+import { ServiceException } from './service-error.js';
 import { resolveSolanaRpcUrl } from './sol-rpc.js';
 import { resolveTokenMeta } from './sol-token-registry.js';
 import { parseOrThrow } from './validate.js';
@@ -63,7 +64,7 @@ const TokenAccountsBatchSchema = z.array(
     id: z.number(),
     result: z.object({ value: z.array(TokenAccountSchema) }).optional(),
     error: z.object({ message: z.string() }).optional(),
-  }),
+  })
 );
 
 type TokenAccount = z.infer<typeof TokenAccountSchema>;
@@ -81,7 +82,7 @@ type TokenAccount = z.infer<typeof TokenAccountSchema>;
 export function normalizeSolTokenPositions(
   owner: string,
   accounts: TokenAccount[],
-  updatedAt: string = new Date().toISOString(),
+  updatedAt: string = new Date().toISOString()
 ): TokenPosition[] {
   const byMint = new Map<string, { raw: bigint; decimals: number }>();
 
@@ -148,7 +149,7 @@ export async function fetchSolTokenPositions(address: string): Promise<TokenPosi
         id: index,
         method: 'getTokenAccountsByOwner',
         params: [address, { programId }, { encoding: 'jsonParsed' }],
-      })),
+      }))
     ),
   });
 
@@ -168,7 +169,7 @@ export async function fetchSolTokenPositions(address: string): Promise<TokenPosi
   // Every requested program must answer. If one errored or went missing,
   // returning the other program's accounts would cache half a portfolio as a
   // complete one — a silently wrong balance is worse than a visible failure.
-  const byId = new Map(parsed.map(entry => [entry.id, entry]));
+  const byId = new Map(parsed.map((entry) => [entry.id, entry]));
   const accounts: TokenAccount[] = [];
   for (let id = 0; id < TOKEN_PROGRAM_IDS.length; id += 1) {
     const entry = byId.get(id);
@@ -188,5 +189,5 @@ export async function fetchSolTokenPositions(address: string): Promise<TokenPosi
 /** Solana-RPC-backed implementation of the SPL token-position port. */
 export const solTokenPositionAdapter: TokenPositionAdapter = {
   chain: 'sol',
-  fetchTokenPositions: address => fetchSolTokenPositions(address),
+  fetchTokenPositions: (address) => fetchSolTokenPositions(address),
 };

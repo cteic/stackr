@@ -1,14 +1,15 @@
-import { z } from 'zod';
-import { assertValidAddress } from '../address-guard.js';
 import type { Money, NftAsset, NftAttribute } from '@stackr/models';
-import { NftAssetSchema, chainMeta } from '@stackr/models';
-import type { NftAdapter } from '../ports.js';
-import { parseOrThrow } from '../validate.js';
+import { chainMeta, NftAssetSchema } from '@stackr/models';
+import { z } from 'zod';
+
+import { assertValidAddress } from '../address-guard.js';
 import { formatBaseUnits } from '../base-units.js';
 import { getExplorerUrl } from '../explorers.js';
-import { toIpfsGatewayUrl, DEFAULT_IPFS_GATEWAY } from './ipfs-url.js';
-import { detectContentType } from './content-type.js';
 import { resolveHiroBase } from '../hiro-config.js';
+import type { NftAdapter } from '../ports.js';
+import { parseOrThrow } from '../validate.js';
+import { detectContentType } from './content-type.js';
+import { DEFAULT_IPFS_GATEWAY, toIpfsGatewayUrl } from './ipfs-url.js';
 
 /**
  * Stacks SIP-9 NFT adapter — a fresh build of the technique in Leather's
@@ -53,7 +54,7 @@ const HiroHoldingsSchema = z.object({
     z.object({
       asset_identifier: z.string(),
       value: z.object({ repr: z.string() }),
-    }),
+    })
   ),
 });
 
@@ -156,7 +157,7 @@ export function parseHiroMetadata(raw: unknown): TokenMetadata | null {
   const meta = parsed.data.metadata;
   const attributes = meta?.attributes
     ?.filter((attr): attr is { trait_type: string; value: string | number } => attr.value != null)
-    .map(attr => ({ trait: attr.trait_type ?? '', value: String(attr.value) }));
+    .map((attr) => ({ trait: attr.trait_type ?? '', value: String(attr.value) }));
   return {
     name: meta?.name,
     description: meta?.description,
@@ -189,7 +190,7 @@ export function parseGammaMetadata(raw: unknown): TokenMetadata | null {
  */
 export function mergeTokenMetadata(
   gamma: TokenMetadata | null,
-  hiro: TokenMetadata | null,
+  hiro: TokenMetadata | null
 ): TokenMetadata {
   return {
     name: gamma?.name ?? hiro?.name,
@@ -224,7 +225,7 @@ export async function buildStacksNftAsset(
     owner: string;
     metadata: TokenMetadata;
   },
-  deps: { gateway: string; detectType: (url: string) => Promise<string | undefined> },
+  deps: { gateway: string; detectType: (url: string) => Promise<string | undefined> }
 ): Promise<NftAsset | null> {
   const { contractId, tokenId, assetName, owner, metadata } = args;
   if (!metadata.mediaUrl) return null;
@@ -258,7 +259,7 @@ export async function buildStacksNftAsset(
       rarityRank: metadata.rarityRank,
       owner,
     },
-    'stacks.fetchNfts(egress)',
+    'stacks.fetchNfts(egress)'
   );
 }
 
@@ -270,7 +271,7 @@ export async function buildStacksNftAsset(
  */
 export async function fetchStacksNfts(
   address: string,
-  deps: StacksNftDeps = {},
+  deps: StacksNftDeps = {}
 ): Promise<NftAsset[]> {
   assertValidAddress('stx', address);
   const fetchImpl = deps.fetchImpl ?? fetch;
@@ -282,11 +283,11 @@ export async function fetchStacksNfts(
   const holdings = parseOrThrow(
     HiroHoldingsSchema,
     await fetchJson(holdingsUrl, fetchImpl),
-    'stacks.fetchNfts(holdings ingress)',
+    'stacks.fetchNfts(holdings ingress)'
   );
 
   const assets = await Promise.all(
-    holdings.results.map(async holding => {
+    holdings.results.map(async (holding) => {
       const { contractId, assetName } = parseAssetIdentifier(holding.asset_identifier);
       const tokenId = tokenIdFromRepr(holding.value.repr);
 
@@ -305,9 +306,9 @@ export async function fetchStacksNfts(
 
       return buildStacksNftAsset(
         { contractId, tokenId, assetName, owner: address, metadata },
-        { gateway, detectType },
+        { gateway, detectType }
       );
-    }),
+    })
   );
 
   return assets.filter((asset): asset is NftAsset => asset !== null);

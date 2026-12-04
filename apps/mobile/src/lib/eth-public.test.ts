@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchEthBalancePublic, fetchEthActivityPublic } from './eth-public';
+
+import { fetchEthActivityPublic, fetchEthBalancePublic } from './eth-public';
 
 function mockFetchOnce(body: unknown, ok = true) {
   const fn = vi.fn(async (_url?: unknown, _init?: unknown) => ({

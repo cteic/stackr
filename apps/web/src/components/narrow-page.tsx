@@ -1,7 +1,7 @@
 'use client';
 
-import type { ReactNode } from 'react';
 import { Header } from '@/components/header';
+import type { ReactNode } from 'react';
 
 /**
  * Shared shell for narrow, single-column utility pages (settings, login,

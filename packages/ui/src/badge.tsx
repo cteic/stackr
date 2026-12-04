@@ -1,6 +1,7 @@
+import { cva, type VariantProps } from 'class-variance-authority';
 import type { HTMLAttributes } from 'react';
 import { forwardRef } from 'react';
-import { cva, type VariantProps } from 'class-variance-authority';
+
 import { cn } from './lib/utils.js';
 
 const badgeVariants = cva(
@@ -18,7 +19,7 @@ const badgeVariants = cva(
     defaultVariants: {
       variant: 'default',
     },
-  },
+  }
 );
 
 export type BadgeVariant = 'default' | 'success' | 'warning' | 'error' | 'info';
@@ -29,7 +30,7 @@ export interface BadgeProps
 export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(
   ({ variant, className, ...props }, ref) => (
     <span ref={ref} className={cn(badgeVariants({ variant, className }))} {...props} />
-  ),
+  )
 );
 
 Badge.displayName = 'Badge';

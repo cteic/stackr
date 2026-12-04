@@ -1,4 +1,3 @@
-import { chainMeta, ChainSchema, type Chain } from '@stackr/models';
 import {
   absoluteUrl,
   resolveSiteUrl,
@@ -7,6 +6,7 @@ import {
   SITE_SAME_AS,
   SITE_TAGLINE,
 } from '@/lib/site';
+import { chainMeta, ChainSchema, type Chain } from '@stackr/models';
 
 /**
  * Typed JSON-LD emission.
@@ -137,7 +137,7 @@ export interface BreadcrumbItem {
 
 export function breadcrumbSchema(
   items: readonly BreadcrumbItem[],
-  siteUrl: string = resolveSiteUrl(),
+  siteUrl: string = resolveSiteUrl()
 ): JsonLdObject {
   return {
     '@context': 'https://schema.org',

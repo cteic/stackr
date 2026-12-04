@@ -1,5 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
 import { searchStocks } from '@stackr/services';
+import { useQuery } from '@tanstack/react-query';
+
 import { queryKeys } from './keys.js';
 
 export function useStockSearch(query: string) {

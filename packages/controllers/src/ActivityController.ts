@@ -1,5 +1,6 @@
 import type { Activity, Chain, Transaction } from '@stackr/models';
 import { fetchTransactions as defaultFetchTransactions } from '@stackr/services';
+
 import {
   BaseController,
   type ControllerGetStateAction,
@@ -190,11 +191,11 @@ export class ActivityController extends BaseController<
 
     this.messagingSystem.registerActionHandler(
       'ActivityController:refresh',
-      this.refresh.bind(this),
+      this.refresh.bind(this)
     );
     this.messagingSystem.registerActionHandler(
       'ActivityController:setWatchedWallets',
-      this.setWatchedWallets.bind(this),
+      this.setWatchedWallets.bind(this)
     );
 
     // React to wallet connections through the messenger, with no reference to
@@ -202,7 +203,7 @@ export class ActivityController extends BaseController<
     // re-build the feed — the same coordination PortfolioController uses.
     this.messagingSystem.subscribe(
       'WalletConnectionController:stateChange',
-      this.#onConnectedAccountsChange.bind(this),
+      this.#onConnectedAccountsChange.bind(this)
     );
   }
 
@@ -234,7 +235,7 @@ export class ActivityController extends BaseController<
 
   async #performRefresh(scope?: ActivityScope): Promise<void> {
     const targets = this.#targetsForScope(scope);
-    this.update(state => {
+    this.update((state) => {
       state.status = 'loading';
     });
 
@@ -245,35 +246,35 @@ export class ActivityController extends BaseController<
     // all-or-nothing refresh — a portfolio total is wrong if a leg is missing,
     // but an activity feed is still useful partial (see ADR 0017).
     const settled = await Promise.allSettled(
-      targets.map(async wallet => ({
+      targets.map(async (wallet) => ({
         wallet,
         txs: await this.#fetchTransactions(wallet.chain, wallet.address),
-      })),
+      }))
     );
 
     const fulfilled = settled.filter(
       (result): result is PromiseFulfilledResult<{ wallet: WalletRef; txs: Transaction[] }> =>
-        result.status === 'fulfilled',
+        result.status === 'fulfilled'
     );
     const rejected = settled.filter(
-      (result): result is PromiseRejectedResult => result.status === 'rejected',
+      (result): result is PromiseRejectedResult => result.status === 'rejected'
     );
 
     if (fulfilled.length === 0 && rejected.length > 0) {
-      this.update(state => {
+      this.update((state) => {
         state.status = 'error';
       });
       throw rejected[0].reason;
     }
 
     const fetched = fulfilled.flatMap(({ value }) =>
-      value.txs.map(tx => toActivity(tx, value.wallet.address)),
+      value.txs.map((tx) => toActivity(tx, value.wallet.address))
     );
 
-    this.update(state => {
+    this.update((state) => {
       // For a scoped refresh, keep the entries outside the scope; for a full
       // refresh, start from nothing. Either way the union is deduped and sorted.
-      const retained = scope ? state.items.filter(item => !matchesScope(item, scope)) : [];
+      const retained = scope ? state.items.filter((item) => !matchesScope(item, scope)) : [];
       const merged = dedupeAndSort([...retained, ...fetched]);
       state.items = merged;
       state.cursorBySource = cursorsFromItems(merged);
@@ -287,7 +288,7 @@ export class ActivityController extends BaseController<
    * PortfolioController does.
    */
   #onConnectedAccountsChange(walletConnection: WalletConnectionControllerState): void {
-    this.#connectedWallets = selectConnectedAccounts(walletConnection).map(account => ({
+    this.#connectedWallets = selectConnectedAccounts(walletConnection).map((account) => ({
       chain: account.chain,
       address: account.address,
     }));
@@ -310,16 +311,16 @@ export class ActivityController extends BaseController<
       return wallets;
     }
     return wallets.filter(
-      wallet =>
+      (wallet) =>
         (scope.chain === undefined || wallet.chain === scope.chain) &&
-        (scope.address === undefined || wallet.address === scope.address),
+        (scope.address === undefined || wallet.address === scope.address)
     );
   }
 
   /** Refresh only when the effective wallet *set* changed, not on every signal. */
   #refreshIfWalletsChanged(): void {
     const key = this.#effectiveWallets()
-      .map(wallet => `${wallet.chain}:${wallet.address}`)
+      .map((wallet) => `${wallet.chain}:${wallet.address}`)
       .sort()
       .join('|');
     if (key === this.#lastWalletKey) {
@@ -373,7 +374,7 @@ export function dedupeAndSort(activities: Activity[]): Activity[] {
     }
   }
   return [...byKey.values()].sort(
-    (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime(),
+    (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
   );
 }
 
@@ -408,12 +409,12 @@ function matchesScope(item: Activity, scope: ActivityScope): boolean {
  */
 export function selectActivityByWallet(
   state: ActivityControllerState,
-  address: string,
+  address: string
 ): Activity[] {
-  return state.items.filter(item => item.wallet === address);
+  return state.items.filter((item) => item.wallet === address);
 }
 
 /** The feed entries from a single chain source. */
 export function selectActivityByChain(state: ActivityControllerState, chain: Chain): Activity[] {
-  return state.items.filter(item => item.source === chain);
+  return state.items.filter((item) => item.source === chain);
 }

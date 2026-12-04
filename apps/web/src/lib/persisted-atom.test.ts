@@ -1,5 +1,6 @@
-import { describe as feature, it as scenario, expect, beforeEach, vi, afterEach } from 'vitest';
 import { getDefaultStore } from 'jotai';
+import { afterEach, beforeEach, expect, describe as feature, it as scenario, vi } from 'vitest';
+
 import { bdd } from './bdd';
 import { persistedAtom } from './persisted-atom';
 
@@ -47,7 +48,7 @@ feature('persisted atom storage envelope', () => {
     when('a fresh atom rehydrates from the same key', () => second.rehydrate(store));
 
     then('it reads the written value back', () =>
-      expect(store.get(second.valueAtom)).toEqual({ count: 7 }),
+      expect(store.get(second.valueAtom)).toEqual({ count: 7 })
     );
   });
 
@@ -56,10 +57,10 @@ feature('persisted atom storage envelope', () => {
     when('a value is written', () => store.set(valueAtom, { count: 2 }));
 
     then('the state sits under a state key', () =>
-      expect(readEnvelope().state).toEqual({ count: 2 }),
+      expect(readEnvelope().state).toEqual({ count: 2 })
     );
     and('the current version is recorded alongside it', () =>
-      expect(readEnvelope().version).toBe(VERSION),
+      expect(readEnvelope().version).toBe(VERSION)
     );
   });
 
@@ -67,8 +68,8 @@ feature('persisted atom storage envelope', () => {
     given('a v1 blob carrying a field this version dropped', () =>
       localStorage.setItem(
         KEY,
-        JSON.stringify({ state: { count: 4, removedField: 'stale' }, version: 1 }),
-      ),
+        JSON.stringify({ state: { count: 4, removedField: 'stale' }, version: 1 })
+      )
     );
 
     const { valueAtom, rehydrate } = build();
@@ -76,7 +77,7 @@ feature('persisted atom storage envelope', () => {
 
     then('the surviving field is kept', () => expect(store.get(valueAtom)).toEqual({ count: 4 }));
     and('the dropped field is not written back to storage', () =>
-      expect(localStorage.getItem(KEY)).not.toContain('removedField'),
+      expect(localStorage.getItem(KEY)).not.toContain('removedField')
     );
   });
 
@@ -91,7 +92,7 @@ feature('persisted atom storage envelope', () => {
 
   scenario('a blob with no envelope migrates from undefined rather than throwing', () => {
     given('a bare array where an envelope was expected', () =>
-      localStorage.setItem(KEY, JSON.stringify([1, 2, 3])),
+      localStorage.setItem(KEY, JSON.stringify([1, 2, 3]))
     );
 
     const { valueAtom, rehydrate } = build();
@@ -104,14 +105,14 @@ feature('persisted atom storage envelope', () => {
     given('a browser whose localStorage throws on read', () =>
       vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
         throw new Error('access denied');
-      }),
+      })
     );
 
     const { valueAtom, rehydrate } = build();
     when('the atom rehydrates', () => rehydrate(store));
 
     then('the default value is used instead of an error', () =>
-      expect(store.get(valueAtom)).toEqual({ count: 0 }),
+      expect(store.get(valueAtom)).toEqual({ count: 0 })
     );
   });
 
@@ -119,7 +120,7 @@ feature('persisted atom storage envelope', () => {
     given('a browser whose localStorage throws on write', () =>
       vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
         throw new Error('quota exceeded');
-      }),
+      })
     );
 
     const { valueAtom } = build();

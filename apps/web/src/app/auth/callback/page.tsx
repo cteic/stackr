@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { Callout, Spinner } from '@stackr/ui';
 import { NarrowPage } from '@/components/narrow-page';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
+import { Callout, Spinner } from '@stackr/ui';
+import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
 
 /**
  * Lands the magic link. The PKCE code exchange runs client-side (this page,

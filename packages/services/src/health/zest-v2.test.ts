@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+
 import { deserializeClarityHex, serializeClarityArg, type ClarityArg } from './clarity.js';
 import { fetchZestV2Position, parseZestV2VaultPosition } from './zest-v2.js';
 
@@ -37,7 +38,7 @@ const pinnedStrategyPosition =
 describe('fetchZestV2Position', () => {
   it('queries the current mainnet vault read-only and detects collateral and debt', async () => {
     const fetchFn = simulate(
-      vault({ collateral: list(collateral(2n, 123n)), debt: list(debt(6n, 456n)) }),
+      vault({ collateral: list(collateral(2n, 123n)), debt: list(debt(6n, 456n)) })
     );
     await expect(fetchZestV2Position(address, { fetchFn })).resolves.toEqual({
       address,
@@ -46,7 +47,7 @@ describe('fetchZestV2Position', () => {
     });
     const [url, init] = fetchFn.mock.calls[0];
     expect(url).toBe(
-      'https://api.hiro.so/v2/contracts/call-read/SP1A27KFY4XERQCCRCARCYD1CC5N7M6688BSYADJ7/v0-market-vault/get-position',
+      'https://api.hiro.so/v2/contracts/call-read/SP1A27KFY4XERQCCRCARCYD1CC5N7M6688BSYADJ7/v0-market-vault/get-position'
     );
     expect(init?.method).toBe('POST');
     expect(JSON.parse(String(init?.body))).toEqual({
@@ -57,7 +58,7 @@ describe('fetchZestV2Position', () => {
 
   it('recognises a known active official strategy position without assigning a risk', () => {
     expect(
-      parseZestV2VaultPosition(deserializeClarityHex(pinnedStrategyPosition), strategyAccount),
+      parseZestV2VaultPosition(deserializeClarityHex(pinnedStrategyPosition), strategyAccount)
     ).toEqual({ address: strategyAccount.contractId, collateralAssetCount: 1, debtAssetCount: 1 });
   });
 
@@ -90,7 +91,7 @@ describe('fetchZestV2Position', () => {
       vault({ account: uint(0n) }),
     ]) {
       await expect(fetchZestV2Position(address, { fetchFn: simulate(result) })).rejects.toThrow(
-        /Zest V2/,
+        /Zest V2/
       );
     }
   });

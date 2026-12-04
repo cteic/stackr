@@ -1,7 +1,7 @@
 import posthog from 'posthog-js';
-import { sanitizePathname } from './path-privacy.js';
 
 import type { AnalyticsEventMap, AnalyticsEventName } from './events.js';
+import { sanitizePathname } from './path-privacy.js';
 
 const DEFAULT_HOST = 'https://us.i.posthog.com';
 

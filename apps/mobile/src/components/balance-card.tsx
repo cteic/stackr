@@ -1,5 +1,5 @@
-import { Text, XStack, YStack } from 'tamagui';
 import type { PortfolioRowView } from '@stackr/features';
+import { Text, XStack, YStack } from 'tamagui';
 
 /**
  * TEMPORARY HOME: stand-in for `@stackr/wallet-ui`'s BalanceCard (parallel
@@ -25,7 +25,7 @@ export function BalanceCard({ totalFiatText, rows, pendingChains }: BalanceCardP
       </YStack>
 
       <YStack gap="$2">
-        {rows.map(row => (
+        {rows.map((row) => (
           <XStack
             key={`${row.chainName}-${row.truncatedAddress}`}
             backgroundColor="$surface"

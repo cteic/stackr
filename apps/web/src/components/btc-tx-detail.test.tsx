@@ -1,9 +1,10 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
-import { getDefaultStore } from 'jotai';
+import { walletsAtom } from '@/lib/wallet-store';
 import type { BtcTransaction } from '@stackr/models';
 import type * as QueriesModule from '@stackr/queries';
-import { walletsAtom } from '@/lib/wallet-store';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import { getDefaultStore } from 'jotai';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
 import { BtcTxDetail } from './btc-tx-detail';
 
 const TXID = '540dc188aade3a05e385d73ba750177cd61783df09f24fd962957c2633c040ed';

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { formatRelativeTime, formatSignedAmount, truncateAddress } from './format';
 
 describe('truncateAddress', () => {
@@ -12,7 +13,7 @@ describe('truncateAddress', () => {
 
   it('respects a custom visible-length', () => {
     expect(truncateAddress('7u3HeHxYDLhnCoErrtycNokbQYbWGzLs6JSDqGAv5PfF', 6)).toBe(
-      '7u3HeHxYDLhn…Av5PfF',
+      '7u3HeHxYDLhn…Av5PfF'
     );
   });
 });
@@ -25,7 +26,7 @@ describe('formatSignedAmount', () => {
 
   it('never re-parses the amount string (precision stays with the caller)', () => {
     expect(formatSignedAmount('receive', '123456789.123456789123456789', 'ETH')).toBe(
-      '+123456789.123456789123456789 ETH',
+      '+123456789.123456789123456789 ETH'
     );
   });
 });
@@ -42,7 +43,7 @@ describe('formatRelativeTime', () => {
 
   it('falls back to a date once older than a week', () => {
     expect(formatRelativeTime('2026-06-20T12:00:00Z', now)).toBe(
-      new Date('2026-06-20T12:00:00Z').toLocaleDateString(),
+      new Date('2026-06-20T12:00:00Z').toLocaleDateString()
     );
   });
 

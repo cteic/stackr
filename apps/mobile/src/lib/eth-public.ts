@@ -1,4 +1,3 @@
-import { z } from 'zod';
 import type { Balance, Transaction } from '@stackr/models';
 import { BalanceSchema, chainMeta } from '@stackr/models';
 import {
@@ -8,6 +7,7 @@ import {
   normalizeEthTransactions,
   parseOrThrow,
 } from '@stackr/services';
+import { z } from 'zod';
 
 /**
  * React Native detects as a browser (`typeof window !== 'undefined'`), so the
@@ -26,7 +26,7 @@ const RpcBalanceSchema = z.object({
 
 export async function fetchEthBalancePublic(
   address: string,
-  rpcUrl: string = ethPublicRpcUrl,
+  rpcUrl: string = ethPublicRpcUrl
 ): Promise<Balance> {
   const res = await fetch(rpcUrl, {
     method: 'POST',
@@ -57,7 +57,7 @@ export async function fetchEthBalancePublic(
       balance,
       updatedAt: new Date().toISOString(),
     },
-    'mobile.ethBalance(egress)',
+    'mobile.ethBalance(egress)'
   );
 }
 
@@ -77,7 +77,7 @@ const EtherscanTxListSchema = z.object({
 
 export async function fetchEthActivityPublic(
   address: string,
-  base: string = etherscanPublicBase,
+  base: string = etherscanPublicBase
 ): Promise<Transaction[]> {
   const params = new URLSearchParams({
     module: 'account',

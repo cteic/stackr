@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
 import { maxUint256 } from 'viem';
+import { describe, expect, it, vi } from 'vitest';
+
 import { fetchAavePosition, normalizeAaveAccountData, type AaveAccountData } from './aave.js';
 
 /**
@@ -34,7 +35,7 @@ describe('normalizeAaveAccountData', () => {
         liqThresholdBps: 8_000n, // 0.80
         ltvBps: 7_500n, // 0.75
         healthFactor: (15n * 10n ** 18n) / 10n, // HF 1.5
-      }),
+      })
     );
 
     expect(position).not.toBeNull();
@@ -60,7 +61,7 @@ describe('normalizeAaveAccountData', () => {
         liqThresholdBps: 8_000n,
         ltvBps: 7_500n,
         healthFactor: 10n ** 18n, // HF exactly 1.0
-      }),
+      })
     );
 
     expect(position?.liquidationRisk).toBe(1);
@@ -76,7 +77,7 @@ describe('normalizeAaveAccountData', () => {
         liqThresholdBps: 8_000n,
         ltvBps: 7_500n,
         healthFactor: maxUint256,
-      }),
+      })
     );
 
     expect(position).not.toBeNull();
@@ -88,7 +89,7 @@ describe('normalizeAaveAccountData', () => {
   it('returns null when the account has no collateral and no debt', () => {
     const position = normalizeAaveAccountData(
       '0x00000000219ab540356cBB839Cbe05303d7705Fa',
-      accountData({}),
+      accountData({})
     );
     expect(position).toBeNull();
   });
@@ -103,7 +104,7 @@ describe('fetchAavePosition', () => {
         liqThresholdBps: 8_000n,
         ltvBps: 7_000n,
         healthFactor: 2n * 10n ** 18n, // HF 2.0
-      }),
+      })
     );
 
     const position = await fetchAavePosition('0x00000000219ab540356cBB839Cbe05303d7705Fa', read);

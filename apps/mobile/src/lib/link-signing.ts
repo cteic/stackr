@@ -1,4 +1,5 @@
 import type { SignResult, WalletSignRequest } from '@stackr/wallet-link';
+
 import type { Signer } from './contracts/signer';
 
 /**

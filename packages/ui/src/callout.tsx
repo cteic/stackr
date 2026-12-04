@@ -1,7 +1,8 @@
-import type { HTMLAttributes, ReactNode } from 'react';
-import { forwardRef } from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { AlertTriangle, CheckCircle2, Info, XCircle } from 'lucide-react';
+import type { HTMLAttributes, ReactNode } from 'react';
+import { forwardRef } from 'react';
+
 import { cn } from './lib/utils.js';
 
 const calloutVariants = cva('flex gap-3 rounded-lg border p-4', {
@@ -48,7 +49,7 @@ export const Callout = forwardRef<HTMLDivElement, CalloutProps>(
         <div className="min-w-0">{children}</div>
       </div>
     );
-  },
+  }
 );
 
 Callout.displayName = 'Callout';

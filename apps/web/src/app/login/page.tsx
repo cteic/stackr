@@ -1,9 +1,9 @@
 'use client';
 
-import { useState } from 'react';
-import { Button, Callout, Card, Input } from '@stackr/ui';
 import { NarrowPage } from '@/components/narrow-page';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
+import { Button, Callout, Card, Input } from '@stackr/ui';
+import { useState } from 'react';
 
 type LoginState =
   | { phase: 'idle' }
@@ -64,7 +64,7 @@ export default function LoginPage() {
                 autoComplete="email"
                 placeholder="you@example.com"
                 value={email}
-                onChange={e => setEmail(e.target.value)}
+                onChange={(e) => setEmail(e.target.value)}
               />
             </div>
             {state.phase === 'error' ? <Callout variant="error">{state.message}</Callout> : null}

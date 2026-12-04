@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import {
   deriveSessionKey,
   generateChannelId,
@@ -65,7 +66,7 @@ describe('seal/open', () => {
     const other = deriveSessionKey(
       generateKeyPair().secretKey,
       generateKeyPair().publicKeyHex,
-      channel,
+      channel
     );
     const sealed = seal(key, 'aad', 'secret');
     expect(() => open(other, 'aad', sealed.nonceHex, sealed.boxHex)).toThrow();
@@ -76,6 +77,6 @@ describe('wipe', () => {
   it('zeroes the buffer in place', () => {
     const secret = generateKeyPair().secretKey;
     wipe(secret);
-    expect(secret.every(byte => byte === 0)).toBe(true);
+    expect(secret.every((byte) => byte === 0)).toBe(true);
   });
 });

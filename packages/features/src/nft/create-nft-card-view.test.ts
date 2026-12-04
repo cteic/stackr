@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
 import type { NftAsset } from '@stackr/models';
+import { describe, expect, it } from 'vitest';
+
 import {
   classifyNftMediaKind,
   createNftCardView,
@@ -60,16 +61,16 @@ describe('nftMediaPlayback', () => {
 describe('createNftCardView', () => {
   it('dispatches each media type to its renderer kind', () => {
     expect(createNftCardView(assetWith('image/png'), { hideBalance: false }).media.kind).toBe(
-      'image',
+      'image'
     );
     expect(createNftCardView(assetWith('video/mp4'), { hideBalance: false }).media.kind).toBe(
-      'video',
+      'video'
     );
     expect(createNftCardView(assetWith('audio/wav'), { hideBalance: false }).media.kind).toBe(
-      'audio',
+      'audio'
     );
     expect(createNftCardView(assetWith('model/gltf+json'), { hideBalance: false }).media.kind).toBe(
-      'model',
+      'model'
     );
   });
 
@@ -100,7 +101,7 @@ describe('createNftCardView', () => {
         rarityRank: 42,
         collection: { name: 'The Explorer Guild', explorerUrl: 'https://explorer/x' },
       }),
-      { hideBalance: false },
+      { hideBalance: false }
     );
     expect(view.rarityText).toBe('Rank #42');
     expect(view.collectionName).toBe('The Explorer Guild');

@@ -218,7 +218,7 @@ export function deserializeClarityHex(hex: string): ClarityValue {
   const value = decodeValue(cursor);
   if (cursor.offset !== cursor.bytes.length) {
     throw new Error(
-      `clarity: ${cursor.bytes.length - cursor.offset} trailing byte(s) after decode`,
+      `clarity: ${cursor.bytes.length - cursor.offset} trailing byte(s) after decode`
     );
   }
   return value;
@@ -378,7 +378,7 @@ function uint32BE(value: number): Uint8Array {
     (value >>> 24) & 0xff,
     (value >>> 16) & 0xff,
     (value >>> 8) & 0xff,
-    value & 0xff,
+    value & 0xff
   );
 }
 

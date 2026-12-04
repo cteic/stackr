@@ -1,7 +1,7 @@
-import type { Metadata } from 'next';
 import { LegalPage, LegalSection, SupportMailLink } from '@/components/legal-page';
 import { SUPPORT_FAQ } from '@/lib/legal';
 import { SITE_NAME } from '@/lib/site';
+import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: `Support — ${SITE_NAME}`,
@@ -30,7 +30,7 @@ export default function SupportPage() {
 
       <LegalSection title="Frequently asked questions">
         <dl className="space-y-6">
-          {SUPPORT_FAQ.map(entry => (
+          {SUPPORT_FAQ.map((entry) => (
             <div key={entry.question} className="space-y-1.5">
               <dt className="font-semibold text-foreground">{entry.question}</dt>
               <dd>{entry.answer}</dd>

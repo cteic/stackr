@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { isNavLinkActive, NAV_LINK_CLASS } from './nav-active';
 
 describe('isNavLinkActive', () => {

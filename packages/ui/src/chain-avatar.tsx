@@ -1,5 +1,6 @@
 import type { SVGAttributes } from 'react';
 import { forwardRef } from 'react';
+
 import { cn } from './lib/utils.js';
 
 type ChainType = 'btc' | 'stx' | 'eth' | 'sol' | 'sui';
@@ -71,7 +72,7 @@ export const ChainAvatar = forwardRef<SVGSVGElement, ChainAvatarProps>(
         </text>
       </svg>
     );
-  },
+  }
 );
 
 ChainAvatar.displayName = 'ChainAvatar';

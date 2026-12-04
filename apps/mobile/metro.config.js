@@ -34,7 +34,7 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
     return context.resolveRequest(
       { ...context, unstable_enablePackageExports: false },
       moduleName,
-      platform,
+      platform
     );
   }
   return (defaultResolveRequest ?? context.resolveRequest)(context, moduleName, platform);

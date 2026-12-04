@@ -1,5 +1,6 @@
-import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { AnnouncedAddress, LinkTransport, WalletLinkSession } from '@stackr/wallet-link';
+import { createStore, type StoreApi } from 'zustand/vanilla';
+
 import type { LinkSignBridge } from './link-sign-bridge';
 
 /**
@@ -48,7 +49,8 @@ export function createLinkSessionStore(deps: LinkSessionDeps): StoreApi<LinkSess
       try {
         const transport = await transportOrNull;
         const joined = await deps.join(transport, qrPayloadRaw);
-        joined.onSignRequest = request => deps.bridge.handleSessionRequest(request, joined.channel);
+        joined.onSignRequest = (request) =>
+          deps.bridge.handleSessionRequest(request, joined.channel);
         joined.onPeerDisconnect = () => {
           deps.bridge.failPending('portfolio disconnected');
           session = null;

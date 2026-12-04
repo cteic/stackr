@@ -1,7 +1,9 @@
-import { describe as feature, it as scenario, expect, vi, afterEach } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/react';
-import { bdd } from '../lib/bdd';
 import type { NftAsset } from '@stackr/models';
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, expect, describe as feature, it as scenario, vi } from 'vitest';
+
+import { bdd } from '../lib/bdd';
+import { Collectibles } from './collectibles';
 
 const { given, when, then } = bdd;
 
@@ -10,8 +12,6 @@ const useNftHoldingsMock = vi.fn();
 vi.mock('@stackr/queries', () => ({
   useNftHoldings: (...args: unknown[]) => useNftHoldingsMock(...args),
 }));
-
-import { Collectibles } from './collectibles';
 
 afterEach(() => {
   cleanup();

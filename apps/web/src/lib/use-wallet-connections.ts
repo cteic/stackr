@@ -1,17 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useConnect, useDisconnect } from 'wagmi';
-import { useWallet } from '@solana/wallet-adapter-react';
-import { WalletReadyState, type WalletName } from '@solana/wallet-adapter-base';
-import type { Chain } from '@stackr/models';
-import { useAtomValue, useSetAtom } from 'jotai';
-import {
-  browserWalletAddressesAtom,
-  clearConnectedAddressesAtom,
-  connectedAddressesAtom,
-  setConnectedAddressesAtom,
-} from '@/lib/wallet-store';
+import { getSolanaWallets } from '@/lib/solana-wallet-instance';
 import {
   connectStacksWallet,
   disconnectStacksWallet,
@@ -26,8 +15,18 @@ import {
   restoreSuiWallet,
   subscribeSuiWalletAvailability,
 } from '@/lib/sui-connect';
-
-import { getSolanaWallets } from '@/lib/solana-wallet-instance';
+import {
+  browserWalletAddressesAtom,
+  clearConnectedAddressesAtom,
+  connectedAddressesAtom,
+  setConnectedAddressesAtom,
+} from '@/lib/wallet-store';
+import { WalletReadyState, type WalletName } from '@solana/wallet-adapter-base';
+import { useWallet } from '@solana/wallet-adapter-react';
+import type { Chain } from '@stackr/models';
+import { useAtomValue, useSetAtom } from 'jotai';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useConnect, useDisconnect } from 'wagmi';
 
 import { detectInstalledWallets, INSTALL_URLS, type WalletId } from './wallet-detect';
 
@@ -78,8 +77,8 @@ export function useWalletConnections(onManualSolanaConnect: () => void): WalletC
     // Slush isn't window-detectable: it announces itself through the Wallet
     // Standard registry, possibly after mount, so keep listening for it.
     setInstalled({ ...detectInstalledWallets(window), slush: isSuiWalletAvailable() });
-    return subscribeSuiWalletAvailability(available =>
-      setInstalled(prev => ({ ...prev, slush: available })),
+    return subscribeSuiWalletAvailability((available) =>
+      setInstalled((prev) => ({ ...prev, slush: available }))
     );
   }, []);
 
@@ -97,7 +96,7 @@ export function useWalletConnections(onManualSolanaConnect: () => void): WalletC
   useEffect(() => {
     if (!slushInstalled || !isSuiWalletRemembered()) return;
     let cancelled = false;
-    void restoreSuiWallet().then(addrs => {
+    void restoreSuiWallet().then((addrs) => {
       if (cancelled || !addrs) return;
       setConnectedAddresses('sui', addrs);
     });
@@ -161,11 +160,11 @@ export function useWalletConnections(onManualSolanaConnect: () => void): WalletC
       if (selection.timer !== null) clearTimeout(selection.timer);
       selection.reject(new Error('Wallet selection interrupted.'));
     },
-    [],
+    []
   );
 
   const connectMetaMask = useCallback(async () => {
-    const connector = connectors.find(c => c.name === 'MetaMask') ?? connectors[0];
+    const connector = connectors.find((c) => c.name === 'MetaMask') ?? connectors[0];
     if (!connector) return;
     await connectAsync({ connector });
   }, [connectors, connectAsync]);
@@ -202,7 +201,7 @@ export function useWalletConnections(onManualSolanaConnect: () => void): WalletC
         }
       });
     },
-    [onManualSolanaConnect, select, solWallet, solConnecting, solDisconnecting, solConnect],
+    [onManualSolanaConnect, select, solWallet, solConnecting, solDisconnecting, solConnect]
   );
 
   const connectLeather = useCallback(async () => {
@@ -245,7 +244,7 @@ export function useWalletConnections(onManualSolanaConnect: () => void): WalletC
     // One row per Solana wallet. `connected` is read from the active adapter
     // rather than from `has('sol')`, so only the wallet actually holding the
     // session offers Disconnect — two rows cannot both claim the connection.
-    ...getSolanaWallets().map<WalletConnection>(entry => ({
+    ...getSolanaWallets().map<WalletConnection>((entry) => ({
       id: entry.id,
       name: entry.label,
       chains: ['sol'],
@@ -256,8 +255,8 @@ export function useWalletConnections(onManualSolanaConnect: () => void): WalletC
       installed:
         installed[entry.id] ||
         solana.wallets.some(
-          wallet =>
-            wallet.adapter.name === entry.name && wallet.readyState === WalletReadyState.Installed,
+          (wallet) =>
+            wallet.adapter.name === entry.name && wallet.readyState === WalletReadyState.Installed
         ),
       installUrl: INSTALL_URLS[entry.id],
       connect: () => connectSolana(entry.name),

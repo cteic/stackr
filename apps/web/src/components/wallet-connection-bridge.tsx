@@ -1,22 +1,22 @@
 'use client';
 
-import { useEffect } from 'react';
+import { getSolanaWallets } from '@/lib/solana-wallet-instance';
+import { wagmiConfig } from '@/lib/wagmi-config';
+import { createEvmWalletAdapter } from '@/lib/wallet-adapters/evm-wallet-adapter';
+import { createSolanaWalletAdapter } from '@/lib/wallet-adapters/solana-wallet-adapter';
+import { browserWalletAddressesAtom } from '@/lib/wallet-store';
 import { useWallet } from '@solana/wallet-adapter-react';
 import {
   Messenger,
-  WalletConnectionController,
   selectAccountsByChain,
+  WalletConnectionController,
   type WalletConnectionControllerActions,
   type WalletConnectionControllerEvents,
   type WalletConnectionControllerMessenger,
   type WalletConnectionControllerState,
 } from '@stackr/controllers';
 import { useSetAtom } from 'jotai';
-import { browserWalletAddressesAtom } from '@/lib/wallet-store';
-import { wagmiConfig } from '@/lib/wagmi-config';
-import { getSolanaWallets } from '@/lib/solana-wallet-instance';
-import { createEvmWalletAdapter } from '@/lib/wallet-adapters/evm-wallet-adapter';
-import { createSolanaWalletAdapter } from '@/lib/wallet-adapters/solana-wallet-adapter';
+import { useEffect } from 'react';
 
 /**
  * Collapses `connected-address-sync.tsx` + `connected-solana-address-sync.tsx`
@@ -39,7 +39,7 @@ export function WalletConnectionBridge() {
   const setBrowserAddresses = useSetAtom(browserWalletAddressesAtom);
   const { wallet } = useWallet();
   const activeAdapter = wallet?.adapter;
-  const activeWalletId = getSolanaWallets().find(entry => entry.name === activeAdapter?.name)?.id;
+  const activeWalletId = getSolanaWallets().find((entry) => entry.name === activeAdapter?.name)?.id;
 
   useEffect(() => {
     const messenger = new Messenger<
@@ -59,8 +59,8 @@ export function WalletConnectionBridge() {
     });
 
     function mirror(state: WalletConnectionControllerState) {
-      const eth = selectAccountsByChain(state, 'eth').map(account => account.address);
-      const sol = selectAccountsByChain(state, 'sol').map(account => account.address);
+      const eth = selectAccountsByChain(state, 'eth').map((account) => account.address);
+      const sol = selectAccountsByChain(state, 'sol').map((account) => account.address);
       setBrowserAddresses({
         ...(eth.length ? { eth } : {}),
         ...(sol.length ? { sol } : {}),

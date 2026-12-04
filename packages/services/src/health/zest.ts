@@ -1,11 +1,12 @@
 import type { HealthPosition, HealthPositionNative } from '@stackr/models';
-import { assertValidAddress } from '../address-guard.js';
 import { HealthPositionSchema } from '@stackr/models';
+
+import { assertValidAddress } from '../address-guard.js';
+import { formatBaseUnits } from '../base-units.js';
 import type { HealthAdapter } from '../ports.js';
 import { parseOrThrow } from '../validate.js';
-import { formatBaseUnits } from '../base-units.js';
-import { callReadOnly, type CallReadDeps } from './hiro-call-read.js';
 import { expectOk, tupleUint, type ClarityArg, type ClarityValue } from './clarity.js';
+import { callReadOnly, type CallReadDeps } from './hiro-call-read.js';
 
 /**
  * Zest (Stacks) liquidation-health adapter — step 4 of the ADR 0016 build plan,
@@ -119,7 +120,7 @@ const RISK_SCALE = 10n ** BigInt(RISK_DECIMALS);
 function reservesArg(): ClarityArg {
   return {
     kind: 'list',
-    values: ZEST_RESERVES.map(reserve => ({
+    values: ZEST_RESERVES.map((reserve) => ({
       kind: 'tuple' as const,
       data: {
         asset: { kind: 'contract-principal' as const, contractId: reserve.asset },
@@ -139,7 +140,7 @@ function reservesArg(): ClarityArg {
  */
 export function normalizeZestGlobalData(
   address: string,
-  result: ClarityValue,
+  result: ClarityValue
 ): HealthPosition | null {
   const collateral = tupleUint(result, 'total-collateral-balanceUSD');
   const debt = tupleUint(result, 'total-borrow-balanceUSD');
@@ -179,7 +180,7 @@ export function normalizeZestGlobalData(
       oracle: ZEST_ORACLE,
       updatedAt: new Date().toISOString(),
     },
-    'zest.fetchPosition(egress)',
+    'zest.fetchPosition(egress)'
   );
 }
 
@@ -190,7 +191,7 @@ export function normalizeZestGlobalData(
  */
 export async function fetchZestPosition(
   address: string,
-  deps: CallReadDeps = {},
+  deps: CallReadDeps = {}
 ): Promise<HealthPosition | null> {
   assertValidAddress('stx', address);
   const result = await callReadOnly(
@@ -201,7 +202,7 @@ export async function fetchZestPosition(
       functionArgs: [{ kind: 'standard-principal', address }, reservesArg()],
       sender: address,
     },
-    deps,
+    deps
   );
   return normalizeZestGlobalData(address, expectOk(result));
 }

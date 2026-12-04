@@ -1,15 +1,16 @@
 import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from 'react';
-import type { DataPoint } from '../core/types.js';
-import type { PriceStudies } from '../core/price-studies.js';
-import { createLinearScale, computeDomain } from '../core/scales.js';
-import { generateLinePath } from '../core/line.js';
+
 import { generateAreaPath } from '../core/area.js';
+import { generateLinePath } from '../core/line.js';
+import type { PriceStudies } from '../core/price-studies.js';
+import { computeDomain, createLinearScale } from '../core/scales.js';
 import { bisectNearest } from '../core/tooltip-math.js';
+import type { DataPoint } from '../core/types.js';
 import { chartColors } from '../utils/color.js';
 import { Crosshair } from './crosshair.js';
-import { ChartTooltip } from './tooltip.js';
-import { RSI_PANE_HEIGHT } from './price-study-layers.js';
 import { PriceChartPlot } from './price-chart-plot.js';
+import { RSI_PANE_HEIGHT } from './price-study-layers.js';
+import { ChartTooltip } from './tooltip.js';
 
 export interface PriceChartProps {
   /** Time-series points — `x` is a timestamp (ms), `y` is the price. */
@@ -66,7 +67,7 @@ export function PriceChart({
     const el = containerRef.current;
     if (!el) return;
 
-    const observer = new ResizeObserver(entries => {
+    const observer = new ResizeObserver((entries) => {
       const entry = entries[0];
       if (entry) setWidth(entry.contentRect.width);
     });
@@ -82,14 +83,14 @@ export function PriceChart({
   const geometry = useMemo(() => {
     if (data.length < 2) return null;
 
-    const xDomain = computeDomain(data.map(point => point.x));
+    const xDomain = computeDomain(data.map((point) => point.x));
     const yDomain = computeDomain(
       [
-        ...data.map(point => point.y),
-        ...(studies?.bollinger ?? []).flatMap(point => [point.lower, point.upper]),
-        ...(studies?.ema ?? []).map(point => point.y),
+        ...data.map((point) => point.y),
+        ...(studies?.bollinger ?? []).flatMap((point) => [point.lower, point.upper]),
+        ...(studies?.ema ?? []).map((point) => point.y),
       ],
-      0.05,
+      0.05
     );
     const scaleX = createLinearScale({
       domain: xDomain,

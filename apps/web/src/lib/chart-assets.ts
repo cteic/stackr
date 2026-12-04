@@ -1,6 +1,6 @@
+import type { DataPoint } from '@stackr/charts';
 import { chainMeta } from '@stackr/models';
 import type { Chain, Currency, PriceHistoryPoint } from '@stackr/models';
-import type { DataPoint } from '@stackr/charts';
 import type { Tick } from '@stackr/services';
 
 export type ChartAsset =
@@ -34,7 +34,7 @@ export function buildAssetOptions(input: {
   const chainSet = new Set<Chain>([...input.walletChains, ...input.connectedChains]);
   const chains = chainSet.size > 0 ? [...chainSet] : DEFAULT_CHAINS;
 
-  const crypto: ChartAsset[] = chains.map(chain => ({
+  const crypto: ChartAsset[] = chains.map((chain) => ({
     kind: 'crypto',
     chain,
     label: `${chainMeta[chain].name} (${chainMeta[chain].symbol})`,
@@ -57,7 +57,7 @@ export function assetId(asset: ChartAsset): string {
 }
 
 export function findAsset(options: ChartAsset[], id: string): ChartAsset | undefined {
-  return options.find(option => assetId(option) === id);
+  return options.find((option) => assetId(option) === id);
 }
 
 /** Alpha Vantage's free tier is daily-only, so intraday (24H) isn't available for stocks. */
@@ -67,7 +67,7 @@ export function isRangeAllowed(asset: ChartAsset, range: ChartRange): boolean {
 }
 
 export function toDataPoints(history: PriceHistoryPoint[]): DataPoint[] {
-  return history.map(point => ({ x: point.timestamp, y: point.price }));
+  return history.map((point) => ({ x: point.timestamp, y: point.price }));
 }
 
 /**
@@ -105,8 +105,8 @@ export function appendLiveTicks(history: DataPoint[], ticks: Tick[]): DataPoint[
   }
   const lastX = history[history.length - 1]?.x ?? Number.NEGATIVE_INFINITY;
   const tail = ticks
-    .filter(tick => tick.timestamp > lastX)
-    .map(tick => ({ x: tick.timestamp, y: tick.price }));
+    .filter((tick) => tick.timestamp > lastX)
+    .map((tick) => ({ x: tick.timestamp, y: tick.price }));
   return tail.length > 0 ? [...history, ...tail] : history;
 }
 

@@ -1,5 +1,5 @@
-import { z } from 'zod';
 import { ChainSchema } from '@stackr/models';
+import { z } from 'zod';
 
 /**
  * Stackr Link wire protocol, version 1.

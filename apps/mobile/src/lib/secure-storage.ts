@@ -11,7 +11,7 @@ export interface SecureStoreModule {
   setItemAsync(
     key: string,
     value: string,
-    options?: { requireAuthentication?: boolean },
+    options?: { requireAuthentication?: boolean }
   ): Promise<void>;
   deleteItemAsync(key: string): Promise<void>;
 }
@@ -24,7 +24,7 @@ export interface SecureStoreModule {
  */
 export function createExpoSecureStorage(
   store: SecureStoreModule,
-  options: { requireAuthentication: boolean } = { requireAuthentication: false },
+  options: { requireAuthentication: boolean } = { requireAuthentication: false }
 ): SecureStorage {
   return {
     async get(key: string): Promise<string | null> {

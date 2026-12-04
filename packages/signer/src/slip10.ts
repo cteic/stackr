@@ -1,6 +1,7 @@
 import { hmac } from '@noble/hashes/hmac';
 import { sha512 } from '@noble/hashes/sha512';
 import { concatBytes, utf8ToBytes } from '@noble/hashes/utils';
+
 import { wipe } from './bytes.js';
 import { SignerError, signerErrorCodes } from './errors.js';
 
@@ -62,7 +63,7 @@ export function slip10DerivePath(seed: Uint8Array, path: string): Slip10Node {
     if (match === null) {
       throw new SignerError(
         signerErrorCodes.derivationFailed,
-        'SLIP-0010 ed25519 requires fully hardened paths',
+        'SLIP-0010 ed25519 requires fully hardened paths'
       );
     }
     const child = slip10DeriveHardenedChild(node, Number(match[1]));

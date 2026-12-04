@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+
 import { contentTypeFromExtension, detectContentType } from './content-type.js';
 
 describe('contentTypeFromExtension', () => {
@@ -29,7 +30,7 @@ describe('detectContentType', () => {
   it('reads the server Content-Type header (charset stripped)', async () => {
     const result = await detectContentType(
       'https://g/x',
-      fetchReturning('image/png; charset=binary'),
+      fetchReturning('image/png; charset=binary')
     );
     expect(result).toBe('image/png');
   });
@@ -46,7 +47,7 @@ describe('detectContentType', () => {
   it('falls back to the extension on a generic octet-stream header', async () => {
     const result = await detectContentType(
       'https://g/art.png',
-      fetchReturning('application/octet-stream'),
+      fetchReturning('application/octet-stream')
     );
     expect(result).toBe('image/png');
   });

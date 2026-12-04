@@ -1,11 +1,12 @@
-import { z } from 'zod';
-import { assertValidAddress } from './address-guard.js';
 import type { Balance } from '@stackr/models';
 import { BalanceSchema, chainMeta } from '@stackr/models';
-import type { BalanceAdapter } from './ports.js';
-import { parseOrThrow } from './validate.js';
+import { z } from 'zod';
+
+import { assertValidAddress } from './address-guard.js';
 import { formatBaseUnits } from './base-units.js';
 import { resolveHiroBase } from './hiro-config.js';
+import type { BalanceAdapter } from './ports.js';
+import { parseOrThrow } from './validate.js';
 
 /**
  * Ingress schema for Hiro's STX balance endpoint. The micro-STX balance is a
@@ -18,7 +19,7 @@ const HiroStxBalanceSchema = z.object({
 export async function fetchStxBalance(address: string): Promise<Balance> {
   assertValidAddress('stx', address);
   const res = await fetch(
-    `${resolveHiroBase()}/extended/v1/address/${encodeURIComponent(address)}/stx`,
+    `${resolveHiroBase()}/extended/v1/address/${encodeURIComponent(address)}/stx`
   );
 
   if (!res.ok) {
@@ -42,14 +43,14 @@ export async function fetchStxBalance(address: string): Promise<Balance> {
       balance,
       updatedAt: new Date().toISOString(),
     },
-    'stx.fetchBalance(egress)',
+    'stx.fetchBalance(egress)'
   );
 }
 
 /** Hiro-backed implementation of the STX balance port. */
 export const stxBalanceAdapter: BalanceAdapter = {
   chain: 'stx',
-  fetchBalance: address => fetchStxBalance(address),
+  fetchBalance: (address) => fetchStxBalance(address),
 };
 
 /**
@@ -67,7 +68,7 @@ const HiroBnsNamesSchema = z.object({
  */
 export async function lookupStacksBnsName(address: string): Promise<string | null> {
   const res = await fetch(
-    `${resolveHiroBase()}/v1/addresses/stacks/${encodeURIComponent(address)}`,
+    `${resolveHiroBase()}/v1/addresses/stacks/${encodeURIComponent(address)}`
   );
   if (!res.ok) return null;
   // This lookup is best-effort UI sugar, so a malformed payload degrades to

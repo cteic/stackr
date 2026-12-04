@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { decideNotification, riskBand } from './thresholds.js';
 import type { Thresholds } from './types.js';
 
@@ -38,7 +39,7 @@ describe('decideNotification', () => {
       0.85,
       THRESHOLDS,
       COOLDOWN_MS,
-      NOW,
+      NOW
     );
     expect(decision.reason).toBeNull();
     expect(decision.state).toEqual({ band: 'warn', alertedAt });
@@ -51,7 +52,7 @@ describe('decideNotification', () => {
       0.96,
       THRESHOLDS,
       COOLDOWN_MS,
-      NOW,
+      NOW
     );
     expect(decision.reason).toBe('still-at-risk');
     expect(decision.state.alertedAt).toBe(NOW.toISOString());
@@ -80,7 +81,7 @@ describe('decideNotification', () => {
       0.1,
       THRESHOLDS,
       COOLDOWN_MS,
-      NOW,
+      NOW
     );
     expect(decision.reason).toBeNull();
     expect(decision.state.band).toBe('ok');

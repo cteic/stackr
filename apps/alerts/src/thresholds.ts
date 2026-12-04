@@ -42,7 +42,7 @@ export function decideNotification(
   liquidationRisk: number,
   thresholds: Thresholds,
   cooldownMs: number,
-  now: Date,
+  now: Date
 ): NotifyDecision {
   const band = riskBand(liquidationRisk, thresholds);
   const previousBand: RiskBand = previous?.band ?? 'ok';

@@ -1,9 +1,10 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { NarrowPage } from '@/components/narrow-page';
+import { addWalletAtom } from '@/lib/wallet-store';
+import { track } from '@stackr/analytics';
 import type { Chain } from '@stackr/models';
-import { ChainSchema, chainMeta, validateAddress } from '@stackr/models';
+import { chainMeta, ChainSchema, validateAddress } from '@stackr/models';
 import {
   Button,
   Input,
@@ -13,10 +14,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@stackr/ui';
-import { track } from '@stackr/analytics';
 import { useSetAtom } from 'jotai';
-import { addWalletAtom } from '@/lib/wallet-store';
-import { NarrowPage } from '@/components/narrow-page';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 
 const chains = ChainSchema.options;
 
@@ -53,7 +53,7 @@ export default function AddWalletPage() {
         <Input
           label="Label"
           value={label}
-          onChange={e => setLabel(e.target.value)}
+          onChange={(e) => setLabel(e.target.value)}
           placeholder="e.g. My Bitcoin Wallet"
           required
         />
@@ -64,7 +64,7 @@ export default function AddWalletPage() {
           </label>
           <Select
             value={chain}
-            onValueChange={value => {
+            onValueChange={(value) => {
               setChain(value as Chain);
               setAddressError('');
             }}
@@ -73,7 +73,7 @@ export default function AddWalletPage() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {chains.map(c => (
+              {chains.map((c) => (
                 <SelectItem key={c} value={c}>
                   {chainMeta[c].name} ({chainMeta[c].symbol})
                 </SelectItem>
@@ -85,7 +85,7 @@ export default function AddWalletPage() {
         <Input
           label="Address"
           value={address}
-          onChange={e => {
+          onChange={(e) => {
             setAddress(e.target.value);
             setAddressError('');
           }}

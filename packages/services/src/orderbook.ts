@@ -1,5 +1,6 @@
 import type { Order, OrderBook } from '@stackr/models';
 import { OrderBookSchema } from '@stackr/models';
+
 import type { OrderBookAdapter } from './ports.js';
 import { parseOrThrow } from './validate.js';
 
@@ -14,7 +15,7 @@ import { parseOrThrow } from './validate.js';
 export function serializeOrderBook(
   rawBids: Array<[number, number]>,
   rawAsks: Array<[number, number]>,
-  pair: string,
+  pair: string
 ): OrderBook {
   // Bids: sort descending by price, cumulative from top
   const sortedBids = [...rawBids].sort((a, b) => b[0] - a[0]);
@@ -40,7 +41,7 @@ export function serializeOrderBook(
       pair,
       updatedAt: new Date().toISOString(),
     },
-    'orderbook.serialize(egress)',
+    'orderbook.serialize(egress)'
   );
 }
 
@@ -51,7 +52,7 @@ export function serializeOrderBook(
 export function generateMockOrderBook(
   midPrice: number = 50000,
   levels: number = 25,
-  pair: string = 'BTC/USD',
+  pair: string = 'BTC/USD'
 ): OrderBook {
   const bids: Array<[number, number]> = [];
   const asks: Array<[number, number]> = [];
@@ -119,7 +120,7 @@ function trimSide(side: Map<number, number>, depth: number, bestFirst: 'desc' | 
 export function applyBookFrame(
   state: BookState,
   msg: KrakenWebSocketMessage,
-  depth: number,
+  depth: number
 ): boolean {
   if (msg.channel !== 'book' || !msg.data?.[0]) {
     return false;
@@ -167,7 +168,7 @@ export function bookStateToLadders(state: BookState): {
 export function createKrakenOrderBookWs(
   pair: string,
   onUpdate: (book: OrderBook) => void,
-  depth: number = 25,
+  depth: number = 25
 ): { close: () => void } {
   const state = createBookState();
   let ws: WebSocket | null = null;
@@ -188,11 +189,11 @@ export function createKrakenOrderBookWs(
             symbol: [pair],
             depth,
           },
-        }),
+        })
       );
     };
 
-    ws.onmessage = event => {
+    ws.onmessage = (event) => {
       try {
         const msg: KrakenWebSocketMessage = JSON.parse(String(event.data));
         if (applyBookFrame(state, msg, depth)) {

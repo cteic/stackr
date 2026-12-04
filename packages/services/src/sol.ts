@@ -1,11 +1,12 @@
-import { z } from 'zod';
-import { assertValidAddress } from './address-guard.js';
 import type { Balance } from '@stackr/models';
 import { BalanceSchema, chainMeta } from '@stackr/models';
-import type { BalanceAdapter } from './ports.js';
-import { parseOrThrow } from './validate.js';
+import { z } from 'zod';
+
+import { assertValidAddress } from './address-guard.js';
 import { formatBaseUnits } from './base-units.js';
+import type { BalanceAdapter } from './ports.js';
 import { resolveSolanaRpcUrl } from './sol-rpc.js';
+import { parseOrThrow } from './validate.js';
 
 /**
  * Ingress schema for a Solana `getBalance` JSON-RPC response. The lamport
@@ -18,7 +19,7 @@ import { resolveSolanaRpcUrl } from './sol-rpc.js';
  */
 const SolanaBalanceSchema = z.object({
   result: z.object({
-    value: z.union([z.string(), z.number()]).transform(v => String(v)),
+    value: z.union([z.string(), z.number()]).transform((v) => String(v)),
   }),
 });
 
@@ -56,12 +57,12 @@ export async function fetchSolBalance(address: string): Promise<Balance> {
       balance,
       updatedAt: new Date().toISOString(),
     },
-    'sol.fetchBalance(egress)',
+    'sol.fetchBalance(egress)'
   );
 }
 
 /** Solana-RPC-backed implementation of the SOL balance port. */
 export const solBalanceAdapter: BalanceAdapter = {
   chain: 'sol',
-  fetchBalance: address => fetchSolBalance(address),
+  fetchBalance: (address) => fetchSolBalance(address),
 };

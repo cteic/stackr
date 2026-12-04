@@ -1,10 +1,10 @@
-import { useState } from 'react';
-import { router } from 'expo-router';
-import { CameraView, useCameraPermissions } from 'expo-camera';
-import { Button, Text, YStack } from 'tamagui';
-import { AnnouncedAddressSchema, type AnnouncedAddress } from '@stackr/wallet-link';
-import { useWalletState } from '@/lib/use-wallet-state';
 import { isLinkAvailable, useLinkSession } from '@/lib/link-singleton';
+import { useWalletState } from '@/lib/use-wallet-state';
+import { AnnouncedAddressSchema, type AnnouncedAddress } from '@stackr/wallet-link';
+import { CameraView, useCameraPermissions } from 'expo-camera';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { Button, Text, YStack } from 'tamagui';
 
 /**
  * "Connect to Stackr web" — scan the QR shown in the stackr.ie connect modal,
@@ -17,12 +17,12 @@ export default function LinkScreen() {
   const [permission, requestPermission] = useCameraPermissions();
   const [scanning, setScanning] = useState(false);
 
-  const addresses: AnnouncedAddress[] = accountsView.accounts.map(account =>
+  const addresses: AnnouncedAddress[] = accountsView.accounts.map((account) =>
     AnnouncedAddressSchema.parse({
       chain: account.wallet.chain,
       address: account.wallet.address,
       label: account.wallet.label,
-    }),
+    })
   );
 
   async function beginScan(): Promise<void> {
@@ -66,7 +66,7 @@ export default function LinkScreen() {
           <CameraView
             style={{ flex: 1 }}
             barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-            onBarcodeScanned={result => onScanned(result.data)}
+            onBarcodeScanned={(result) => onScanned(result.data)}
           />
           <Button chromeless onPress={() => setScanning(false)}>
             <Text color="$textMuted" fontSize="$3">

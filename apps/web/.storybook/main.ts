@@ -13,7 +13,7 @@ const config: StorybookConfig = {
     // Compiler over apps/web only, the same files `reactCompiler: true` compiles
     // in next.config.ts. Workspace packages such as @stackr/charts ship as
     // tsc output and are not compiled in production, so they stay uncompiled.
-    const plugins = (viteConfig.plugins ?? []).flat().filter(plugin => {
+    const plugins = (viteConfig.plugins ?? []).flat().filter((plugin) => {
       const name = plugin && typeof plugin === 'object' && 'name' in plugin ? plugin.name : '';
       return !String(name).startsWith('vite:react-');
     });
@@ -21,7 +21,7 @@ const config: StorybookConfig = {
       react({
         include: /apps\/web\/src\/.*\.tsx?$/,
         babel: { plugins: [['babel-plugin-react-compiler', {}]] },
-      }),
+      })
     );
     return {
       ...viteConfig,

@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Balance, Chain, Currency, Price } from '@stackr/models';
 import type * as StackrServices from '@stackr/services';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The fleet rate limiter resolves through getCloudflareContext; outside the
 // Workers runtime it throws and only the in-isolate window applies.
@@ -55,7 +55,7 @@ async function envelope(response: Response): Promise<RpcEnvelope> {
 }
 
 function toolText(body: RpcEnvelope): string {
-  return body.result?.content?.map(block => block.text).join('') ?? '';
+  return body.result?.content?.map((block) => block.text).join('') ?? '';
 }
 
 beforeEach(() => {
@@ -69,7 +69,7 @@ describe('tools/list', () => {
 
     expect(body.jsonrpc).toBe('2.0');
     expect(body.id).toBe(1);
-    expect(body.result?.tools?.map(tool => tool.name)).toEqual(['get_wallet_summary']);
+    expect(body.result?.tools?.map((tool) => tool.name)).toEqual(['get_wallet_summary']);
   });
 
   it('closes the input schema so no extra argument is even describable', async () => {
@@ -117,8 +117,8 @@ describe('tools/call with a valid address', () => {
           id: 7,
           method: 'tools/call',
           params: { name: 'get_wallet_summary', arguments: { chain: 'eth', address: VITALIK } },
-        }),
-      ),
+        })
+      )
     );
 
     expect(body.result?.isError).toBeUndefined();
@@ -157,8 +157,8 @@ describe('tools/call with a valid address', () => {
             name: 'get_wallet_summary',
             arguments: { chain: 'btc', address: '1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa' },
           },
-        }),
-      ),
+        })
+      )
     );
 
     expect(JSON.parse(toolText(body))).toMatchObject({ balance: '1', price: null, value: null });
@@ -177,8 +177,8 @@ describe('tools/call validation', () => {
             name: 'get_wallet_summary',
             arguments: { chain: 'eth', address: 'definitely-not-an-address' },
           },
-        }),
-      ),
+        })
+      )
     );
 
     expect(body.result?.isError).toBe(true);
@@ -197,8 +197,8 @@ describe('tools/call validation', () => {
             name: 'get_wallet_summary',
             arguments: { chain: 'doge', address: VITALIK },
           },
-        }),
-      ),
+        })
+      )
     );
 
     expect(body.result?.isError).toBe(true);
@@ -221,8 +221,8 @@ describe('tools/call validation', () => {
               privateKey: '0xdeadbeef',
             },
           },
-        }),
-      ),
+        })
+      )
     );
 
     expect(body.result?.isError).toBe(true);
@@ -238,8 +238,8 @@ describe('tools/call validation', () => {
           id: 12,
           method: 'tools/call',
           params: { name: 'drain_wallet', arguments: {} },
-        }),
-      ),
+        })
+      )
     );
 
     expect(body.result?.isError).toBe(true);
@@ -256,8 +256,8 @@ describe('tools/call validation', () => {
           id: 13,
           method: 'tools/call',
           params: { name: 'get_wallet_summary', arguments: { chain: 'eth', address: VITALIK } },
-        }),
-      ),
+        })
+      )
     );
 
     expect(body.result?.isError).toBe(true);
@@ -269,7 +269,7 @@ describe('tools/call validation', () => {
 describe('JSON-RPC envelope errors', () => {
   it('answers an unknown method with -32601', async () => {
     const body = await envelope(
-      await POST(rpc({ jsonrpc: '2.0', id: 14, method: 'resources/list' })),
+      await POST(rpc({ jsonrpc: '2.0', id: 14, method: 'resources/list' }))
     );
 
     expect(body.error).toEqual({
@@ -310,7 +310,7 @@ describe('JSON-RPC envelope errors', () => {
       new Request('https://stackr.ie/mcp', {
         method: 'POST',
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
-      }),
+      })
     );
 
     expect(response.status).toBe(429);

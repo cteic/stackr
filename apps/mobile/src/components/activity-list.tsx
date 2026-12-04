@@ -1,6 +1,6 @@
-import { Text, XStack, YStack } from 'tamagui';
 import type { Transaction } from '@stackr/models';
 import { chainMeta } from '@stackr/models';
+import { Text, XStack, YStack } from 'tamagui';
 
 /**
  * TEMPORARY HOME: stand-in for `@stackr/wallet-ui`'s ActivityList (parallel
@@ -35,7 +35,7 @@ export function ActivityList({ transactions, emptyText }: ActivityListProps) {
 
   return (
     <YStack gap="$2">
-      {transactions.map(tx => {
+      {transactions.map((tx) => {
         const received = tx.type === 'receive';
         const unknown = tx.type === 'unknown';
         return (

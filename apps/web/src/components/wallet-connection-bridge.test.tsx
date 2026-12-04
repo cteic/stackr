@@ -1,12 +1,12 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, render } from '@testing-library/react';
-import { getDefaultStore } from 'jotai';
 import {
   browserWalletAddressesAtom,
   clearConnectedAddressesAtom,
   connectedAddressesAtom,
   setConnectedAddressesAtom,
 } from '@/lib/wallet-store';
+import { act, cleanup, render } from '@testing-library/react';
+import { getDefaultStore } from 'jotai';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { WalletConnectionBridge } from './wallet-connection-bridge';
 
@@ -33,7 +33,7 @@ function makePhantom() {
     off: (event: keyof typeof handlers, callback: () => void) => handlers[event].delete(callback),
     announce(next: string | null) {
       address = next;
-      handlers[next ? 'connect' : 'disconnect'].forEach(callback => callback());
+      handlers[next ? 'connect' : 'disconnect'].forEach((callback) => callback());
     },
   };
 }

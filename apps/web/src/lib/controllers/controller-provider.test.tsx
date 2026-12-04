@@ -1,5 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+
+import { ControllerProvider, useController, useControllers } from './controller-provider';
 
 // The provider now constructs the Stacks wallet source, which imports
 // `@stacks/connect` — a stencil bundle that throws on import under jsdom. Stub
@@ -11,8 +13,6 @@ vi.mock('@/lib/stacks-connect', () => ({
   isStacksWalletConnected: vi.fn(() => false),
   readStacksAddresses: vi.fn(() => null),
 }));
-
-import { ControllerProvider, useController, useControllers } from './controller-provider';
 
 // A tiny consumer that mirrors PreferencesController state and drives it — the
 // same shape as the /labs page, minus the page chrome.
@@ -34,7 +34,7 @@ describe('useController', () => {
     render(
       <ControllerProvider>
         <PreferencesProbe />
-      </ControllerProvider>,
+      </ControllerProvider>
     );
 
     expect(screen.getByTestId('currency').textContent).toBe('usd');

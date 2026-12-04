@@ -1,7 +1,7 @@
+import { resolveEthRpcUrl } from '@stackr/services';
 import { useQuery } from '@tanstack/react-query';
 import { createPublicClient, http } from 'viem';
 import { mainnet } from 'viem/chains';
-import { resolveEthRpcUrl } from '@stackr/services';
 
 function getPublicClient() {
   // Same-origin proxy in the browser (where these queries run), public RPC

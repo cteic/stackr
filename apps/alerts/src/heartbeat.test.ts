@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+
 import { assessHealth, reportHeartbeat } from './heartbeat.js';
 import type { SweepSummary } from './sweep.js';
 
@@ -96,7 +97,7 @@ describe('reportHeartbeat', () => {
         log: vi.fn(),
         errorLog,
         now: () => NOW,
-      }),
+      })
     ).resolves.toBeUndefined();
     expect(errorLog).toHaveBeenCalledWith('alerts: heartbeat post failed');
   });

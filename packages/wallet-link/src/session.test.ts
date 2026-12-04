@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { InMemoryLinkHub } from './transport.js';
-import { WalletLinkSession, WebLinkSession } from './session.js';
+
 import type { AnnouncedAddress } from './messages.js';
+import { WalletLinkSession, WebLinkSession } from './session.js';
+import { InMemoryLinkHub } from './transport.js';
 
 const STX_ADDRESS = 'SP2J6ZY48GV1EZ5V2V5RB9MP66SW86PYKKNRV9EJ7';
 const ETH_ADDRESS = `0x${'ab'.repeat(20)}`;
@@ -9,7 +10,7 @@ const SUI_ADDRESS = `0x${'cd'.repeat(32)}`;
 
 /** Let queued microtasks and zero-delay timers run. */
 function flush(): Promise<void> {
-  return new Promise(resolve => setTimeout(resolve, 0));
+  return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 async function pairSessions() {
@@ -37,10 +38,10 @@ describe('pairing handshake', () => {
   it('rejects joining with a junk QR payload', async () => {
     const hub = new InMemoryLinkHub();
     await expect(WalletLinkSession.join(hub.connect(), 'not json')).rejects.toThrow(
-      'invalid link QR payload',
+      'invalid link QR payload'
     );
     await expect(
-      WalletLinkSession.join(hub.connect(), JSON.stringify({ v: 9, nope: true })),
+      WalletLinkSession.join(hub.connect(), JSON.stringify({ v: 9, nope: true }))
     ).rejects.toThrow('invalid link QR payload');
   });
 
@@ -53,14 +54,14 @@ describe('pairing handshake', () => {
       webPubKey: 'b'.repeat(64),
     });
     await expect(WalletLinkSession.join(hub.connect(), orphanPayload, 20)).rejects.toThrow(
-      'pairing timed out',
+      'pairing timed out'
     );
   });
 
   it('honours only the first hello — a second joiner cannot hijack the session', async () => {
     const { hub, web, wallet } = await pairSessions();
     const received: AnnouncedAddress[][] = [];
-    web.onAddresses = addresses => received.push(addresses);
+    web.onAddresses = (addresses) => received.push(addresses);
 
     // An attacker who saw the QR later publishes their own hello.
     await hub
@@ -79,7 +80,7 @@ describe('address announcement', () => {
   it('delivers schema-valid, chain-validated addresses to the web side', async () => {
     const { web, wallet } = await pairSessions();
     const received: AnnouncedAddress[][] = [];
-    web.onAddresses = addresses => received.push(addresses);
+    web.onAddresses = (addresses) => received.push(addresses);
 
     await wallet.announceAddresses([
       { chain: 'stx', address: STX_ADDRESS, label: 'Stackr Wallet' },
@@ -100,7 +101,7 @@ describe('address announcement', () => {
   it('refuses to announce a malformed address (wallet-side guard)', async () => {
     const { wallet } = await pairSessions();
     await expect(
-      wallet.announceAddresses([{ chain: 'eth', address: 'not-an-address' }]),
+      wallet.announceAddresses([{ chain: 'eth', address: 'not-an-address' }])
     ).rejects.toThrow('invalid eth address');
   });
 });
@@ -108,7 +109,7 @@ describe('address announcement', () => {
 describe('sign request relay', () => {
   it('resolves with the wallet approval', async () => {
     const { web, wallet } = await pairSessions();
-    wallet.onSignRequest = request => {
+    wallet.onSignRequest = (request) => {
       expect(request.chain).toBe('eth');
       expect(request.kind).toBe('transaction');
       expect(request.payload).toBe('0xfeed');
@@ -142,7 +143,7 @@ describe('sign request relay', () => {
     wallet.onSignRequest = () => new Promise(() => undefined);
 
     await expect(
-      web.requestSignature({ chain: 'eth', kind: 'message', payload: 'aGk=' }, 20),
+      web.requestSignature({ chain: 'eth', kind: 'message', payload: 'aGk=' }, 20)
     ).rejects.toThrow('sign request timed out');
   });
 });
@@ -151,18 +152,18 @@ describe('hostile traffic', () => {
   it('ignores junk, replays, and tampered boxes', async () => {
     const { hub, web, wallet } = await pairSessions();
     const received: AnnouncedAddress[][] = [];
-    web.onAddresses = addresses => received.push(addresses);
+    web.onAddresses = (addresses) => received.push(addresses);
 
     // Wiretap the channel to capture the raw announce envelope.
     const wire = hub.connect();
     const captured: string[] = [];
-    wire.subscribe(web.channel, data => captured.push(data));
+    wire.subscribe(web.channel, (data) => captured.push(data));
 
     await wallet.announceAddresses([{ chain: 'stx', address: STX_ADDRESS }]);
     await flush();
     expect(received).toHaveLength(1);
 
-    const announceRaw = captured.find(data => data.includes('"box"'));
+    const announceRaw = captured.find((data) => data.includes('"box"'));
     expect(announceRaw).toBeDefined();
     if (announceRaw === undefined) return;
 

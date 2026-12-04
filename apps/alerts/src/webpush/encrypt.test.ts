@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { base64UrlDecode, base64UrlEncode } from '../base64url.js';
 import { encryptPushPayload } from './encrypt.js';
 
@@ -33,14 +34,14 @@ async function vectorSenderKeyPair(): Promise<CryptoKeyPair> {
     jwk,
     { name: 'ECDH', namedCurve: 'P-256' },
     true,
-    [],
+    []
   );
   const privateKey = await crypto.subtle.importKey(
     'jwk',
     { ...jwk, d: VECTOR.asPrivate },
     { name: 'ECDH', namedCurve: 'P-256' },
     false,
-    ['deriveBits'],
+    ['deriveBits']
   );
   return { publicKey, privateKey };
 }
@@ -51,7 +52,7 @@ describe('encryptPushPayload', () => {
       base64UrlDecode(VECTOR.plaintext),
       base64UrlDecode(VECTOR.uaPublic),
       base64UrlDecode(VECTOR.authSecret),
-      { asKeyPair: await vectorSenderKeyPair(), salt: base64UrlDecode(VECTOR.salt) },
+      { asKeyPair: await vectorSenderKeyPair(), salt: base64UrlDecode(VECTOR.salt) }
     );
 
     expect(base64UrlEncode(body)).toBe(VECTOR.body);
@@ -76,8 +77,8 @@ describe('encryptPushPayload', () => {
       encryptPushPayload(
         base64UrlDecode(VECTOR.plaintext),
         base64UrlDecode(VECTOR.authSecret), // 16 bytes, not a 65-byte point
-        base64UrlDecode(VECTOR.authSecret),
-      ),
+        base64UrlDecode(VECTOR.authSecret)
+      )
     ).rejects.toThrow('p256dh must be a 65-byte uncompressed P-256 point');
   });
 
@@ -86,8 +87,8 @@ describe('encryptPushPayload', () => {
       encryptPushPayload(
         base64UrlDecode(VECTOR.plaintext),
         base64UrlDecode(VECTOR.uaPublic),
-        base64UrlDecode(VECTOR.salt).slice(0, 8),
-      ),
+        base64UrlDecode(VECTOR.salt).slice(0, 8)
+      )
     ).rejects.toThrow('auth secret must be 16 bytes');
   });
 });

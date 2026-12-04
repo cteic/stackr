@@ -1,5 +1,6 @@
 import { act, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+
 import { PerfScenario } from './perf-scenario';
 
 afterEach(() => {
@@ -9,7 +10,7 @@ afterEach(() => {
 
 describe('PerfScenario', () => {
   it('publishes its own result when the last step settles', async () => {
-    render(<PerfScenario name="counter" steps={2} render={step => <span>{step}</span>} />);
+    render(<PerfScenario name="counter" steps={2} render={(step) => <span>{step}</span>} />);
 
     await waitFor(() => expect(document.body.dataset.perfDone).toBe('true'));
     expect(window.__perfResult?.scenario).toBe('counter');
@@ -20,7 +21,7 @@ describe('PerfScenario', () => {
     window.__perfResult = { scenario: 'earlier', steps: 1, commits: [] };
     document.body.dataset.perfDone = 'true';
 
-    render(<PerfScenario name="later" steps={2} render={step => <span>{step}</span>} />);
+    render(<PerfScenario name="later" steps={2} render={(step) => <span>{step}</span>} />);
 
     expect(document.body.dataset.perfDone).toBeUndefined();
     expect(window.__perfResult).toBeUndefined();
@@ -29,7 +30,7 @@ describe('PerfScenario', () => {
 
   it('clears its result when it unmounts', async () => {
     const { unmount } = render(
-      <PerfScenario name="gone" steps={1} render={step => <span>{step}</span>} />,
+      <PerfScenario name="gone" steps={1} render={(step) => <span>{step}</span>} />
     );
     await waitFor(() => expect(document.body.dataset.perfDone).toBe('true'));
 

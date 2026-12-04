@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { formatBaseUnits } from './base-units';
 
 describe('formatBaseUnits', () => {

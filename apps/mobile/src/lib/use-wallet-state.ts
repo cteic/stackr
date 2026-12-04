@@ -1,6 +1,7 @@
-import { useEffect, useMemo } from 'react';
-import * as Crypto from 'expo-crypto';
 import { useEmbeddedEthereumWallet, useEmbeddedSolanaWallet, usePrivy } from '@privy-io/expo';
+import * as Crypto from 'expo-crypto';
+import { useEffect, useMemo } from 'react';
+
 import { buildAccountsView, type AccountsView } from './accounts';
 import { bootstrapLocalWallet, useLocalWallet } from './local-wallet-singleton';
 import type { LocalWalletState } from './local-wallet-store';
@@ -53,9 +54,9 @@ export function useWalletState(): WalletState {
         () => ({
           id: Crypto.randomUUID(),
           createdAt: new Date().toISOString(),
-        }),
+        })
       ),
-    [ethereumAddress, solanaAddress, localWallet.addresses],
+    [ethereumAddress, solanaAddress, localWallet.addresses]
   );
 
   return {

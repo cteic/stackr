@@ -13,7 +13,7 @@ export type EnsureSeedResult = 'created' | 'existing';
  */
 export async function ensureLocalSeed(
   signer: Signer,
-  generate: () => string,
+  generate: () => string
 ): Promise<EnsureSeedResult> {
   if (await signer.isInitialized()) {
     return 'existing';

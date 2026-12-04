@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { readPrivyConfig } from './privy-config';
 
 describe('readPrivyConfig', () => {
@@ -7,7 +8,7 @@ describe('readPrivyConfig', () => {
       readPrivyConfig({
         EXPO_PUBLIC_PRIVY_APP_ID: 'app123',
         EXPO_PUBLIC_PRIVY_CLIENT_ID: 'client456',
-      }),
+      })
     ).toEqual({ appId: 'app123', clientId: 'client456' });
   });
 

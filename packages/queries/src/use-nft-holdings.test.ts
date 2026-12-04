@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
 import type { NftAsset } from '@stackr/models';
+import { describe, expect, it } from 'vitest';
+
 import { mergeNftAssets, nftQueryPairs } from './use-nft-holdings.js';
 
 function asset(tokenId: string, owner: string): NftAsset {
@@ -33,12 +34,12 @@ describe('nftQueryPairs', () => {
 describe('mergeNftAssets', () => {
   it('concatenates every adapter × address result', () => {
     const merged = mergeNftAssets([[asset('1', 'SP1'), asset('2', 'SP1')], [asset('3', 'SP2')]]);
-    expect(merged.map(a => a.tokenId)).toEqual(['1', '2', '3']);
+    expect(merged.map((a) => a.tokenId)).toEqual(['1', '2', '3']);
   });
 
   it('drops undefined results (errored / loading) but keeps the rest — per-adapter isolation', () => {
     const merged = mergeNftAssets([[asset('1', 'SP1')], undefined, [asset('2', 'SP2')]]);
-    expect(merged.map(a => a.tokenId)).toEqual(['1', '2']);
+    expect(merged.map((a) => a.tokenId)).toEqual(['1', '2']);
   });
 
   it('returns an empty array when every query is a miss', () => {

@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
 import type { WalletSignRequest } from '@stackr/wallet-link';
+import { describe, expect, it, vi } from 'vitest';
+
 import type { Signer } from './contracts/signer';
 import { assessMessagePayload, executeSign, renderSignDisplay } from './link-signing';
 
@@ -81,7 +82,7 @@ describe('assessMessagePayload', () => {
 
   it('warns on raw hex, with or without 0x', () => {
     expect(assessMessagePayload(`0x${'00'.repeat(20)}`).warning).toMatch(
-      /raw hex data \(42 bytes\)/,
+      /raw hex data \(42 bytes\)/
     );
     expect(assessMessagePayload('ab'.repeat(16)).warning).toMatch(/raw hex/);
   });

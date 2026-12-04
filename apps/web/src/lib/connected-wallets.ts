@@ -32,14 +32,14 @@ function addressKey(chain: Chain, address: string): string {
 export function buildConnectedWallets(
   watched: Wallet[],
   connectedAddresses: Partial<Record<Chain, string[]>>,
-  now: string = new Date().toISOString(),
+  now: string = new Date().toISOString()
 ): Wallet[] {
-  return SURFACED_CHAINS.flatMap(chain => {
+  return SURFACED_CHAINS.flatMap((chain) => {
     const watchedKeys = new Set(
-      watched.filter(wallet => wallet.chain === chain).map(w => addressKey(chain, w.address)),
+      watched.filter((wallet) => wallet.chain === chain).map((w) => addressKey(chain, w.address))
     );
     const seen = new Set<string>();
-    return (connectedAddresses[chain] ?? []).flatMap<Wallet>(address => {
+    return (connectedAddresses[chain] ?? []).flatMap<Wallet>((address) => {
       const key = addressKey(chain, address);
       if (watchedKeys.has(key) || seen.has(key)) return [];
       seen.add(key);
@@ -62,7 +62,7 @@ export function buildConnectedWallets(
  * {@link buildConnectedWallets} so the two agree on what counts as a match.
  */
 export function connectedAddressKeys(
-  connectedAddresses: Partial<Record<Chain, string[]>>,
+  connectedAddresses: Partial<Record<Chain, string[]>>
 ): Set<string> {
   const keys = new Set<string>();
   for (const chain of SURFACED_CHAINS) {

@@ -1,11 +1,12 @@
 import type { HealthPosition, HealthPositionNative } from '@stackr/models';
-import { assertValidAddress } from '../address-guard.js';
 import { HealthPositionSchema } from '@stackr/models';
+
+import { assertValidAddress } from '../address-guard.js';
+import { formatBaseUnits } from '../base-units.js';
 import type { HealthAdapter } from '../ports.js';
 import { parseOrThrow } from '../validate.js';
-import { formatBaseUnits } from '../base-units.js';
-import { callReadOnly, type CallReadDeps } from './hiro-call-read.js';
 import { expectOk, tupleUint, unwrapOptional, type ClarityValue } from './clarity.js';
+import { callReadOnly, type CallReadDeps } from './hiro-call-read.js';
 
 /**
  * Granite (Stacks) liquidation-health adapter — step 5 of the ADR 0016 build
@@ -86,7 +87,7 @@ export interface GranitePositionInputs {
  */
 export function normalizeGranitePosition(
   address: string,
-  inputs: GranitePositionInputs,
+  inputs: GranitePositionInputs
 ): HealthPosition | null {
   const { collateralRaw, debtRaw, liquidationLtvRaw } = inputs;
 
@@ -125,7 +126,7 @@ export function normalizeGranitePosition(
       oracle: GRANITE_ORACLE,
       updatedAt: new Date().toISOString(),
     },
-    'granite.fetchPosition(egress)',
+    'granite.fetchPosition(egress)'
   );
 }
 
@@ -139,7 +140,7 @@ async function readCollateralValue(address: string, deps: CallReadDeps): Promise
       functionArgs: [{ kind: 'standard-principal', address }],
       sender: address,
     },
-    deps,
+    deps
   );
   const value = expectOk(result);
   if (value.kind !== 'uint') {
@@ -155,7 +156,7 @@ async function readCollateralValue(address: string, deps: CallReadDeps): Promise
  */
 async function readUserPosition(
   address: string,
-  deps: CallReadDeps,
+  deps: CallReadDeps
 ): Promise<{ debtRaw: bigint; collateral: ClarityValue | null } | null> {
   const result = await callReadOnly(
     {
@@ -165,7 +166,7 @@ async function readUserPosition(
       functionArgs: [{ kind: 'standard-principal', address }],
       sender: address,
     },
-    deps,
+    deps
   );
   const position = unwrapOptional(result);
   if (position === null) {
@@ -190,7 +191,7 @@ async function readUserPosition(
 async function readLiquidationLtv(
   address: string,
   collateral: ClarityValue,
-  deps: CallReadDeps,
+  deps: CallReadDeps
 ): Promise<bigint> {
   if (collateral.kind !== 'principal') {
     throw new Error(`granite: collateral entry is ${collateral.kind}, expected principal`);
@@ -203,7 +204,7 @@ async function readLiquidationLtv(
       functionArgs: [{ kind: 'raw', serialized: collateral.serialized }],
       sender: address,
     },
-    deps,
+    deps
   );
   const params = unwrapOptional(result);
   return params === null ? 0n : tupleUint(params, 'liquidation-ltv');
@@ -216,7 +217,7 @@ async function readLiquidationLtv(
  */
 export async function fetchGranitePosition(
   address: string,
-  deps: CallReadDeps = {},
+  deps: CallReadDeps = {}
 ): Promise<HealthPosition | null> {
   assertValidAddress('stx', address);
   const collateralRaw = await readCollateralValue(address, deps);

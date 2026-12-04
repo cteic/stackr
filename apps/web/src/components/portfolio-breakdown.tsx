@@ -37,7 +37,7 @@ export function PortfolioBreakdown({ allocations }: PortfolioBreakdownProps) {
 
       {/* Stacked bar */}
       <div className="flex h-2 rounded-full overflow-hidden mb-3">
-        {sorted.map(a => (
+        {sorted.map((a) => (
           <div
             key={a.chain}
             className={chainBarClasses[a.chain]}
@@ -48,7 +48,7 @@ export function PortfolioBreakdown({ allocations }: PortfolioBreakdownProps) {
 
       {/* Legend */}
       <div className="flex flex-wrap gap-3">
-        {sorted.map(a => (
+        {sorted.map((a) => (
           <div key={a.chain} className="flex items-center gap-1">
             <div className={`h-2 w-2 rounded-full ${chainBarClasses[a.chain]}`} />
             <span className="text-xs text-muted-foreground">

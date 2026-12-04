@@ -1,5 +1,6 @@
-import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Orderbook } from '@/components/orderbook';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+
 import { orderBookFeed } from './fixtures';
 import { PerfScenario } from './perf-scenario';
 
@@ -34,7 +35,7 @@ export const BookUpdates: Story = {
     <PerfScenario
       name="Orderbook: 60 book updates, 30 rows"
       steps={UPDATES}
-      render={step => (
+      render={(step) => (
         <div className="w-[360px]">
           <Orderbook orderbook={feed[step]} />
         </div>

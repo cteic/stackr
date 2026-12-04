@@ -1,12 +1,12 @@
 'use client';
 
-import Link from 'next/link';
-import type { Wallet, Balance, Price, Currency } from '@stackr/models';
-import { createPortfolioRowView } from '@stackr/features';
-import { ChainAvatar, ItemLayout, Skeleton, Badge } from '@stackr/ui';
-import { Sparkline } from '@stackr/charts/react';
 import { useEnsName } from '@/lib/ens-queries';
 import { walletHref } from '@/lib/wallet-href';
+import { Sparkline } from '@stackr/charts/react';
+import { createPortfolioRowView } from '@stackr/features';
+import type { Balance, Currency, Price, Wallet } from '@stackr/models';
+import { Badge, ChainAvatar, ItemLayout, Skeleton } from '@stackr/ui';
+import Link from 'next/link';
 
 interface WalletCardProps {
   wallet: Wallet;
@@ -39,7 +39,7 @@ export function WalletCard({
   });
 
   const { data: ensName } = useEnsName(
-    wallet.chain === 'eth' ? (wallet.address as `0x${string}`) : undefined,
+    wallet.chain === 'eth' ? (wallet.address as `0x${string}`) : undefined
   );
 
   return (

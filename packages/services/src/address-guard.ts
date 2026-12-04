@@ -1,5 +1,6 @@
 import type { Chain } from '@stackr/models';
 import { validateAddress } from '@stackr/models';
+
 import { ServiceException } from './service-error.js';
 
 /**

@@ -25,7 +25,7 @@ export const solanaPublicEndpoint = clusterApiUrl('mainnet-beta');
  * unit-testable for both the browser and SSR cases.
  */
 export function resolveSolanaEndpoint(
-  origin: string | undefined = typeof window === 'undefined' ? undefined : window.location.origin,
+  origin: string | undefined = typeof window === 'undefined' ? undefined : window.location.origin
 ): string {
   if (!origin) return solanaPublicEndpoint;
   return new URL(SOLANA_PROXY_PATH, origin).toString();

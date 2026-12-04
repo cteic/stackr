@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { extractSubscriptionKeys, urlBase64ToUint8Array } from './push';
 
 describe('urlBase64ToUint8Array', () => {
@@ -37,13 +38,13 @@ describe('extractSubscriptionKeys', () => {
 
   it('rejects a subscription with missing keys instead of storing junk', () => {
     expect(() =>
-      extractSubscriptionKeys({ endpoint: 'https://push.example.com/send/abc', keys: {} }),
+      extractSubscriptionKeys({ endpoint: 'https://push.example.com/send/abc', keys: {} })
     ).toThrow('push subscription missing endpoint or keys');
   });
 
   it('rejects a non-object payload', () => {
     expect(() => extractSubscriptionKeys(null)).toThrow(
-      'push subscription missing endpoint or keys',
+      'push subscription missing endpoint or keys'
     );
   });
 });

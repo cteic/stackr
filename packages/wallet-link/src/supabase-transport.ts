@@ -57,13 +57,13 @@ async function loadSupabaseRealtime(url: string, anonKey: string): Promise<LinkR
       });
       return {
         onBroadcast(event, callback) {
-          channel.on('broadcast', { event }, message => {
+          channel.on('broadcast', { event }, (message) => {
             callback(message);
           });
         },
         subscribed() {
           return new Promise<void>((resolve, reject) => {
-            channel.subscribe(status => {
+            channel.subscribe((status) => {
               if (status === 'SUBSCRIBED') resolve();
               if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
                 reject(new Error(`realtime channel failed: ${status}`));
@@ -104,7 +104,7 @@ export function createSupabaseLinkTransport(options: SupabaseLinkTransportOption
 
     const channel = (await client()).channel(`${TOPIC_PREFIX}${channelId}`);
     const listeners = new Set<(data: string) => void>();
-    channel.onBroadcast(BROADCAST_EVENT, payload => {
+    channel.onBroadcast(BROADCAST_EVENT, (payload) => {
       const data = extractData(payload);
       if (data === null) return;
       for (const listener of listeners) listener(data);
@@ -128,13 +128,13 @@ export function createSupabaseLinkTransport(options: SupabaseLinkTransportOption
     },
     subscribe(channelId, onMessage) {
       let active = true;
-      const attached = join(channelId).then(entry => {
+      const attached = join(channelId).then((entry) => {
         if (active) entry.listeners.add(onMessage);
         return entry;
       });
       return () => {
         active = false;
-        void attached.then(entry => {
+        void attached.then((entry) => {
           entry.listeners.delete(onMessage);
           if (entry.listeners.size === 0) {
             joined.delete(channelId);

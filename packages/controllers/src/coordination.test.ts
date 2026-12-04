@@ -1,12 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
 import type { Balance, Chain, Currency, Price } from '@stackr/models';
+import { describe, expect, it, vi } from 'vitest';
+
 import { Messenger } from './Messenger.js';
-import {
-  PreferencesController,
-  type PreferencesControllerActions,
-  type PreferencesControllerEvents,
-  type PreferencesControllerMessenger,
-} from './PreferencesController.js';
 import {
   PortfolioController,
   type PortfolioControllerActions,
@@ -14,6 +9,12 @@ import {
   type PortfolioControllerMessenger,
   type WalletRef,
 } from './PortfolioController.js';
+import {
+  PreferencesController,
+  type PreferencesControllerActions,
+  type PreferencesControllerEvents,
+  type PreferencesControllerMessenger,
+} from './PreferencesController.js';
 import {
   WalletConnectionController,
   type WalletAccount,
@@ -63,14 +64,14 @@ function setup() {
     updatedAt: new Date().toISOString(),
   }));
   const fetchPrices = vi.fn(async (chains: Chain[], currency: Currency): Promise<Price[]> =>
-    chains.map(chain => ({
+    chains.map((chain) => ({
       chain,
       usdPrice: USD_PRICE[chain],
       fiatPrice: USD_PRICE[chain] * RATES[currency],
       currency,
       change24h: 0,
       updatedAt: new Date().toISOString(),
-    })),
+    }))
   );
   const portfolio = new PortfolioController({
     messenger: messenger.getRestricted<PortfolioControllerMessenger>(),
@@ -146,13 +147,13 @@ function createMockAdapter(id: string): WalletSourceAdapter & {
     connect: async () => undefined,
     disconnect: async () => undefined,
     getAccounts: () => accounts,
-    onAccountsChanged: callback => {
+    onAccountsChanged: (callback) => {
       listener = callback;
       return () => {
         listener = null;
       };
     },
-    emit: next => {
+    emit: (next) => {
       accounts = next;
       listener?.(next);
     },
@@ -173,14 +174,14 @@ describe('WalletConnectionController → PortfolioController coordination', () =
       updatedAt: new Date().toISOString(),
     }));
     const fetchPrices = vi.fn(async (chains: Chain[], currency: Currency): Promise<Price[]> =>
-      chains.map(chain => ({
+      chains.map((chain) => ({
         chain,
         usdPrice: USD_PRICE[chain],
         fiatPrice: USD_PRICE[chain] * RATES[currency],
         currency,
         change24h: 0,
         updatedAt: new Date().toISOString(),
-      })),
+      }))
     );
     const portfolio = new PortfolioController({
       messenger: messenger.getRestricted<PortfolioControllerMessenger>(),

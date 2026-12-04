@@ -1,8 +1,9 @@
 'use client';
 
-import { Button, Callout, Card, Skeleton } from '@stackr/ui';
-import { useNftHoldings, type NftAddressesByChain } from '@stackr/queries';
 import { createNftCardView } from '@stackr/features';
+import { useNftHoldings, type NftAddressesByChain } from '@stackr/queries';
+import { Button, Callout, Card, Skeleton } from '@stackr/ui';
+
 import { NftMedia } from './nft-media';
 
 interface CollectiblesProps {
@@ -17,7 +18,7 @@ interface CollectiblesProps {
 
 export function Collectibles({ addressesByChain, hideBalance = false }: CollectiblesProps) {
   const { assets, isLoading, isFetching, isError, refresh } = useNftHoldings(addressesByChain);
-  const cards = assets.map(asset => createNftCardView(asset, { hideBalance }));
+  const cards = assets.map((asset) => createNftCardView(asset, { hideBalance }));
 
   return (
     <Card className="mt-4 p-4">
@@ -52,7 +53,7 @@ export function Collectibles({ addressesByChain, hideBalance = false }: Collecti
         </p>
       ) : (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
-          {cards.map(card => (
+          {cards.map((card) => (
             <li key={card.key}>
               <div className="overflow-hidden rounded-lg border border-border">
                 <div className="aspect-square overflow-hidden bg-muted">

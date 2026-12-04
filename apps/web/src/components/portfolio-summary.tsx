@@ -1,10 +1,10 @@
 'use client';
 
-import type { Currency } from '@stackr/models';
-import { formatFiat, formatChange } from '@stackr/services';
-import { Badge, Card, Skeleton } from '@stackr/ui';
-import { Sparkline } from '@stackr/charts/react';
 import { maskFiat } from '@/lib/mask-fiat';
+import { Sparkline } from '@stackr/charts/react';
+import type { Currency } from '@stackr/models';
+import { formatChange, formatFiat } from '@stackr/services';
+import { Badge, Card, Skeleton } from '@stackr/ui';
 
 interface PortfolioSummaryProps {
   totalFiat: number;

@@ -1,6 +1,7 @@
 import type { SignResult, WalletSignRequest } from '@stackr/wallet-link';
-import type { SignDecision, SignRequest, SignRequestTransport } from './sign-requests';
+
 import { assessMessagePayload, peerLabel, renderSignDisplay } from './link-signing';
+import type { SignDecision, SignRequest, SignRequestTransport } from './sign-requests';
 
 /**
  * The switchboard between a paired `WalletLinkSession` and the app's sign
@@ -60,7 +61,7 @@ export function createLinkSignBridge(executor: Executor): LinkSignBridge {
     },
 
     handleSessionRequest(request: WalletSignRequest, channel: string): Promise<SignResult> {
-      return new Promise<SignResult>(resolve => {
+      return new Promise<SignResult>((resolve) => {
         if (deliver === null) {
           resolve({ status: 'rejected', reason: 'signer unavailable' });
           return;

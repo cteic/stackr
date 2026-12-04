@@ -17,13 +17,13 @@ async function hkdf(
   ikm: Uint8Array<ArrayBuffer>,
   salt: Uint8Array<ArrayBuffer>,
   info: Uint8Array<ArrayBuffer>,
-  lengthBytes: number,
+  lengthBytes: number
 ): Promise<Uint8Array<ArrayBuffer>> {
   const key = await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']);
   const bits = await crypto.subtle.deriveBits(
     { name: 'HKDF', hash: 'SHA-256', salt, info },
     key,
-    lengthBytes * 8,
+    lengthBytes * 8
   );
   return new Uint8Array(bits);
 }
@@ -44,7 +44,7 @@ export async function encryptPushPayload(
   plaintext: Uint8Array<ArrayBuffer>,
   uaPublic: Uint8Array<ArrayBuffer>,
   authSecret: Uint8Array<ArrayBuffer>,
-  options: EncryptOptions = {},
+  options: EncryptOptions = {}
 ): Promise<Uint8Array<ArrayBuffer>> {
   if (uaPublic.length !== 65) {
     throw new Error('webpush: p256dh must be a 65-byte uncompressed P-256 point');
@@ -63,12 +63,12 @@ export async function encryptPushPayload(
     uaPublic,
     { name: 'ECDH', namedCurve: 'P-256' },
     false,
-    [],
+    []
   );
   const asPublic = new Uint8Array(await crypto.subtle.exportKey('raw', asKeyPair.publicKey));
 
   const ecdhSecret = new Uint8Array(
-    await crypto.subtle.deriveBits({ name: 'ECDH', public: uaKey }, asKeyPair.privateKey, 256),
+    await crypto.subtle.deriveBits({ name: 'ECDH', public: uaKey }, asKeyPair.privateKey, 256)
   );
 
   // RFC 8291 §3.3–3.4: combine the ECDH secret with the auth secret, bound to
@@ -84,7 +84,7 @@ export async function encryptPushPayload(
     'encrypt',
   ]);
   const ciphertext = new Uint8Array(
-    await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce }, aesKey, record),
+    await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce }, aesKey, record)
   );
 
   // RFC 8188 §2.1 header: salt(16) | record size(4, BE) | key id length(1) | key id.

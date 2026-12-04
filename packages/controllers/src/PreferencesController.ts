@@ -1,4 +1,5 @@
 import type { Chain, Currency } from '@stackr/models';
+
 import {
   BaseController,
   type ControllerGetStateAction,
@@ -116,24 +117,24 @@ export class PreferencesController extends BaseController<
     // drive preferences by name — not just a holder of this instance.
     this.messagingSystem.registerActionHandler(
       'PreferencesController:setDisplayCurrency',
-      this.setDisplayCurrency.bind(this),
+      this.setDisplayCurrency.bind(this)
     );
     this.messagingSystem.registerActionHandler(
       'PreferencesController:setIncludedChains',
-      this.setIncludedChains.bind(this),
+      this.setIncludedChains.bind(this)
     );
   }
 
   /** Change the display currency. The `:stateChange` event does the rest. */
   setDisplayCurrency(currency: Currency): void {
-    this.update(state => {
+    this.update((state) => {
       state.displayCurrency = currency;
     });
   }
 
   /** Change which chains count toward the total. */
   setIncludedChains(chains: Chain[]): void {
-    this.update(state => {
+    this.update((state) => {
       state.includedChains = chains;
     });
   }

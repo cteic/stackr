@@ -91,7 +91,7 @@ export function persistedAtom<T>(
   key: string,
   version: number,
   initialValue: T,
-  migrate: (persisted: unknown) => T,
+  migrate: (persisted: unknown) => T
 ) {
   const storage = buildStorage(version, migrate);
   const valueAtom = atomWithStorage<T>(key, initialValue, storage);

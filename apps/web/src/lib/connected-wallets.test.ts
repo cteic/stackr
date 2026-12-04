@@ -1,5 +1,6 @@
-import { describe as feature, it as scenario, expect } from 'vitest';
 import type { Wallet } from '@stackr/models';
+import { expect, describe as feature, it as scenario } from 'vitest';
+
 import { bdd } from './bdd';
 import {
   buildConnectedWallets,
@@ -40,7 +41,7 @@ feature('connected wallets surface alongside watch-only ones', () => {
       result = buildConnectedWallets([], { eth: [ALICE_ETH], sol: [SOL_ADDRESS] }, NOW);
     });
     then('one virtual wallet exists per chain', () => {
-      expect(result.map(w => w.chain)).toEqual(['eth', 'sol']);
+      expect(result.map((w) => w.chain)).toEqual(['eth', 'sol']);
     });
   });
 
@@ -73,7 +74,7 @@ feature('connected wallets surface alongside watch-only ones', () => {
       result = buildConnectedWallets(
         [watched('sol', SOL_ADDRESS)],
         { sol: [SOL_ADDRESS.toLowerCase()] },
-        NOW,
+        NOW
       );
     });
     then('it is treated as a different account, because base58 is case-sensitive', () => {

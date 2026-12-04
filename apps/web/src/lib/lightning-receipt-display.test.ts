@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import {
   getLightningReceiptDisplay,
   getLightningReceiptStatus,
@@ -13,7 +14,7 @@ describe('getLightningReceiptDisplay', () => {
         amountSats: 1,
         feeSats: 0,
         timestamp: '2026-12-03T21:00:00.000Z',
-      }),
+      })
     ).toEqual({
       direction: 'Outgoing',
       amount: '1 sat',
@@ -28,7 +29,7 @@ describe('getLightningReceiptDisplay', () => {
         direction: 'received',
         amountSats: 1234,
         timestamp: '2026-12-03T00:30:00.000Z',
-      }),
+      })
     ).toEqual({
       direction: 'Incoming',
       amount: '1,234 sats',

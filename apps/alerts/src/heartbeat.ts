@@ -1,5 +1,5 @@
-import type { SweepSummary } from './sweep.js';
 import type { FetchLike } from './supabase.js';
+import type { SweepSummary } from './sweep.js';
 
 /**
  * Observability for the sweep (see #141 H3). The Worker is a headless cron with
@@ -49,7 +49,7 @@ export function assessHealth(summary: SweepSummary): { healthy: boolean; reasons
 
 export async function reportHeartbeat(
   summary: SweepSummary,
-  deps: HeartbeatDeps = {},
+  deps: HeartbeatDeps = {}
 ): Promise<void> {
   const now = deps.now ?? (() => new Date());
   const log = deps.log ?? ((line: string) => console.log(line));

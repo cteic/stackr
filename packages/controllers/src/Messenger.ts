@@ -112,7 +112,7 @@ export class Messenger<Action extends ActionConstraint, Event extends EventConst
    */
   registerActionHandler<Type extends Action['type']>(
     type: Type,
-    handler: ExtractActionHandler<Action, Type>,
+    handler: ExtractActionHandler<Action, Type>
   ): void {
     if (this.#actions.has(type)) {
       throw new Error(`A handler for ${type} has already been registered`);
@@ -186,7 +186,7 @@ export class Messenger<Action extends ActionConstraint, Event extends EventConst
   subscribe<Type extends Event['type'], Selected = ExtractEventPayload<Event, Type>>(
     type: Type,
     handler: (selected: Selected, previous: Selected | undefined) => void,
-    selector?: SelectorFunction<ExtractEventPayload<Event, Type>, Selected>,
+    selector?: SelectorFunction<ExtractEventPayload<Event, Type>, Selected>
   ): () => void {
     let subscribers = this.#events.get(type);
     if (!subscribers) {

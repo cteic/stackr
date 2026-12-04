@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+
 import {
   arkadikoRatioBps,
   fetchArkadikoPosition,
@@ -35,7 +36,7 @@ describe('arkadikoRatioBps', () => {
         collateralRaw: 1_000_000_000n,
         debtRaw: 100_000_000n,
         priceRaw: 161_407n,
-      }),
+      })
     );
     expect(ratio).toBe(16_140n);
   });
@@ -49,7 +50,7 @@ describe('arkadikoRatioBps', () => {
         debtRaw: 20_000_000_000n,
         priceRaw: 58_347_220_000n,
         priceScale: 100_000_000n,
-      }),
+      })
     );
     expect(ratio).toBe(14_586n);
   });
@@ -64,7 +65,7 @@ describe('arkadikoRatioBps', () => {
         debtRaw: 100_000_000n,
         vaultLastBlock: 1_000n,
         burnBlockHeight: 1_000n + 144n * 365n,
-      }),
+      })
     );
     expect(ratio).toBe(13_208n);
   });
@@ -218,7 +219,7 @@ describe('fetchArkadikoPosition', () => {
 
     expect(position).toBeNull();
     const urls = fetchFn.mock.calls.map(([url]) => String(url));
-    expect(urls.some(url => url.includes('get-price'))).toBe(false);
+    expect(urls.some((url) => url.includes('get-price'))).toBe(false);
   });
 
   it('rejects an invalid address before any network call', async () => {
@@ -226,7 +227,7 @@ describe('fetchArkadikoPosition', () => {
     await expect(
       fetchArkadikoPosition('not-a-stacks-address', {
         fetchFn: fetchFn as unknown as typeof fetch,
-      }),
+      })
     ).rejects.toThrow();
     expect(fetchFn).not.toHaveBeenCalled();
   });
@@ -237,7 +238,7 @@ describe('fetchArkadikoPosition', () => {
       json: async () => ({ okay: false, cause: 'Runtime error' }),
     }));
     await expect(
-      fetchArkadikoPosition(WALLET, { fetchFn: fetchFn as unknown as typeof fetch }),
+      fetchArkadikoPosition(WALLET, { fetchFn: fetchFn as unknown as typeof fetch })
     ).rejects.toThrow('Runtime error');
   });
 });

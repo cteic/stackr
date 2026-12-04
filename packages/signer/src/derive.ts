@@ -1,4 +1,5 @@
 import { HDKey } from '@scure/bip32';
+
 import { wipe } from './bytes.js';
 import {
   chainCurve,
@@ -36,7 +37,7 @@ export function assertSignerChain(chain: string): asserts chain is SignerChain {
 export function derivePrivateKeyFromSeed(
   seed: Uint8Array,
   chain: SignerChain,
-  index: number,
+  index: number
 ): Uint8Array {
   const path = derivationPath(chain, index);
   if (chainCurve[chain] === 'secp256k1') {
@@ -55,7 +56,7 @@ export function derivePrivateKeyFromSeed(
 
 function publicParts(
   chain: SignerChain,
-  privateKey: Uint8Array,
+  privateKey: Uint8Array
 ): { address: string; publicKey: string } {
   switch (chain) {
     case 'eth':

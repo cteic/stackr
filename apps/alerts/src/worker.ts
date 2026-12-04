@@ -1,15 +1,16 @@
 import { z } from 'zod';
+
 import { readPosition } from './health.js';
+import { reportHeartbeat } from './heartbeat.js';
 import {
+  claimSweepSubscriptions,
   deletePushSubscription,
   fetchPushSubscriptions,
-  claimSweepSubscriptions,
   insertAlertEvents,
   saveSubscriptionState,
   type SupabaseServiceConfig,
 } from './supabase.js';
 import { runSweep } from './sweep.js';
-import { reportHeartbeat } from './heartbeat.js';
 import { sendWebPush } from './webpush/send.js';
 
 /**
@@ -39,7 +40,7 @@ const worker = {
     const parsed = EnvSchema.safeParse(env);
     if (!parsed.success) {
       // Name only the missing variables — never a value.
-      const missing = parsed.error.issues.map(issue => issue.path.join('.')).join(', ');
+      const missing = parsed.error.issues.map((issue) => issue.path.join('.')).join(', ');
       console.error(`alerts: refusing to run — env invalid (${missing})`);
       return;
     }
@@ -56,23 +57,23 @@ const worker = {
 
     const summary = await runSweep(
       {
-        claimSubscriptions: maxPositions => claimSweepSubscriptions(config, maxPositions),
-        listPushSubscriptions: userIds => fetchPushSubscriptions(config, userIds),
+        claimSubscriptions: (maxPositions) => claimSweepSubscriptions(config, maxPositions),
+        listPushSubscriptions: (userIds) => fetchPushSubscriptions(config, userIds),
         readPosition,
         sendPush: (target, payload) =>
           sendWebPush(
             { endpoint: target.endpoint, p256dh: target.p256dh, authKey: target.auth_key },
             JSON.stringify(payload),
             vapid,
-            new Date(),
+            new Date()
           ),
         saveState: (subscriptionId, state) => saveSubscriptionState(config, subscriptionId, state),
-        logEvents: events => insertAlertEvents(config, events),
-        removePushSubscription: pushSubscriptionId =>
+        logEvents: (events) => insertAlertEvents(config, events),
+        removePushSubscription: (pushSubscriptionId) =>
           deletePushSubscription(config, pushSubscriptionId),
         now: () => new Date(),
       },
-      { maxPositionReads: parsed.data.ALERTS_MAX_POSITION_READS },
+      { maxPositionReads: parsed.data.ALERTS_MAX_POSITION_READS }
     );
 
     await reportHeartbeat(summary, { url: parsed.data.ALERTS_HEARTBEAT_URL });

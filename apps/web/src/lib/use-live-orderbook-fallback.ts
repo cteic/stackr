@@ -21,7 +21,7 @@ export function useLiveOrderbookFallback(
   liveEnabled: boolean,
   hasOrderbook: boolean,
   onFallback: () => void,
-  delayMs: number = FALLBACK_DELAY_MS,
+  delayMs: number = FALLBACK_DELAY_MS
 ): void {
   useEffect(() => {
     if (!liveEnabled || hasOrderbook) {

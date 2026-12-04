@@ -1,16 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
+
 import { createSigner, generateMnemonic, type SecureStorage } from './contracts/signer';
 import { createLocalWalletStore } from './local-wallet-store';
 
 function memoryStorage(): SecureStorage {
   const store = new Map<string, string>();
   return {
-    get: key => Promise.resolve(store.get(key) ?? null),
+    get: (key) => Promise.resolve(store.get(key) ?? null),
     set: (key, value) => {
       store.set(key, value);
       return Promise.resolve();
     },
-    delete: key => {
+    delete: (key) => {
       store.delete(key);
       return Promise.resolve();
     },

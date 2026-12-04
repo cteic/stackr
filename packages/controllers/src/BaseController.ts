@@ -1,4 +1,5 @@
 import { freeze, produce, type Draft } from 'immer';
+
 import type { ActionConstraint, EventConstraint, Messenger } from './Messenger.js';
 
 /**
@@ -77,7 +78,7 @@ export type ControllerStateChangeEvent<Name extends string, State> = {
 export function deriveStateForFlag<State extends Record<string, unknown>>(
   state: State,
   metadata: StateMetadata<State>,
-  flag: keyof StatePropertyMetadata,
+  flag: keyof StatePropertyMetadata
 ): Partial<State> {
   const result: Partial<State> = {};
   for (const key of Object.keys(state) as Array<keyof State>) {

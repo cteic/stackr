@@ -6,7 +6,7 @@
  * We deliberately do NOT restrict to a single wallet — restricting would
  * exclude legitimate users of Xverse / Asigna for no good reason.
  */
-import { connect, disconnect, isConnected, getLocalStorage } from '@stacks/connect';
+import { connect, disconnect, getLocalStorage, isConnected } from '@stacks/connect';
 
 export interface StacksAddresses {
   stx: string;

@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { ChainSchema } from '@stackr/models';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AnalyticsEventMap } from './events.js';
 
@@ -76,7 +76,7 @@ describe('typed events carry no PII', () => {
   // addition that leaks an address-shaped value fails this test.
   const events: {
     [E in keyof AnalyticsEventMap]: AnalyticsEventMap[E];
-  }[keyof AnalyticsEventMap][] = ChainSchema.options.flatMap(chain => [
+  }[keyof AnalyticsEventMap][] = ChainSchema.options.flatMap((chain) => [
     { chain } satisfies AnalyticsEventMap['wallet_added'],
     { chain } satisfies AnalyticsEventMap['chain_viewed'],
   ]);

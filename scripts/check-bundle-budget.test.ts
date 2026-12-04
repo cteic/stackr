@@ -3,10 +3,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
+
 import {
-  MAX_FIRST_LOAD_KB,
   chunkReader,
   firstLoadFromStats,
+  MAX_FIRST_LOAD_KB,
   overBudget,
   readReport,
   renderMarkdown,
@@ -49,7 +50,7 @@ describe('firstLoadFromStats', () => {
 
   it('measures a chunk shared by several routes only once', () => {
     let calls = 0;
-    firstLoadFromStats(STATS, path => {
+    firstLoadFromStats(STATS, (path) => {
       calls += 1;
       return gzipBytesOf(path);
     });
@@ -65,13 +66,13 @@ describe('firstLoadFromStats', () => {
 describe('overBudget', () => {
   it('flags only routes above the ceiling', () => {
     const rows = firstLoadFromStats(STATS, gzipBytesOf);
-    expect(overBudget(rows, 600).map(r => r.route)).toEqual(['/labs']);
+    expect(overBudget(rows, 600).map((r) => r.route)).toEqual(['/labs']);
   });
 
   it('defaults to the configured ceiling', () => {
     const rows = firstLoadFromStats(STATS, gzipBytesOf);
     expect(overBudget(rows)).toEqual(overBudget(rows, MAX_FIRST_LOAD_KB));
-    expect(overBudget(rows).map(r => r.route)).toEqual(['/labs']);
+    expect(overBudget(rows).map((r) => r.route)).toEqual(['/labs']);
   });
 });
 
@@ -112,7 +113,7 @@ describe('renderMarkdown', () => {
   it('shows each route against the base, worst first', () => {
     const md = renderMarkdown(rows, base, 520);
     expect(md).toContain('1 of 3 routes are over the 520 kB');
-    const tableRows = md.split('\n').filter(line => line.startsWith('| `'));
+    const tableRows = md.split('\n').filter((line) => line.startsWith('| `'));
     expect(tableRows).toEqual([
       '| `/account` | 530.0 kB | 530.0 kB | 0.0 kB | over |',
       '| `/` | 700.0 kB | 410.0 kB | -290.0 kB | ok |',
