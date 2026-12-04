@@ -57,6 +57,19 @@ describe('PriceChart hover', () => {
     expect(svg.textContent).toContain(`t${points[0].x}`);
   });
 
+  it('moves the tooltip to the new point and keeps the axis labels', () => {
+    const svg = renderChart(ms => `t${ms}`);
+    const axisLabels = () =>
+      Array.from(svg.querySelectorAll('text'), text => text.textContent ?? '');
+    moveTo(svg, 64);
+    const labelsBefore = axisLabels();
+
+    moveTo(svg, 400);
+
+    expect(svg.textContent).not.toContain(`t${points[0].x}`);
+    expect(axisLabels()).toEqual(labelsBefore);
+  });
+
   it('formats only the tooltip time on a pointer move, not the axis ticks', () => {
     const formatTime = vi.fn((ms: number) => new Date(ms).toISOString());
     const svg = renderChart(formatTime);
