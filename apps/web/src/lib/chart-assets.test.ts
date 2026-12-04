@@ -99,6 +99,18 @@ feature('data + time formatting', () => {
       expect(formatAxisTime(ms, 1)).toMatch(/\d{1,2}:\d{2}/),
     );
     and('a 1-year range shows a 2-digit year', () => expect(formatAxisTime(ms, 365)).toMatch(/26/));
+    and('each label matches the toLocale* output it replaced', () => {
+      const date = new Date(ms);
+      expect(formatAxisTime(ms, 1)).toBe(
+        date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+      );
+      expect(formatAxisTime(ms, 7)).toBe(
+        date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+      );
+      expect(formatAxisTime(ms, 365)).toBe(
+        date.toLocaleDateString('en-US', { month: 'short', year: '2-digit' }),
+      );
+    });
   });
 });
 
