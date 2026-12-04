@@ -91,7 +91,7 @@ overrides:
   nanoid@3: ^3.3.18
   bitcoinjs-lib@6: ^6.1.8
   compression: ^1.8.2
-  dompurify: ^3.4.17
+  dompurify: ^3.5.0
   follow-redirects: ^1.16.1
   source-map-js: ^1.2.2
   undici@6: ^6.28.1
