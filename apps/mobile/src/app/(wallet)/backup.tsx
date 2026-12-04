@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
-import { Share, View } from 'react-native';
+import { Platform, Share, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { useFocusEffect } from 'expo-router';
@@ -100,7 +100,7 @@ export default function BackupScreen() {
 
   async function begin(): Promise<void> {
     dispatch({ type: 'begin' });
-    const result = await authenticateForReveal(LocalAuthentication);
+    const result = await authenticateForReveal(LocalAuthentication, Platform.OS);
     if (result === 'passed') dispatch({ type: 'auth-passed' });
     else if (result === 'unavailable') dispatch({ type: 'auth-unavailable' });
     else dispatch({ type: 'auth-failed' });
