@@ -45,6 +45,13 @@ async function settle(): Promise<void> {
   await nextFrame();
 }
 
+// One preview page can show several scenarios in turn. Clear the previous
+// scenario's result so nothing reads it as this one's.
+function clearResult() {
+  delete window.__perfResult;
+  delete document.body.dataset.perfDone;
+}
+
 export function PerfScenario({ name, steps, render, interact }: PerfScenarioProps) {
   const [step, setStep] = useState(0);
   const stepRef = useRef(0);
@@ -55,6 +62,7 @@ export function PerfScenario({ name, steps, render, interact }: PerfScenarioProp
 
   useEffect(() => {
     let cancelled = false;
+    clearResult();
     async function run() {
       await settle();
       for (let next = 1; next <= steps && !cancelled; next++) {
@@ -75,6 +83,7 @@ export function PerfScenario({ name, steps, render, interact }: PerfScenarioProp
     void run();
     return () => {
       cancelled = true;
+      clearResult();
     };
   }, [name, steps]);
 
