@@ -64,7 +64,7 @@ function makeDeps({
 } = {}): SweepDeps {
   return {
     claimSubscriptions: async () => ({ total: subscriptions.length, invalid: 0, subscriptions }),
-    listPushSubscriptions: async () => [pushRow()],
+    listPushSubscriptions: async () => ({ rows: [pushRow()], rejectedUserIds: new Set() }),
     readPosition: async () => position(0.9),
     sendPush: vi.fn(async () => ({ ok: true, gone: false })),
     saveState: vi.fn(async () => undefined),
@@ -196,11 +196,27 @@ describe('runSweep', () => {
     ]);
   });
 
-  it('still records state when the user has no push subscriptions', async () => {
-    const deps = makeDeps({ listPushSubscriptions: async () => [] });
-    await runSweep(deps);
+  it('preserves retry state for rejected endpoints and still saves state for users without endpoints', async () => {
+    const noPushUser = '66666666-6666-4666-8666-666666666666';
+    const noPushSub = '77777777-7777-4777-8777-777777777777';
+    const config = {
+      url: 'https://supabase.example.test',
+      serviceRoleKey: 'test-key',
+      fetchImpl: async () => Response.json([{ ...pushRow(), endpoint: 'invalid endpoint' }]),
+    };
+    const deps = makeDeps({
+      subscriptions: [subscription(), subscription({ id: noPushSub, user_id: noPushUser })],
+      listPushSubscriptions: userIds => fetchPushSubscriptions(config, userIds),
+    });
 
-    expect(deps.saveState).toHaveBeenCalledWith(SUB, {
+    const summary = await runSweep(deps);
+
+    expect(summary.failures).toBe(1);
+    expect(deps.sendPush).not.toHaveBeenCalled();
+    expect(deps.logEvents).toHaveBeenCalledWith(
+      expect.arrayContaining([expect.objectContaining({ subscription_id: SUB, delivered: false })]),
+    );
+    expect(deps.saveState).toHaveBeenCalledExactlyOnceWith(noPushSub, {
       band: 'warn',
       alertedAt: NOW.toISOString(),
     });
@@ -262,7 +278,10 @@ describe('runSweep', () => {
   });
 
   it('fetches push subscriptions once per sweep across users', async () => {
-    const listPushSubscriptions = vi.fn(async () => [pushRow()]);
+    const listPushSubscriptions = vi.fn(async () => ({
+      rows: [pushRow()],
+      rejectedUserIds: new Set<string>(),
+    }));
     const deps = makeDeps({
       subscriptions: [subscription(), subscription({ protocol: 'granite' })],
       listPushSubscriptions,

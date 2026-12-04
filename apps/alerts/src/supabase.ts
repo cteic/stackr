@@ -100,7 +100,12 @@ function assertUuid(value: string, label: string): void {
   }
 }
 
-function parseRows<T>(data: unknown, schema: z.ZodType<T>, table: string): T[] {
+function parseRows<T>(
+  data: unknown,
+  schema: z.ZodType<T>,
+  table: string,
+  onRejected?: (row: unknown) => void,
+): T[] {
   if (!Array.isArray(data)) {
     throw new Error(`alerts: expected an array from ${table}`);
   }
@@ -111,6 +116,8 @@ function parseRows<T>(data: unknown, schema: z.ZodType<T>, table: string): T[] {
     const parsed = schema.safeParse(row);
     if (parsed.success) {
       rows.push(parsed.data);
+    } else {
+      onRejected?.(row);
     }
   }
   const invalid = data.length - rows.length;
@@ -155,12 +162,20 @@ export async function claimSweepSubscriptions(
   };
 }
 
+export interface PushSubscriptionBatch {
+  rows: PushSubscriptionRow[];
+  rejectedUserIds: ReadonlySet<string>;
+}
+
+const PushSubscriptionOwnerSchema = PushSubscriptionRowSchema.pick({ user_id: true });
+
 export async function fetchPushSubscriptions(
   config: SupabaseServiceConfig,
   userIds: string[],
-): Promise<PushSubscriptionRow[]> {
+): Promise<PushSubscriptionBatch> {
+  const rejectedUserIds = new Set<string>();
   if (userIds.length === 0) {
-    return [];
+    return { rows: [], rejectedUserIds };
   }
   userIds.forEach(id => assertUuid(id, 'user id'));
   const filter = `user_id=in.(${userIds.join(',')})`;
@@ -169,7 +184,13 @@ export async function fetchPushSubscriptions(
     'GET',
     `push_subscriptions?select=id,user_id,endpoint,p256dh,auth_key&platform=eq.web&${filter}`,
   );
-  return parseRows(data, PushSubscriptionRowSchema, 'push_subscriptions');
+  const rows = parseRows(data, PushSubscriptionRowSchema, 'push_subscriptions', row => {
+    const owner = PushSubscriptionOwnerSchema.safeParse(row);
+    if (owner.success) {
+      rejectedUserIds.add(owner.data.user_id);
+    }
+  });
+  return { rows, rejectedUserIds };
 }
 
 export async function saveSubscriptionState(

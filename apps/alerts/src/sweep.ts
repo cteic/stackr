@@ -2,6 +2,7 @@ import { validateAddress, type Chain, type HealthPosition, type Protocol } from 
 import { mapWithConcurrency } from './concurrency.js';
 import type {
   AlertEventInsert,
+  PushSubscriptionBatch,
   PushSubscriptionRow,
   SweepBatch,
   SweepSubscription,
@@ -26,7 +27,7 @@ export interface PushDelivery {
 
 export interface SweepDeps {
   claimSubscriptions(maxPositions: number): Promise<SweepBatch>;
-  listPushSubscriptions(userIds: string[]): Promise<PushSubscriptionRow[]>;
+  listPushSubscriptions(userIds: string[]): Promise<PushSubscriptionBatch>;
   readPosition(protocol: Protocol, chain: Chain, address: string): Promise<HealthPosition | null>;
   sendPush(target: PushSubscriptionRow, payload: PushPayload): Promise<PushDelivery>;
   saveState(subscriptionId: string, state: AlertState): Promise<void>;
@@ -113,7 +114,7 @@ export async function runSweep(deps: SweepDeps, options: SweepOptions = {}): Pro
   }
 
   const userIds = [...new Set(subscriptions.map(subscription => subscription.user_id))];
-  const pushSubscriptions = await deps.listPushSubscriptions(userIds);
+  const { rows: pushSubscriptions, rejectedUserIds } = await deps.listPushSubscriptions(userIds);
   const pushByUser = new Map<string, PushSubscriptionRow[]>();
   for (const push of pushSubscriptions) {
     const existing = pushByUser.get(push.user_id);
@@ -211,6 +212,10 @@ export async function runSweep(deps: SweepDeps, options: SweepOptions = {}): Pro
       const payload = buildPayload(subscription, liquidationRisk, band, decision.reason);
       let delivered = false;
       const pushes = pushByUser.get(subscription.user_id) ?? [];
+      const onlyRejected = pushes.length === 0 && rejectedUserIds.has(subscription.user_id);
+      if (onlyRejected) {
+        summary.failures++;
+      }
 
       for (const push of pushes) {
         try {
@@ -239,7 +244,7 @@ export async function runSweep(deps: SweepDeps, options: SweepOptions = {}): Pro
         liquidation_risk: liquidationRisk,
         delivered,
       });
-      undelivered = pushes.length > 0 && !delivered;
+      undelivered = onlyRejected || (pushes.length > 0 && !delivered);
     }
 
     const stateChanged =
