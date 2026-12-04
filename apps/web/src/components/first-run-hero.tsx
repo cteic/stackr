@@ -80,7 +80,7 @@ export function FirstRunHero() {
           <Button asChild variant="outline">
             <Link href="/holdings/add">Add a holding</Link>
           </Button>
-          <Button variant="ghost" onClick={loadDemoPortfolio}>
+          <Button variant="link" onClick={loadDemoPortfolio}>
             Load demo portfolio
           </Button>
         </div>
@@ -91,9 +91,8 @@ export function FirstRunHero() {
           Liquidation health
         </p>
         <p className="mt-2 max-w-2xl text-sm text-muted-foreground leading-relaxed">
-          Borrowing on Aave, Kamino, Zest, or Granite? Stackr reads your positions on-chain and
-          shows how close each one sits to liquidation — including on Stacks, which no other tracker
-          covers.
+          Borrowing on Aave, Kamino, or Granite? Check how close supported loans are to liquidation.
+          Stackr also detects Zest V2 positions on Stacks without estimating their liquidation risk.
         </p>
       </div>
     </section>

@@ -1,37 +1,51 @@
 import { describe, expect, it, vi } from 'vitest';
 import { authenticateForReveal, type LocalAuthModule } from './device-auth';
 
-function moduleWith(overrides: Partial<LocalAuthModule>): LocalAuthModule {
-  return {
-    hasHardwareAsync: () => Promise.resolve(true),
-    isEnrolledAsync: () => Promise.resolve(true),
-    authenticateAsync: () => Promise.resolve({ success: true }),
-    ...overrides,
-  };
-}
-
 describe('authenticateForReveal', () => {
-  it('passes when the device authenticates', async () => {
-    expect(await authenticateForReveal(moduleWith({}))).toBe('passed');
-  });
-
-  it('fails closed when the prompt is rejected', async () => {
-    const module = moduleWith({ authenticateAsync: () => Promise.resolve({ success: false }) });
-    expect(await authenticateForReveal(module)).toBe('failed');
-  });
-
-  it('reports unavailable without prompting when nothing is enrolled', async () => {
-    const authenticate = vi.fn(() => Promise.resolve({ success: true }));
-    const module = moduleWith({
-      isEnrolledAsync: () => Promise.resolve(false),
-      authenticateAsync: authenticate,
+  it.each(['ios', 'android'])('allows the OS to authenticate by passcode on %s', async platform => {
+    const authenticateAsync = vi.fn<LocalAuthModule['authenticateAsync']>().mockResolvedValue({
+      success: true,
     });
-    expect(await authenticateForReveal(module)).toBe('unavailable');
-    expect(authenticate).not.toHaveBeenCalled();
+
+    expect(await authenticateForReveal({ authenticateAsync }, platform)).toBe('passed');
+    expect(authenticateAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ disableDeviceFallback: false }),
+    );
   });
 
-  it('reports unavailable when the device has no auth hardware', async () => {
-    const module = moduleWith({ hasHardwareAsync: () => Promise.resolve(false) });
-    expect(await authenticateForReveal(module)).toBe('unavailable');
+  it.each([
+    ['ios', 'passcode_not_set'],
+    ['android', 'not_enrolled'],
+  ])('reports unavailable for an explicitly unsecured %s device', async (platform, error) => {
+    const authenticateAsync = vi.fn<LocalAuthModule['authenticateAsync']>().mockResolvedValue({
+      success: false,
+      error,
+    });
+
+    expect(await authenticateForReveal({ authenticateAsync }, platform)).toBe('unavailable');
+  });
+
+  it.each([
+    ['ios', 'not_enrolled'],
+    ['ios', 'user_cancel'],
+    ['ios', 'invalid_context'],
+    ['android', 'not_available'],
+    ['android', 'lockout'],
+    ['web', 'not_enrolled'],
+  ])('fails closed on %s when the prompt reports %s', async (platform, error) => {
+    const authenticateAsync = vi.fn<LocalAuthModule['authenticateAsync']>().mockResolvedValue({
+      success: false,
+      error,
+    });
+
+    expect(await authenticateForReveal({ authenticateAsync }, platform)).toBe('failed');
+  });
+
+  it('fails closed when the native module rejects', async () => {
+    const authenticateAsync = vi
+      .fn<LocalAuthModule['authenticateAsync']>()
+      .mockRejectedValue(new Error('native module failed'));
+
+    expect(await authenticateForReveal({ authenticateAsync }, 'ios')).toBe('failed');
   });
 });

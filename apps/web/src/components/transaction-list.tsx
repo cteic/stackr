@@ -2,8 +2,8 @@
 
 import type { Transaction, Chain } from '@stackr/models';
 import { chainMeta } from '@stackr/models';
-import { getExplorerUrl } from '@stackr/services';
 import { ItemLayout, Skeleton } from '@stackr/ui';
+import { TxRowLink } from '@/components/tx-row-link';
 
 interface TransactionListProps {
   transactions: Transaction[];
@@ -51,20 +51,23 @@ export function TransactionList({ transactions, chain, isLoading }: TransactionL
   return (
     <div className="flex flex-col gap-1">
       {transactions.map(tx => (
-        <a
+        <TxRowLink
           key={tx.hash}
-          href={getExplorerUrl(chain, 'tx', tx.hash)}
-          target="_blank"
-          rel="noopener noreferrer"
+          chain={chain}
+          hash={tx.hash}
           className="block p-3 rounded-md transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
           <ItemLayout
             titleLeft={
               <div className="flex items-center gap-2">
                 <span
-                  className={`text-sm font-medium ${tx.type === 'receive' ? 'text-success' : 'text-destructive'}`}
+                  className={`text-sm font-medium ${tx.type === 'unknown' ? 'text-muted-foreground' : tx.type === 'receive' ? 'text-success' : 'text-destructive'}`}
                 >
-                  {tx.type === 'receive' ? '\u2193 Received' : '\u2191 Sent'}
+                  {tx.type === 'unknown'
+                    ? 'Direction unavailable'
+                    : tx.type === 'receive'
+                      ? '\u2193 Received'
+                      : '\u2191 Sent'}
                 </span>
                 {!tx.confirmed && (
                   <span className="text-xs text-warning bg-warning/15 px-1 rounded-sm">
@@ -88,8 +91,9 @@ export function TransactionList({ transactions, chain, isLoading }: TransactionL
               <span
                 className={`font-mono text-xs ${tx.type === 'receive' ? 'text-success' : 'text-foreground'}`}
               >
-                {tx.type === 'receive' ? '+' : '-'}
-                {tx.amount} {meta.symbol}
+                {tx.amount === null
+                  ? 'Amount unavailable'
+                  : `${tx.type === 'receive' ? '+' : '-'}${tx.amount} ${meta.symbol}`}
               </span>
             }
             captionRight={
@@ -98,7 +102,7 @@ export function TransactionList({ transactions, chain, isLoading }: TransactionL
               </span>
             }
           />
-        </a>
+        </TxRowLink>
       ))}
     </div>
   );

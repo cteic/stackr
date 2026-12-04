@@ -1,0 +1,33 @@
+name: Bundle size
+
+# Posts a per-route first-load JS table on each pull request, compared with
+# the base commit, using the shared workflow from cteic/foundry. The budget
+# and the measuring stay in scripts/check-bundle-budget.mjs; foundry only
+# builds both commits and posts the comment.
+#
+# The push trigger stores each dev commit's measurement in the Actions cache,
+# so a pull request based on it builds once instead of twice.
+
+on:
+  pull_request:
+  push:
+    branches: [dev]
+
+concurrency:
+  group: bundle-size-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  bundle-size:
+    permissions:
+      contents: read
+      pull-requests: write
+    # Pinned to a commit on foundry's dev branch.
+    uses: cteic/foundry/.github/workflows/bundle-size.yml@2e2913a83533c2fa8b37152e56c447b97196cb16
+    with:
+      build-dir: apps/web/.next
+      build-command: pnpm turbo run build --filter=@stackr/web...
+      node-version: '22'
+      timeout-minutes: 25

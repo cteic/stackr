@@ -13,7 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@stackr/ui';
-import { Header } from '@/components/header';
+import { NarrowPage } from '@/components/narrow-page';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 import { vapidPublicKey } from '@/lib/supabase/config';
 import {
@@ -40,20 +40,19 @@ export default function AccountPage() {
   const supabase = getSupabaseBrowserClient();
 
   return (
-    <>
-      <Header />
-      <main className="w-full mx-auto max-w-lg px-4 py-6 space-y-6">
+    <NarrowPage align="top">
+      <div className="space-y-6">
         <h1 className="text-2xl font-bold">Account</h1>
         {supabase === null ? (
-          <Callout variant="warning">
+          <Callout variant="info">
             Sign-in isn&apos;t set up for this deployment yet — it only unlocks alerts and sync.
             Your portfolio itself never needed an account.
           </Callout>
         ) : (
           <AccountBody supabase={supabase} />
         )}
-      </main>
-    </>
+      </div>
+    </NarrowPage>
   );
 }
 
@@ -269,6 +268,9 @@ function SubscriptionsSection({ supabase, userId }: SectionProps) {
           We re-check subscribed positions every few minutes and alert when risk crosses 80%
           (warning) or 95% (critical) of the liquidation threshold.
         </p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Zest alerts cover the legacy V1 market only. Zest V2 is not monitored for alerts.
+        </p>
       </div>
 
       {subscriptions.length === 0 ? (
@@ -285,7 +287,8 @@ function SubscriptionsSection({ supabase, userId }: SectionProps) {
                   {subscription.watched_wallets.label ?? subscription.watched_wallets.address}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  {subscription.protocol} · {subscription.watched_wallets.chain} · warn{' '}
+                  {subscription.protocol === 'zest' ? 'Zest V1 (legacy)' : subscription.protocol} ·{' '}
+                  {subscription.watched_wallets.chain} · warn{' '}
                   {Math.round(subscription.warn_threshold * 100)}% · critical{' '}
                   {Math.round(subscription.critical_threshold * 100)}%
                 </p>

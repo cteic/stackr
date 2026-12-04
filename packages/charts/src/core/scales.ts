@@ -19,6 +19,37 @@ export function computeDomain(values: number[], padding: number = 0): [number, n
   return [min - span * padding, max + span * padding];
 }
 
+/**
+ * Keep a previous domain while the new data still fits inside it and fills
+ * most of it, so a live chart does not rescale on every update. When the data
+ * escapes the held domain, or shrinks below `minFill` of it, refit to the new
+ * data with `padding` of headroom on each open side.
+ *
+ * `anchorMin` pins the lower bound (a depth chart's amount axis starts at 0).
+ */
+export function holdDomain(
+  held: [number, number] | null,
+  next: [number, number],
+  options: { minFill?: number; padding?: number; anchorMin?: boolean } = {},
+): [number, number] {
+  const { minFill = 0.6, padding = 0.1, anchorMin = false } = options;
+  const nextSpan = next[1] - next[0];
+
+  if (held) {
+    const heldSpan = held[1] - held[0];
+    const fits = next[0] >= held[0] && next[1] <= held[1];
+    if (fits && heldSpan > 0 && nextSpan >= heldSpan * minFill) return held;
+  }
+
+  const pad = (nextSpan || 1) * padding;
+  const refitMin = anchorMin ? next[0] : next[0] - pad;
+  const refitMax = next[1] + pad;
+  // A single quoted price never fills the padded domain, but the refit
+  // still has identical bounds. Keep its identity so render-time state settles.
+  if (held?.[0] === refitMin && held[1] === refitMax) return held;
+  return [refitMin, refitMax];
+}
+
 export function computeDomainFromPoints(points: DataPoint[]): {
   xDomain: [number, number];
   yDomain: [number, number];

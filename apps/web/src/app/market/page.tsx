@@ -1,15 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { DepthChart, PriceChart } from '@stackr/charts/react';
-import type { DataPoint } from '@stackr/charts';
+import { calculatePriceStudies, type PriceStudySelection } from '@stackr/charts/core';
 import { useLiveTicks, useOrderbook, usePriceHistory, useStockPriceHistory } from '@stackr/queries';
-import { formatChange, formatFiat } from '@stackr/services';
-import type { Chain, Currency } from '@stackr/models';
+import type { Chain } from '@stackr/models';
 import {
-  Button,
-  Callout,
-  Card,
   Select,
   SelectContent,
   SelectGroup,
@@ -17,10 +12,9 @@ import {
   SelectLabel,
   SelectTrigger,
   SelectValue,
-  Skeleton,
 } from '@stackr/ui';
 import { Header } from '@/components/header';
-import { Orderbook } from '@/components/orderbook';
+import { MarketChartGrid } from '@/components/market-chart-grid';
 import { useAtomValue } from 'jotai';
 import { connectedAddressesAtom, walletsAtom } from '@/lib/wallet-store';
 import { holdingsAtom } from '@/lib/holdings-store';
@@ -31,56 +25,12 @@ import {
   appendLiveTicks,
   assetId,
   buildAssetOptions,
+  canAppendLiveTicks,
   cryptoPair,
   findAsset,
-  formatAxisTime,
   isRangeAllowed,
   toDataPoints,
 } from '@/lib/chart-assets';
-
-interface ChartBodyProps {
-  isLoading: boolean;
-  isError: boolean;
-  onRetry: () => void;
-  points: DataPoint[];
-  currency: Currency;
-  rangeDays: number;
-}
-
-function ChartBody({ isLoading, isError, onRetry, points, currency, rangeDays }: ChartBodyProps) {
-  if (isLoading) {
-    return <Skeleton width="100%" height={360} />;
-  }
-  if (isError) {
-    return (
-      <div className="flex h-[360px] flex-col items-center justify-center gap-3 px-4">
-        <Callout variant="error" className="w-full">
-          Couldn&apos;t load price history — the data source failed to respond.
-        </Callout>
-        <Button variant="outline" size="sm" onClick={onRetry}>
-          Retry
-        </Button>
-      </div>
-    );
-  }
-  if (points.length < 2) {
-    return (
-      <div className="flex h-[360px] items-center justify-center text-sm text-muted-foreground">
-        No price data available.
-      </div>
-    );
-  }
-  return (
-    <div data-testid="price-chart">
-      <PriceChart
-        data={points}
-        height={360}
-        formatValue={value => formatFiat(value, currency)}
-        formatTime={ms => formatAxisTime(ms, rangeDays)}
-      />
-    </div>
-  );
-}
 
 export default function MarketsPage() {
   const wallets = useAtomValue(walletsAtom);
@@ -100,6 +50,15 @@ export default function MarketsPage() {
   const [selectedId, setSelectedId] = useState('');
   const [rangeDays, setRangeDays] = useState(7);
   const [mode, setMode] = useState<'mock' | 'live'>('live');
+  const [selection, setSelection] = useState<PriceStudySelection>({
+    bollinger: false,
+    ema: false,
+    rsi: false,
+  });
+
+  function toggleStudy(study: keyof PriceStudySelection) {
+    setSelection(previous => ({ ...previous, [study]: !previous[study] }));
+  }
 
   const selected = findAsset(options, selectedId) ?? options[0];
   const range = CHART_RANGES.find(r => r.days === rangeDays) ?? CHART_RANGES[1];
@@ -115,6 +74,7 @@ export default function MarketsPage() {
   const stockSymbol = selected?.kind === 'stock' ? selected.symbol : undefined;
   const isStock = stockSymbol !== undefined;
   const isCrypto = cryptoChain !== undefined;
+  const quoteCurrency = isStock ? 'usd' : currency;
 
   // Kraken only quotes the crypto pairs; stocks keep the chart but get no book
   // and no live tail. The book pair falls back to BTC for stocks so the hooks
@@ -124,7 +84,7 @@ export default function MarketsPage() {
   const liveEnabled = isCrypto && mode === 'live';
 
   const { orderbook } = useOrderbook({ pair, mode: bookMode, midPrice });
-  const ticks = useLiveTicks(pair, liveEnabled);
+  const ticks = useLiveTicks(pair, liveEnabled && canAppendLiveTicks(currency));
 
   // Live by default, but never a dead screen: an empty live book past the
   // fallback delay drops the page to mock (the toggle stays for retrying).
@@ -143,6 +103,10 @@ export default function MarketsPage() {
   );
   // CoinGecko owns the history; Kraken supplies the live tail appended here.
   const points = useMemo(() => appendLiveTicks(polledPoints, ticks), [polledPoints, ticks]);
+  const studies = useMemo(
+    () => calculatePriceStudies(polledPoints, selection),
+    [polledPoints, selection],
+  );
 
   const last = points[points.length - 1]?.y;
   const first = points[0]?.y;
@@ -155,7 +119,7 @@ export default function MarketsPage() {
     <>
       <Header />
       <main className="w-full mx-auto max-w-6xl px-4 py-6">
-        <div className="mb-6 flex items-center justify-between gap-2">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-2xl font-bold">Markets</h1>
           <div className="flex items-center gap-2">
             <Select
@@ -201,7 +165,7 @@ export default function MarketsPage() {
           </div>
         </div>
 
-        <div className="mb-4 flex items-center gap-2">
+        <div className="mb-4 flex flex-wrap items-center gap-2">
           {CHART_RANGES.map(r => {
             const allowed = selected ? isRangeAllowed(selected, r) : true;
             const active = r.days === rangeDays;
@@ -222,61 +186,28 @@ export default function MarketsPage() {
           })}
         </div>
 
-        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
-          <Card className={`p-4 ${isCrypto ? 'lg:col-span-2' : 'lg:col-span-3'}`}>
-            <div className="mb-3 flex items-baseline justify-between">
-              <div className="text-sm font-semibold">{selected?.label ?? '—'}</div>
-              {last !== undefined && (
-                <div className="flex items-baseline gap-2">
-                  <span className="font-mono text-lg font-semibold">
-                    {formatFiat(last, currency)}
-                  </span>
-                  {changePct !== undefined && (
-                    <span
-                      className={`font-mono text-xs ${changePct >= 0 ? 'text-success' : 'text-destructive'}`}
-                    >
-                      {formatChange(changePct)}
-                    </span>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <ChartBody
-              isLoading={activeQuery.isLoading}
-              isError={activeQuery.isError}
-              onRetry={() => activeQuery.refetch()}
-              points={points}
-              currency={currency}
-              rangeDays={rangeDays}
-            />
-          </Card>
-
-          {isCrypto && (
-            <div className="flex flex-col gap-4">
-              {orderbook ? (
-                <Orderbook orderbook={orderbook} />
-              ) : (
-                <Card className="p-4">
-                  <div className="mb-3 text-sm font-semibold">Order Book — {pair}</div>
-                  <Skeleton width="100%" height={340} />
-                </Card>
-              )}
-              <Card className="p-4">
-                <div className="mb-3 text-sm font-semibold">Depth Chart — {selected?.label}</div>
-                {orderbook ? (
-                  <DepthChart
-                    bids={orderbook.bids}
-                    asks={orderbook.asks}
-                    dimensions={{ height: 300 }}
-                  />
-                ) : (
-                  <Skeleton width="100%" height={300} />
-                )}
-              </Card>
-            </div>
-          )}
-        </div>
+        <MarketChartGrid
+          isCrypto={isCrypto}
+          assetLabel={selected?.label}
+          quoteCurrency={quoteCurrency}
+          pair={pair}
+          last={last}
+          changePct={changePct}
+          orderbook={orderbook}
+          selection={selection}
+          onToggle={toggleStudy}
+          chart={{
+            isLoading: activeQuery.isLoading,
+            isError: activeQuery.isError,
+            onRetry: () => {
+              void activeQuery.refetch();
+            },
+            points,
+            studies,
+            currency: quoteCurrency,
+            rangeDays,
+          }}
+        />
       </main>
     </>
   );

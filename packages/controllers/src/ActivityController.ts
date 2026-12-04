@@ -335,17 +335,25 @@ export class ActivityController extends BaseController<
 
 /**
  * Enrich a normalized `Transaction` into a feed `Activity`. `direction` maps
- * `receive`/`send` to `incoming`/`outgoing`; `category` is `unknown` only when
- * the source could not determine an amount *and* a counterparty — the Solana
- * signatures path, which placeholders both — and `transfer` otherwise.
+ * `receive`/`send` to `incoming`/`outgoing`, or preserves an unknown direction.
+ * A row with unknown direction or an existing Solana signature placeholder
+ * is not a classified transfer.
  */
 export function toActivity(transaction: Transaction, wallet: string): Activity {
-  const indeterminate = transaction.amount === '0' && transaction.counterparty === 'unknown';
+  const direction =
+    transaction.type === 'unknown'
+      ? 'unknown'
+      : transaction.type === 'receive'
+        ? 'incoming'
+        : 'outgoing';
+  const indeterminate =
+    direction === 'unknown' ||
+    (transaction.amount === '0' && transaction.counterparty === 'unknown');
   return {
     ...transaction,
     source: transaction.chain,
     wallet,
-    direction: transaction.type === 'receive' ? 'incoming' : 'outgoing',
+    direction,
     category: indeterminate ? 'unknown' : 'transfer',
   };
 }

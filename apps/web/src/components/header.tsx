@@ -5,12 +5,12 @@ import { usePathname } from 'next/navigation';
 import { Eye, EyeOff } from 'lucide-react';
 import { Button } from '@stackr/ui';
 import { ChainStatusIndicators } from '@/components/chain-status-indicators';
-import { WalletConnectModal } from '@/components/wallet-connect-modal';
+import { WalletConnectButton } from '@/components/wallet-connect-button';
 import { ThemePicker } from '@/components/theme-picker';
 import { MobileNav } from '@/components/mobile-nav';
 import { useAtomValue, useSetAtom } from 'jotai';
 import { hideBalanceAtom, toggleHideBalanceAtom } from '@/lib/settings-store';
-import { isNavLinkActive, NAV_LINK_CLASS, NAV_LINK_FOCUS_CLASS } from '@/lib/nav-active';
+import { isNavLinkActive, NAV_LINK_CLASS } from '@/lib/nav-active';
 
 const NAV_LINKS = [
   { href: '/holdings', label: 'Holdings' },
@@ -27,18 +27,27 @@ export function Header() {
 
   return (
     <header className="flex items-center justify-between border-b px-4 py-3 md:px-5">
-      <Link href="/" className="flex items-center text-lg font-bold tracking-tight text-foreground">
+      <Link
+        href="/"
+        className="flex shrink-0 items-center text-lg font-bold tracking-tight text-foreground"
+      >
         STACKR<span className="font-medium text-primary">{'////'}</span>
       </Link>
-      <nav className="flex items-center gap-3 md:gap-5">
-        <div className="hidden items-center gap-5 md:flex">
-          <Link
-            href="/wallet/add"
-            aria-current={isNavLinkActive(pathname, '/wallet/add') ? 'page' : undefined}
-            className={`border-b border-transparent py-1 text-xs font-medium uppercase tracking-widest text-primary transition-colors ${NAV_LINK_FOCUS_CLASS}`}
+      <nav className="flex min-w-0 items-center gap-3 lg:gap-5">
+        <div className="hidden items-center gap-5 whitespace-nowrap lg:flex">
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className="border-primary/40 text-primary hover:bg-primary/10 hover:text-primary"
           >
-            Add Wallet
-          </Link>
+            <Link
+              href="/wallet/add"
+              aria-current={isNavLinkActive(pathname, '/wallet/add') ? 'page' : undefined}
+            >
+              Add Wallet
+            </Link>
+          </Button>
           {NAV_LINKS.map(({ href, label }) => {
             const active = isNavLinkActive(pathname, href);
             return (
@@ -53,13 +62,13 @@ export function Header() {
             );
           })}
         </div>
-        <div className="md:hidden">
+        <div className="lg:hidden">
           <MobileNav />
         </div>
-        <div className="hidden sm:flex">
+        <div className="hidden sm:flex lg:hidden xl:flex">
           <ChainStatusIndicators />
         </div>
-        <WalletConnectModal />
+        <WalletConnectButton />
         <Button
           variant="ghost"
           size="icon"
