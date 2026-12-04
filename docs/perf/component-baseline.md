@@ -60,6 +60,7 @@ Other work shared the machine: the 1-minute load average ran between 48 and 141 
 ```bash
 pnpm turbo run build --filter=@stackr/web^...
 pnpm --filter @stackr/web build-storybook
+pnpm --filter @stackr/web exec playwright install --with-deps chromium
 node scripts/measure-render.mjs --json docs/perf/component-baseline.json --markdown report.md
 ```
 
