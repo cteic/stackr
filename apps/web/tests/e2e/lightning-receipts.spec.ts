@@ -7,9 +7,21 @@ test('Lightning receipts import the demo locally and never confuse payment with 
   const localMarker = 'Demo receipt unique to this test';
   const unexpectedUploads: string[] = [];
   page.on('request', request => {
+    const url = new URL(request.url());
+    const body = request.postData();
+    const contentType = request.headers()['content-type']?.split(';', 1)[0]?.trim().toLowerCase();
+    const containsMarker = (params: URLSearchParams) =>
+      Array.from(params).some(
+        ([name, value]) => name.includes(localMarker) || value.includes(localMarker),
+      );
+
     if (
-      request.postData()?.includes(localMarker) ||
-      request.url().includes(encodeURI(localMarker))
+      containsMarker(url.searchParams) ||
+      url.pathname.includes(encodeURI(localMarker)) ||
+      body?.includes(localMarker) ||
+      (body &&
+        contentType === 'application/x-www-form-urlencoded' &&
+        containsMarker(new URLSearchParams(body)))
     ) {
       unexpectedUploads.push(request.url());
     }
@@ -18,6 +30,9 @@ test('Lightning receipts import the demo locally and never confuse payment with 
   await page.goto('/labs/lightning');
   await expect(page.getByRole('heading', { name: 'Lightning receipts' })).toBeVisible();
   await page.getByRole('button', { name: 'Load simulated examples' }).click();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Simulated examples loaded.' }),
+  ).toBeVisible();
   await expect(page.getByText('Payment unconfirmed')).toBeVisible();
   await expect(page.getByText('Pending', { exact: true })).toBeVisible();
   await expect(page.getByText('Incoming', { exact: true })).toBeVisible();
@@ -30,6 +45,7 @@ test('Lightning receipts import the demo locally and never confuse payment with 
   );
   await expect(list.getByText('Simulated L402 purchase: Bitcoin fee quote')).toBeVisible();
   await expect(list.getByText('Settled')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: '1 imported receipt.' })).toBeVisible();
   await expect(list.getByText('21 sats', { exact: true })).toBeVisible();
   await expect(list.getByText('1 sat', { exact: true })).toBeVisible();
 
