@@ -287,13 +287,10 @@ function c32normalize(input: string): string {
 }
 
 /**
- * Decode a c32 string (the body after the version char) to a hex string. This
- * is the reference `c32check` `c32decode` algorithm reproduced exactly — the
- * carry/bit handling is fiddly enough that it is copied verbatim rather than
- * re-derived.
+ * Decode a normalized c32 body to hex using the reference c32check carry
+ * logic. Collect digits in reverse order to avoid shifting the array.
  */
-function c32decode(c32input: string): string {
-  const normalized = c32normalize(c32input);
+function c32decode(normalized: string): string {
   if (!new RegExp(`^[${C32}]*$`).test(normalized)) {
     throw new Error('clarity: not a c32-encoded string');
   }
@@ -301,12 +298,12 @@ function c32decode(c32input: string): string {
   const zeroPrefix = normalized.match(new RegExp(`^${C32[0]}*`));
   const numLeadingZeroBytes = zeroPrefix ? zeroPrefix[0].length : 0;
 
-  let res: string[] = [];
+  const res: string[] = [];
   let carry = 0;
   let carryBits = 0;
   for (let i = normalized.length - 1; i >= 0; i--) {
     if (carryBits === 4) {
-      res.unshift(HEX[carry]);
+      res.push(HEX[carry]);
       carryBits = 0;
       carry = 0;
     }
@@ -315,13 +312,14 @@ function c32decode(c32input: string): string {
     const currentHexDigit = HEX[currentValue % 16];
     carryBits += 1;
     carry = currentValue >> 4;
-    res.unshift(currentHexDigit);
+    res.push(currentHexDigit);
   }
-  res.unshift(HEX[carry]);
+  res.push(HEX[carry]);
 
   if (res.length % 2 === 1) {
-    res.unshift('0');
+    res.push('0');
   }
+  res.reverse();
 
   let hexLeadingZeros = 0;
   for (let i = 0; i < res.length; i++) {
@@ -330,33 +328,32 @@ function c32decode(c32input: string): string {
     }
     hexLeadingZeros++;
   }
-  res = res.slice(hexLeadingZeros - (hexLeadingZeros % 2));
-
-  let hexStr = res.join('');
-  for (let i = 0; i < numLeadingZeroBytes; i++) {
-    hexStr = `00${hexStr}`;
-  }
-  return hexStr;
+  return (
+    '00'.repeat(numLeadingZeroBytes) + res.slice(hexLeadingZeros - (hexLeadingZeros % 2)).join('')
+  );
 }
 
 /**
  * Decode a Stacks address (`SP…` / `ST…`) to its version byte and 20-byte
- * hash160. The trailing 4-byte checksum is dropped without verification: these
- * addresses come from the already-validated wallet list, and verifying the
- * checksum would need a double-SHA-256 (and thus a hashing dependency) for no
- * extra safety at this boundary.
+ * hash160. This codec checks the encoded shape and decoded size, then drops
+ * the trailing 4-byte checksum without verifying it.
  */
 export function decodeStacksAddress(address: string): { version: number; hash160: Uint8Array } {
-  if (address.length <= 5 || address[0] !== 'S') {
-    throw new Error(`clarity: invalid Stacks address "${address}"`);
+  // A 24-byte body uses at most ceil(24 * 8 / 5) c32 digits. Leading zero
+  // bytes each take one digit, so they can shorten the body to 24 digits.
+  if (address.length < 26 || address.length > 41 || !/^S[0-9A-Za-z]+$/.test(address)) {
+    throw new Error('clarity: invalid Stacks address');
   }
   const normalized = c32normalize(address.slice(1));
   const version = C32.indexOf(normalized[0]);
   if (version < 0) {
-    throw new Error(`clarity: invalid Stacks address version in "${address}"`);
+    throw new Error('clarity: invalid Stacks address version');
   }
   // The body decodes to hash160 (20 bytes) + checksum (4 bytes) = 48 hex chars.
-  const dataHex = c32decode(normalized.slice(1)).padStart(48, '0');
+  const dataHex = c32decode(normalized.slice(1));
+  if (dataHex.length !== 48) {
+    throw new Error('clarity: invalid Stacks address body size');
+  }
   return { version, hash160: hexToBytes(dataHex.slice(0, 40)) };
 }
 
