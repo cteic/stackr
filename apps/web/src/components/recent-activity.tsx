@@ -2,8 +2,8 @@
 
 import type { Wallet } from '@stackr/models';
 import { chainMeta } from '@stackr/models';
-import { getExplorerUrl } from '@stackr/services';
 import { Card, Skeleton, ChainAvatar } from '@stackr/ui';
+import { TxRowLink } from '@/components/tx-row-link';
 import { useActivityState } from '@/lib/controllers/activity-controller-provider';
 
 function formatRelativeTime(isoDate: string): string {
@@ -17,6 +17,9 @@ function formatRelativeTime(isoDate: string): string {
   if (days < 30) return `${days}d ago`;
   return new Date(isoDate).toLocaleDateString();
 }
+
+const ROW_CLASS =
+  'flex items-center justify-between gap-3 rounded-md p-3 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
 
 /**
  * A thin mirror of the ActivityController's merged feed. The controller owns the
@@ -54,20 +57,16 @@ export function RecentActivity({ wallets }: { wallets: Wallet[] }) {
               const chain = activity.source;
               const meta = chainMeta[chain];
               const received = activity.direction === 'incoming';
+              const unknown = activity.direction === 'unknown';
               return (
                 <li key={`${chain}:${activity.hash}`}>
-                  <a
-                    href={getExplorerUrl(chain, 'tx', activity.hash)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-between gap-3 rounded-md p-3 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                  >
+                  <TxRowLink chain={chain} hash={activity.hash} className={ROW_CLASS}>
                     <span className="flex min-w-0 items-center gap-2">
                       <ChainAvatar chain={chain} size="sm" />
                       <span
-                        className={`text-sm font-medium ${received ? 'text-success' : 'text-destructive'}`}
+                        className={`text-sm font-medium ${unknown ? 'text-muted-foreground' : received ? 'text-success' : 'text-destructive'}`}
                       >
-                        {received ? '↓ Received' : '↑ Sent'}
+                        {unknown ? 'Direction unavailable' : received ? '↓ Received' : '↑ Sent'}
                       </span>
                       {!activity.confirmed && (
                         <span className="rounded-sm bg-warning/15 px-1 text-xs text-warning">
@@ -79,14 +78,15 @@ export function RecentActivity({ wallets }: { wallets: Wallet[] }) {
                       <span
                         className={`font-mono text-xs ${received ? 'text-success' : 'text-foreground'}`}
                       >
-                        {received ? '+' : '−'}
-                        {activity.amount} {meta.symbol}
+                        {activity.amount === null
+                          ? 'Amount unavailable'
+                          : `${received ? '+' : '−'}${activity.amount} ${meta.symbol}`}
                       </span>
                       <span className="text-xs text-muted-foreground">
                         {formatRelativeTime(activity.timestamp)}
                       </span>
                     </span>
-                  </a>
+                  </TxRowLink>
                 </li>
               );
             })}

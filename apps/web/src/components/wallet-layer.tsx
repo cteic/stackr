@@ -1,7 +1,7 @@
 'use client';
 
 import '@rainbow-me/rainbowkit/styles.css';
-import { useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { WagmiProvider } from 'wagmi';
 import { RainbowKitProvider } from '@rainbow-me/rainbowkit';
 import { ConnectionProvider, WalletProvider } from '@solana/wallet-adapter-react';
@@ -22,17 +22,22 @@ import { getSolanaWalletAdapters } from '@/lib/solana-wallet-instance';
  * nearest React Query client.
  */
 export function WalletLayer() {
-  // Share the same adapter instances with the WalletConnectionController's
-  // Solana sources, so their connect/disconnect events reach the controller.
+  // Stable fallback adapters; the provider may prefer Wallet Standard.
+  // The bridge follows whichever adapter is active in the provider.
   const solanaWallets = useMemo(() => getSolanaWalletAdapters(), []);
+  // Restore a remembered wallet on load. From the first explicit click, the
+  // dialog owns connection attempts and awaits failures instead of racing
+  // the provider's fire-and-forget auto-connect on adapter selection.
+  const [restoreSolana, setRestoreSolana] = useState(true);
+  const onManualSolanaConnect = useCallback(() => setRestoreSolana(false), []);
 
   return (
     <WagmiProvider config={wagmiConfig}>
       <RainbowKitProvider>
         <ConnectionProvider endpoint={solanaEndpoint}>
-          <WalletProvider wallets={solanaWallets} autoConnect>
+          <WalletProvider wallets={solanaWallets} autoConnect={restoreSolana}>
             <WalletConnectionBridge />
-            <WalletConnectModal />
+            <WalletConnectModal onManualSolanaConnect={onManualSolanaConnect} />
           </WalletProvider>
         </ConnectionProvider>
       </RainbowKitProvider>

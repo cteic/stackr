@@ -80,6 +80,20 @@ describe('decodeStacksAddress', () => {
   it('rejects a non-Stacks address', () => {
     expect(() => decodeStacksAddress('0xdeadbeef')).toThrow(/invalid Stacks address/);
   });
+
+  it('preserves leading zero bytes and c32 aliases', () => {
+    const { version, hash160 } = decodeStacksAddress('SPO00000000000000000002q6vf78');
+    expect(version).toBe(22);
+    expect(bytesToHex(hash160)).toBe('00'.repeat(20));
+  });
+
+  it.each([
+    `SP${'1'.repeat(40)}`, // Longer than the encoded limit.
+    `SP${'Z'.repeat(39)}`, // Fits the encoded limit but overflows 24 bytes.
+    `SP${'1'.repeat(24)}`, // Decodes to fewer than 24 bytes.
+  ])('rejects invalid body size for %s', address => {
+    expect(() => decodeStacksAddress(address)).toThrow(/invalid Stacks address/);
+  });
 });
 
 describe('serializeClarityArg', () => {

@@ -268,6 +268,9 @@ function SubscriptionsSection({ supabase, userId }: SectionProps) {
           We re-check subscribed positions every few minutes and alert when risk crosses 80%
           (warning) or 95% (critical) of the liquidation threshold.
         </p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Zest alerts cover the legacy V1 market only. Zest V2 is not monitored for alerts.
+        </p>
       </div>
 
       {subscriptions.length === 0 ? (
@@ -284,7 +287,8 @@ function SubscriptionsSection({ supabase, userId }: SectionProps) {
                   {subscription.watched_wallets.label ?? subscription.watched_wallets.address}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  {subscription.protocol} · {subscription.watched_wallets.chain} · warn{' '}
+                  {subscription.protocol === 'zest' ? 'Zest V1 (legacy)' : subscription.protocol} ·{' '}
+                  {subscription.watched_wallets.chain} · warn{' '}
                   {Math.round(subscription.warn_threshold * 100)}% · critical{' '}
                   {Math.round(subscription.critical_threshold * 100)}%
                 </p>

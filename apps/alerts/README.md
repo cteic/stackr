@@ -10,6 +10,16 @@ verified against the RFC's Appendix A test vector.
 Supabase is the system of record (`supabase/migrations/`); this Worker is the
 only holder of the service-role key. It exposes no HTTP surface.
 
+## Database rollout
+
+Apply `0003_alert_sweep_scheduling.sql` before deploying the Worker. It adds a
+service role only batch claim that rotates across users and remembers scheduled
+subscriptions even when reads fail. A claim leaves notification and cooldown
+state unchanged. Apply `0004_watched_wallets_stacks_address.sql` in the same
+rollout to validate new Stacks watch addresses. Existing malformed addresses
+are counted as failures and do not consume position claim slots. The 0004
+constraint does not revalidate existing rows.
+
 ## First deploy
 
 ```bash

@@ -1,0 +1,112 @@
+{
+  "date": "2026-12-04T08:38:22.912Z",
+  "runs": 7,
+  "warmup": 1,
+  "machine": {
+    "cpu": "Apple M2 Max",
+    "cores": 12,
+    "memoryGb": 96,
+    "os": "Darwin 25.6.0 arm64",
+    "node": "v24.22.3",
+    "browser": "Chromium 151.0.7922.34 headless",
+    "ci": false,
+    "loadAverage1m": 47.9
+  },
+  "scenarios": {
+    "perf-depthchart--book-updates": {
+      "name": "DepthChart: 60 book updates, 25 levels",
+      "steps": 60,
+      "mountMs": {
+        "median": 1.88,
+        "min": 1.81,
+        "max": 2.045
+      },
+      "updateMs": {
+        "median": 5.445,
+        "min": 5.35,
+        "max": 5.525
+      },
+      "updateCommits": {
+        "median": 60,
+        "min": 60,
+        "max": 60
+      }
+    },
+    "perf-orderbook--book-updates": {
+      "name": "Orderbook: 60 book updates, 30 rows",
+      "steps": 60,
+      "mountMs": {
+        "median": 10.79,
+        "min": 10.555,
+        "max": 11.195
+      },
+      "updateMs": {
+        "median": 39.905,
+        "min": 39.415,
+        "max": 40.175
+      },
+      "updateCommits": {
+        "median": 60,
+        "min": 60,
+        "max": 60
+      }
+    },
+    "perf-orderbook--hover": {
+      "name": "Orderbook: pointer over each of 30 rows",
+      "steps": 30,
+      "mountMs": {
+        "median": 10.735,
+        "min": 10.055,
+        "max": 10.955
+      },
+      "updateMs": {
+        "median": 20.445,
+        "min": 19.635,
+        "max": 21.045
+      },
+      "updateCommits": {
+        "median": 30,
+        "min": 30,
+        "max": 30
+      }
+    },
+    "perf-pricechart--live-ticks": {
+      "name": "PriceChart: 60 live ticks on 168 points",
+      "steps": 60,
+      "mountMs": {
+        "median": 12.265,
+        "min": 12.21,
+        "max": 12.735
+      },
+      "updateMs": {
+        "median": 50.19,
+        "min": 49.15,
+        "max": 52.345
+      },
+      "updateCommits": {
+        "median": 60,
+        "min": 60,
+        "max": 60
+      }
+    },
+    "perf-pricechart--hover": {
+      "name": "PriceChart: 60 pointer moves on 228 points",
+      "steps": 60,
+      "mountMs": {
+        "median": 12.53,
+        "min": 12.28,
+        "max": 13.035
+      },
+      "updateMs": {
+        "median": 50.385,
+        "min": 49.38,
+        "max": 51.065
+      },
+      "updateCommits": {
+        "median": 60,
+        "min": 60,
+        "max": 60
+      }
+    }
+  }
+}

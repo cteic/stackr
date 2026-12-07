@@ -38,7 +38,7 @@ export const SUPPORT_FAQ: readonly FaqEntry[] = [
   {
     question: 'How do liquidation alerts work?',
     answer:
-      'Sign in on the Account page with an email magic link, enable notifications on the device you want alerted, then choose a watched wallet. Stackr re-checks the position every few minutes and sends a push notification when its risk passes 80% (warning) or 95% (critical) of the liquidation threshold. Alerts cover lending protocols on Ethereum, Solana and Stacks today, and free accounts can watch one wallet. Alerts are best effort — do not rely on them alone to manage a position.',
+      'Sign in on the Account page with an email magic link, enable notifications on the device you want alerted, then choose a watched wallet. Stackr re-checks the position every few minutes and sends a push notification when its risk passes 80% (warning) or 95% (critical) of the liquidation threshold. Alerts cover supported lending protocols on Ethereum, Solana and Stacks. Zest alerts cover the legacy V1 market, not Zest V2. Free accounts can watch one wallet. Alerts are best effort — do not rely on them alone to manage a position.',
   },
   {
     question: 'What does non-custodial mean?',

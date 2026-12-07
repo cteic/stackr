@@ -140,16 +140,14 @@ describe('fetchKaminoPosition', () => {
   });
 
   it('reads through the injected fetch and normalizes the result', async () => {
-    const fetchObligations = vi.fn(
-      async (): Promise<KaminoObligation[]> => [
-        obligation({
-          userTotalDeposit: '2000',
-          userTotalBorrow: '1000',
-          loanToValue: '0.5',
-          liquidationLtv: '0.8',
-        }),
-      ],
-    );
+    const fetchObligations = vi.fn(async (): Promise<KaminoObligation[]> => [
+      obligation({
+        userTotalDeposit: '2000',
+        userTotalBorrow: '1000',
+        loanToValue: '0.5',
+        liquidationLtv: '0.8',
+      }),
+    ]);
 
     const position = await fetchKaminoPosition(
       '7u3HeHxYDLhnCoErrtycNokbQYbWGzLs6JSDqGAv5PfF',

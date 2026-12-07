@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "receipts": [
+    {
+      "id": "mock-77a25eb1-86ba-4ff9-aa4a-856f03f9daee",
+      "direction": "sent",
+      "amountSats": 21,
+      "status": "settled",
+      "timestamp": "2026-12-03T21:24:04.597Z",
+      "simulated": true,
+      "description": "Simulated L402 purchase: Bitcoin fee quote",
+      "feeSats": 1
+    }
+  ]
+}

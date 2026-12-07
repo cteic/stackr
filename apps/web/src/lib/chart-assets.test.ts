@@ -6,9 +6,12 @@ import {
   appendLiveTicks,
   assetId,
   buildAssetOptions,
+  canAppendLiveTicks,
   cryptoPair,
   findAsset,
   formatAxisTime,
+  getMarketChangeClass,
+  getMarketChartColumnSpan,
   isRangeAllowed,
   toDataPoints,
 } from './chart-assets';
@@ -96,6 +99,18 @@ feature('data + time formatting', () => {
       expect(formatAxisTime(ms, 1)).toMatch(/\d{1,2}:\d{2}/),
     );
     and('a 1-year range shows a 2-digit year', () => expect(formatAxisTime(ms, 365)).toMatch(/26/));
+    and('each label matches the toLocale* output it replaced', () => {
+      const date = new Date(ms);
+      expect(formatAxisTime(ms, 1)).toBe(
+        date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+      );
+      expect(formatAxisTime(ms, 7)).toBe(
+        date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+      );
+      expect(formatAxisTime(ms, 365)).toBe(
+        date.toLocaleDateString('en-US', { month: 'short', year: '2-digit' }),
+      );
+    });
   });
 });
 
@@ -140,5 +155,25 @@ feature('live tick tail', () => {
   scenario('returns history unchanged when every tick predates the last point', () => {
     const ticks = [{ timestamp: 1_500, price: 99 }];
     then('nothing is appended', () => expect(appendLiveTicks(history, ticks)).toEqual(history));
+  });
+
+  scenario('only a US dollar chart takes the US dollar tick tail', () => {
+    then('a USD series may be extended', () => expect(canAppendLiveTicks('usd')).toBe(true));
+    and('a EUR or GBP series is left as polled', () => {
+      expect(canAppendLiveTicks('eur')).toBe(false);
+      expect(canAppendLiveTicks('gbp')).toBe(false);
+    });
+  });
+});
+
+feature('market chart layout', () => {
+  scenario('reserves an order book column only for crypto assets', () => {
+    expect(getMarketChartColumnSpan(true)).toBe('lg:col-span-2');
+    expect(getMarketChartColumnSpan(false)).toBe('lg:col-span-3');
+  });
+
+  scenario('uses distinct classes for price gains and losses', () => {
+    expect(getMarketChangeClass(0)).toBe('text-success');
+    expect(getMarketChangeClass(-1)).toBe('text-destructive');
   });
 });

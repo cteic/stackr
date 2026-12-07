@@ -24,9 +24,10 @@ import { TransactionSchema } from './transaction.js';
  * Normalized direction, derived from the transaction `type`. `receive` →
  * `incoming`, `send` → `outgoing`. The vocabulary matches MetaMask's
  * incoming/outgoing language rather than the raw send/receive the providers
- * emit, so the feed reads the same regardless of which chain produced the row.
+ * emit, so the feed reads the same regardless of which chain produced the row. Incomplete Bitcoin
+ * amounts can leave direction unknown.
  */
-export const ActivityDirectionSchema = z.enum(['incoming', 'outgoing']);
+export const ActivityDirectionSchema = z.enum(['incoming', 'outgoing', 'unknown']);
 
 export type ActivityDirection = z.infer<typeof ActivityDirectionSchema>;
 

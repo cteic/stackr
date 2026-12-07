@@ -1,5 +1,5 @@
 import { chainMeta } from '@stackr/models';
-import type { Chain, PriceHistoryPoint } from '@stackr/models';
+import type { Chain, Currency, PriceHistoryPoint } from '@stackr/models';
 import type { DataPoint } from '@stackr/charts';
 import type { Tick } from '@stackr/services';
 
@@ -110,14 +110,37 @@ export function appendLiveTicks(history: DataPoint[], ticks: Tick[]): DataPoint[
   return tail.length > 0 ? [...history, ...tail] : history;
 }
 
+/**
+ * Whether the live tick tail may be appended to a history series quoted in
+ * `currency`. Kraken ticks are always in USD (see `cryptoPair`), so appending
+ * them to a EUR or GBP series would draw a false jump at the end of the line
+ * and report a USD price under another currency's symbol.
+ */
+export function canAppendLiveTicks(currency: Currency): boolean {
+  return currency === 'usd';
+}
+
+// toLocaleTimeString and toLocaleDateString with options build a new
+// formatter on every call. The axis formats a label per tick per render.
+const hourMinute = new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit' });
+const monthDay = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
+const monthYear = new Intl.DateTimeFormat('en-US', { month: 'short', year: '2-digit' });
+
 /** Axis/tooltip time label, granularity chosen to suit the selected range. */
 export function formatAxisTime(ms: number, days: number): string {
-  const date = new Date(ms);
   if (days <= 1) {
-    return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+    return hourMinute.format(ms);
   }
   if (days <= 30) {
-    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    return monthDay.format(ms);
   }
-  return date.toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
+  return monthYear.format(ms);
+}
+
+export function getMarketChartColumnSpan(isCrypto: boolean): string {
+  return isCrypto ? 'lg:col-span-2' : 'lg:col-span-3';
+}
+
+export function getMarketChangeClass(changePct: number): string {
+  return changePct >= 0 ? 'text-success' : 'text-destructive';
 }
