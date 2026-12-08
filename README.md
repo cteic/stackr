@@ -100,8 +100,6 @@ See [SETUP.md](./SETUP.md) for prerequisites, install, and common commands.
 
 ## Licence
 
-Copyright (c) 2026 Pete Watters. Licensed under the GNU Affero General Public License v3.0 only (AGPL-3.0-only). See [LICENSE](./LICENSE).
-
-A commercial licence for use without the AGPL obligations is available from cteic. Contact [Pete Watters](https://github.com/pete-watters).
+Copyright (c) 2026 Pete Watters. Licensed under the MIT License. See [LICENSE](./LICENSE).
 
 Built and maintained by [Pete Watters](https://github.com/pete-watters) in Dublin.
