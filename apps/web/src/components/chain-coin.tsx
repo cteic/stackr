@@ -1,3 +1,4 @@
+import { chainCoinSrc } from '@/lib/chain-coin';
 import type { Chain } from '@stackr/models';
 import Image from 'next/image';
 
@@ -23,7 +24,7 @@ export function ChainCoin({ chain, size = 28, label }: ChainCoinProps) {
       {/* Local SVGs gain nothing from the image optimiser, so skip it. */}
       <Image
         className="chain-coin-face"
-        src={`/tokens/${chain}.svg`}
+        src={chainCoinSrc(chain)}
         alt=""
         width={size}
         height={size}

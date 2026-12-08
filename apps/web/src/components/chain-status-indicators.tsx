@@ -1,7 +1,8 @@
 'use client';
 
+import { chainCoinLabel, chainStatusText } from '@/lib/chain-coin';
 import { connectedAddressesAtom } from '@/lib/wallet-store';
-import { chainMeta, type Chain } from '@stackr/models';
+import type { Chain } from '@stackr/models';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@stackr/ui';
 import { useAtomValue } from 'jotai';
 
@@ -26,12 +27,10 @@ export function ChainStatusIndicators() {
           <Tooltip key={chain}>
             <TooltipTrigger asChild>
               <span className={connected ? 'opacity-100' : 'opacity-70'}>
-                <ChainCoin chain={chain} label={`${chain.toUpperCase()} icon`} />
+                <ChainCoin chain={chain} label={chainCoinLabel(chain)} />
               </span>
             </TooltipTrigger>
-            <TooltipContent>
-              {chainMeta[chain].name}: {connected ? 'connected' : 'not connected'}
-            </TooltipContent>
+            <TooltipContent>{chainStatusText(chain, connected)} </TooltipContent>
           </Tooltip>
         );
       })}
