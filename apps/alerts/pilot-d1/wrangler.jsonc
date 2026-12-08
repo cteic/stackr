@@ -1,0 +1,11 @@
+{
+  "name": "stackr-alerts-d1-local-pilot",
+  "compatibility_date": "2025-08-16",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "stackr-alerts-d1-local-pilot",
+      "database_id": "00000000-0000-4000-8000-000000000001",
+    },
+  ],
+}
