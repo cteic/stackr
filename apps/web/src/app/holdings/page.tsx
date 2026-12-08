@@ -1,5 +1,6 @@
 'use client';
 
+import { ChainCoin } from '@/components/chain-coin';
 import { Header } from '@/components/header';
 import { toTroyOunces } from '@/lib/gold';
 import { useGoldPrice } from '@/lib/gold-price-queries';
@@ -9,7 +10,7 @@ import { currencyAtom, hideBalanceAtom } from '@/lib/settings-store';
 import { assetCategoryMeta, chainMeta, currencyMeta, goldUnitMeta } from '@stackr/models';
 import { usePrices, useStockQuotes } from '@stackr/queries';
 import { formatChange, formatCrypto, formatFiat } from '@stackr/services';
-import { Badge, Button, Card, ChainAvatar, Input } from '@stackr/ui';
+import { Badge, Button, Card, Input } from '@stackr/ui';
 import { useAtomValue, useSetAtom } from 'jotai';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -255,7 +256,11 @@ export default function HoldingsPage() {
                       <Card key={h.id} className="p-4">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-3">
-                            <ChainAvatar chain={h.chain} />
+                            <ChainCoin
+                              chain={h.chain}
+                              size={32}
+                              label={`${h.chain.toUpperCase()} icon`}
+                            />
                             <div>
                               <div className="font-medium">{h.label ?? meta.name}</div>
                               <div className="text-xs text-muted-foreground mt-0.5">

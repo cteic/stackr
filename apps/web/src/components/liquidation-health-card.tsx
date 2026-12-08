@@ -1,11 +1,12 @@
 'use client';
 
+import { ChainCoin } from '@/components/chain-coin';
 import { maskFiat } from '@/lib/mask-fiat';
 import type { HealthPosition, Protocol } from '@stackr/models';
 import { chainMeta } from '@stackr/models';
 import type { UseHealthPositionsResult } from '@stackr/queries';
 import { formatFiat, type ZestV2Position } from '@stackr/services';
-import { Badge, Button, Callout, Card, ChainAvatar, Skeleton } from '@stackr/ui';
+import { Badge, Button, Callout, Card, Skeleton } from '@stackr/ui';
 import { AlertTriangle } from 'lucide-react';
 
 import { RiskPill } from './risk-pill';
@@ -31,7 +32,11 @@ function PricedHealthPositionRow({ position, hideBalance }: PricedHealthPosition
   return (
     <li className="flex items-center justify-between gap-3 rounded-md border border-border p-3">
       <div className="flex min-w-0 items-center gap-2">
-        <ChainAvatar chain={position.chain} size="sm" />
+        <ChainCoin
+          chain={position.chain}
+          size={24}
+          label={`${position.chain.toUpperCase()} icon`}
+        />
         <div className="min-w-0">
           <Badge variant="default">{protocolLabels[position.protocol]}</Badge>
           <div className="mt-1 text-xs text-muted-foreground">
@@ -69,7 +74,7 @@ interface ZestV2HealthPositionRowProps {
 function ZestV2HealthPositionRow({ position }: ZestV2HealthPositionRowProps) {
   return (
     <li className="flex items-start gap-3 rounded-md border border-border p-3">
-      <ChainAvatar chain="stx" size="sm" />
+      <ChainCoin chain="stx" size={24} label="STX icon" />
       <div className="min-w-0">
         <Badge variant="default">Zest V2</Badge>
         <div className="mt-1 text-xs text-muted-foreground">
