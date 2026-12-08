@@ -72,8 +72,8 @@ overrides:
   ws@>=8.0.0 <8.23.0: 8.23.0
   ws@>=7.0.0 <7.5.14: 7.5.14
   ws@>=6.0.0 <6.2.7: 6.2.7
-  cross-spawn@>=7.0.0 <7.1.0: 7.1.0
-  cross-spawn@<6.0.7: 6.0.7
+  cross-spawn@>=7.0.0 <7.1.1: 7.1.1
+  cross-spawn@<6.0.8: 6.0.8
   form-data@>=4.0.0 <4.0.6: 4.0.6
   hono@<4.12.25: '>=4.12.25'
   tar: ^7.5.24
@@ -111,7 +111,7 @@ auditConfig:
     - GHSA-w3rx-r6r6-pgpr
     - GHSA-5p2g-fcmc-qvqq
     - GHSA-mrhx-c7xc-m3w5
-    # tar: 18 advisories fixed only in tar 8, which removes callbacks and Node
+    # tar: 21 advisories fixed only in tar 8, which removes callbacks and Node
     # streams. tar reaches this repo through @expo/cli 0.22 (Expo SDK 52) and
     # cacache 18, which need the 7.x API, so an override to 8 breaks them. tar
     # runs in developer and CI tooling only, never in the web bundle or the
@@ -135,6 +135,9 @@ auditConfig:
     - GHSA-rgjp-p5j7-w36x
     - GHSA-wpwg-r92p-fjjh
     - GHSA-xm6h-2993-3ch9
+    - GHSA-9239-v992-p74f
+    - GHSA-5qxq-cgm8-6j7r
+    - GHSA-343g-5v7x-x325
 
 packageExtensions:
   next:
