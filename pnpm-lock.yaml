@@ -465,6 +465,25 @@ importers:
         specifier: ^5.7.3
         version: 5.9.3
 
+  packages/btc-hrt:
+    dependencies:
+      '@cteic/go-wasm':
+        specifier: workspace:@stackr/go-wasm@*
+        version: link:../go-wasm
+    devDependencies:
+      '@stackr/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@stackr/tsconfig-config':
+        specifier: workspace:*
+        version: link:../tsconfig-config
+      eslint:
+        specifier: ^9.17.0
+        version: 9.39.3(jiti@2.7.0)(supports-color@10.2.2)
+      typescript:
+        specifier: ^5.7.3
+        version: 5.9.3
+
   packages/charts:
     devDependencies:
       '@stackr/eslint-config':
