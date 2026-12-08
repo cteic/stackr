@@ -1,17 +1,11 @@
 'use client';
 
+import { ChainCoin } from '@/components/chain-coin';
 import { StackrLinkPane } from '@/components/stackr-link-pane';
 import type { StackrLinkConnection } from '@/lib/stackr-link';
 import type { WalletConnection, WalletId } from '@/lib/use-wallet-connections';
 import { chainMeta, ChainSchema, type Chain } from '@stackr/models';
-import {
-  Button,
-  ChainAvatar,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from '@stackr/ui';
+import { Button, Dialog, DialogContent, DialogDescription, DialogTitle } from '@stackr/ui';
 import Link from 'next/link';
 
 export type WalletAction = 'connect' | 'disconnect';
@@ -32,7 +26,7 @@ function ChainIconStack({ chains }: ChainIconStackProps) {
   return (
     <div className="flex shrink-0 items-center -space-x-2">
       {visible.map((chain) => (
-        <ChainAvatar key={chain} chain={chain} size="sm" />
+        <ChainCoin key={chain} chain={chain} size={24} label={`${chain.toUpperCase()} icon`} />
       ))}
       {overflow > 0 && (
         <span className="flex h-6 w-6 items-center justify-center rounded-full border border-border bg-muted text-[10px] font-semibold text-muted-foreground">

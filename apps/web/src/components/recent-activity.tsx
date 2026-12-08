@@ -1,10 +1,11 @@
 'use client';
 
+import { ChainCoin } from '@/components/chain-coin';
 import { TxRowLink } from '@/components/tx-row-link';
 import { useActivityState } from '@/lib/controllers/activity-controller-provider';
 import type { Wallet } from '@stackr/models';
 import { chainMeta } from '@stackr/models';
-import { Card, ChainAvatar, Skeleton } from '@stackr/ui';
+import { Card, Skeleton } from '@stackr/ui';
 
 function formatRelativeTime(isoDate: string): string {
   const diff = Date.now() - new Date(isoDate).getTime();
@@ -62,7 +63,7 @@ export function RecentActivity({ wallets }: { wallets: Wallet[] }) {
                 <li key={`${chain}:${activity.hash}`}>
                   <TxRowLink chain={chain} hash={activity.hash} className={ROW_CLASS}>
                     <span className="flex min-w-0 items-center gap-2">
-                      <ChainAvatar chain={chain} size="sm" />
+                      <ChainCoin chain={chain} size={24} label={`${chain.toUpperCase()} icon`} />
                       <span
                         className={`text-sm font-medium ${unknown ? 'text-muted-foreground' : received ? 'text-success' : 'text-destructive'}`}
                       >
