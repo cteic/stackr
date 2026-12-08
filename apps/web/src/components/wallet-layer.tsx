@@ -1,15 +1,16 @@
 'use client';
 
 import '@rainbow-me/rainbowkit/styles.css';
-import { useCallback, useMemo, useState } from 'react';
-import { WagmiProvider } from 'wagmi';
-import { RainbowKitProvider } from '@rainbow-me/rainbowkit';
-import { ConnectionProvider, WalletProvider } from '@solana/wallet-adapter-react';
-import { WalletConnectionBridge } from '@/components/wallet-connection-bridge';
+
 import { WalletConnectModal } from '@/components/wallet-connect-modal';
-import { wagmiConfig } from '@/lib/wagmi-config';
+import { WalletConnectionBridge } from '@/components/wallet-connection-bridge';
 import { solanaEndpoint } from '@/lib/solana-config';
 import { getSolanaWalletAdapters } from '@/lib/solana-wallet-instance';
+import { wagmiConfig } from '@/lib/wagmi-config';
+import { RainbowKitProvider } from '@rainbow-me/rainbowkit';
+import { ConnectionProvider, WalletProvider } from '@solana/wallet-adapter-react';
+import { useCallback, useMemo, useState } from 'react';
+import { WagmiProvider } from 'wagmi';
 
 /**
  * Everything that talks to a browser wallet. It renders no page content, so it

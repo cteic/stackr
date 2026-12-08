@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
 import { formatCrypto, formatFiat, formatUsd } from './format.js';
 
 afterEach(() => {
@@ -10,7 +11,7 @@ describe('formatFiat', () => {
     expect(formatFiat(1234.5, 'usd')).toBe('$1,234.50');
     expect(formatUsd(0.1)).toBe('$0.10');
     expect(formatFiat(1234.5, 'eur')).toBe(
-      new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(1234.5),
+      new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(1234.5)
     );
   });
 
@@ -22,10 +23,10 @@ describe('formatFiat', () => {
 
     expect(construct).not.toHaveBeenCalled();
     expect(results[0]).toBe(
-      new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(0),
+      new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(0)
     );
     expect(results[99]).toBe(
-      new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(99),
+      new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(99)
     );
     expect(formatFiat(1234.5, 'usd')).toBe('$1,234.50');
   });

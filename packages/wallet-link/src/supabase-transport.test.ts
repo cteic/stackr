@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+
 import { createSupabaseLinkTransport } from './supabase-transport.js';
 import type { LinkRealtimeChannel, LinkRealtimeClient } from './supabase-transport.js';
 
@@ -63,7 +64,7 @@ describe('createSupabaseLinkTransport', () => {
     const { client, channels } = fakeRealtime();
     const transport = transportWith(client);
     const seen: string[] = [];
-    transport.subscribe('abc123', data => seen.push(data));
+    transport.subscribe('abc123', (data) => seen.push(data));
     await vi.waitFor(() => expect(channels.get('wallet-link:abc123')).toBeDefined());
 
     const channel = channels.get('wallet-link:abc123');

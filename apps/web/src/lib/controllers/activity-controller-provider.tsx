@@ -1,13 +1,6 @@
 'use client';
 
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useState,
-  useSyncExternalStore,
-  type ReactNode,
-} from 'react';
+import { connectedAddressesAtom, walletsAtom } from '@/lib/wallet-store';
 import {
   ActivityController,
   Messenger,
@@ -19,7 +12,14 @@ import {
 } from '@stackr/controllers';
 import type { Chain } from '@stackr/models';
 import { useAtomValue } from 'jotai';
-import { connectedAddressesAtom, walletsAtom } from '@/lib/wallet-store';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
 
 /**
  * Production wiring for the ActivityController — the one place the app builds an
@@ -62,9 +62,9 @@ function sameRef(a: WalletRef, b: WalletRef): boolean {
 function buildWalletRefs(
   wallets: { chain: Chain; address: string }[],
   connectedAddresses: Partial<Record<Chain, string[]>>,
-  pinned: WalletRef[],
+  pinned: WalletRef[]
 ): WalletRef[] {
-  const refs: WalletRef[] = wallets.map(wallet => ({
+  const refs: WalletRef[] = wallets.map((wallet) => ({
     chain: wallet.chain,
     address: wallet.address,
   }));
@@ -92,7 +92,7 @@ export function ActivityControllerProvider({ children }: { children: ReactNode }
   const [pinned, setPinned] = useState<WalletRef[]>([]);
 
   const trackWallet = (ref: WalletRef) => {
-    setPinned(prev => (prev.some(entry => sameRef(entry, ref)) ? prev : [...prev, ref]));
+    setPinned((prev) => (prev.some((entry) => sameRef(entry, ref)) ? prev : [...prev, ref]));
   };
 
   useEffect(() => {

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+
 import { createScreenGuard, type ScreenCaptureModule } from './screen-guard';
 
 function mockModule(): ScreenCaptureModule & {

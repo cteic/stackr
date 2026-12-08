@@ -1,6 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
 import type { Chain, Transaction } from '@stackr/models';
 import { fetchTransactions } from '@stackr/services';
+import { useQuery } from '@tanstack/react-query';
+
 import { queryKeys } from './keys.js';
 import { retryRemoteRead, type RemoteReadError } from './retry.js';
 

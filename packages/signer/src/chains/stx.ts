@@ -9,6 +9,7 @@ import {
   signMessageHashRsv,
   TransactionSigner,
 } from '@stacks/transactions';
+
 import { SignerError, signerErrorCodes } from '../errors.js';
 import type {
   SignMessageResult,
@@ -54,7 +55,7 @@ function compactSize(length: number): Uint8Array {
 
 const STACKS_MESSAGE_PREFIX = concatBytes(
   new Uint8Array([0x17]),
-  utf8ToBytes('Stacks Signed Message:\n'),
+  utf8ToBytes('Stacks Signed Message:\n')
 );
 
 export function stxMessageHash(message: string): Uint8Array {
@@ -72,7 +73,7 @@ export function signStxMessage(privateKey: Uint8Array, message: string): SignMes
 
 export function signStxTransaction(
   privateKey: Uint8Array,
-  payload: StxTransactionPayload,
+  payload: StxTransactionPayload
 ): SignTransactionResult {
   const transaction = deserializeTransaction(payload.transactionHex);
   // signOrigin does not check that the key belongs to the transaction's sender,
@@ -81,7 +82,7 @@ export function signStxTransaction(
   if (transaction.auth.spendingCondition.signer !== ownHash) {
     throw new SignerError(
       signerErrorCodes.signingFailed,
-      'Stacks transaction sender does not match this account',
+      'Stacks transaction sender does not match this account'
     );
   }
   const signer = new TransactionSigner(transaction);
@@ -90,7 +91,7 @@ export function signStxTransaction(
   } catch {
     throw new SignerError(
       signerErrorCodes.signingFailed,
-      'Stacks origin signature failed for this account',
+      'Stacks origin signature failed for this account'
     );
   }
   return {

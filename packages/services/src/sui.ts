@@ -1,10 +1,11 @@
-import { z } from 'zod';
-import { assertValidAddress } from './address-guard.js';
 import type { Balance } from '@stackr/models';
 import { BalanceSchema, chainMeta } from '@stackr/models';
+import { z } from 'zod';
+
+import { assertValidAddress } from './address-guard.js';
+import { formatBaseUnits } from './base-units.js';
 import type { BalanceAdapter } from './ports.js';
 import { parseOrThrow } from './validate.js';
-import { formatBaseUnits } from './base-units.js';
 
 const SUI_RPC = 'https://fullnode.mainnet.sui.io';
 
@@ -60,12 +61,12 @@ export async function fetchSuiBalance(address: string): Promise<Balance> {
       balance,
       updatedAt: new Date().toISOString(),
     },
-    'sui.fetchBalance(egress)',
+    'sui.fetchBalance(egress)'
   );
 }
 
 /** Public-fullnode-backed implementation of the SUI balance port. */
 export const suiBalanceAdapter: BalanceAdapter = {
   chain: 'sui',
-  fetchBalance: address => fetchSuiBalance(address),
+  fetchBalance: (address) => fetchSuiBalance(address),
 };

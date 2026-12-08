@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
 import {
   fetchBtcTipHeight,
   fetchBtcTransaction,
@@ -58,7 +59,7 @@ describe('normalizeBtcTransaction', () => {
       blockTime: new Date(1_771_541_848 * 1000).toISOString(),
     });
     expect(tx.inputs[0]).toMatchObject({ address: SENDER, value: 31_105_307, hasWitness: true });
-    expect(tx.outputs.map(o => o.index)).toEqual([0, 1]);
+    expect(tx.outputs.map((o) => o.index)).toEqual([0, 1]);
     expect(tx.flags).toEqual({ rbf: false, segwit: true, taproot: false });
   });
 
@@ -123,7 +124,7 @@ describe('fetchBtcTransaction', () => {
   it('rejects a payload that does not match the Esplora shape', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue(new Response(JSON.stringify({ txid: TXID }), { status: 200 })),
+      vi.fn().mockResolvedValue(new Response(JSON.stringify({ txid: TXID }), { status: 200 }))
     );
     await expect(fetchBtcTransaction(TXID)).rejects.toThrow(/ingress/);
   });
@@ -134,8 +135,8 @@ describe('fetchBtcTransaction', () => {
       vi.fn().mockResolvedValue(
         new Response(JSON.stringify({ ...CONFIRMED, status: { confirmed: true } }), {
           status: 200,
-        }),
-      ),
+        })
+      )
     );
     await expect(fetchBtcTransaction(TXID)).rejects.toThrow(/ingress/);
   });
@@ -143,7 +144,7 @@ describe('fetchBtcTransaction', () => {
   it('returns the normalised tx for a valid response', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue(new Response(JSON.stringify(CONFIRMED), { status: 200 })),
+      vi.fn().mockResolvedValue(new Response(JSON.stringify(CONFIRMED), { status: 200 }))
     );
     const tx = await fetchBtcTransaction(TXID);
     expect(tx.txid).toBe(TXID);

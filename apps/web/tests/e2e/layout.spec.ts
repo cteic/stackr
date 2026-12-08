@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 const now = Date.now();
 const mockPrices = Array.from({ length: 24 }, (_, i) => [
@@ -7,8 +7,8 @@ const mockPrices = Array.from({ length: 24 }, (_, i) => [
 ]);
 
 async function mockCoinGecko(page: Page) {
-  await page.route('**/api.coingecko.com/**', route =>
-    route.fulfill({ json: { prices: mockPrices } }),
+  await page.route('**/api.coingecko.com/**', (route) =>
+    route.fulfill({ json: { prices: mockPrices } })
   );
 }
 

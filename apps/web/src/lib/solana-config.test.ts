@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { resolveSolanaEndpoint, solanaPublicEndpoint, SOLANA_PROXY_PATH } from './solana-config';
+
+import { resolveSolanaEndpoint, SOLANA_PROXY_PATH, solanaPublicEndpoint } from './solana-config';
 
 describe('resolveSolanaEndpoint', () => {
   it('points at the same-origin proxy when an origin is available (browser)', () => {
     expect(resolveSolanaEndpoint('https://stackr.app')).toBe(
-      `https://stackr.app${SOLANA_PROXY_PATH}`,
+      `https://stackr.app${SOLANA_PROXY_PATH}`
     );
   });
 

@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
 import { WidgetErrorBoundary } from './widget-error-boundary';
 
 function Bomb(): never {
@@ -16,7 +17,7 @@ describe('WidgetErrorBoundary', () => {
     render(
       <WidgetErrorBoundary label="Liquidation health">
         <p>healthy content</p>
-      </WidgetErrorBoundary>,
+      </WidgetErrorBoundary>
     );
 
     expect(screen.getByText('healthy content')).toBeDefined();
@@ -30,7 +31,7 @@ describe('WidgetErrorBoundary', () => {
     render(
       <WidgetErrorBoundary label="Liquidation health">
         <Bomb />
-      </WidgetErrorBoundary>,
+      </WidgetErrorBoundary>
     );
 
     expect(screen.getByText('Liquidation health unavailable')).toBeDefined();
@@ -46,7 +47,7 @@ describe('WidgetErrorBoundary', () => {
           <Bomb />
         </WidgetErrorBoundary>
         <p>sibling widget</p>
-      </>,
+      </>
     );
 
     expect(screen.getByText('Collectibles unavailable')).toBeDefined();

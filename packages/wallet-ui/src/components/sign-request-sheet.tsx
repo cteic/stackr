@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
 import type { Chain } from '@stackr/models';
+import { useEffect, useMemo, useState } from 'react';
 import { View } from 'tamagui';
-import { ActionButton, ActionButtonText, Col, Label, Panel, Row, Value } from '../primitives';
+
 import { createHoldToConfirm } from '../hold-to-confirm';
+import { ActionButton, ActionButtonText, Col, Label, Panel, Row, Value } from '../primitives';
 import { ChainBadge } from './chain-badge';
 
 export interface SignRequestField {
@@ -54,7 +55,7 @@ export function SignRequestSheet({
         onConfirm: onApprove,
         onProgress: setProgress,
       }),
-    [holdToConfirmMs, onApprove],
+    [holdToConfirmMs, onApprove]
   );
 
   useEffect(() => hold.dispose, [hold]);
@@ -72,7 +73,7 @@ export function SignRequestSheet({
       </Col>
 
       <Col gap="$3">
-        {fields.map(field => (
+        {fields.map((field) => (
           <Row key={field.label} justifyContent="space-between" gap="$3">
             <Label>{field.label}</Label>
             <Value flexShrink={1} textAlign="right">

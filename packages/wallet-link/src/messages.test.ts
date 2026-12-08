@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { EnvelopeSchema, LinkMessageSchema, QrPayloadSchema } from './messages.js';
 
 describe('QrPayloadSchema', () => {
@@ -60,7 +61,7 @@ describe('LinkMessageSchema', () => {
 describe('EnvelopeSchema', () => {
   it('accepts a hello and a box', () => {
     expect(EnvelopeSchema.safeParse({ v: 1, kind: 'hello', pubKey: 'a'.repeat(64) }).success).toBe(
-      true,
+      true
     );
     expect(
       EnvelopeSchema.safeParse({
@@ -70,7 +71,7 @@ describe('EnvelopeSchema', () => {
         seq: 0,
         nonce: 'c'.repeat(48),
         box: 'deadbeef',
-      }).success,
+      }).success
     ).toBe(true);
   });
 

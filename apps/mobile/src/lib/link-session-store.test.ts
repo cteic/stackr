@@ -1,12 +1,13 @@
-import { describe, expect, it, vi } from 'vitest';
 import {
   InMemoryLinkHub,
   WalletLinkSession,
   WebLinkSession,
   type AnnouncedAddress,
 } from '@stackr/wallet-link';
-import { createLinkSignBridge } from './link-sign-bridge';
+import { describe, expect, it, vi } from 'vitest';
+
 import { createLinkSessionStore } from './link-session-store';
+import { createLinkSignBridge } from './link-sign-bridge';
 import { createSignRequestQueue } from './sign-requests';
 
 /**
@@ -19,17 +20,17 @@ const ADDRESSES: AnnouncedAddress[] = [
 ];
 
 function flush(): Promise<void> {
-  return new Promise(resolve => setTimeout(resolve, 0));
+  return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 function harness(executorSignature = 'cafebabe') {
   const hub = new InMemoryLinkHub();
   const web = WebLinkSession.create(hub.connect());
 
-  const bridge = createLinkSignBridge(request =>
+  const bridge = createLinkSignBridge((request) =>
     request.payload === 'boom'
       ? Promise.resolve({ status: 'rejected', reason: 'signer error' })
-      : Promise.resolve({ status: 'approved', signature: executorSignature }),
+      : Promise.resolve({ status: 'approved', signature: executorSignature })
   );
   const queue = createSignRequestQueue(bridge.transport);
   const store = createLinkSessionStore({
@@ -119,7 +120,7 @@ describe('link session store + bridge + queue', () => {
 
   it('reports unavailable when the relay is not configured', async () => {
     const bridge = createLinkSignBridge(() =>
-      Promise.resolve({ status: 'rejected', reason: 'unused' }),
+      Promise.resolve({ status: 'rejected', reason: 'unused' })
     );
     createSignRequestQueue(bridge.transport);
     const store = createLinkSessionStore({

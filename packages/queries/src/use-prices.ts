@@ -1,6 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
 import type { Chain, Currency, Price } from '@stackr/models';
 import { fetchPrices } from '@stackr/services';
+import { useQuery } from '@tanstack/react-query';
+
 import { queryKeys } from './keys.js';
 import { retryRemoteRead, type RemoteReadError } from './retry.js';
 

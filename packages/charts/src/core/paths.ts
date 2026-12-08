@@ -12,7 +12,7 @@ export function cubicBezier(
   cp2x: number,
   cp2y: number,
   x: number,
-  y: number,
+  y: number
 ): string {
   return `C${cp1x},${cp1y},${cp2x},${cp2y},${x},${y}`;
 }

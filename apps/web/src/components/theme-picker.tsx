@@ -1,20 +1,20 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useTheme } from 'next-themes';
-import { Palette, SlidersHorizontal } from 'lucide-react';
+import { CustomThemeEditor } from '@/components/custom-theme-editor';
+import { CUSTOM_THEME_VALUE } from '@/lib/custom-theme';
+import { customThemeAtom } from '@/lib/settings-store';
 import {
+  Button,
   DropdownMenu,
-  DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  Button,
+  DropdownMenuTrigger,
 } from '@stackr/ui';
-import { CustomThemeEditor } from '@/components/custom-theme-editor';
-import { CUSTOM_THEME_VALUE } from '@/lib/custom-theme';
 import { useAtomValue } from 'jotai';
-import { customThemeAtom } from '@/lib/settings-store';
+import { Palette, SlidersHorizontal } from 'lucide-react';
+import { useTheme } from 'next-themes';
+import { useEffect, useState } from 'react';
 
 const THEMES = [
   { id: 'terminal', label: 'Terminal', swatch: ['#000000', '#00d68f', '#ff5247'] },
@@ -44,7 +44,7 @@ export function ThemePicker() {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-44">
-          {THEMES.map(t => (
+          {THEMES.map((t) => (
             <DropdownMenuItem key={t.id} onClick={() => setTheme(t.id)} className="gap-3">
               <span className="flex items-center">
                 {t.swatch.map((c, i) => (

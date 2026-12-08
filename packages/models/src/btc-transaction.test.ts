@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { BtcTransactionSchema, BtcTxidSchema, BtcTxStatusSchema } from './btc-transaction.js';
 
 const TXID = '77d4a41199b50671b598c670735d8f2f8729a1e8eac4487cf999b6a8107b50b4';
@@ -8,9 +9,12 @@ describe('BtcTxidSchema', () => {
     expect(BtcTxidSchema.safeParse(TXID).success).toBe(true);
   });
 
-  it.each(['', TXID.slice(1), TXID.toUpperCase(), `${TXID.slice(0, 63)}z`])('rejects %j', value => {
-    expect(BtcTxidSchema.safeParse(value).success).toBe(false);
-  });
+  it.each(['', TXID.slice(1), TXID.toUpperCase(), `${TXID.slice(0, 63)}z`])(
+    'rejects %j',
+    (value) => {
+      expect(BtcTxidSchema.safeParse(value).success).toBe(false);
+    }
+  );
 });
 
 describe('BtcTxStatusSchema', () => {

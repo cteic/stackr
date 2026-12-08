@@ -1,11 +1,12 @@
 import type { HealthPosition, HealthPositionNative } from '@stackr/models';
-import { assertValidAddress } from '../address-guard.js';
 import { HealthPositionSchema } from '@stackr/models';
+
+import { assertValidAddress } from '../address-guard.js';
+import { formatBaseUnits } from '../base-units.js';
 import type { HealthAdapter } from '../ports.js';
 import { parseOrThrow } from '../validate.js';
-import { formatBaseUnits } from '../base-units.js';
-import { callReadOnly, type CallReadDeps } from './hiro-call-read.js';
 import { expectOk, tupleString, tupleUint, type ClarityArg, type ClarityValue } from './clarity.js';
+import { callReadOnly, type CallReadDeps } from './hiro-call-read.js';
 
 /**
  * Arkadiko (Stacks) liquidation-health adapter — the third Stacks protocol and
@@ -115,7 +116,7 @@ export function arkadikoRatioBps(inputs: ArkadikoVaultInputs): bigint {
  */
 export function normalizeArkadikoVaults(
   address: string,
-  vaults: ArkadikoVaultInputs[],
+  vaults: ArkadikoVaultInputs[]
 ): HealthPosition | null {
   let totalCollateralUsd6 = 0n;
   let totalDebtUsd6 = 0n;
@@ -167,7 +168,7 @@ export function normalizeArkadikoVaults(
       oracle: ARKADIKO_ORACLE_LABEL,
       updatedAt: new Date().toISOString(),
     },
-    'arkadiko.fetchPosition(egress)',
+    'arkadiko.fetchPosition(egress)'
   );
 }
 
@@ -182,8 +183,8 @@ async function readTokenList(sender: string, deps: CallReadDeps): Promise<Clarit
         functionArgs: [],
         sender,
       },
-      deps,
-    ),
+      deps
+    )
   );
   if (result.kind !== 'list') {
     throw new Error(`arkadiko: get-token-list returned ${result.kind}, expected list`);
@@ -195,7 +196,7 @@ async function readTokenList(sender: string, deps: CallReadDeps): Promise<Clarit
 async function readVault(
   address: string,
   token: ClarityArg,
-  deps: CallReadDeps,
+  deps: CallReadDeps
 ): Promise<{ collateralRaw: bigint; debtRaw: bigint; vaultLastBlock: bigint }> {
   const vault = expectOk(
     await callReadOnly(
@@ -206,8 +207,8 @@ async function readVault(
         functionArgs: [{ kind: 'standard-principal', address }, token],
         sender: address,
       },
-      deps,
-    ),
+      deps
+    )
   );
   return {
     collateralRaw: tupleUint(vault, 'collateral'),
@@ -220,7 +221,7 @@ async function readVault(
 async function readTokenParams(
   address: string,
   token: ClarityArg,
-  deps: CallReadDeps,
+  deps: CallReadDeps
 ): Promise<{ tokenName: string; liquidationRatioBps: bigint; stabilityFeeBps: bigint }> {
   const params = expectOk(
     await callReadOnly(
@@ -231,8 +232,8 @@ async function readTokenParams(
         functionArgs: [token],
         sender: address,
       },
-      deps,
-    ),
+      deps
+    )
   );
   return {
     tokenName: tupleString(params, 'token-name'),
@@ -245,7 +246,7 @@ async function readTokenParams(
 async function readPrice(
   address: string,
   tokenName: string,
-  deps: CallReadDeps,
+  deps: CallReadDeps
 ): Promise<{ priceRaw: bigint; priceScale: bigint; oracleBlock: bigint }> {
   const price = await callReadOnly(
     {
@@ -255,7 +256,7 @@ async function readPrice(
       functionArgs: [{ kind: 'string-ascii', value: tokenName }],
       sender: address,
     },
-    deps,
+    deps
   );
   return {
     priceRaw: tupleUint(price, 'last-price'),
@@ -272,7 +273,7 @@ async function readPrice(
  */
 export async function fetchArkadikoPosition(
   address: string,
-  deps: CallReadDeps = {},
+  deps: CallReadDeps = {}
 ): Promise<HealthPosition | null> {
   assertValidAddress('stx', address);
 

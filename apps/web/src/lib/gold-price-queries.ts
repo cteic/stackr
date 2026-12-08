@@ -1,6 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
-import { fetchGoldPrice, type GoldPrice } from '@stackr/services';
 import type { Currency } from '@stackr/models';
+import { fetchGoldPrice, type GoldPrice } from '@stackr/services';
+import { useQuery } from '@tanstack/react-query';
 
 export type { GoldPrice };
 

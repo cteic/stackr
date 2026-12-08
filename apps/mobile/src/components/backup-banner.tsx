@@ -1,6 +1,6 @@
+import type { BackupBanner as BannerVariant } from '@/lib/backup-status';
 import { Link } from 'expo-router';
 import { Button, Text, XStack, YStack } from 'tamagui';
-import type { BackupBanner as BannerVariant } from '@/lib/backup-status';
 
 interface BackupBannerProps {
   variant: BannerVariant;

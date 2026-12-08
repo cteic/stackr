@@ -6,6 +6,7 @@ import { generateWallet, getStxAddress } from '@stacks/wallet-sdk';
 import { derivePath } from 'ed25519-hd-key';
 import { mnemonicToAccount } from 'viem/accounts';
 import { describe, expect, it } from 'vitest';
+
 import { deriveAccount } from './derive.js';
 import { generateMnemonic, validateMnemonic } from './mnemonic.js';
 import { slip10DerivePath } from './slip10.js';
@@ -50,7 +51,7 @@ describe('deriveAccount — eth', () => {
     expect(account.address).toBe('0x9858EfFD232B4033E47d90003D41EC34EcaEda94');
   });
 
-  it.each([0, 1, 5])('agrees with the viem HD oracle at index %i', index => {
+  it.each([0, 1, 5])('agrees with the viem HD oracle at index %i', (index) => {
     const account = deriveAccount(TEST_MNEMONIC, 'eth', index);
     const oracle = mnemonicToAccount(TEST_MNEMONIC, { addressIndex: index });
     expect(account.address).toBe(oracle.address);
@@ -66,29 +67,32 @@ describe('deriveAccount — btc', () => {
       publicKey: 'cc8a4bc64d897bddc5fbc2f670f7a8ba0b386779106cf1223c6fc5d7cd6fc115',
     });
     expect(deriveAccount(TEST_MNEMONIC, 'btc', 1).address).toBe(
-      'bc1p4qhjn9zdvkux4e44uhx8tc55attvtyu358kutcqkudyccelu0was9fqzwh',
+      'bc1p4qhjn9zdvkux4e44uhx8tc55attvtyu358kutcqkudyccelu0was9fqzwh'
     );
   });
 });
 
 describe('deriveAccount — sol', () => {
-  it.each([0, 1, 3])('agrees with the ed25519-hd-key oracle (Phantom path) at index %i', index => {
-    const path = `m/44'/501'/${index}'/0'`;
-    const seed = mnemonicToSeedSync(TEST_MNEMONIC);
-    // Independent implementation: the SLIP-0010 helper used across
-    // Phantom-compatible tooling, fed the same BIP-39 seed.
-    const oracle = derivePath(path, Buffer.from(seed).toString('hex'));
-    const node = slip10DerivePath(seed, path);
-    expect(Buffer.from(node.privateKey).toString('hex')).toBe(
-      Buffer.from(oracle.key).toString('hex'),
-    );
+  it.each([0, 1, 3])(
+    'agrees with the ed25519-hd-key oracle (Phantom path) at index %i',
+    (index) => {
+      const path = `m/44'/501'/${index}'/0'`;
+      const seed = mnemonicToSeedSync(TEST_MNEMONIC);
+      // Independent implementation: the SLIP-0010 helper used across
+      // Phantom-compatible tooling, fed the same BIP-39 seed.
+      const oracle = derivePath(path, Buffer.from(seed).toString('hex'));
+      const node = slip10DerivePath(seed, path);
+      expect(Buffer.from(node.privateKey).toString('hex')).toBe(
+        Buffer.from(oracle.key).toString('hex')
+      );
 
-    const account = deriveAccount(TEST_MNEMONIC, 'sol', index);
-    expect(account.path).toBe(path);
-    expect(hexToBytes(account.publicKey)).toHaveLength(32);
-    // The Solana address IS the base58 public key of that same private key.
-    expect(account.address).toBe(base58.encode(ed25519.getPublicKey(node.privateKey)));
-  });
+      const account = deriveAccount(TEST_MNEMONIC, 'sol', index);
+      expect(account.path).toBe(path);
+      expect(hexToBytes(account.publicKey)).toHaveLength(32);
+      // The Solana address IS the base58 public key of that same private key.
+      expect(account.address).toBe(base58.encode(ed25519.getPublicKey(node.privateKey)));
+    }
+  );
 });
 
 describe('deriveAccount — stx', () => {
@@ -144,7 +148,7 @@ describe('deriveAccount — input validation', () => {
 
   it('derives distinct addresses per index and per chain', () => {
     const chains = ['btc', 'eth', 'sol', 'stx', 'sui'] as const;
-    const addresses = chains.flatMap(chain => [
+    const addresses = chains.flatMap((chain) => [
       deriveAccount(TEST_MNEMONIC, chain, 0).address,
       deriveAccount(TEST_MNEMONIC, chain, 1).address,
     ]);

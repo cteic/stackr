@@ -13,6 +13,6 @@ export function loadWalletLayer(): void {
 }
 
 export const LazyWalletLayer = dynamic(
-  () => import('@/components/wallet-layer').then(module => module.WalletLayer),
-  { ssr: false },
+  () => import('@/components/wallet-layer').then((module) => module.WalletLayer),
+  { ssr: false }
 );

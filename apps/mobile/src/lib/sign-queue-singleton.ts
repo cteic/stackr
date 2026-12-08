@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
-import { createSignRequestQueue, type SignRequestQueueState } from './sign-requests';
+
 import { getLinkSignBridge } from './link-singleton';
+import { createSignRequestQueue, type SignRequestQueueState } from './sign-requests';
 
 /**
  * One queue for the app, fed by the Stackr Link bridge: requests relayed from

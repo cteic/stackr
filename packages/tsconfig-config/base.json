@@ -1,20 +1,13 @@
 {
   "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": "@cteic/tsconfig/base.json",
   "compilerOptions": {
-    "strict": true,
+    "exactOptionalPropertyTypes": false,
+    "noUncheckedIndexedAccess": false,
     "esModuleInterop": true,
-    "skipLibCheck": true,
-    "forceConsistentCasingInFileNames": true,
-    "moduleResolution": "bundler",
-    "module": "ESNext",
-    "target": "ES2022",
-    "lib": ["ES2022"],
-    "resolveJsonModule": true,
-    "isolatedModules": true,
     "declaration": true,
     "declarationMap": true,
-    "sourceMap": true,
-    "verbatimModuleSyntax": true
+    "sourceMap": true
   },
   "exclude": ["node_modules", "dist"]
 }

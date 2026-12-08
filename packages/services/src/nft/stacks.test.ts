@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
+
 import {
   fetchStacksNfts,
+  mergeTokenMetadata,
+  normalizeStxFloor,
   parseAssetIdentifier,
   tokenIdFromRepr,
-  normalizeStxFloor,
-  mergeTokenMetadata,
 } from './stacks.js';
 
 // Sanitized Hiro holdings response (`/extended/v1/tokens/nft/holdings`). The
@@ -122,7 +123,7 @@ describe('mergeTokenMetadata', () => {
   it('prefers Gamma and fills gaps from Hiro', () => {
     const merged = mergeTokenMetadata(
       { name: 'Gamma name', contentType: 'image/png' },
-      { name: 'Hiro name', description: 'Hiro desc', mediaUrl: 'ipfs://hiro' },
+      { name: 'Hiro name', description: 'Hiro desc', mediaUrl: 'ipfs://hiro' }
     );
     expect(merged.name).toBe('Gamma name');
     expect(merged.description).toBe('Hiro desc');

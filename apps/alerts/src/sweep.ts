@@ -1,4 +1,5 @@
 import { validateAddress, type Chain, type HealthPosition, type Protocol } from '@stackr/models';
+
 import { mapWithConcurrency } from './concurrency.js';
 import type {
   AlertEventInsert,
@@ -83,7 +84,7 @@ export function buildPayload(
   subscription: SweepSubscription,
   liquidationRisk: number,
   band: RiskBand,
-  reason: Exclude<NotifyReason, null>,
+  reason: Exclude<NotifyReason, null>
 ): PushPayload {
   const wallet = subscription.watched_wallets;
   const riskPercent = Math.round(liquidationRisk * 100);
@@ -113,7 +114,7 @@ export async function runSweep(deps: SweepDeps, options: SweepOptions = {}): Pro
     return summary;
   }
 
-  const userIds = [...new Set(subscriptions.map(subscription => subscription.user_id))];
+  const userIds = [...new Set(subscriptions.map((subscription) => subscription.user_id))];
   const { rows: pushSubscriptions, rejectedUserIds } = await deps.listPushSubscriptions(userIds);
   const pushByUser = new Map<string, PushSubscriptionRow[]>();
   for (const push of pushSubscriptions) {
@@ -146,20 +147,20 @@ export async function runSweep(deps: SweepDeps, options: SweepOptions = {}): Pro
   summary.positionsRead = readableKeys.length;
 
   const outcomeByKey = new Map<string, ReadOutcome>();
-  const readResults = await mapWithConcurrency(readableKeys, readConcurrency, async key => {
+  const readResults = await mapWithConcurrency(readableKeys, readConcurrency, async (key) => {
     const descriptor = descriptorByKey.get(key);
     if (descriptor === undefined) return { key, outcome: { ok: false } as ReadOutcome };
     try {
       const position = await deps.readPosition(
         descriptor.protocol,
         descriptor.chain,
-        descriptor.address,
+        descriptor.address
       );
       return { key, outcome: { ok: true, position } as ReadOutcome };
     } catch (cause) {
       // An upstream read failing must not touch dedupe state or fail the run.
       console.error(
-        `alerts: read failed for ${descriptor.protocol}/${descriptor.chain}: ${cause instanceof Error ? cause.message : 'unknown'}`,
+        `alerts: read failed for ${descriptor.protocol}/${descriptor.chain}: ${cause instanceof Error ? cause.message : 'unknown'}`
       );
       return { key, outcome: { ok: false } as ReadOutcome };
     }
@@ -198,7 +199,7 @@ export async function runSweep(deps: SweepDeps, options: SweepOptions = {}): Pro
       liquidationRisk,
       thresholds,
       subscription.cooldown_seconds * 1000,
-      deps.now(),
+      deps.now()
     );
 
     // A due alert that every push endpoint failed to take is not recorded as

@@ -1,8 +1,8 @@
-import { RefreshControl } from 'react-native';
-import { ScrollView, Text } from 'tamagui';
 import { ActivityList } from '@/components/activity-list';
 import { useActivity } from '@/lib/queries';
 import { useWalletState } from '@/lib/use-wallet-state';
+import { RefreshControl } from 'react-native';
+import { ScrollView, Text } from 'tamagui';
 
 export default function ActivityScreen() {
   const { accountsView } = useWalletState();

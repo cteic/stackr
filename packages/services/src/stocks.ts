@@ -1,9 +1,10 @@
-import { z } from 'zod';
 import type { PriceHistoryPoint, StockQuote, StockSearchResult } from '@stackr/models';
 import { StockQuoteSchema, StockSearchResultSchema } from '@stackr/models';
+import { z } from 'zod';
+
 import type { StockAdapter } from './ports.js';
-import { parseOrThrow } from './validate.js';
 import { resolveStocksBase } from './stocks-config.js';
+import { parseOrThrow } from './validate.js';
 
 // Re-export the domain types from their canonical home (`@stackr/models`) so
 // existing `import { StockQuote } from '@stackr/services'` call sites keep
@@ -31,7 +32,7 @@ export async function searchStocks(query: string): Promise<StockSearchResult[]> 
   const data = parseOrThrow(AlphaVantageSearchSchema, await res.json(), 'stocks.search(ingress)');
   const matches = data.bestMatches ?? [];
 
-  const normalized = matches.map(m => ({
+  const normalized = matches.map((m) => ({
     symbol: m['1. symbol'] ?? '',
     name: m['2. name'] ?? '',
     type: m['3. type'] ?? '',
@@ -58,7 +59,7 @@ export async function fetchStockQuote(symbol: string): Promise<StockQuote> {
   const data = parseOrThrow(
     AlphaVantageQuoteSchema,
     await res.json(),
-    'stocks.fetchQuote(ingress)',
+    'stocks.fetchQuote(ingress)'
   );
   const quote = data['Global Quote'] ?? {};
   const price = parseFloat(quote['05. price'] ?? '');
@@ -78,11 +79,11 @@ export async function fetchStockQuote(symbol: string): Promise<StockQuote> {
 }
 
 export async function fetchStockQuotes(symbols: string[]): Promise<StockQuote[]> {
-  const results = await Promise.allSettled(symbols.map(s => fetchStockQuote(s)));
+  const results = await Promise.allSettled(symbols.map((s) => fetchStockQuote(s)));
 
   return results
     .filter((r): r is PromiseFulfilledResult<StockQuote> => r.status === 'fulfilled')
-    .map(r => r.value);
+    .map((r) => r.value);
 }
 
 /** One day of the Alpha Vantage TIME_SERIES_DAILY payload: `{ "4. close": "1.23", ... }`. */
@@ -94,7 +95,7 @@ type AlphaVantageDailySeries = Record<string, Record<string, string>>;
  */
 export function parseDailyCloses(
   series: AlphaVantageDailySeries | undefined,
-  days: number,
+  days: number
 ): PriceHistoryPoint[] {
   if (!series) return [];
 
@@ -103,7 +104,7 @@ export function parseDailyCloses(
       timestamp: new Date(date).getTime(),
       price: parseFloat(ohlc['4. close'] ?? '0'),
     }))
-    .filter(point => Number.isFinite(point.timestamp) && point.price > 0)
+    .filter((point) => Number.isFinite(point.timestamp) && point.price > 0)
     .sort((a, b) => a.timestamp - b.timestamp);
 
   return points.slice(Math.max(0, points.length - days));
@@ -116,7 +117,7 @@ export function parseDailyCloses(
  */
 export async function fetchStockPriceHistory(
   symbol: string,
-  days: number,
+  days: number
 ): Promise<PriceHistoryPoint[]> {
   const outputsize = days > 100 ? 'full' : 'compact';
   const url = `${resolveStocksBase()}?function=TIME_SERIES_DAILY&symbol=${encodeURIComponent(symbol)}&outputsize=${outputsize}`;

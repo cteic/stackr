@@ -13,6 +13,7 @@ import {
 } from '@stacks/transactions';
 import { verifyMessage } from 'viem';
 import { describe, expect, it } from 'vitest';
+
 import { stxMessageHash } from './chains/stx.js';
 import { isSignerError } from './errors.js';
 import { createSigner, MNEMONIC_STORAGE_KEY, type SecureStorage } from './signer.js';
@@ -27,12 +28,12 @@ function isHex(value: string): value is `0x${string}` {
 function memoryStorage(): SecureStorage & { dump(): Map<string, string> } {
   const store = new Map<string, string>();
   return {
-    get: key => Promise.resolve(store.get(key) ?? null),
+    get: (key) => Promise.resolve(store.get(key) ?? null),
     set: (key, value) => {
       store.set(key, value);
       return Promise.resolve();
     },
-    delete: key => {
+    delete: (key) => {
       store.delete(key);
       return Promise.resolve();
     },
@@ -174,8 +175,8 @@ describe('signMessage — verifiable round-trips', () => {
       ed25519.verify(
         base58.decode(signature),
         utf8ToBytes('stackr test message'),
-        hexToBytes(publicKey),
-      ),
+        hexToBytes(publicKey)
+      )
     ).toBe(true);
   });
 
@@ -184,7 +185,7 @@ describe('signMessage — verifiable round-trips', () => {
     const { signature, publicKey } = await signer.signMessage('stx', 0, 'stackr test message');
     const recovered = publicKeyFromSignatureRsv(
       bytesToHex(stxMessageHash('stackr test message')),
-      signature,
+      signature
     );
     expect(recovered).toBe(publicKey);
   });
@@ -201,7 +202,7 @@ describe('signMessage — verifiable round-trips', () => {
     const intentPayload = concatBytes(
       new Uint8Array([3, 0, 0]),
       new Uint8Array([messageBytes.length]),
-      messageBytes,
+      messageBytes
     );
     const digest = blake2b(intentPayload, { dkLen: 32 });
     expect(ed25519.verify(decoded.slice(1, 65), digest, decoded.slice(65))).toBe(true);
@@ -270,7 +271,7 @@ describe('signTransaction — per chain', () => {
     });
     unsigned.addOutputAddress(foreign.address, 9_000n);
     await expect(
-      signer.signTransaction('btc', 0, { psbtBase64: base64.encode(unsigned.toPSBT()) }),
+      signer.signTransaction('btc', 0, { psbtBase64: base64.encode(unsigned.toPSBT()) })
     ).rejects.toMatchObject({ code: 'signing_failed' });
   });
 
@@ -283,7 +284,7 @@ describe('signTransaction — per chain', () => {
     expect(result.kind).toBe('signature');
     if (result.kind === 'signature') {
       expect(
-        ed25519.verify(base58.decode(result.signature), messageBytes, hexToBytes(result.publicKey)),
+        ed25519.verify(base58.decode(result.signature), messageBytes, hexToBytes(result.publicKey))
       ).toBe(true);
     }
   });
@@ -327,7 +328,7 @@ describe('signTransaction — per chain', () => {
       network: 'mainnet',
     });
     await expect(
-      signer.signTransaction('stx', 0, { transactionHex: serializeTransaction(unsigned) }),
+      signer.signTransaction('stx', 0, { transactionHex: serializeTransaction(unsigned) })
     ).rejects.toMatchObject({ code: 'signing_failed' });
   });
 

@@ -1,6 +1,7 @@
-import { useQueries, useQueryClient } from '@tanstack/react-query';
 import type { Chain, HealthPosition } from '@stackr/models';
 import { fetchZestV2Position, healthAdapters, type ZestV2Position } from '@stackr/services';
+import { useQueries, useQueryClient } from '@tanstack/react-query';
+
 import { queryKeys } from './keys.js';
 import { retryRemoteRead } from './retry.js';
 
@@ -44,7 +45,7 @@ export interface UseHealthPositionsResult {
  * standing up React Query.
  */
 export function mergeHealthPositions(
-  results: Array<HealthPosition | null | undefined>,
+  results: Array<HealthPosition | null | undefined>
 ): HealthPosition[] {
   return results
     .filter((position): position is HealthPosition => position != null)
@@ -59,8 +60,8 @@ export function mergeHealthPositions(
  * without React Query.
  */
 export function healthQueryPairs(addressesByChain: HealthAddressesByChain): HealthQueryPair[] {
-  return healthAdapters.flatMap(adapter =>
-    (addressesByChain[adapter.chain] ?? []).map(address => ({ adapter, address })),
+  return healthAdapters.flatMap((adapter) =>
+    (addressesByChain[adapter.chain] ?? []).map((address) => ({ adapter, address }))
   );
 }
 
@@ -72,7 +73,7 @@ export function healthQueryPairs(addressesByChain: HealthAddressesByChain): Heal
  * (per-adapter isolation).
  */
 export function useHealthPositions(
-  addressesByChain: HealthAddressesByChain,
+  addressesByChain: HealthAddressesByChain
 ): UseHealthPositionsResult {
   const queryClient = useQueryClient();
 
@@ -92,7 +93,7 @@ export function useHealthPositions(
   // Don't register unpriced V2 positions as a health adapter: the alert
   // worker uses that same registry and requires a verified risk threshold.
   const zestV2Queries = useQueries({
-    queries: (addressesByChain.stx ?? []).map(address => ({
+    queries: (addressesByChain.stx ?? []).map((address) => ({
       queryKey: queryKeys.zestV2Position(address),
       queryFn: () => fetchZestV2Position(address),
       staleTime: HEALTH_STALE_TIME,
@@ -103,13 +104,13 @@ export function useHealthPositions(
   const allQueries = [...queries, ...zestV2Queries];
 
   return {
-    positions: mergeHealthPositions(queries.map(query => query.data)),
+    positions: mergeHealthPositions(queries.map((query) => query.data)),
     zestV2Positions: zestV2Queries
-      .map(query => query.data)
+      .map((query) => query.data)
       .filter((position): position is ZestV2Position => position != null),
-    isLoading: allQueries.some(query => query.isLoading),
-    isFetching: allQueries.some(query => query.isFetching),
-    isError: allQueries.some(query => query.isError),
+    isLoading: allQueries.some((query) => query.isLoading),
+    isFetching: allQueries.some((query) => query.isFetching),
+    isError: allQueries.some((query) => query.isError),
     refresh: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.health() });
     },

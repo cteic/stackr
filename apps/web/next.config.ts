@@ -1,5 +1,5 @@
-import type { NextConfig } from 'next';
 import path from 'node:path';
+import type { NextConfig } from 'next';
 
 // Modules swapped out for watch-only stubs in the mobile build. Mobile is
 // watch-only by design (no wallet-connect, no signing), and these modules pull

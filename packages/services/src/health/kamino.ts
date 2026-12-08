@@ -1,11 +1,12 @@
-import { parseUnits } from 'viem';
-import { assertValidAddress } from '../address-guard.js';
-import { z } from 'zod';
 import type { HealthPosition, HealthPositionNative } from '@stackr/models';
 import { HealthPositionSchema } from '@stackr/models';
+import { parseUnits } from 'viem';
+import { z } from 'zod';
+
+import { assertValidAddress } from '../address-guard.js';
+import { formatBaseUnits } from '../base-units.js';
 import type { HealthAdapter } from '../ports.js';
 import { parseOrThrow } from '../validate.js';
-import { formatBaseUnits } from '../base-units.js';
 
 /**
  * Kamino (Solana) liquidation-health adapter (step 3 of the ADR 0016 build
@@ -88,7 +89,7 @@ async function fetchKaminoObligations(address: string): Promise<KaminoObligation
   return parseOrThrow(
     KaminoObligationsResponseSchema,
     await res.json(),
-    'kamino.fetchPosition(ingress)',
+    'kamino.fetchPosition(ingress)'
   );
 }
 
@@ -106,7 +107,7 @@ async function fetchKaminoObligations(address: string): Promise<KaminoObligation
  */
 export function normalizeKaminoObligations(
   address: string,
-  obligations: KaminoObligation[],
+  obligations: KaminoObligation[]
 ): HealthPosition | null {
   let totalDeposit = 0n;
   let totalBorrow = 0n;
@@ -152,7 +153,7 @@ export function normalizeKaminoObligations(
       oracle: KAMINO_ORACLE,
       updatedAt: new Date().toISOString(),
     },
-    'kamino.fetchPosition(egress)',
+    'kamino.fetchPosition(egress)'
   );
 }
 
@@ -162,7 +163,7 @@ export function normalizeKaminoObligations(
  */
 export async function fetchKaminoPosition(
   address: string,
-  fetchObligations: (address: string) => Promise<KaminoObligation[]> = fetchKaminoObligations,
+  fetchObligations: (address: string) => Promise<KaminoObligation[]> = fetchKaminoObligations
 ): Promise<HealthPosition | null> {
   assertValidAddress('sol', address);
   return normalizeKaminoObligations(address, await fetchObligations(address));

@@ -1,11 +1,12 @@
-import { z } from 'zod';
-import { assertValidAddress } from './address-guard.js';
 import type { Balance } from '@stackr/models';
 import { BalanceSchema, chainMeta } from '@stackr/models';
-import type { BalanceAdapter } from './ports.js';
-import { parseOrThrow } from './validate.js';
+import { z } from 'zod';
+
+import { assertValidAddress } from './address-guard.js';
 import { formatBaseUnits } from './base-units.js';
 import { resolveEtherscanBase } from './etherscan-config.js';
+import type { BalanceAdapter } from './ports.js';
+import { parseOrThrow } from './validate.js';
 
 /**
  * Ingress schema for Etherscan's `account.balance` response. Etherscan wraps
@@ -58,7 +59,7 @@ export async function fetchEthBalance(address: string): Promise<Balance> {
       balance,
       updatedAt: new Date().toISOString(),
     },
-    'eth.fetchBalance(egress)',
+    'eth.fetchBalance(egress)'
   );
 }
 
@@ -69,5 +70,5 @@ export async function fetchEthBalance(address: string): Promise<Balance> {
  */
 export const ethBalanceAdapter: BalanceAdapter = {
   chain: 'eth',
-  fetchBalance: address => fetchEthBalance(address),
+  fetchBalance: (address) => fetchEthBalance(address),
 };

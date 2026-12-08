@@ -1,5 +1,6 @@
 import type { HTMLAttributes } from 'react';
 import { forwardRef } from 'react';
+
 import { cn } from './lib/utils.js';
 
 type SpinnerSize = 'sm' | 'md' | 'lg';
@@ -24,7 +25,7 @@ export const Spinner = forwardRef<HTMLDivElement, SpinnerProps>(
         aria-label="Loading"
         className={cn(
           'rounded-full border-2 border-muted border-t-primary animate-spin',
-          className,
+          className
         )}
         style={{
           width: px,
@@ -35,7 +36,7 @@ export const Spinner = forwardRef<HTMLDivElement, SpinnerProps>(
         {...props}
       />
     );
-  },
+  }
 );
 
 Spinner.displayName = 'Spinner';

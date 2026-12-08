@@ -1,17 +1,17 @@
 'use client';
 
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { Menu } from 'lucide-react';
+import { isNavLinkActive } from '@/lib/nav-active';
 import {
   Button,
   DropdownMenu,
-  DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
+  DropdownMenuTrigger,
 } from '@stackr/ui';
-import { isNavLinkActive } from '@/lib/nav-active';
+import { Menu } from 'lucide-react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 
 const ADD_WALLET_LINK = { href: '/wallet/add', label: 'Add Wallet' };
 
@@ -47,7 +47,7 @@ export function MobileNav() {
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        {LINKS.map(link => {
+        {LINKS.map((link) => {
           const active = isNavLinkActive(pathname, link.href);
           return (
             <DropdownMenuItem key={link.href} asChild>

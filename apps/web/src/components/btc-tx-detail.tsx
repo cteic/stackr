@@ -1,11 +1,12 @@
 'use client';
 
-import { useAtomValue } from 'jotai';
+import { walletsAtom } from '@/lib/wallet-store';
+import { createBtcTxDetailView } from '@stackr/features';
 import { BtcTxidSchema } from '@stackr/models';
 import { useBtcTipHeight, useBtcTransaction } from '@stackr/queries';
-import { createBtcTxDetailView } from '@stackr/features';
 import { Skeleton } from '@stackr/ui';
-import { walletsAtom } from '@/lib/wallet-store';
+import { useAtomValue } from 'jotai';
+
 import { BtcTxContent, BtcTxDetailView } from './btc-tx-detail-view';
 
 interface BtcTxDetailProps {
@@ -17,7 +18,7 @@ export function BtcTxDetail({ txid }: BtcTxDetailProps) {
   const tx = useBtcTransaction(validTxid ? txid : '');
   const tip = useBtcTipHeight();
   const wallets = useAtomValue(walletsAtom);
-  const watched = wallets.filter(w => w.chain === 'btc').map(w => w.address);
+  const watched = wallets.filter((w) => w.chain === 'btc').map((w) => w.address);
 
   let body;
   if (!validTxid) body = <p className="text-destructive">Invalid transaction id.</p>;

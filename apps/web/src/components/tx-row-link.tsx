@@ -1,7 +1,7 @@
-import type { ReactNode } from 'react';
-import Link from 'next/link';
-import type { Chain } from '@stackr/models';
 import { getTransactionRowDestination } from '@/lib/transaction-row-destination';
+import type { Chain } from '@stackr/models';
+import Link from 'next/link';
+import type { ReactNode } from 'react';
 
 interface TxRowLinkProps {
   chain: Chain;

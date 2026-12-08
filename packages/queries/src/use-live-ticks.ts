@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { createKrakenTickerWs, type Tick } from '@stackr/services';
+import { useEffect, useState } from 'react';
 
 /** Most recent ticks to retain — bounds memory and the live tail length. */
 const DEFAULT_WINDOW = 60;
@@ -24,8 +24,8 @@ export function useLiveTicks(pair: string, enabled: boolean, windowSize = DEFAUL
     if (!enabled) {
       return;
     }
-    const ws = createKrakenTickerWs(pair, tick => {
-      setTicks(prev => [...prev, tick].slice(-windowSize));
+    const ws = createKrakenTickerWs(pair, (tick) => {
+      setTicks((prev) => [...prev, tick].slice(-windowSize));
     });
     return () => ws.close();
   }, [pair, enabled, windowSize]);

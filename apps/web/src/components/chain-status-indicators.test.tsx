@@ -1,15 +1,15 @@
-import { describe as feature, it as scenario, expect, beforeEach, afterEach } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/react';
 import { TooltipProvider } from '@stackr/ui';
-import type { ReactNode } from 'react';
-import { bdd } from '../lib/bdd';
+import { cleanup, render, screen } from '@testing-library/react';
 import { getDefaultStore } from 'jotai';
+import type { ReactNode } from 'react';
+import { afterEach, beforeEach, expect, describe as feature, it as scenario } from 'vitest';
+
+import { bdd } from '../lib/bdd';
 import {
   connectedAddressesAtom,
   setConnectedAddressesAtom,
   walletsAtom,
 } from '../lib/wallet-store';
-
 import { ChainStatusIndicators } from './chain-status-indicators';
 
 const store = getDefaultStore();
@@ -39,7 +39,7 @@ feature('chain status indicators', () => {
 
   scenario('a connected chain is lit and others are dimmed', () => {
     given('a connected Ethereum address', () =>
-      store.set(setConnectedAddressesAtom, 'eth', ['0xabc']),
+      store.set(setConnectedAddressesAtom, 'eth', ['0xabc'])
     );
     when('the status row renders', () => renderWithProviders(<ChainStatusIndicators />));
     then('the Ethereum dot is at full opacity', () => {

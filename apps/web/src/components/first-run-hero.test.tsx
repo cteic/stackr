@@ -1,8 +1,8 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { validateAddress } from '@stackr/models';
-import { getDefaultStore } from 'jotai';
 import { removeWalletAtom, walletsAtom } from '@/lib/wallet-store';
+import { validateAddress } from '@stackr/models';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { getDefaultStore } from 'jotai';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { DEMO_WALLETS, FirstRunHero } from './first-run-hero';
 
@@ -19,17 +19,17 @@ describe('FirstRunHero', () => {
     cleanup();
     const wallets = store.get(walletsAtom);
     const removeWallet = (id: string) => store.set(removeWalletAtom, id);
-    wallets.forEach(w => removeWallet(w.id));
+    wallets.forEach((w) => removeWallet(w.id));
   });
 
   it('links the primary CTAs to the add-wallet and add-holding flows', () => {
     render(<FirstRunHero />);
 
     expect(screen.getByRole('link', { name: 'Add a wallet' }).getAttribute('href')).toBe(
-      '/wallet/add',
+      '/wallet/add'
     );
     expect(screen.getByRole('link', { name: 'Add a holding' }).getAttribute('href')).toBe(
-      '/holdings/add',
+      '/holdings/add'
     );
   });
 
@@ -40,7 +40,7 @@ describe('FirstRunHero', () => {
 
     const wallets = store.get(walletsAtom);
     expect(wallets).toHaveLength(DEMO_WALLETS.length);
-    wallets.forEach(w => expect(w.label).toMatch(/^Demo · /));
+    wallets.forEach((w) => expect(w.label).toMatch(/^Demo · /));
   });
 
   it('does not duplicate demo wallets on a second click', () => {
@@ -54,7 +54,7 @@ describe('FirstRunHero', () => {
   });
 
   it('ships demo addresses that pass the same validation as user input', () => {
-    DEMO_WALLETS.forEach(w => {
+    DEMO_WALLETS.forEach((w) => {
       expect(validateAddress(w.chain, w.address).valid).toBe(true);
     });
   });

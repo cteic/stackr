@@ -15,9 +15,9 @@
  * exposing a `sui:*` chain works; when several are installed, Slush is
  * preferred as the canonical Sui wallet.
  */
+import { validateAddress } from '@stackr/models';
 import { getWallets } from '@wallet-standard/app';
 import type { Wallet } from '@wallet-standard/base';
-import { validateAddress } from '@stackr/models';
 
 const SUI_CHAIN_PREFIX = 'sui:';
 const CONNECT_FEATURE = 'standard:connect';
@@ -52,7 +52,7 @@ function connectMethodOf(wallet: Wallet): UnknownFunction | null {
 
 function isSuiWallet(wallet: Wallet): boolean {
   return (
-    wallet.chains.some(chain => chain.startsWith(SUI_CHAIN_PREFIX)) &&
+    wallet.chains.some((chain) => chain.startsWith(SUI_CHAIN_PREFIX)) &&
     connectMethodOf(wallet) !== null
   );
 }
@@ -73,7 +73,7 @@ function readSuiAddresses(accounts: unknown): string[] {
     const chains = account['chains'];
     const onSui =
       Array.isArray(chains) &&
-      chains.some(chain => typeof chain === 'string' && chain.startsWith(SUI_CHAIN_PREFIX));
+      chains.some((chain) => typeof chain === 'string' && chain.startsWith(SUI_CHAIN_PREFIX));
     if (typeof address !== 'string' || !onSui) continue;
     if (!validateAddress('sui', address).valid) continue;
     if (!addresses.includes(address)) addresses.push(address);
@@ -89,7 +89,7 @@ export function findSuiWallet(): Wallet | null {
   const suiWallets = getWallets().get().filter(isSuiWallet);
   if (suiWallets.length === 0) return null;
   return (
-    suiWallets.find(wallet => wallet.name.toLowerCase().includes(PREFERRED_WALLET_NAME)) ??
+    suiWallets.find((wallet) => wallet.name.toLowerCase().includes(PREFERRED_WALLET_NAME)) ??
     suiWallets[0] ??
     null
   );
@@ -118,7 +118,7 @@ export function subscribeSuiWalletAvailability(listener: (available: boolean) =>
 
 async function connectThrough(
   wallet: Wallet,
-  input: { silent: boolean } | undefined,
+  input: { silent: boolean } | undefined
 ): Promise<string[]> {
   const connect = connectMethodOf(wallet);
   if (!connect) return [];

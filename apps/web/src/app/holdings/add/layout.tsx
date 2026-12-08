@@ -1,6 +1,6 @@
-import type { Metadata } from 'next';
-import { breadcrumbSchema, JsonLd } from '@/lib/structured-data';
 import { resolveSiteUrl } from '@/lib/site';
+import { breadcrumbSchema, JsonLd } from '@/lib/structured-data';
+import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: 'Add a Holding — Cash, Stocks or Gold | Stackr',
@@ -19,7 +19,7 @@ export default function AddHoldingLayout({ children }: { children: React.ReactNo
             { name: 'Holdings', path: '/holdings' },
             { name: 'Add a holding', path: '/holdings/add' },
           ],
-          resolveSiteUrl(),
+          resolveSiteUrl()
         )}
       />
       {children}

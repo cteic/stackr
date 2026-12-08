@@ -1,5 +1,6 @@
-import type { HTMLAttributes } from 'react';
 import { ShieldCheck } from 'lucide-react';
+import type { HTMLAttributes } from 'react';
+
 import { cn } from './lib/utils.js';
 
 /**
@@ -31,7 +32,7 @@ export function NonCustodialNotice({
       aria-label={heading}
       className={cn(
         'flex gap-3 rounded-lg border border-success/30 bg-success/10 p-4 text-sm',
-        className,
+        className
       )}
       {...props}
     >

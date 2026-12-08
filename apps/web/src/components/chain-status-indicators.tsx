@@ -1,9 +1,9 @@
 'use client';
 
-import { ChainAvatar, Tooltip, TooltipTrigger, TooltipContent } from '@stackr/ui';
-import { chainMeta, type Chain } from '@stackr/models';
-import { useAtomValue } from 'jotai';
 import { connectedAddressesAtom } from '@/lib/wallet-store';
+import { chainMeta, type Chain } from '@stackr/models';
+import { ChainAvatar, Tooltip, TooltipContent, TooltipTrigger } from '@stackr/ui';
+import { useAtomValue } from 'jotai';
 
 const CHAINS: Chain[] = ['eth', 'sol', 'stx', 'btc', 'sui'];
 
@@ -17,7 +17,7 @@ export function ChainStatusIndicators() {
 
   return (
     <div className="flex items-center gap-1" aria-label="Connected chains">
-      {CHAINS.map(chain => {
+      {CHAINS.map((chain) => {
         const connected = (connectedAddresses[chain]?.length ?? 0) > 0;
         return (
           <Tooltip key={chain}>

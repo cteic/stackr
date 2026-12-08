@@ -1,6 +1,6 @@
-import type { Metadata } from 'next';
-import { JsonLd, webApplicationSchema } from '@/lib/structured-data';
 import { resolveSiteUrl } from '@/lib/site';
+import { JsonLd, webApplicationSchema } from '@/lib/structured-data';
+import type { Metadata } from 'next';
 
 /**
  * `/` is a client-rendered dashboard, so its metadata lives in this layout —

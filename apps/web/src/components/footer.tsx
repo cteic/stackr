@@ -1,6 +1,6 @@
-import Link from 'next/link';
-import { Github } from 'lucide-react';
 import { LEGAL_LINKS } from '@/lib/legal';
+import { Github } from 'lucide-react';
+import Link from 'next/link';
 
 const FOOTER_LINK_CLASS =
   'flex items-center gap-1.5 rounded-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';

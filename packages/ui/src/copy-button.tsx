@@ -1,6 +1,7 @@
 'use client';
 
-import { type ButtonHTMLAttributes, forwardRef, useState, useCallback } from 'react';
+import { forwardRef, useCallback, useState, type ButtonHTMLAttributes } from 'react';
+
 import { cn } from './lib/utils.js';
 
 export interface CopyButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> {
@@ -30,7 +31,7 @@ export const CopyButton = forwardRef<HTMLButtonElement, CopyButtonProps>(
         onClick={handleCopy}
         className={cn(
           'text-xs text-primary hover:text-primary/80 bg-transparent border-none cursor-pointer transition-colors',
-          className,
+          className
         )}
         aria-label={copied ? copiedLabel : label}
         {...props}
@@ -38,7 +39,7 @@ export const CopyButton = forwardRef<HTMLButtonElement, CopyButtonProps>(
         {copied ? copiedLabel : label}
       </button>
     );
-  },
+  }
 );
 
 CopyButton.displayName = 'CopyButton';

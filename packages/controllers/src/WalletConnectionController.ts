@@ -1,4 +1,5 @@
 import type { Chain } from '@stackr/models';
+
 import {
   BaseController,
   type ControllerGetStateAction,
@@ -159,7 +160,7 @@ export type WalletConnectionControllerMessenger = Messenger<
 /** Seed one `sources` entry per adapter, all disconnected with no accounts. */
 function buildInitialSources(
   adapters: WalletSourceAdapter[],
-  override: Record<string, WalletSourceState> | undefined,
+  override: Record<string, WalletSourceState> | undefined
 ): Record<string, WalletSourceState> {
   const sources: Record<string, WalletSourceState> = {};
   for (const adapter of adapters) {
@@ -201,15 +202,15 @@ export class WalletConnectionController extends BaseController<
       },
     });
 
-    this.#adapters = new Map(adapters.map(adapter => [adapter.id, adapter]));
+    this.#adapters = new Map(adapters.map((adapter) => [adapter.id, adapter]));
 
     this.messagingSystem.registerActionHandler(
       'WalletConnectionController:connect',
-      this.connect.bind(this),
+      this.connect.bind(this)
     );
     this.messagingSystem.registerActionHandler(
       'WalletConnectionController:disconnect',
-      this.disconnect.bind(this),
+      this.disconnect.bind(this)
     );
 
     // Mirror every external account change into state. This is what replaces the
@@ -217,7 +218,7 @@ export class WalletConnectionController extends BaseController<
     // a hook and pushing into the store, the adapter pushes into the controller,
     // and the controller is the single source of truth the UI mirrors.
     for (const adapter of adapters) {
-      const unsubscribe = adapter.onAccountsChanged(accounts => {
+      const unsubscribe = adapter.onAccountsChanged((accounts) => {
         this.#applyAccounts(adapter.id, accounts);
       });
       this.#unsubscribes.push(unsubscribe);
@@ -258,7 +259,7 @@ export class WalletConnectionController extends BaseController<
   async disconnect(sourceId: string): Promise<void> {
     const adapter = this.#requireAdapter(sourceId);
     await adapter.disconnect();
-    this.update(state => {
+    this.update((state) => {
       const source = state.sources[sourceId];
       if (!source) {
         return;
@@ -285,7 +286,7 @@ export class WalletConnectionController extends BaseController<
   }
 
   #setStatus(sourceId: string, status: WalletSourceStatus): void {
-    this.update(state => {
+    this.update((state) => {
       const source = state.sources[sourceId];
       if (!source) {
         return;
@@ -300,7 +301,7 @@ export class WalletConnectionController extends BaseController<
    * handles both action-driven connects and external (wallet-initiated) ones.
    */
   #applyAccounts(sourceId: string, accounts: WalletAccount[]): void {
-    this.update(state => {
+    this.update((state) => {
       const source = state.sources[sourceId];
       if (!source) {
         return;
@@ -317,13 +318,13 @@ export class WalletConnectionController extends BaseController<
  * account came from — pure, so it is trivially testable and reusable by the UI.
  */
 export function selectConnectedAccounts(state: WalletConnectionControllerState): WalletAccount[] {
-  return Object.values(state.sources).flatMap(source => source.accounts);
+  return Object.values(state.sources).flatMap((source) => source.accounts);
 }
 
 /** The connected accounts on a single chain. */
 export function selectAccountsByChain(
   state: WalletConnectionControllerState,
-  chain: Chain,
+  chain: Chain
 ): WalletAccount[] {
-  return selectConnectedAccounts(state).filter(account => account.chain === chain);
+  return selectConnectedAccounts(state).filter((account) => account.chain === chain);
 }

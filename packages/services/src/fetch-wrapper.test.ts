@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
 import { safeFetch } from './fetch-wrapper.js';
 import { isServiceException } from './service-error.js';
 
@@ -39,7 +40,7 @@ describe('safeFetch error contract', () => {
 
   it('does not leak the upstream body, which can echo a keyed URL', async () => {
     const error = await caught(
-      new Response('https://provider.test/?api-key=secret', { status: 500 }),
+      new Response('https://provider.test/?api-key=secret', { status: 500 })
     );
     expect(isServiceException(error) && error.message).not.toContain('api-key');
   });
@@ -48,7 +49,7 @@ describe('safeFetch error contract', () => {
 describe('safeFetch Retry-After', () => {
   it('reads a delay given in seconds', async () => {
     const error = await caught(
-      new Response('{}', { status: 429, headers: { 'retry-after': '30' } }),
+      new Response('{}', { status: 429, headers: { 'retry-after': '30' } })
     );
     expect(isServiceException(error) && error.serviceError).toMatchObject({
       kind: 'rate-limited',
@@ -64,7 +65,7 @@ describe('safeFetch Retry-After', () => {
       new Response('{}', {
         status: 429,
         headers: { 'retry-after': 'Thu, 01 Jan 2026 00:01:00 GMT' },
-      }),
+      })
     );
 
     expect(isServiceException(error) && error.serviceError).toMatchObject({
@@ -79,7 +80,7 @@ describe('safeFetch Retry-After', () => {
 
   it('omits the delay when the header is unparseable', async () => {
     const error = await caught(
-      new Response('{}', { status: 429, headers: { 'retry-after': 'soon-ish' } }),
+      new Response('{}', { status: 429, headers: { 'retry-after': 'soon-ish' } })
     );
     expect(isServiceException(error) && 'retryAfterSeconds' in error.serviceError).toBe(false);
   });
@@ -92,7 +93,7 @@ describe('safeFetch Retry-After', () => {
       new Response('{}', {
         status: 429,
         headers: { 'retry-after': 'Thu, 01 Jan 2026 00:01:00 GMT' },
-      }),
+      })
     );
 
     expect(isServiceException(error) && 'retryAfterSeconds' in error.serviceError).toBe(false);

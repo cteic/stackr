@@ -1,13 +1,13 @@
 'use client';
 
-import Link from 'next/link';
+import { Collectibles } from '@/components/collectibles';
+import { Header } from '@/components/header';
+import { hideBalanceAtom } from '@/lib/settings-store';
+import { connectedAddressesAtom, walletsAtom } from '@/lib/wallet-store';
 import type { Chain } from '@stackr/models';
 import type { NftAddressesByChain } from '@stackr/queries';
-import { Header } from '@/components/header';
-import { Collectibles } from '@/components/collectibles';
 import { useAtomValue } from 'jotai';
-import { connectedAddressesAtom, walletsAtom } from '@/lib/wallet-store';
-import { hideBalanceAtom } from '@/lib/settings-store';
+import Link from 'next/link';
 
 // Chains with a registered NFT adapter today. STX ships the SIP-9 adapter; EVM,
 // Bitcoin ordinals/runes/stamps and Solana plug in here as their adapters land
@@ -24,7 +24,7 @@ export default function CollectiblesPage() {
   // and the dashboard section read the same holdings.
   const addressesByChain: NftAddressesByChain = {};
   for (const chain of NFT_CHAINS) {
-    const watched = wallets.filter(w => w.chain === chain).map(w => w.address);
+    const watched = wallets.filter((w) => w.chain === chain).map((w) => w.address);
     const connected = connectedAddresses[chain] ?? [];
     const unique = [...new Set([...watched, ...connected])];
     if (unique.length > 0) {

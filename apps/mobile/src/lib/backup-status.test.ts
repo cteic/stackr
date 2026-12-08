@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { SecureStorage } from './contracts/signer';
+
 import {
   deriveBackupBanner,
   markBackupVerified,
@@ -8,16 +8,17 @@ import {
   readInterstitialShown,
   shouldShowInterstitial,
 } from './backup-status';
+import type { SecureStorage } from './contracts/signer';
 
 function memoryStorage(): SecureStorage {
   const store = new Map<string, string>();
   return {
-    get: key => Promise.resolve(store.get(key) ?? null),
+    get: (key) => Promise.resolve(store.get(key) ?? null),
     set: (key, value) => {
       store.set(key, value);
       return Promise.resolve();
     },
-    delete: key => {
+    delete: (key) => {
       store.delete(key);
       return Promise.resolve();
     },
@@ -27,25 +28,25 @@ function memoryStorage(): SecureStorage {
 describe('deriveBackupBanner', () => {
   it('hides once the backup is verified, regardless of funds', () => {
     expect(
-      deriveBackupBanner({ verified: true, dismissedThisSession: false, hasFunds: true }),
+      deriveBackupBanner({ verified: true, dismissedThisSession: false, hasFunds: true })
     ).toBe('hidden');
   });
 
   it('shows the neutral nudge for an unverified, unfunded wallet', () => {
     expect(
-      deriveBackupBanner({ verified: false, dismissedThisSession: false, hasFunds: false }),
+      deriveBackupBanner({ verified: false, dismissedThisSession: false, hasFunds: false })
     ).toBe('neutral');
   });
 
   it('respects a session dismissal while unfunded', () => {
     expect(
-      deriveBackupBanner({ verified: false, dismissedThisSession: true, hasFunds: false }),
+      deriveBackupBanner({ verified: false, dismissedThisSession: true, hasFunds: false })
     ).toBe('hidden');
   });
 
   it('escalates to urgent when funds arrive — and dismissal stops working', () => {
     expect(
-      deriveBackupBanner({ verified: false, dismissedThisSession: true, hasFunds: true }),
+      deriveBackupBanner({ verified: false, dismissedThisSession: true, hasFunds: true })
     ).toBe('urgent');
   });
 });

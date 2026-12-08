@@ -1,5 +1,5 @@
-import type { MetadataRoute } from 'next';
 import { absoluteUrl, resolveSiteUrl } from '@/lib/site';
+import type { MetadataRoute } from 'next';
 
 // Public static routes only: /api/* is machine-facing, /labs is an unlisted
 // sandbox, /charts is a permanent redirect to /market, and the wallet detail
@@ -26,7 +26,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   // shared build time is the honest answer rather than six invented dates.
   const lastModified = new Date();
 
-  return PUBLIC_ROUTES.map(route => ({
+  return PUBLIC_ROUTES.map((route) => ({
     url: absoluteUrl(route, siteUrl),
     lastModified,
     changeFrequency: 'weekly',

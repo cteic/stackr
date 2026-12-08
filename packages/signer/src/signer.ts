@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+
 import { wipe } from './bytes.js';
 import type { DerivedAccount, SignerChain } from './chains.js';
 import { signBtcMessage, signBtcTransaction } from './chains/btc.js';
@@ -52,20 +53,20 @@ export interface StackrSigner {
   signTransaction(
     chain: SignerChain,
     index: number,
-    payload: unknown,
+    payload: unknown
   ): Promise<SignTransactionResult>;
   wipe(): Promise<void>;
 }
 
 function parsePayload<Schema extends z.ZodTypeAny>(
   schema: Schema,
-  payload: unknown,
+  payload: unknown
 ): z.infer<Schema> {
   const result = schema.safeParse(payload);
   if (!result.success) {
     // Zod issue paths/expectations only — payload contents are never echoed.
     const issues = result.error.issues
-      .map(issue => `${issue.path.join('.') || '(root)'}: ${issue.message}`)
+      .map((issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`)
       .join('; ');
     throw new SignerError(signerErrorCodes.invalidPayload, `Invalid payload — ${issues}`);
   }
@@ -90,7 +91,7 @@ export function createSigner(storage: SecureStorage): StackrSigner {
   async function withPrivateKey<T>(
     chain: SignerChain,
     index: number,
-    run: (privateKey: Uint8Array) => Promise<T> | T,
+    run: (privateKey: Uint8Array) => Promise<T> | T
   ): Promise<T> {
     assertSignerChain(chain);
     assertAccountIndex(index);
@@ -115,7 +116,7 @@ export function createSigner(storage: SecureStorage): StackrSigner {
     if ((await storage.get(MNEMONIC_STORAGE_KEY)) !== null) {
       throw new SignerError(
         signerErrorCodes.alreadyInitialized,
-        'Signer is already initialized — wipe() first to replace the wallet',
+        'Signer is already initialized — wipe() first to replace the wallet'
       );
     }
     await storage.set(MNEMONIC_STORAGE_KEY, mnemonic.normalize('NFKD').trim());
@@ -126,7 +127,7 @@ export function createSigner(storage: SecureStorage): StackrSigner {
       if (!validateMnemonic(mnemonic)) {
         throw new SignerError(
           signerErrorCodes.invalidMnemonic,
-          'Mnemonic failed BIP-39 validation',
+          'Mnemonic failed BIP-39 validation'
         );
       }
       const run = initializeQueue.then(() => initializeOnce(mnemonic));
@@ -149,12 +150,12 @@ export function createSigner(storage: SecureStorage): StackrSigner {
     async signMessage(
       chain: SignerChain,
       index: number,
-      message: string,
+      message: string
     ): Promise<SignMessageResult> {
       if (typeof message !== 'string' || message.length === 0) {
         throw new SignerError(signerErrorCodes.invalidMessage, 'Message must be non-empty');
       }
-      return withPrivateKey(chain, index, privateKey => {
+      return withPrivateKey(chain, index, (privateKey) => {
         switch (chain) {
           case 'eth':
             return signEthMessage(privateKey, message);
@@ -173,34 +174,34 @@ export function createSigner(storage: SecureStorage): StackrSigner {
     async signTransaction(
       chain: SignerChain,
       index: number,
-      payload: unknown,
+      payload: unknown
     ): Promise<SignTransactionResult> {
-      return withPrivateKey(chain, index, privateKey => {
+      return withPrivateKey(chain, index, (privateKey) => {
         switch (chain) {
           case 'eth':
             return signEthTransaction(
               privateKey,
-              parsePayload(EthTransactionPayloadSchema, payload),
+              parsePayload(EthTransactionPayloadSchema, payload)
             );
           case 'btc':
             return signBtcTransaction(
               privateKey,
-              parsePayload(BtcTransactionPayloadSchema, payload),
+              parsePayload(BtcTransactionPayloadSchema, payload)
             );
           case 'sol':
             return signSolTransaction(
               privateKey,
-              parsePayload(SolTransactionPayloadSchema, payload),
+              parsePayload(SolTransactionPayloadSchema, payload)
             );
           case 'stx':
             return signStxTransaction(
               privateKey,
-              parsePayload(StxTransactionPayloadSchema, payload),
+              parsePayload(StxTransactionPayloadSchema, payload)
             );
           case 'sui':
             return signSuiTransaction(
               privateKey,
-              parsePayload(SuiTransactionPayloadSchema, payload),
+              parsePayload(SuiTransactionPayloadSchema, payload)
             );
         }
       });

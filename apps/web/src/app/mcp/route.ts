@@ -1,7 +1,8 @@
-import { z } from 'zod';
-import { checkProxyRateLimit } from '../api/proxy-limit';
 import { callTool, TOOLS } from '@/lib/mcp/tools';
 import { absoluteUrl, resolveSiteUrl } from '@/lib/site';
+import { z } from 'zod';
+
+import { checkProxyRateLimit } from '../api/proxy-limit';
 
 /**
  * Model Context Protocol endpoint — a remote MCP server over Streamable HTTP.
@@ -132,7 +133,7 @@ export async function POST(request: Request): Promise<Response> {
     return rpcError(
       null,
       { code: JSONRPC_INVALID_REQUEST, message: 'request body too large' },
-      413,
+      413
     );
   }
 
@@ -141,7 +142,7 @@ export async function POST(request: Request): Promise<Response> {
     return rpcError(
       null,
       { code: JSONRPC_INVALID_REQUEST, message: 'request body too large' },
-      413,
+      413
     );
   }
 
@@ -182,9 +183,9 @@ export function GET(): Response {
       transport: 'streamable-http',
       protocolVersion: PROTOCOL_VERSION,
       method: 'POST',
-      tools: TOOLS.map(tool => tool.name),
+      tools: TOOLS.map((tool) => tool.name),
       documentation: absoluteUrl('/llms.txt', resolveSiteUrl()),
     },
-    200,
+    200
   );
 }

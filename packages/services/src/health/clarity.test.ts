@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import {
   bytesToHex,
   decodeStacksAddress,
@@ -47,7 +48,7 @@ describe('deserializeClarityHex', () => {
     expect(() => expectOk(err)).toThrow(/err/);
     // a valid uint followed by a stray byte must not silently decode
     expect(() => deserializeClarityHex('0x010000000000000000000000000000000599')).toThrow(
-      /trailing/,
+      /trailing/
     );
   });
 
@@ -91,7 +92,7 @@ describe('decodeStacksAddress', () => {
     `SP${'1'.repeat(40)}`, // Longer than the encoded limit.
     `SP${'Z'.repeat(39)}`, // Fits the encoded limit but overflows 24 bytes.
     `SP${'1'.repeat(24)}`, // Decodes to fewer than 24 bytes.
-  ])('rejects invalid body size for %s', address => {
+  ])('rejects invalid body size for %s', (address) => {
     expect(() => decodeStacksAddress(address)).toThrow(/invalid Stacks address/);
   });
 });
@@ -128,7 +129,7 @@ describe('serializeClarityArg', () => {
 
   it('refuses a non-ASCII string-ascii payload', () => {
     expect(() => serializeClarityArg({ kind: 'string-ascii', value: 'stäckr' })).toThrow(
-      'not ASCII',
+      'not ASCII'
     );
   });
 

@@ -1,4 +1,5 @@
-import { afterEach, describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
 import { fetchStockQuote, fetchStockQuotes, parseDailyCloses } from './stocks';
 
 const SERIES = {
@@ -35,7 +36,7 @@ describe('parseDailyCloses', () => {
   });
 
   it('keeps only the most recent `days` points', () => {
-    expect(parseDailyCloses(SERIES, 2).map(point => point.price)).toEqual([189.0, 191.5]);
+    expect(parseDailyCloses(SERIES, 2).map((point) => point.price)).toEqual([189.0, 191.5]);
   });
 
   it('returns an empty array when the series is missing', () => {
@@ -51,7 +52,7 @@ describe('fetchStockQuote', () => {
   function stubQuoteResponse(body: unknown) {
     vi.stubGlobal(
       'fetch',
-      vi.fn(() => Promise.resolve(Response.json(body))),
+      vi.fn(() => Promise.resolve(Response.json(body)))
     );
   }
 

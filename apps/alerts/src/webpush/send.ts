@@ -1,6 +1,6 @@
 import { base64UrlDecode, utf8Bytes } from '../base64url.js';
 import { encryptPushPayload } from './encrypt.js';
-import { type VapidKeys, vapidAuthorizationHeader } from './vapid.js';
+import { vapidAuthorizationHeader, type VapidKeys } from './vapid.js';
 
 /** Push services keep undelivered alerts this long; a liquidation warning goes stale fast. */
 const PUSH_TTL_SECONDS = 60 * 60;
@@ -28,12 +28,12 @@ export async function sendWebPush(
   payloadJson: string,
   vapid: VapidKeys,
   now: Date,
-  fetchImpl: FetchLike = fetch,
+  fetchImpl: FetchLike = fetch
 ): Promise<PushSendResult> {
   const body = await encryptPushPayload(
     utf8Bytes(payloadJson),
     base64UrlDecode(target.p256dh),
-    base64UrlDecode(target.authKey),
+    base64UrlDecode(target.authKey)
   );
 
   const response = await fetchImpl(target.endpoint, {

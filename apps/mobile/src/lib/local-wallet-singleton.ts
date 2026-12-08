@@ -1,5 +1,6 @@
-import { useSyncExternalStore } from 'react';
 import * as SecureStore from 'expo-secure-store';
+import { useSyncExternalStore } from 'react';
+
 import {
   createSigner,
   generateMnemonic,

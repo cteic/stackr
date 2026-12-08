@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
 import type { BtcTransaction, BtcTxInput, BtcTxOutput } from '@stackr/models';
+import { describe, expect, it } from 'vitest';
+
 import { computeBtcNetEffect, createBtcTxDetailView } from './create-btc-tx-detail-view';
 
 const ME = 'bc1qme';
@@ -49,7 +50,7 @@ describe('computeBtcNetEffect', () => {
   it('counts a payment to a watched address as incoming', () => {
     const effect = computeBtcNetEffect(
       tx([input(THEM, 100_000)], [output(0, ME, 57_300), output(1, THEM, 42_400)]),
-      new Set([ME]),
+      new Set([ME])
     );
     expect(effect).toEqual({ spent: 0, received: 57_300, net: 57_300, direction: 'incoming' });
   });
@@ -57,7 +58,7 @@ describe('computeBtcNetEffect', () => {
   it('nets change against spent inputs, so a send with change is outgoing', () => {
     const effect = computeBtcNetEffect(
       tx([input(ME, 1_000_000)], [output(0, THEM, 200_000), output(1, ME, 799_700)]),
-      new Set([ME]),
+      new Set([ME])
     );
     expect(effect).toEqual({
       spent: 1_000_000,
@@ -70,7 +71,7 @@ describe('computeBtcNetEffect', () => {
   it('sums across every watched address', () => {
     const effect = computeBtcNetEffect(
       tx([input(ME, 50_000), input(MY_OTHER, 50_000)], [output(0, THEM, 99_700)]),
-      new Set([ME, MY_OTHER]),
+      new Set([ME, MY_OTHER])
     );
     expect(effect.spent).toBe(100_000);
     expect(effect.net).toBe(-100_000);
@@ -79,7 +80,7 @@ describe('computeBtcNetEffect', () => {
   it('reports a move between watched addresses as self, losing only the fee', () => {
     const effect = computeBtcNetEffect(
       tx([input(ME, 100_000)], [output(0, MY_OTHER, 99_700)]),
-      new Set([ME, MY_OTHER]),
+      new Set([ME, MY_OTHER])
     );
     expect(effect).toEqual({ spent: 100_000, received: 99_700, net: -300, direction: 'self' });
   });
@@ -87,7 +88,7 @@ describe('computeBtcNetEffect', () => {
   it('does not call an externally funded net gain a self transfer', () => {
     const effect = computeBtcNetEffect(
       tx([input(ME, 100_000), input(THEM, 100_000)], [output(0, ME, 199_700)]),
-      new Set([ME]),
+      new Set([ME])
     );
     expect(effect).toEqual({
       spent: 100_000,
@@ -100,7 +101,7 @@ describe('computeBtcNetEffect', () => {
   it('reports unknown for partial watched input values', () => {
     const incomplete = tx(
       [input(ME, 5_000_000), { ...input(ME, 0), value: null }],
-      [output(0, ME, 10_000_000)],
+      [output(0, ME, 10_000_000)]
     );
     expect(computeBtcNetEffect(incomplete, new Set([ME]))).toEqual({
       spent: null,
@@ -114,7 +115,7 @@ describe('computeBtcNetEffect', () => {
   it('reports none when no watched address is involved', () => {
     const effect = computeBtcNetEffect(
       tx([input(THEM, 100_000)], [output(0, THEM, 99_700)]),
-      new Set([ME]),
+      new Set([ME])
     );
     expect(effect).toEqual({ spent: 0, received: 0, net: 0, direction: 'none' });
   });
@@ -125,10 +126,10 @@ describe('createBtcTxDetailView', () => {
     const view = createBtcTxDetailView(
       tx([input(ME, 1_000_000)], [output(0, THEM, 200_000), output(1, ME, 799_700)]),
       [ME],
-      null,
+      null
     );
     expect(view.inputs[0]).toMatchObject({ label: ME, isMine: true, amountText: '0.01000000' });
-    expect(view.outputs.map(o => o.isMine)).toEqual([false, true]);
+    expect(view.outputs.map((o) => o.isMine)).toEqual([false, true]);
     expect(view.netEffectText).toBe('-0.00200300');
     expect(view.feeRateText).toBe('2.13');
     expect(view.totalOutText).toBe('0.00999700');

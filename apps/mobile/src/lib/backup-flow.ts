@@ -68,7 +68,7 @@ export function pickQuizIndexes(wordCount: number, rand: () => number): [number,
 export function checkQuizAnswers(
   words: readonly string[],
   indexes: readonly [number, number],
-  answers: readonly [string, string],
+  answers: readonly [string, string]
 ): boolean {
   return indexes.every((wordIndex, position) => {
     const expected = words[wordIndex];

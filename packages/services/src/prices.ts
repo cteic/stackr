@@ -1,6 +1,7 @@
-import { z } from 'zod';
 import type { Chain, Currency, Price, PriceHistoryPoint } from '@stackr/models';
 import { PriceHistoryPointSchema, PriceSchema } from '@stackr/models';
+import { z } from 'zod';
+
 import type { PriceAdapter } from './ports.js';
 import { parseOrThrow } from './validate.js';
 
@@ -35,9 +36,9 @@ export function normalizeCoinGeckoPrices(
   data: CoinGeckoSimplePrice,
   chains: Chain[],
   currency: Currency,
-  now: string,
+  now: string
 ): Price[] {
-  const prices = chains.map(chain => {
+  const prices = chains.map((chain) => {
     const entry = data[chainToCoinGeckoId[chain]];
 
     return {
@@ -54,7 +55,7 @@ export function normalizeCoinGeckoPrices(
 }
 
 export async function fetchPrices(chains: Chain[], currency: Currency = 'usd'): Promise<Price[]> {
-  const ids = chains.map(c => chainToCoinGeckoId[c]).join(',');
+  const ids = chains.map((c) => chainToCoinGeckoId[c]).join(',');
   const url = `${COINGECKO_BASE}/simple/price?ids=${ids}&vs_currencies=${currency},usd&include_24hr_change=true`;
   const res = await fetch(url);
 
@@ -65,7 +66,7 @@ export async function fetchPrices(chains: Chain[], currency: Currency = 'usd'): 
   const data = parseOrThrow(
     CoinGeckoSimplePriceSchema,
     await res.json(),
-    'prices.fetchPrices(ingress)',
+    'prices.fetchPrices(ingress)'
   );
 
   return normalizeCoinGeckoPrices(data, chains, currency, new Date().toISOString());
@@ -92,7 +93,7 @@ export function normalizeMarketChart(data: CoinGeckoMarketChart): PriceHistoryPo
 export async function fetchPriceHistory(
   chain: Chain,
   days: number = 7,
-  currency: Currency = 'usd',
+  currency: Currency = 'usd'
 ): Promise<PriceHistoryPoint[]> {
   const id = chainToCoinGeckoId[chain];
   const url = `${COINGECKO_BASE}/coins/${id}/market_chart?vs_currency=${currency}&days=${days}`;
@@ -105,7 +106,7 @@ export async function fetchPriceHistory(
   const data = parseOrThrow(
     CoinGeckoMarketChartSchema,
     await res.json(),
-    'prices.fetchPriceHistory(ingress)',
+    'prices.fetchPriceHistory(ingress)'
   );
 
   return normalizeMarketChart(data);

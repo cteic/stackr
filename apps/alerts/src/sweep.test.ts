@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
 import type { HealthPosition } from '@stackr/models';
+import { describe, expect, it, vi } from 'vitest';
+
 import {
   claimSweepSubscriptions,
   fetchPushSubscriptions,
@@ -90,12 +91,12 @@ describe('runSweep', () => {
         Response.json(
           new URL(url).pathname.endsWith('/rpc/claim_alert_sweep')
             ? { total: 4, invalid_subscriptions: 1, subscriptions: [malformed, subscription()] }
-            : [{ ...pushRow(), endpoint: 'invalid endpoint' }, pushRow()],
+            : [{ ...pushRow(), endpoint: 'invalid endpoint' }, pushRow()]
         ),
     };
     const deps = makeDeps({
-      claimSubscriptions: max => claimSweepSubscriptions(config, max),
-      listPushSubscriptions: userIds => fetchPushSubscriptions(config, userIds),
+      claimSubscriptions: (max) => claimSweepSubscriptions(config, max),
+      listPushSubscriptions: (userIds) => fetchPushSubscriptions(config, userIds),
     });
 
     const summary = await runSweep(deps);
@@ -116,7 +117,7 @@ describe('runSweep', () => {
     const readPosition = vi.fn(async () => position(0.9));
     const deps = makeDeps({
       readPosition,
-      claimSubscriptions: max =>
+      claimSubscriptions: (max) =>
         claimSweepSubscriptions(
           {
             url: 'https://supabase.example.test',
@@ -128,7 +129,7 @@ describe('runSweep', () => {
                 subscriptions: [subscription()],
               }),
           },
-          max,
+          max
         ),
     });
 
@@ -149,7 +150,7 @@ describe('runSweep', () => {
     expect(readPosition).toHaveBeenCalledExactlyOnceWith(
       'zest',
       'stx',
-      subscription().watched_wallets.address,
+      subscription().watched_wallets.address
     );
     expect(summary.failures).toBe(1);
     expect(summary.positionsRead).toBe(1);
@@ -206,7 +207,7 @@ describe('runSweep', () => {
     };
     const deps = makeDeps({
       subscriptions: [subscription(), subscription({ id: noPushSub, user_id: noPushUser })],
-      listPushSubscriptions: userIds => fetchPushSubscriptions(config, userIds),
+      listPushSubscriptions: (userIds) => fetchPushSubscriptions(config, userIds),
     });
 
     const summary = await runSweep(deps);
@@ -214,7 +215,7 @@ describe('runSweep', () => {
     expect(summary.failures).toBe(1);
     expect(deps.sendPush).not.toHaveBeenCalled();
     expect(deps.logEvents).toHaveBeenCalledWith(
-      expect.arrayContaining([expect.objectContaining({ subscription_id: SUB, delivered: false })]),
+      expect.arrayContaining([expect.objectContaining({ subscription_id: SUB, delivered: false })])
     );
     expect(deps.saveState).toHaveBeenCalledExactlyOnceWith(noPushSub, {
       band: 'warn',
@@ -354,7 +355,7 @@ describe('runSweep', () => {
     const readPosition = vi.fn(async () => {
       inFlight++;
       peak = Math.max(peak, inFlight);
-      await new Promise(resolve => setTimeout(resolve, 1));
+      await new Promise((resolve) => setTimeout(resolve, 1));
       inFlight--;
       return position(0.1);
     });
@@ -367,7 +368,7 @@ describe('runSweep', () => {
           address: `SP${i}00000000000000000000000000000000000`,
           label: null,
         },
-      }),
+      })
     );
     const deps = makeDeps({ subscriptions: subs, readPosition });
 

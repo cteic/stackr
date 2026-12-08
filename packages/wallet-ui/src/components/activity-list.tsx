@@ -1,6 +1,7 @@
 import type { Chain } from '@stackr/models';
-import { Col, Label, Panel, Row, Value } from '../primitives';
+
 import { formatRelativeTime, formatSignedAmount, HIDDEN_VALUE, truncateAddress } from '../format';
+import { Col, Label, Panel, Row, Value } from '../primitives';
 import { ChainBadge } from './chain-badge';
 
 export interface ActivityItem {
@@ -80,7 +81,7 @@ export function ActivityList({
 
   return (
     <Panel paddingVertical="$1">
-      {items.map(item => (
+      {items.map((item) => (
         <ActivityRow key={item.id} item={item} now={now} hidden={hidden} />
       ))}
     </Panel>

@@ -1,9 +1,9 @@
 'use client';
 
-import { useState } from 'react';
 import type { OrderBook } from '@stackr/models';
 import { formatUsd } from '@stackr/services';
 import { Card } from '@stackr/ui';
+import { useState } from 'react';
 
 interface OrderbookProps {
   orderbook: OrderBook;
@@ -15,7 +15,7 @@ export function Orderbook({ orderbook }: OrderbookProps) {
 
   const maxCumulative = Math.max(
     orderbook.bids[orderbook.bids.length - 1]?.cumulativeAmount ?? 0,
-    orderbook.asks[orderbook.asks.length - 1]?.cumulativeAmount ?? 0,
+    orderbook.asks[orderbook.asks.length - 1]?.cumulativeAmount ?? 0
   );
 
   const displayBids = orderbook.bids.slice(0, 15);

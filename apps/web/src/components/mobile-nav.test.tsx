@@ -1,5 +1,6 @@
-import { describe as feature, it as scenario, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, expect, describe as feature, it as scenario, vi } from 'vitest';
+
 import { bdd } from '../lib/bdd';
 import { MobileNav } from './mobile-nav';
 
@@ -21,7 +22,7 @@ feature('mobile nav', () => {
     usePathnameMock.mockReturnValue('/');
     given('the rendered mobile nav trigger', () => render(<MobileNav />));
     when('the menu is opened', () =>
-      fireEvent.keyDown(screen.getByLabelText('Open menu'), { key: 'Enter' }),
+      fireEvent.keyDown(screen.getByLabelText('Open menu'), { key: 'Enter' })
     );
     await then('all page links are shown', async () => {
       await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Holdings' })).toBeTruthy());
@@ -41,12 +42,12 @@ feature('mobile nav', () => {
     });
     then('the Holdings item is marked as the current page', () => {
       expect(screen.getByRole('menuitem', { name: 'Holdings' }).getAttribute('aria-current')).toBe(
-        'page',
+        'page'
       );
     });
     then('an unrelated item is not marked current', () => {
       expect(
-        screen.getByRole('menuitem', { name: 'Markets' }).getAttribute('aria-current'),
+        screen.getByRole('menuitem', { name: 'Markets' }).getAttribute('aria-current')
       ).toBeNull();
     });
   });
@@ -60,7 +61,7 @@ feature('mobile nav', () => {
     });
     then('the Holdings item is still marked as the current page', () => {
       expect(screen.getByRole('menuitem', { name: 'Holdings' }).getAttribute('aria-current')).toBe(
-        'page',
+        'page'
       );
     });
   });

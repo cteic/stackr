@@ -12,7 +12,7 @@ export function readPrivyConfig(
   env: Record<string, string | undefined> = {
     EXPO_PUBLIC_PRIVY_APP_ID: process.env.EXPO_PUBLIC_PRIVY_APP_ID,
     EXPO_PUBLIC_PRIVY_CLIENT_ID: process.env.EXPO_PUBLIC_PRIVY_CLIENT_ID,
-  },
+  }
 ): PrivyConfig | null {
   const appId = env.EXPO_PUBLIC_PRIVY_APP_ID;
   const clientId = env.EXPO_PUBLIC_PRIVY_CLIENT_ID;

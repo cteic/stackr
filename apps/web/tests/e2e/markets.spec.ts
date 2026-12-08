@@ -1,4 +1,4 @@
-import { test, expect, type Page, type WebSocketRoute } from '@playwright/test';
+import { expect, test, type Page, type WebSocketRoute } from '@playwright/test';
 
 const now = Date.now();
 // 24 hourly points, gently rising — enough for the chart to render (needs >= 2).
@@ -8,8 +8,8 @@ const mockPrices = Array.from({ length: 24 }, (_, i) => [
 ]);
 
 async function mockCoinGecko(page: Page) {
-  await page.route('**/api.coingecko.com/**', route =>
-    route.fulfill({ json: { prices: mockPrices } }),
+  await page.route('**/api.coingecko.com/**', (route) =>
+    route.fulfill({ json: { prices: mockPrices } })
   );
 }
 
@@ -82,8 +82,8 @@ test('toggles price indicators on a narrow screen without overflowing', async ({
 test('keeps the depth scale steady as nearby book levels change', async ({ page }) => {
   await mockCoinGecko(page);
   const feed: { book?: WebSocketRoute } = {};
-  await page.routeWebSocket('wss://ws.kraken.com/v2', socket => {
-    socket.onMessage(message => {
+  await page.routeWebSocket('wss://ws.kraken.com/v2', (socket) => {
+    socket.onMessage((message) => {
       if (typeof message !== 'string' || !message.includes('"channel":"book"')) return;
       feed.book = socket;
       socket.send(
@@ -102,7 +102,7 @@ test('keeps the depth scale steady as nearby book levels change', async ({ page 
               ],
             },
           ],
-        }),
+        })
       );
     });
   });
@@ -113,10 +113,10 @@ test('keeps the depth scale steady as nearby book levels change', async ({ page 
   await expect(midpoint).toHaveAttribute('x1', /[0-9]/);
   await expect
     .poll(() =>
-      depth.locator('svg').evaluate(svg => {
+      depth.locator('svg').evaluate((svg) => {
         const width = svg.parentElement?.clientWidth;
         return width !== undefined && Math.abs(Number(svg.getAttribute('width')) - width) < 1;
-      }),
+      })
     )
     .toBe(true);
   const before = await midpoint.getAttribute('x1');
@@ -137,7 +137,7 @@ test('keeps the depth scale steady as nearby book levels change', async ({ page 
           ],
         },
       ],
-    }),
+    })
   );
 
   await expect(page.getByText('$50,204.00', { exact: true })).toBeVisible();

@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
 import { WebMcpRegistrar } from './web-mcp-registrar';
 
 interface RegisteredTool {
@@ -33,7 +34,7 @@ describe('WebMcpRegistrar', () => {
 
   it('registers the wallet-summary tool on document.modelContext', () => {
     const tools: RegisteredTool[] = [];
-    const cleanup = stubModelContext(tool => tools.push(tool));
+    const cleanup = stubModelContext((tool) => tools.push(tool));
 
     render(<WebMcpRegistrar />);
 
@@ -50,7 +51,7 @@ describe('WebMcpRegistrar', () => {
 
   it('proxies execute through the same /mcp endpoint a remote client would call', async () => {
     const tools: RegisteredTool[] = [];
-    const cleanup = stubModelContext(tool => tools.push(tool));
+    const cleanup = stubModelContext((tool) => tools.push(tool));
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
       .mockResolvedValue(new Response('{"jsonrpc":"2.0"}'));

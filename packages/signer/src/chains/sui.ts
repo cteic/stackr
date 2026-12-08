@@ -2,6 +2,7 @@ import { ed25519 } from '@noble/curves/ed25519';
 import { blake2b } from '@noble/hashes/blake2b';
 import { bytesToHex, concatBytes, utf8ToBytes } from '@noble/hashes/utils';
 import { base64 } from '@scure/base';
+
 import type {
   SignMessageResult,
   SignTransactionResult,
@@ -60,7 +61,7 @@ export function signSuiMessage(privateKey: Uint8Array, message: string): SignMes
 
 export function signSuiTransaction(
   privateKey: Uint8Array,
-  payload: SuiTransactionPayload,
+  payload: SuiTransactionPayload
 ): SignTransactionResult {
   const txBytes = base64.decode(payload.txBytesBase64);
   return {

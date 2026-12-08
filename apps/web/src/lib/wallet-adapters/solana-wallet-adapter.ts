@@ -32,7 +32,7 @@ export interface SolanaWalletSource {
  */
 export function createSolanaWalletAdapter(
   adapter: SolanaWalletSource,
-  id = 'solana',
+  id = 'solana'
 ): WalletSourceAdapter {
   function read(): WalletAccount[] {
     const key = adapter.publicKey;

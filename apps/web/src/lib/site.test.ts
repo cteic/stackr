@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
+
 import { absoluteUrl, isProductionSiteUrl, normalizeSiteUrl, PRODUCTION_SITE_URL } from './site';
 
 describe('normalizeSiteUrl', () => {
   it('reduces an origin to protocol//host', () => {
     expect(normalizeSiteUrl('https://stackr.ie/some/path?x=1')).toBe('https://stackr.ie');
     expect(normalizeSiteUrl('https://stackr-preview.workers.dev')).toBe(
-      'https://stackr-preview.workers.dev',
+      'https://stackr-preview.workers.dev'
     );
   });
 

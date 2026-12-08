@@ -1,6 +1,7 @@
-import { useQueries, useQueryClient } from '@tanstack/react-query';
 import type { Chain, NftAsset } from '@stackr/models';
 import { nftAdapters } from '@stackr/services';
+import { useQueries, useQueryClient } from '@tanstack/react-query';
+
 import { queryKeys } from './keys.js';
 
 /** Watched/connected addresses grouped by the chain they live on. */
@@ -41,14 +42,14 @@ export interface UseNftHoldingsResult {
  * up here with no change to the hook.
  */
 export function nftQueryPairs(addressesByChain: NftAddressesByChain): NftQueryPair[] {
-  return nftAdapters.flatMap(adapter =>
-    (addressesByChain[adapter.chain] ?? []).map(address => ({ adapter, address })),
+  return nftAdapters.flatMap((adapter) =>
+    (addressesByChain[adapter.chain] ?? []).map((address) => ({ adapter, address }))
   );
 }
 
 /** Flatten the per-query asset lists into one, dropping the misses. */
 export function mergeNftAssets(results: Array<NftAsset[] | undefined>): NftAsset[] {
-  return results.flatMap(assets => assets ?? []);
+  return results.flatMap((assets) => assets ?? []);
 }
 
 /**
@@ -74,10 +75,10 @@ export function useNftHoldings(addressesByChain: NftAddressesByChain): UseNftHol
   });
 
   return {
-    assets: mergeNftAssets(queries.map(query => query.data)),
-    isLoading: queries.some(query => query.isLoading),
-    isFetching: queries.some(query => query.isFetching),
-    isError: queries.some(query => query.isError),
+    assets: mergeNftAssets(queries.map((query) => query.data)),
+    isLoading: queries.some((query) => query.isLoading),
+    isFetching: queries.some((query) => query.isFetching),
+    isError: queries.some((query) => query.isError),
     refresh: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.nfts() });
     },

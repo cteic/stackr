@@ -15,7 +15,7 @@ const ADDRESS_PATTERNS: RegExp[] = [
 ];
 
 function isAddressLike(segment: string): boolean {
-  return ADDRESS_PATTERNS.some(pattern => pattern.test(segment));
+  return ADDRESS_PATTERNS.some((pattern) => pattern.test(segment));
 }
 
 /**
@@ -27,7 +27,7 @@ function isAddressLike(segment: string): boolean {
 export function sanitizePathname(pathname: string): string {
   return pathname
     .split('/')
-    .map(segment => {
+    .map((segment) => {
       if (segment.length === 0) return segment;
       if (isAddressLike(segment)) return ':address';
       if (segment.length >= 30 && /^[0-9a-zA-Z_-]+$/.test(segment)) return ':param';

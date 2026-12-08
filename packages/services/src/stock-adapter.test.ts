@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { searchStocks, fetchStockQuote } from './stocks';
+
+import { fetchStockQuote, searchStocks } from './stocks';
 
 function mockFetchOnce(body: unknown, ok = true) {
   const fn = vi.fn(async () => ({

@@ -1,10 +1,10 @@
 'use client';
 
-import Link from 'next/link';
-import { Button, ChainAvatar } from '@stackr/ui';
-import type { Chain, CreateWallet } from '@stackr/models';
-import { useAtomValue, useSetAtom } from 'jotai';
 import { addWalletAtom, walletsAtom } from '@/lib/wallet-store';
+import type { Chain, CreateWallet } from '@stackr/models';
+import { Button, ChainAvatar } from '@stackr/ui';
+import { useAtomValue, useSetAtom } from 'jotai';
+import Link from 'next/link';
 
 /**
  * Well-known public addresses that boot the dashboard in one click: enough to
@@ -45,8 +45,8 @@ export function FirstRunHero() {
   const addWallet = useSetAtom(addWalletAtom);
 
   function loadDemoPortfolio() {
-    const existing = new Set(wallets.map(w => w.address.toLowerCase()));
-    DEMO_WALLETS.filter(w => !existing.has(w.address.toLowerCase())).forEach(addWallet);
+    const existing = new Set(wallets.map((w) => w.address.toLowerCase()));
+    DEMO_WALLETS.filter((w) => !existing.has(w.address.toLowerCase())).forEach(addWallet);
   }
 
   return (

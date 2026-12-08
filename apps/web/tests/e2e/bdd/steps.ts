@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+
 import { defineStep, type StepContext } from './runner';
 
 const MOCK_ADDRESS = '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266';
@@ -173,11 +174,11 @@ function answerRpcCall(call: SolanaRpcCall, fixture: SolanaFixture): unknown {
  * so the stub answers an array with an array.
  */
 async function stubSolanaRpc(page: Page, fixture: SolanaFixture): Promise<void> {
-  await page.route('**/api/rpc/solana', async route => {
+  await page.route('**/api/rpc/solana', async (route) => {
     const body: unknown = route.request().postDataJSON();
 
     if (Array.isArray(body)) {
-      const answers = body.flatMap(entry => {
+      const answers = body.flatMap((entry) => {
         const call = readRpcCall(entry);
         return call ? [answerRpcCall(call, fixture)] : [];
       });
@@ -270,7 +271,7 @@ defineStep(/^the Phantom extension is installed$/, async ({ page }) => {
       Object.defineProperty(window, 'phantom', { value: { solana: provider }, configurable: true });
       Object.defineProperty(window, 'isPhantomInstalled', { value: true, configurable: true });
     },
-    { address: SOL_ADDRESS, bytes: SOL_KEY_BYTES },
+    { address: SOL_ADDRESS, bytes: SOL_KEY_BYTES }
   );
 });
 
@@ -278,7 +279,7 @@ defineStep(
   /^the Solana account holds SOL, a token position and one past transfer$/,
   async ({ page }) => {
     await stubSolanaRpc(page, { holdsTokens: true });
-  },
+  }
 );
 
 defineStep(/^the Solana account holds no tokens$/, async ({ page }) => {
@@ -289,8 +290,8 @@ defineStep(/^the Solana reads are being rate limited$/, async ({ page }) => {
   // 429 is the one status the services layer separates from a fault — it maps
   // to `rate-limited`, which the Tokens panel renders as "come back shortly"
   // rather than "the read failed". See fetch-wrapper.ts and retry.ts.
-  await page.route('**/api/rpc/solana', route =>
-    route.fulfill({ status: 429, json: { error: 'rate limit exceeded' } }),
+  await page.route('**/api/rpc/solana', (route) =>
+    route.fulfill({ status: 429, json: { error: 'rate limit exceeded' } })
   );
 });
 
@@ -320,7 +321,7 @@ defineStep(/^they follow the "([^"]+)" footer link$/, async ({ page }, name) => 
   // outlast the default assertion timeout; settle on the new URL before the
   // scenario asserts on its content.
   if (href !== null) {
-    await page.waitForURL(url => url.pathname === href, { timeout: 30_000 });
+    await page.waitForURL((url) => url.pathname === href, { timeout: 30_000 });
   }
 });
 
@@ -334,18 +335,18 @@ defineStep(/^they load the demo portfolio$/, async ({ page }) => {
   await page.getByRole('button', { name: 'Load demo portfolio' }).click();
 });
 
-defineStep(/^they connect MetaMask$/, async ctx => {
+defineStep(/^they connect MetaMask$/, async (ctx) => {
   await metamaskRow(ctx).getByRole('button', { name: 'Connect', exact: true }).click();
   await expect(metamaskRow(ctx).getByRole('button', { name: 'Disconnect' })).toBeVisible({
     timeout: 15_000,
   });
 });
 
-defineStep(/^they disconnect MetaMask$/, async ctx => {
+defineStep(/^they disconnect MetaMask$/, async (ctx) => {
   await metamaskRow(ctx).getByRole('button', { name: 'Disconnect' }).click();
 });
 
-defineStep(/^they connect Phantom$/, async ctx => {
+defineStep(/^they connect Phantom$/, async (ctx) => {
   await phantomRow(ctx)
     .getByRole('button', { name: 'Connect', exact: true })
     .click({ timeout: 15_000 });
@@ -354,7 +355,7 @@ defineStep(/^they connect Phantom$/, async ctx => {
   });
 });
 
-defineStep(/^they open the connected Solana wallet$/, async ctx => {
+defineStep(/^they open the connected Solana wallet$/, async (ctx) => {
   // The connected account renders as an ordinary portfolio card, which the
   // open modal covers — so dismiss it first, then follow the card.
   await ctx.page.keyboard.press('Escape');
@@ -366,12 +367,12 @@ defineStep(/^they open the connected Solana wallet$/, async ctx => {
   await expect(ctx.page.getByRole('heading', { name: 'Wallet' })).toBeVisible({ timeout: 15_000 });
 });
 
-defineStep(/^they close the connect modal$/, async ctx => {
+defineStep(/^they close the connect modal$/, async (ctx) => {
   await ctx.page.keyboard.press('Escape');
   await expect(dialog(ctx)).not.toBeVisible();
 });
 
-defineStep(/^they choose to pair Stackr Wallet$/, async ctx => {
+defineStep(/^they choose to pair Stackr Wallet$/, async (ctx) => {
   await stackrWalletRow(ctx).getByRole('button', { name: 'Pair' }).click();
 });
 
@@ -393,17 +394,17 @@ defineStep(/^a demo wallet appears in the portfolio$/, async ({ page }) => {
   await expect(page.getByText('Demo ·').first()).toBeVisible();
 });
 
-defineStep(/^the MetaMask entry offers an install link$/, async ctx => {
+defineStep(/^the MetaMask entry offers an install link$/, async (ctx) => {
   const installLink = metamaskRow(ctx).getByRole('link', { name: 'Install' });
   await expect(installLink).toBeVisible();
   await expect(installLink).toHaveAttribute('href', 'https://metamask.io/download');
 });
 
-defineStep(/^the MetaMask entry offers disconnect$/, async ctx => {
+defineStep(/^the MetaMask entry offers disconnect$/, async (ctx) => {
   await expect(metamaskRow(ctx).getByRole('button', { name: 'Disconnect' })).toBeVisible();
 });
 
-defineStep(/^the MetaMask entry offers connect$/, async ctx => {
+defineStep(/^the MetaMask entry offers connect$/, async (ctx) => {
   await expect(metamaskRow(ctx).getByRole('button', { name: 'Connect', exact: true })).toBeVisible({
     timeout: 15_000,
   });
@@ -450,13 +451,13 @@ defineStep(/^the token list does not report a failed read$/, async ({ page }) =>
   await expect(page.getByText('the Solana RPC read failed')).not.toBeVisible();
 });
 
-defineStep(/^the Stackr Wallet entry is unavailable$/, async ctx => {
+defineStep(/^the Stackr Wallet entry is unavailable$/, async (ctx) => {
   await expect(stackrWalletRow(ctx).getByRole('button', { name: 'Unavailable' })).toBeDisabled();
 });
 
-defineStep(/^the sync service explainer is shown$/, async ctx => {
+defineStep(/^the sync service explainer is shown$/, async (ctx) => {
   await expect(
-    stackrWalletRow(ctx).getByText('Pairing needs the sync service configured'),
+    stackrWalletRow(ctx).getByText('Pairing needs the sync service configured')
   ).toBeVisible();
 });
 

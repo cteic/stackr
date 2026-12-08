@@ -31,7 +31,7 @@ function isRouteStat(value) {
     value !== null &&
     typeof value.route === 'string' &&
     Array.isArray(value.firstLoadChunkPaths) &&
-    value.firstLoadChunkPaths.every(p => typeof p === 'string')
+    value.firstLoadChunkPaths.every((p) => typeof p === 'string')
   );
 }
 
@@ -48,7 +48,7 @@ export function firstLoadFromStats(stats, gzipBytesOf) {
     throw new Error(`unrecognised ${STATS_PATH} shape`);
   }
   const cache = new Map();
-  const sizeOf = path => {
+  const sizeOf = (path) => {
     if (!cache.has(path)) cache.set(path, gzipBytesOf(path));
     return cache.get(path);
   };
@@ -60,7 +60,7 @@ export function firstLoadFromStats(stats, gzipBytesOf) {
 
 /** Routes whose first-load JS exceeds the ceiling. */
 export function overBudget(rows, ceilingKb = MAX_FIRST_LOAD_KB) {
-  return rows.filter(r => r.firstLoadKb > ceilingKb);
+  return rows.filter((r) => r.firstLoadKb > ceilingKb);
 }
 
 /**
@@ -69,7 +69,7 @@ export function overBudget(rows, ceilingKb = MAX_FIRST_LOAD_KB) {
  * directory being measured, which may be a base build outside this checkout.
  */
 export function chunkReader(nextDir) {
-  return path => gzipSync(readFileSync(join(nextDir, path.replace(/^\.next\//, '')))).length;
+  return (path) => gzipSync(readFileSync(join(nextDir, path.replace(/^\.next\//, '')))).length;
 }
 
 function isReportRow(value) {
@@ -109,7 +109,7 @@ function change(head, base) {
  * numbers, so the comment cannot carry anything else.
  */
 export function renderMarkdown(rows, baseRows, ceilingKb = MAX_FIRST_LOAD_KB) {
-  const base = new Map((baseRows ?? []).map(r => [r.route, r.firstLoadKb]));
+  const base = new Map((baseRows ?? []).map((r) => [r.route, r.firstLoadKb]));
   const sorted = [...rows].sort((a, b) => b.firstLoadKb - a.firstLoadKb);
   const over = overBudget(rows, ceilingKb);
   const lines = [
@@ -127,13 +127,13 @@ export function renderMarkdown(rows, baseRows, ceilingKb = MAX_FIRST_LOAD_KB) {
     lines.push(
       baseRows
         ? `| ${name} | ${before === undefined ? '-' : kb(before)} | ${kb(firstLoadKb)} | ${change(firstLoadKb, before)} | ${status} |`
-        : `| ${name} | ${kb(firstLoadKb)} | ${status} |`,
+        : `| ${name} | ${kb(firstLoadKb)} | ${status} |`
     );
   }
-  const current = new Set(rows.map(r => r.route));
-  const removed = [...base.keys()].filter(route => !current.has(route));
+  const current = new Set(rows.map((r) => r.route));
+  const removed = [...base.keys()].filter((route) => !current.has(route));
   if (removed.length > 0) {
-    lines.push('', `Removed since the base: ${removed.map(r => `\`${r}\``).join(', ')}.`);
+    lines.push('', `Removed since the base: ${removed.map((r) => `\`${r}\``).join(', ')}.`);
   }
   return `${lines.join('\n')}\n`;
 }
@@ -176,7 +176,7 @@ function main() {
   if (!args['build-dir']) build();
 
   const stats = JSON.parse(
-    readFileSync(join(nextDir, 'diagnostics', 'route-bundle-stats.json'), 'utf8'),
+    readFileSync(join(nextDir, 'diagnostics', 'route-bundle-stats.json'), 'utf8')
   );
   const rows = firstLoadFromStats(stats, chunkReader(nextDir));
   if (rows.length === 0) {
@@ -189,7 +189,7 @@ function main() {
   if (args.json) {
     writeFileSync(
       args.json,
-      `${JSON.stringify({ ceilingKb: MAX_FIRST_LOAD_KB, routes: rows }, null, 2)}\n`,
+      `${JSON.stringify({ ceilingKb: MAX_FIRST_LOAD_KB, routes: rows }, null, 2)}\n`
     );
   }
   if (args.markdown) writeFileSync(args.markdown, renderMarkdown(rows, baseRows));
@@ -198,7 +198,7 @@ function main() {
   const worst = rows.reduce((a, b) => (b.firstLoadKb > a.firstLoadKb ? b : a));
 
   console.log(
-    `\nbundle-budget: ${rows.length} routes, ceiling ${MAX_FIRST_LOAD_KB} kB first-load JS.`,
+    `\nbundle-budget: ${rows.length} routes, ceiling ${MAX_FIRST_LOAD_KB} kB first-load JS.`
   );
   console.log(`  worst: ${worst.route} at ${worst.firstLoadKb.toFixed(1)} kB`);
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { GET } from './route';
 
 describe('GET /robots.txt', () => {
@@ -9,7 +10,7 @@ describe('GET /robots.txt', () => {
     expect(response.headers.get('Content-Type')).toBe('text/plain; charset=utf-8');
     expect(response.headers.get('X-Robots-Tag')).toBeNull();
     await expect(response.text()).resolves.toContain(
-      'Content-Signal: search=yes, ai-input=yes, ai-train=no',
+      'Content-Signal: search=yes, ai-input=yes, ai-train=no'
     );
   });
 

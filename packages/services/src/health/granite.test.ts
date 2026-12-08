@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fetchGranitePosition, normalizeGranitePosition } from './granite.js';
+
 import { serializeClarityArg, type ClarityArg } from './clarity.js';
+import { fetchGranitePosition, normalizeGranitePosition } from './granite.js';
 
 const COLLATERAL_ONE = 10n ** 8n; // collateral USD scale (Pyth, 8 dp)
 const DEBT_ONE = 10n ** 6n; // borrow stablecoin scale (aeUSDC, 6 dp)
@@ -61,7 +62,7 @@ describe('normalizeGranitePosition', () => {
 
   it('returns null when the account has neither collateral nor debt', () => {
     expect(
-      normalizeGranitePosition(WALLET, { collateralRaw: 0n, debtRaw: 0n, liquidationLtvRaw: 0n }),
+      normalizeGranitePosition(WALLET, { collateralRaw: 0n, debtRaw: 0n, liquidationLtvRaw: 0n })
     ).toBeNull();
   });
 });
@@ -127,7 +128,7 @@ describe('fetchGranitePosition', () => {
 
   it('propagates an upstream HTTP error (no swallowing)', async () => {
     const fetchFn = vi.fn(
-      async () => ({ ok: false, status: 500, statusText: 'Internal Server Error' }) as Response,
+      async () => ({ ok: false, status: 500, statusText: 'Internal Server Error' }) as Response
     );
     await expect(fetchGranitePosition(WALLET, { fetchFn })).rejects.toThrow(/500/);
   });

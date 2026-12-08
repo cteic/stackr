@@ -1,5 +1,5 @@
-import { createStore, type StoreApi } from 'zustand/vanilla';
 import type { Chain } from '@stackr/models';
+import { createStore, type StoreApi } from 'zustand/vanilla';
 
 /**
  * The signer-facing request queue. Requests arrive over a transport (the
@@ -61,23 +61,23 @@ export interface SignRequestQueueState {
 }
 
 export function createSignRequestQueue(
-  transport: SignRequestTransport,
+  transport: SignRequestTransport
 ): StoreApi<SignRequestQueueState> {
   const store = createStore<SignRequestQueueState>((set, get) => ({
     queue: [],
     enqueue(request: SignRequest): void {
       // Duplicate delivery (transport retry) must not double-prompt.
-      if (get().queue.some(queued => queued.id === request.id)) return;
-      set(state => ({ queue: [...state.queue, request] }));
+      if (get().queue.some((queued) => queued.id === request.id)) return;
+      set((state) => ({ queue: [...state.queue, request] }));
     },
     async resolve(decision: SignDecision): Promise<void> {
-      if (!get().queue.some(queued => queued.id === decision.id)) return;
+      if (!get().queue.some((queued) => queued.id === decision.id)) return;
       await transport.respond(decision);
-      set(state => ({ queue: state.queue.filter(queued => queued.id !== decision.id) }));
+      set((state) => ({ queue: state.queue.filter((queued) => queued.id !== decision.id) }));
     },
   }));
 
-  transport.start(request => store.getState().enqueue(request));
+  transport.start((request) => store.getState().enqueue(request));
   return store;
 }
 

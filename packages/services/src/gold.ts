@@ -1,5 +1,6 @@
-import { z } from 'zod';
 import type { Currency } from '@stackr/models';
+import { z } from 'zod';
+
 import { parseOrThrow } from './validate.js';
 
 const COINGECKO_BASE = 'https://api.coingecko.com/api/v3';
@@ -55,7 +56,7 @@ export async function fetchGoldPrice(currency: Currency = 'usd'): Promise<GoldPr
   const data = parseOrThrow(
     PaxgSimplePriceSchema,
     await res.json(),
-    'gold.fetchGoldPrice(ingress)',
+    'gold.fetchGoldPrice(ingress)'
   );
 
   // A missing display-currency price is unavailable, not a USD figure to

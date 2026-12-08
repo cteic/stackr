@@ -1,6 +1,7 @@
 import { secp256k1 } from '@noble/curves/secp256k1';
 import { bytesToHex } from '@noble/hashes/utils';
 import { privateKeyToAccount } from 'viem/accounts';
+
 import { SignerError, signerErrorCodes } from '../errors.js';
 import type {
   EthTransactionPayload,
@@ -41,7 +42,7 @@ export function ethPublicParts(privateKey: Uint8Array): { address: string; publi
 
 export async function signEthMessage(
   privateKey: Uint8Array,
-  message: string,
+  message: string
 ): Promise<SignMessageResult> {
   const account = accountFor(privateKey);
   const signature = await account.signMessage({ message });
@@ -50,7 +51,7 @@ export async function signEthMessage(
 
 export async function signEthTransaction(
   privateKey: Uint8Array,
-  payload: EthTransactionPayload,
+  payload: EthTransactionPayload
 ): Promise<SignTransactionResult> {
   const account = accountFor(privateKey);
   const signedTransaction = await account.signTransaction({

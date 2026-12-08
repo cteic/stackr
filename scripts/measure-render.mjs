@@ -14,17 +14,16 @@
 //   node scripts/measure-render.mjs --build-dir apps/web/storybook-static
 //
 // Options: --runs (default 7), --warmup (default 1), --filter <story id part>.
-
-import { createServer } from 'node:http';
 import { readFile, writeFile } from 'node:fs/promises';
-import { extname, join, normalize, resolve } from 'node:path';
-import os from 'node:os';
+import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
+import os from 'node:os';
+import { extname, join, normalize, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
 // Playwright is a dependency of apps/web, not of the workspace root.
 const { chromium } = createRequire(new URL('../apps/web/package.json', import.meta.url))(
-  '@playwright/test',
+  '@playwright/test'
 );
 
 const { values: args } = parseArgs({
@@ -76,7 +75,7 @@ function serve(dir) {
       res.writeHead(404).end();
     }
   });
-  return new Promise(done => server.listen(0, '127.0.0.1', () => done(server)));
+  return new Promise((done) => server.listen(0, '127.0.0.1', () => done(server)));
 }
 
 function median(values) {
@@ -86,7 +85,7 @@ function median(values) {
 }
 
 function summarise(values) {
-  const round = v => Math.round(v * 1000) / 1000;
+  const round = (v) => Math.round(v * 1000) / 1000;
   return {
     median: round(median(values)),
     min: round(Math.min(...values)),
@@ -95,9 +94,9 @@ function summarise(values) {
 }
 
 function metricsOf(result) {
-  const mount = result.commits.filter(c => c.step === 0);
-  const updates = result.commits.filter(c => c.step > 0);
-  const sum = list => list.reduce((total, c) => total + c.actualDuration, 0);
+  const mount = result.commits.filter((c) => c.step === 0);
+  const updates = result.commits.filter((c) => c.step > 0);
+  const sum = (list) => list.reduce((total, c) => total + c.actualDuration, 0);
   return {
     mountMs: sum(mount),
     updateMs: sum(updates),
@@ -124,9 +123,9 @@ async function measureStory(browser, origin, story) {
   return {
     name: samples[0].name,
     steps: samples[0].steps,
-    mountMs: summarise(samples.map(s => s.mountMs)),
-    updateMs: summarise(samples.map(s => s.updateMs)),
-    updateCommits: summarise(samples.map(s => s.updateCommits)),
+    mountMs: summarise(samples.map((s) => s.mountMs)),
+    updateMs: summarise(samples.map((s) => s.updateMs)),
+    updateCommits: summarise(samples.map((s) => s.updateCommits)),
   };
 }
 
@@ -153,7 +152,7 @@ function change(now, before) {
 }
 
 function toMarkdown(report, base) {
-  const ms = v => v.toFixed(2);
+  const ms = (v) => v.toFixed(2);
   const lines = [
     '## Component render cost',
     '',
@@ -180,10 +179,10 @@ function toMarkdown(report, base) {
 
 const index = JSON.parse(await readFile(join(buildDir, 'index.json'), 'utf8'));
 const stories = Object.values(index.entries).filter(
-  entry =>
+  (entry) =>
     entry.type === 'story' &&
     entry.tags?.includes('perf') &&
-    (!args.filter || entry.id.includes(args.filter)),
+    (!args.filter || entry.id.includes(args.filter))
 );
 if (stories.length === 0) throw new Error(`no stories tagged perf in ${buildDir}`);
 
@@ -205,7 +204,7 @@ try {
     report.scenarios[story.id] = await measureStory(browser, origin, story);
     const s = report.scenarios[story.id];
     console.log(
-      `${s.name.padEnd(48)} mount ${s.mountMs.median.toFixed(2)} ms  updates ${s.updateMs.median.toFixed(2)} ms  commits ${s.updateCommits.median}`,
+      `${s.name.padEnd(48)} mount ${s.mountMs.median.toFixed(2)} ms  updates ${s.updateMs.median.toFixed(2)} ms  commits ${s.updateCommits.median}`
     );
   }
 } finally {

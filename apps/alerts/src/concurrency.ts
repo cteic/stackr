@@ -9,7 +9,7 @@
 export async function mapWithConcurrency<T, R>(
   items: readonly T[],
   limit: number,
-  fn: (item: T, index: number) => Promise<R>,
+  fn: (item: T, index: number) => Promise<R>
 ): Promise<R[]> {
   const bound = Math.max(1, Math.floor(limit));
   const results = new Array<R>(items.length);

@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useStackrLinkPairing } from '@/lib/stackr-link';
 import { Button } from '@stackr/ui';
 import type { AnnouncedAddress } from '@stackr/wallet-link/messages';
-import { useStackrLinkPairing } from '@/lib/stackr-link';
+import { useEffect, useState } from 'react';
 
 interface StackrLinkPaneProps {
   onAddresses: (addresses: AnnouncedAddress[]) => void;

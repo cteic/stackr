@@ -7,7 +7,7 @@ import type { DataPoint } from './types.js';
 export function bisectNearest(
   points: DataPoint[],
   targetX: number,
-  scaleX: (v: number) => number,
+  scaleX: (v: number) => number
 ): { index: number; point: DataPoint } | null {
   if (points.length === 0) return null;
   if (points.length === 1) return { index: 0, point: points[0] };

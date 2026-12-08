@@ -1,6 +1,6 @@
-import { describe as feature, it as scenario, expect, beforeEach } from 'vitest';
+import { beforeEach, expect, describe as feature, it as scenario } from 'vitest';
+
 import { bdd } from './bdd';
-const { given, when, then, and } = bdd;
 import {
   applyCustomTheme,
   clearCustomTheme,
@@ -9,6 +9,8 @@ import {
   THEME_SEEDS,
   type CustomTheme,
 } from './custom-theme';
+
+const { given, when, then, and } = bdd;
 
 function makeRoot(): HTMLElement {
   return document.createElement('div');

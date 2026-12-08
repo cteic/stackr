@@ -30,7 +30,7 @@ export function computeDomain(values: number[], padding: number = 0): [number, n
 export function holdDomain(
   held: [number, number] | null,
   next: [number, number],
-  options: { minFill?: number; padding?: number; anchorMin?: boolean } = {},
+  options: { minFill?: number; padding?: number; anchorMin?: boolean } = {}
 ): [number, number] {
   const { minFill = 0.6, padding = 0.1, anchorMin = false } = options;
   const nextSpan = next[1] - next[0];
@@ -55,10 +55,10 @@ export function computeDomainFromPoints(points: DataPoint[]): {
   yDomain: [number, number];
 } {
   return {
-    xDomain: computeDomain(points.map(p => p.x)),
+    xDomain: computeDomain(points.map((p) => p.x)),
     yDomain: computeDomain(
-      points.map(p => p.y),
-      0.05,
+      points.map((p) => p.y),
+      0.05
     ),
   };
 }

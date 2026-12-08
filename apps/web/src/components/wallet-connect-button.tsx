@@ -1,9 +1,9 @@
 'use client';
 
-import { useAtomValue, useSetAtom } from 'jotai';
-import { Button } from '@stackr/ui';
 import { loadWalletLayer } from '@/components/wallet-layer-loader';
 import { anyWalletConnectedAtom, walletModalOpenAtom } from '@/lib/wallet-modal-store';
+import { Button } from '@stackr/ui';
+import { useAtomValue, useSetAtom } from 'jotai';
 
 /**
  * The header's Connect button. It carries no wallet library: it reads

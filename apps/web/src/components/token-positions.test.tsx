@@ -1,8 +1,9 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
-import type * as QueriesModule from '@stackr/queries';
 import type { TokenPosition } from '@stackr/models';
+import type * as QueriesModule from '@stackr/queries';
 import { ServiceException } from '@stackr/services';
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
 import { TokenPositions } from './token-positions';
 
 const OWNER = '9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM';
@@ -84,7 +85,7 @@ describe('TokenPositions', () => {
       queryResult({
         isError: true,
         error: new ServiceException({ kind: 'rate-limited', message: 'rate limit exceeded' }),
-      }),
+      })
     );
 
     render(<TokenPositions chain="sol" address={OWNER} />);
@@ -97,7 +98,7 @@ describe('TokenPositions', () => {
       queryResult({
         isError: true,
         error: new ServiceException({ kind: 'upstream', status: 502, message: 'upstream error' }),
-      }),
+      })
     );
 
     render(<TokenPositions chain="sol" address={OWNER} />);

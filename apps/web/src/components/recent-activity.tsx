@@ -1,10 +1,10 @@
 'use client';
 
-import type { Wallet } from '@stackr/models';
-import { chainMeta } from '@stackr/models';
-import { Card, Skeleton, ChainAvatar } from '@stackr/ui';
 import { TxRowLink } from '@/components/tx-row-link';
 import { useActivityState } from '@/lib/controllers/activity-controller-provider';
+import type { Wallet } from '@stackr/models';
+import { chainMeta } from '@stackr/models';
+import { Card, ChainAvatar, Skeleton } from '@stackr/ui';
 
 function formatRelativeTime(isoDate: string): string {
   const diff = Date.now() - new Date(isoDate).getTime();
@@ -53,7 +53,7 @@ export function RecentActivity({ wallets }: { wallets: Wallet[] }) {
           </p>
         ) : (
           <ul className="flex flex-col">
-            {entries.map(activity => {
+            {entries.map((activity) => {
               const chain = activity.source;
               const meta = chainMeta[chain];
               const received = activity.direction === 'incoming';

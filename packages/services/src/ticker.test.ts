@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
+
 import { parseTickerFrame, type KrakenTickerMessage } from './ticker';
 
 function tickerFrame(
   last: number | undefined,
-  type: 'snapshot' | 'update' = 'update',
+  type: 'snapshot' | 'update' = 'update'
 ): KrakenTickerMessage {
   return {
     channel: 'ticker',

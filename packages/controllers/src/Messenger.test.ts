@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+
 import { Messenger } from './Messenger.js';
 
 // A tiny action/event surface, just for exercising the messenger in isolation.
@@ -16,7 +17,7 @@ function makeMessenger() {
 describe('Messenger actions (request/response)', () => {
   it('routes a call to the registered handler and returns its result', () => {
     const messenger = makeMessenger();
-    messenger.registerActionHandler('Counter:add', amount => amount + 1);
+    messenger.registerActionHandler('Counter:add', (amount) => amount + 1);
 
     expect(messenger.call('Counter:add', 41)).toBe(42);
   });
@@ -25,7 +26,7 @@ describe('Messenger actions (request/response)', () => {
     const messenger = makeMessenger();
 
     expect(() => messenger.call('Counter:get')).toThrow(
-      'A handler for Counter:get has not been registered',
+      'A handler for Counter:get has not been registered'
     );
   });
 
@@ -34,7 +35,7 @@ describe('Messenger actions (request/response)', () => {
     messenger.registerActionHandler('Counter:get', () => 1);
 
     expect(() => messenger.registerActionHandler('Counter:get', () => 2)).toThrow(
-      'A handler for Counter:get has already been registered',
+      'A handler for Counter:get has already been registered'
     );
   });
 
@@ -77,7 +78,7 @@ describe('Messenger events (publish/subscribe)', () => {
   it('with a selector, fires only when the selected slice changes', () => {
     const messenger = makeMessenger();
     const handler = vi.fn();
-    messenger.subscribe('Counter:stateChange', handler, state => state.label);
+    messenger.subscribe('Counter:stateChange', handler, (state) => state.label);
 
     messenger.publish('Counter:stateChange', { count: 1, label: 'a' }); // first → fires
     messenger.publish('Counter:stateChange', { count: 2, label: 'a' }); // label same → skip

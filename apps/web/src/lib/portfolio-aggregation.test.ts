@@ -1,13 +1,15 @@
-import { describe as feature, it as scenario, expect } from 'vitest';
 import type { Price } from '@stackr/models';
+import { expect, describe as feature, it as scenario } from 'vitest';
+
 import { bdd } from './bdd';
-const { given, when, then, and } = bdd;
 import {
   aggregateCryptoPositions,
   sumAssetValue,
   sumGoldValue,
   type CryptoPosition,
 } from './portfolio-aggregation';
+
+const { given, when, then, and } = bdd;
 
 function price(chain: Price['chain'], fiatPrice: number, change24h = 0): Price {
   return {
@@ -46,7 +48,7 @@ feature('crypto portfolio aggregation', () => {
           { chain: 'btc', quantity: 2 },
           { chain: 'eth', quantity: 3 },
         ],
-        [price('btc', 100), price('eth', 50)],
+        [price('btc', 100), price('eth', 50)]
       );
     });
     then('the total sums every priced position', () => {
@@ -68,7 +70,7 @@ feature('crypto portfolio aggregation', () => {
           { chain: 'btc', quantity: 1 },
           { chain: 'sol', quantity: 5 },
         ],
-        [price('btc', 100)],
+        [price('btc', 100)]
       );
     });
     then('only the priced position counts', () => {
@@ -86,7 +88,7 @@ feature('crypto portfolio aggregation', () => {
           { chain: 'btc', quantity: 3 },
           { chain: 'eth', quantity: 1 },
         ],
-        [price('btc', 100, 10), price('eth', 100, -10)],
+        [price('btc', 100, 10), price('eth', 100, -10)]
       );
     });
     then('the weighted change is returned', () => {
@@ -115,7 +117,7 @@ feature('sumGoldValue', () => {
         { quantity: 2, unit: 'oz' },
         { quantity: 31.1034768, unit: 'g' }, // exactly one troy ounce
       ],
-      2000,
+      2000
     );
 
     expect(total).toBeCloseTo(6000, 6);

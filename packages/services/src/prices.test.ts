@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { normalizeCoinGeckoPrices, normalizeMarketChart } from './prices';
 
 const NOW = '2026-06-10T00:00:00.000Z';

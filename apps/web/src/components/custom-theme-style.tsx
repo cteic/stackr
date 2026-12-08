@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect } from 'react';
-import { useTheme } from 'next-themes';
 import { applyCustomTheme, clearCustomTheme, CUSTOM_THEME_VALUE } from '@/lib/custom-theme';
-import { useAtomValue } from 'jotai';
 import { customThemeAtom } from '@/lib/settings-store';
+import { useAtomValue } from 'jotai';
+import { useTheme } from 'next-themes';
+import { useEffect } from 'react';
 
 /**
  * Applies the user's custom palette as inline CSS custom properties on the

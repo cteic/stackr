@@ -1,9 +1,10 @@
 import {
   generateMnemonic as bip39GenerateMnemonic,
-  mnemonicToSeedSync,
   validateMnemonic as bip39ValidateMnemonic,
+  mnemonicToSeedSync,
 } from '@scure/bip39';
 import { wordlist } from '@scure/bip39/wordlists/english';
+
 import { SignerError, signerErrorCodes } from './errors.js';
 
 export type MnemonicStrength = 12 | 24;

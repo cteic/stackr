@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { base64UrlDecode, base64UrlEncode, utf8Bytes } from '../base64url.js';
 import { vapidAuthorizationHeader } from './vapid.js';
 
@@ -26,7 +27,7 @@ describe('vapidAuthorizationHeader', () => {
     const header = await vapidAuthorizationHeader(
       'https://push.example.net/send/abc123',
       { ...keys, subject: 'mailto:ops@stackr.ie' },
-      now,
+      now
     );
 
     const match = /^vapid t=([^,]+), k=(.+)$/.exec(header);
@@ -56,13 +57,13 @@ describe('vapidAuthorizationHeader', () => {
       },
       { name: 'ECDSA', namedCurve: 'P-256' },
       false,
-      ['verify'],
+      ['verify']
     );
     const valid = await crypto.subtle.verify(
       { name: 'ECDSA', hash: 'SHA-256' },
       verifyKey,
       base64UrlDecode(signaturePart),
-      utf8Bytes(`${headerPart}.${claimsPart}`),
+      utf8Bytes(`${headerPart}.${claimsPart}`)
     );
     expect(valid).toBe(true);
   });
@@ -73,8 +74,8 @@ describe('vapidAuthorizationHeader', () => {
       vapidAuthorizationHeader(
         'https://push.example.net/send/abc123',
         { publicKey: 'AAAA', privateKey: keys.privateKey, subject: 'mailto:ops@stackr.ie' },
-        new Date(),
-      ),
+        new Date()
+      )
     ).rejects.toThrow('public key must be a 65-byte uncompressed P-256 point');
   });
 });

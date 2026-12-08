@@ -1,17 +1,5 @@
 import { validateAddress, type Chain } from '@stackr/models';
-import {
-  EnvelopeSchema,
-  LinkMessageSchema,
-  QrPayloadSchema,
-  AnnouncedAddressSchema,
-  LINK_PROTOCOL_VERSION,
-  type AnnouncedAddress,
-  type Envelope,
-  type LinkMessage,
-  type LinkRole,
-  type QrPayload,
-  type SignResult,
-} from './messages.js';
+
 import {
   deriveSessionKey,
   generateChannelId,
@@ -20,6 +8,19 @@ import {
   seal,
   wipe,
 } from './crypto.js';
+import {
+  AnnouncedAddressSchema,
+  EnvelopeSchema,
+  LINK_PROTOCOL_VERSION,
+  LinkMessageSchema,
+  QrPayloadSchema,
+  type AnnouncedAddress,
+  type Envelope,
+  type LinkMessage,
+  type LinkRole,
+  type QrPayload,
+  type SignResult,
+} from './messages.js';
 import type { LinkTransport } from './transport.js';
 
 /**
@@ -56,7 +57,7 @@ abstract class LinkSession {
   protected constructor(
     private readonly transport: LinkTransport,
     readonly channel: string,
-    private readonly role: LinkRole,
+    private readonly role: LinkRole
   ) {}
 
   /** Whether the encrypted session is established. */
@@ -65,7 +66,7 @@ abstract class LinkSession {
   }
 
   protected listen(): void {
-    this.unsubscribe = this.transport.subscribe(this.channel, data => {
+    this.unsubscribe = this.transport.subscribe(this.channel, (data) => {
       this.handleRaw(data);
     });
   }
@@ -211,7 +212,7 @@ export class WebLinkSession extends LinkSession {
       case 'announce_addresses': {
         // Defense in depth: the schema shaped it; now every address must also
         // pass the per-chain format validation before the app sees it.
-        const valid = message.addresses.filter(a => validateAddress(a.chain, a.address).valid);
+        const valid = message.addresses.filter((a) => validateAddress(a.chain, a.address).valid);
         if (valid.length > 0) this.onAddresses?.(valid);
         return;
       }
@@ -238,7 +239,7 @@ export class WebLinkSession extends LinkSession {
   /** Relay a sign request to the wallet and await its verdict. */
   async requestSignature(
     input: SignRequestInput,
-    timeoutMs: number = SIGN_TIMEOUT_MS,
+    timeoutMs: number = SIGN_TIMEOUT_MS
   ): Promise<SignResult> {
     const id = crypto.randomUUID();
     const result = new Promise<SignResult>((resolve, reject) => {
@@ -292,7 +293,7 @@ export class WalletLinkSession extends LinkSession {
   static async join(
     transport: LinkTransport,
     qrPayloadRaw: string,
-    timeoutMs: number = PAIRING_TIMEOUT_MS,
+    timeoutMs: number = PAIRING_TIMEOUT_MS
   ): Promise<WalletLinkSession> {
     let json: unknown;
     try {
@@ -353,7 +354,7 @@ export class WalletLinkSession extends LinkSession {
           : Promise.resolve({ status: 'rejected', reason: 'no signer available' });
         void verdict
           .catch((): SignResult => ({ status: 'rejected', reason: 'signer error' }))
-          .then(result => this.sendMessage({ type: 'sign_response', id, result }))
+          .then((result) => this.sendMessage({ type: 'sign_response', id, result }))
           .catch(() => undefined);
         return;
       }
@@ -370,7 +371,7 @@ export class WalletLinkSession extends LinkSession {
 
   /** Send the wallet's addresses to the portfolio. Throws on invalid input. */
   async announceAddresses(addresses: AnnouncedAddress[]): Promise<void> {
-    const shaped = addresses.map(a => AnnouncedAddressSchema.parse(a));
+    const shaped = addresses.map((a) => AnnouncedAddressSchema.parse(a));
     for (const { chain, address } of shaped) {
       const check = validateAddress(chain, address);
       if (!check.valid) {

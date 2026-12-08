@@ -1,9 +1,25 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Header } from '@/components/header';
+import { MarketChartGrid } from '@/components/market-chart-grid';
+import {
+  appendLiveTicks,
+  assetId,
+  buildAssetOptions,
+  canAppendLiveTicks,
+  CHART_RANGES,
+  cryptoPair,
+  findAsset,
+  isRangeAllowed,
+  toDataPoints,
+} from '@/lib/chart-assets';
+import { holdingsAtom } from '@/lib/holdings-store';
+import { currencyAtom } from '@/lib/settings-store';
+import { useLiveOrderbookFallback } from '@/lib/use-live-orderbook-fallback';
+import { connectedAddressesAtom, walletsAtom } from '@/lib/wallet-store';
 import { calculatePriceStudies, type PriceStudySelection } from '@stackr/charts/core';
-import { useLiveTicks, useOrderbook, usePriceHistory, useStockPriceHistory } from '@stackr/queries';
 import type { Chain } from '@stackr/models';
+import { useLiveTicks, useOrderbook, usePriceHistory, useStockPriceHistory } from '@stackr/queries';
 import {
   Select,
   SelectContent,
@@ -13,24 +29,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@stackr/ui';
-import { Header } from '@/components/header';
-import { MarketChartGrid } from '@/components/market-chart-grid';
 import { useAtomValue } from 'jotai';
-import { connectedAddressesAtom, walletsAtom } from '@/lib/wallet-store';
-import { holdingsAtom } from '@/lib/holdings-store';
-import { currencyAtom } from '@/lib/settings-store';
-import { useLiveOrderbookFallback } from '@/lib/use-live-orderbook-fallback';
-import {
-  CHART_RANGES,
-  appendLiveTicks,
-  assetId,
-  buildAssetOptions,
-  canAppendLiveTicks,
-  cryptoPair,
-  findAsset,
-  isRangeAllowed,
-  toDataPoints,
-} from '@/lib/chart-assets';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 export default function MarketsPage() {
   const wallets = useAtomValue(walletsAtom);
@@ -39,11 +39,11 @@ export default function MarketsPage() {
   const currency = useAtomValue(currencyAtom);
 
   const options = useMemo(() => {
-    const walletChains = wallets.map(w => w.chain);
+    const walletChains = wallets.map((w) => w.chain);
     const connectedChains = Object.keys(connectedAddresses) as Chain[];
     const stockSymbols = holdings
       .filter((h): h is Extract<typeof h, { type: 'stock' }> => h.type === 'stock')
-      .map(h => h.symbol);
+      .map((h) => h.symbol);
     return buildAssetOptions({ walletChains, connectedChains, stockSymbols });
   }, [wallets, connectedAddresses, holdings]);
 
@@ -57,11 +57,11 @@ export default function MarketsPage() {
   });
 
   function toggleStudy(study: keyof PriceStudySelection) {
-    setSelection(previous => ({ ...previous, [study]: !previous[study] }));
+    setSelection((previous) => ({ ...previous, [study]: !previous[study] }));
   }
 
   const selected = findAsset(options, selectedId) ?? options[0];
-  const range = CHART_RANGES.find(r => r.days === rangeDays) ?? CHART_RANGES[1];
+  const range = CHART_RANGES.find((r) => r.days === rangeDays) ?? CHART_RANGES[1];
 
   // Stocks are daily-only — fall back off 24H whenever a stock becomes active.
   useEffect(() => {
@@ -99,21 +99,21 @@ export default function MarketsPage() {
   const activeQuery = isStock ? stockQuery : cryptoQuery;
   const polledPoints = useMemo(
     () => (activeQuery.data ? toDataPoints(activeQuery.data) : []),
-    [activeQuery.data],
+    [activeQuery.data]
   );
   // CoinGecko owns the history; Kraken supplies the live tail appended here.
   const points = useMemo(() => appendLiveTicks(polledPoints, ticks), [polledPoints, ticks]);
   const studies = useMemo(
     () => calculatePriceStudies(polledPoints, selection),
-    [polledPoints, selection],
+    [polledPoints, selection]
   );
 
   const last = points[points.length - 1]?.y;
   const first = points[0]?.y;
   const changePct = first && last ? ((last - first) / first) * 100 : undefined;
 
-  const cryptoOptions = options.filter(option => option.kind === 'crypto');
-  const stockOptions = options.filter(option => option.kind === 'stock');
+  const cryptoOptions = options.filter((option) => option.kind === 'crypto');
+  const stockOptions = options.filter((option) => option.kind === 'stock');
 
   return (
     <>
@@ -124,7 +124,7 @@ export default function MarketsPage() {
           <div className="flex items-center gap-2">
             <Select
               value={selected ? assetId(selected) : ''}
-              onValueChange={value => setSelectedId(value)}
+              onValueChange={(value) => setSelectedId(value)}
             >
               <SelectTrigger className="h-10 w-auto gap-2 text-sm font-semibold" aria-label="Asset">
                 <SelectValue />
@@ -132,7 +132,7 @@ export default function MarketsPage() {
               <SelectContent>
                 <SelectGroup>
                   <SelectLabel>Crypto</SelectLabel>
-                  {cryptoOptions.map(option => (
+                  {cryptoOptions.map((option) => (
                     <SelectItem key={assetId(option)} value={assetId(option)}>
                       {option.label}
                     </SelectItem>
@@ -141,7 +141,7 @@ export default function MarketsPage() {
                 {stockOptions.length > 0 && (
                   <SelectGroup>
                     <SelectLabel>Stocks</SelectLabel>
-                    {stockOptions.map(option => (
+                    {stockOptions.map((option) => (
                       <SelectItem key={assetId(option)} value={assetId(option)}>
                         {option.label}
                       </SelectItem>
@@ -152,7 +152,7 @@ export default function MarketsPage() {
             </Select>
             {isCrypto && (
               <button
-                onClick={() => setMode(m => (m === 'mock' ? 'live' : 'mock'))}
+                onClick={() => setMode((m) => (m === 'mock' ? 'live' : 'mock'))}
                 className={`cursor-pointer rounded-md border px-3 py-2 text-xs transition-colors ${
                   mode === 'live'
                     ? 'border-success/30 bg-success/15 text-success'
@@ -166,7 +166,7 @@ export default function MarketsPage() {
         </div>
 
         <div className="mb-4 flex flex-wrap items-center gap-2">
-          {CHART_RANGES.map(r => {
+          {CHART_RANGES.map((r) => {
             const allowed = selected ? isRangeAllowed(selected, r) : true;
             const active = r.days === rangeDays;
             return (

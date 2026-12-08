@@ -1,6 +1,9 @@
 'use client';
 
-import Link from 'next/link';
+import { StackrLinkPane } from '@/components/stackr-link-pane';
+import type { StackrLinkConnection } from '@/lib/stackr-link';
+import type { WalletConnection, WalletId } from '@/lib/use-wallet-connections';
+import { chainMeta, ChainSchema, type Chain } from '@stackr/models';
 import {
   Button,
   ChainAvatar,
@@ -9,10 +12,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from '@stackr/ui';
-import { chainMeta, ChainSchema, type Chain } from '@stackr/models';
-import type { WalletConnection, WalletId } from '@/lib/use-wallet-connections';
-import type { StackrLinkConnection } from '@/lib/stackr-link';
-import { StackrLinkPane } from '@/components/stackr-link-pane';
+import Link from 'next/link';
 
 export type WalletAction = 'connect' | 'disconnect';
 
@@ -31,7 +31,7 @@ function ChainIconStack({ chains }: ChainIconStackProps) {
 
   return (
     <div className="flex shrink-0 items-center -space-x-2">
-      {visible.map(chain => (
+      {visible.map((chain) => (
         <ChainAvatar key={chain} chain={chain} size="sm" />
       ))}
       {overflow > 0 && (
@@ -59,7 +59,7 @@ function StackrLinkRow({ stackrLink, busy, onPair }: StackrLinkRowProps) {
             <div className="text-sm font-semibold text-foreground">Stackr Wallet</div>
             <div className="text-xs text-muted-foreground">
               {stackrLink.connected
-                ? stackrLink.chains.map(c => chainMeta[c].symbol).join(' · ')
+                ? stackrLink.chains.map((c) => chainMeta[c].symbol).join(' · ')
                 : 'Pair the mobile signer by QR'}
             </div>
           </div>
@@ -113,7 +113,7 @@ function BrowserWalletRow({
           <div className="min-w-0">
             <div className="text-sm font-semibold text-foreground">{wallet.name}</div>
             <div className="text-xs text-muted-foreground">
-              {wallet.chains.map(c => chainMeta[c].symbol).join(' · ')}
+              {wallet.chains.map((c) => chainMeta[c].symbol).join(' · ')}
             </div>
           </div>
         </div>
@@ -213,7 +213,7 @@ export function WalletConnectModalView({
               busy={pending !== null}
               onPair={() => onViewChange('link')}
             />
-            {wallets.map(wallet => (
+            {wallets.map((wallet) => (
               <BrowserWalletRow
                 key={wallet.id}
                 wallet={wallet}

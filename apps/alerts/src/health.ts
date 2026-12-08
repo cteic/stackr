@@ -11,10 +11,10 @@ export async function readPosition(
   protocol: Protocol,
   chain: Chain,
   address: string,
-  adapters = healthAdapters,
+  adapters = healthAdapters
 ): Promise<HealthPosition | null> {
   const adapter = adapters.find(
-    candidate => candidate.protocol === protocol && candidate.chain === chain,
+    (candidate) => candidate.protocol === protocol && candidate.chain === chain
   );
   if (adapter === undefined) {
     return null;

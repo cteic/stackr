@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
 import type { Balance, Price, Wallet } from '@stackr/models';
+import { describe, expect, it } from 'vitest';
+
 import { createPortfolioRowView } from './create-portfolio-row-view.js';
 
 const wallet: Wallet = {

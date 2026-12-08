@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { orderBookFeed, priceSeries, seededRandom } from './fixtures';
 
 describe('perf fixtures', () => {

@@ -1,6 +1,16 @@
-import { describe, expect, it, vi } from 'vitest';
 import type { Balance, Chain, Currency, Price } from '@stackr/models';
+import { describe, expect, it, vi } from 'vitest';
+
 import { Messenger } from './Messenger.js';
+import {
+  getDefaultPortfolioControllerState,
+  PortfolioController,
+  type PortfolioControllerActions,
+  type PortfolioControllerEvents,
+  type PortfolioControllerMessenger,
+  type PortfolioStatus,
+  type WalletRef,
+} from './PortfolioController.js';
 import {
   PreferencesController,
   type PreferencesControllerActions,
@@ -8,15 +18,6 @@ import {
   type PreferencesControllerMessenger,
   type PreferencesControllerState,
 } from './PreferencesController.js';
-import {
-  PortfolioController,
-  getDefaultPortfolioControllerState,
-  type PortfolioControllerActions,
-  type PortfolioControllerEvents,
-  type PortfolioControllerMessenger,
-  type PortfolioStatus,
-  type WalletRef,
-} from './PortfolioController.js';
 import { selectTotalValue, selectWeightedChange24h } from './selectors.js';
 
 type RootActions = PreferencesControllerActions | PortfolioControllerActions;
@@ -34,14 +35,14 @@ const USD_PRICE: Record<Chain, number> = { btc: 100, eth: 50, sol: 10, stx: 2, s
 
 function makeFetchPrices() {
   return vi.fn(async (chains: Chain[], currency: Currency): Promise<Price[]> =>
-    chains.map(chain => ({
+    chains.map((chain) => ({
       chain,
       usdPrice: USD_PRICE[chain],
       fiatPrice: USD_PRICE[chain] * RATES[currency],
       currency,
       change24h: 10,
       updatedAt: new Date().toISOString(),
-    })),
+    }))
   );
 }
 
@@ -119,7 +120,7 @@ describe('PortfolioController.refresh', () => {
   it('transitions idle → loading → ready across a refresh', async () => {
     const { messenger, portfolio } = setup({ balances: { a: '1' } });
     const statuses: PortfolioStatus[] = [];
-    messenger.subscribe('PortfolioController:stateChange', state => statuses.push(state.status));
+    messenger.subscribe('PortfolioController:stateChange', (state) => statuses.push(state.status));
 
     await portfolio.refresh([{ chain: 'btc', address: 'a' }]);
 
@@ -141,7 +142,7 @@ describe('PortfolioController.refresh', () => {
     });
 
     await expect(portfolio.refresh([{ chain: 'btc', address: 'a' }])).rejects.toThrow(
-      'upstream down',
+      'upstream down'
     );
     expect(portfolio.state.status).toBe('error');
   });

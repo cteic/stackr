@@ -1,6 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
 import type { Chain, TokenPosition } from '@stackr/models';
 import { fetchTokenPositions, supportsTokenPositions } from '@stackr/services';
+import { useQuery } from '@tanstack/react-query';
+
 import { queryKeys } from './keys.js';
 import { retryRemoteRead, type RemoteReadError } from './retry.js';
 
@@ -24,7 +25,7 @@ export interface UseTokenPositionsOptions {
 export function useTokenPositions(
   chain: Chain,
   address: string,
-  { enabled = true }: UseTokenPositionsOptions = {},
+  { enabled = true }: UseTokenPositionsOptions = {}
 ) {
   return useQuery<TokenPosition[], RemoteReadError>({
     queryKey: queryKeys.tokenPositions(chain, address),

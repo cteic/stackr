@@ -24,7 +24,7 @@ export function parseOrThrow<T>(schema: ZodType<T>, value: unknown, context: str
 
   if (!result.success) {
     const detail = result.error.issues
-      .map(issue => `${issue.path.join('.') || '<root>'}: ${issue.message}`)
+      .map((issue) => `${issue.path.join('.') || '<root>'}: ${issue.message}`)
       .join('; ');
     throw new Error(`${context}: response failed validation — ${detail}`);
   }

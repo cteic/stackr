@@ -1,5 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
 import { fetchStockPriceHistory } from '@stackr/services';
+import { useQuery } from '@tanstack/react-query';
+
 import { queryKeys } from './keys.js';
 
 export function useStockPriceHistory(symbol: string, days: number) {

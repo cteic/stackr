@@ -12,7 +12,7 @@ export function makePilotStore(db) {
         .prepare(
           `INSERT INTO alert_subscriptions
           (owner_id, id, wallet_id, protocol, warn_threshold, critical_threshold, cooldown_seconds)
-          VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          VALUES (?, ?, ?, ?, ?, ?, ?)`
         )
         .bind(owner, id, walletId, protocol, warn, critical, cooldownSeconds)
         .run();
@@ -24,7 +24,7 @@ export function makePilotStore(db) {
              s.cooldown_seconds, s.last_band, s.last_alerted_at_ms, s.state_revision
            FROM alert_subscriptions s JOIN watched_wallets w
              ON w.owner_id = s.owner_id AND w.id = s.wallet_id
-           WHERE s.owner_id = ? ORDER BY s.id`,
+           WHERE s.owner_id = ? ORDER BY s.id`
         )
         .bind(owner)
         .all();
@@ -34,7 +34,7 @@ export function makePilotStore(db) {
         .prepare(
           `UPDATE alert_subscriptions SET last_band = ?, last_alerted_at_ms = ?,
              state_revision = state_revision + 1
-           WHERE owner_id = ? AND id = ? AND state_revision = ?`,
+           WHERE owner_id = ? AND id = ? AND state_revision = ?`
         )
         .bind(band, alertedAtMs, owner, id, expectedRevision)
         .run();

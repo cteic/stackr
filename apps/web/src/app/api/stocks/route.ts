@@ -1,4 +1,5 @@
 import { getCloudflareContext } from '@opennextjs/cloudflare';
+
 import { checkProxyRateLimit } from '../proxy-limit';
 
 /**
@@ -110,7 +111,7 @@ function proxyError(status: number, message: string): Response {
     {
       status,
       headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
-    },
+    }
   );
 }
 

@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
+
 import { validateAddress } from './address-validation.js';
 
 describe('validateAddress', () => {
@@ -30,7 +31,7 @@ describe('validateAddress', () => {
     it('accepts taproot address (bc1p...)', () => {
       expect(
         validateAddress('btc', 'bc1p5d7rjq7g6rdk2yhzks9smlaqtedr4dekq08ge8ztwac72sfr9rusxg3297')
-          .valid,
+          .valid
       ).toBe(true);
     });
 
@@ -88,7 +89,7 @@ describe('validateAddress', () => {
   describe('SOL', () => {
     it('accepts valid SOL address', () => {
       expect(validateAddress('sol', '7EcDhSYGxXyscszYEp35KHN8vvw3svAuLKTzXwCFLtV').valid).toBe(
-        true,
+        true
       );
     });
 

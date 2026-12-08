@@ -30,11 +30,11 @@ export interface BtcNetEffect {
  */
 export function computeBtcNetEffect(
   tx: BtcTransaction,
-  watched: ReadonlySet<string>,
+  watched: ReadonlySet<string>
 ): BtcNetEffect {
-  const watchedInputs = tx.inputs.filter(i => i.address !== null && watched.has(i.address));
+  const watchedInputs = tx.inputs.filter((i) => i.address !== null && watched.has(i.address));
   const received = tx.outputs
-    .filter(o => o.address !== null && watched.has(o.address))
+    .filter((o) => o.address !== null && watched.has(o.address))
     .reduce((sum, o) => sum + o.value, 0);
   let spent = 0;
   for (const input of watchedInputs) {
@@ -45,7 +45,7 @@ export function computeBtcNetEffect(
 
   let direction: NetEffectDirection = 'none';
   if (spent > 0 || received > 0) {
-    const allOutputsWatched = tx.outputs.every(o => o.address !== null && watched.has(o.address));
+    const allOutputsWatched = tx.outputs.every((o) => o.address !== null && watched.has(o.address));
     if (spent > 0 && watchedInputs.length === tx.inputs.length && allOutputsWatched)
       direction = 'self';
     else direction = net >= 0 ? 'incoming' : 'outgoing';
@@ -118,7 +118,7 @@ function confirmationsFor(blockHeight: number, tipHeight: number | null): number
 export function createBtcTxDetailView(
   tx: BtcTransaction,
   watchedAddresses: readonly string[],
-  tipHeight: number | null,
+  tipHeight: number | null
 ): BtcTxDetailView {
   const watched = new Set(watchedAddresses);
   const netEffect = computeBtcNetEffect(tx, watched);
@@ -145,7 +145,7 @@ export function createBtcTxDetailView(
     };
   });
 
-  const outputs = tx.outputs.map(output => ({
+  const outputs = tx.outputs.map((output) => ({
     key: `out-${output.index}`,
     label: output.address ?? scriptLabel(output.scriptType),
     isAddress: output.address !== null,

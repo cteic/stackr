@@ -592,7 +592,11 @@ importers:
         specifier: ^5.7.3
         version: 5.9.3
 
-  packages/prettier-config: {}
+  packages/prettier-config:
+    dependencies:
+      '@cteic/prettier-config':
+        specifier: ^1.1.1
+        version: 1.1.1(prettier@3.10.1)(supports-color@10.2.2)
 
   packages/queries:
     dependencies:
@@ -699,7 +703,11 @@ importers:
         specifier: ^5.7.3
         version: 5.9.3
 
-  packages/tsconfig-config: {}
+  packages/tsconfig-config:
+    dependencies:
+      '@cteic/tsconfig':
+        specifier: ^1.0.2
+        version: 1.0.2(typescript@5.9.3)
 
   packages/ui:
     dependencies:
@@ -2109,6 +2117,16 @@ packages:
     resolution: {integrity: sha512-QxULHAm7cNu72w97JUNCBFODFaXpbDg+dP8b/oWFAZ2MTRppA3U00Y2L1HqaS4J6yBqxwa/Y3nMBaxVKbB/NsA==}
     engines: {node: '>=20.19.0'}
 
+  '@cteic/prettier-config@1.1.1':
+    resolution: {integrity: sha512-pY67xbKz06o2svy074YJr5Vz4C54haV446FxfTq1q9B3oEkQrPkdiTqv8jbwh8etxmQBMx6+KU8zhxieYaKuwA==}
+    peerDependencies:
+      prettier: ^3.0.0
+
+  '@cteic/tsconfig@1.0.2':
+    resolution: {integrity: sha512-7LAeei1LGGvssYyzRYSFL0v5IulFzAZb760RDQpj4g/xv6uekqTXHpNXXBh37zgWpEWcOET0q3/WE83uRawjmA==}
+    peerDependencies:
+      typescript: '>=5.8.0'
+
   '@dotenvx/dotenvx@2.38.2':
     resolution: {integrity: sha512-+tjy8o//H+ZkRfRWLh08UkLHCw/e74uIV27QOZ3RxKwXvGrxjEcQMfUvQJzkvK/qNTk/OsE1MlGiDB6iL+1X0g==}
     hasBin: true
@@ -2508,6 +2526,24 @@ packages:
   '@humanwhocodes/retry@0.4.3':
     resolution: {integrity: sha512-bV0Tgo9K4hfPCek+aMAn81RppFKv2ySDQeMoSZuvTASywNTnVJCArCZE2FWqpvIatKu7VMRLWlR1EazvVhDyhQ==}
     engines: {node: '>=18.18'}
+
+  '@ianvs/prettier-plugin-sort-imports@4.7.1':
+    resolution: {integrity: sha512-jmTNYGlg95tlsoG3JLCcuC4BrFELJtLirLAkQW/71lXSyOhVt/Xj7xWbbGcuVbNq1gwWgSyMrPjJc9Z30hynVw==}
+    peerDependencies:
+      '@prettier/plugin-oxc': ^0.0.4 || ^0.1.0
+      '@vue/compiler-sfc': 2.7.x || 3.x
+      content-tag: ^4.0.0
+      prettier: 2 || 3 || ^4.0.0-0
+      prettier-plugin-ember-template-tag: ^2.1.0
+    peerDependenciesMeta:
+      '@prettier/plugin-oxc':
+        optional: true
+      '@vue/compiler-sfc':
+        optional: true
+      content-tag:
+        optional: true
+      prettier-plugin-ember-template-tag:
+        optional: true
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -13900,6 +13936,21 @@ snapshots:
 
   '@csstools/css-tokenizer@4.0.0': {}
 
+  '@cteic/prettier-config@1.1.1(prettier@3.10.1)(supports-color@10.2.2)':
+    dependencies:
+      '@ianvs/prettier-plugin-sort-imports': 4.7.1(prettier@3.10.1)(supports-color@10.2.2)
+      prettier: 3.10.1
+    transitivePeerDependencies:
+      - '@prettier/plugin-oxc'
+      - '@vue/compiler-sfc'
+      - content-tag
+      - prettier-plugin-ember-template-tag
+      - supports-color
+
+  '@cteic/tsconfig@1.0.2(typescript@5.9.3)':
+    dependencies:
+      typescript: 5.9.3
+
   '@dotenvx/dotenvx@2.38.2':
     dependencies:
       '@dotenvx/primitives': 3.3.1
@@ -14458,6 +14509,17 @@ snapshots:
   '@humanwhocodes/module-importer@1.0.1': {}
 
   '@humanwhocodes/retry@0.4.3': {}
+
+  '@ianvs/prettier-plugin-sort-imports@4.7.1(prettier@3.10.1)(supports-color@10.2.2)':
+    dependencies:
+      '@babel/generator': 7.29.7
+      '@babel/parser': 7.29.7
+      '@babel/traverse': 7.29.7(supports-color@10.2.2)
+      '@babel/types': 7.29.7
+      prettier: 3.10.1
+      semver: 7.8.5
+    transitivePeerDependencies:
+      - supports-color
 
   '@img/colour@1.1.0': {}
 

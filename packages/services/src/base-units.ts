@@ -10,7 +10,7 @@
 export function formatBaseUnits(
   raw: string | number | bigint,
   decimals: number,
-  displayDecimals?: number,
+  displayDecimals?: number
 ): string {
   let units: bigint;
   if (typeof raw === 'bigint') {

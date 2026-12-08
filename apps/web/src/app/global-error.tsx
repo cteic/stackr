@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect } from 'react';
 import { Button } from '@stackr/ui';
+import { useEffect } from 'react';
+
 import './globals.css';
 
 interface GlobalErrorProps {

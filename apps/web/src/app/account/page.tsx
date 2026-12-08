@@ -1,7 +1,19 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import type { SupabaseClient, User } from '@supabase/supabase-js';
+import { NarrowPage } from '@/components/narrow-page';
+import {
+  createAlertSubscriptions,
+  deleteAlertSubscription,
+  deletePushSubscription,
+  listAlertSubscriptions,
+  savePushSubscription,
+} from '@/lib/alerts/api';
+import { protocolsForChain } from '@/lib/alerts/protocols';
+import { subscribeToPush, unsubscribeFromPush } from '@/lib/alerts/push';
+import { FREE_SUBSCRIPTION_LIMIT, type AlertSubscriptionRow } from '@/lib/alerts/types';
+import { getSupabaseBrowserClient } from '@/lib/supabase/client';
+import { vapidPublicKey } from '@/lib/supabase/config';
+import { walletsAtom } from '@/lib/wallet-store';
 import {
   Badge,
   Button,
@@ -13,21 +25,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@stackr/ui';
-import { NarrowPage } from '@/components/narrow-page';
-import { getSupabaseBrowserClient } from '@/lib/supabase/client';
-import { vapidPublicKey } from '@/lib/supabase/config';
-import {
-  createAlertSubscriptions,
-  deleteAlertSubscription,
-  deletePushSubscription,
-  listAlertSubscriptions,
-  savePushSubscription,
-} from '@/lib/alerts/api';
-import { subscribeToPush, unsubscribeFromPush } from '@/lib/alerts/push';
-import { protocolsForChain } from '@/lib/alerts/protocols';
-import { FREE_SUBSCRIPTION_LIMIT, type AlertSubscriptionRow } from '@/lib/alerts/types';
+import type { SupabaseClient, User } from '@supabase/supabase-js';
 import { useAtomValue } from 'jotai';
-import { walletsAtom } from '@/lib/wallet-store';
+import { useCallback, useEffect, useState } from 'react';
 
 type PushStatus = 'unsupported' | 'off' | 'on';
 
@@ -131,8 +131,8 @@ function PushSection({ supabase, userId }: SectionProps) {
       return;
     }
     navigator.serviceWorker.ready
-      .then(registration => registration.pushManager.getSubscription())
-      .then(subscription => setStatus(subscription === null ? 'off' : 'on'))
+      .then((registration) => registration.pushManager.getSubscription())
+      .then((subscription) => setStatus(subscription === null ? 'off' : 'on'))
       .catch(() => setStatus('off'));
   }, []);
 
@@ -211,8 +211,8 @@ function SubscriptionsSection({ supabase, userId }: SectionProps) {
   const refresh = useCallback(() => {
     listAlertSubscriptions(supabase)
       .then(setSubscriptions)
-      .catch(cause =>
-        setError(cause instanceof Error ? cause.message : 'Loading subscriptions failed.'),
+      .catch((cause) =>
+        setError(cause instanceof Error ? cause.message : 'Loading subscriptions failed.')
       );
   }, [supabase]);
 
@@ -220,11 +220,11 @@ function SubscriptionsSection({ supabase, userId }: SectionProps) {
     refresh();
   }, [refresh]);
 
-  const alertableWallets = wallets.filter(wallet => protocolsForChain(wallet.chain).length > 0);
+  const alertableWallets = wallets.filter((wallet) => protocolsForChain(wallet.chain).length > 0);
   const atLimit = subscriptions.length >= FREE_SUBSCRIPTION_LIMIT;
 
   async function watchSelected() {
-    const wallet = alertableWallets.find(candidate => candidate.id === selectedWalletId);
+    const wallet = alertableWallets.find((candidate) => candidate.id === selectedWalletId);
     if (wallet === undefined) {
       return;
     }
@@ -277,7 +277,7 @@ function SubscriptionsSection({ supabase, userId }: SectionProps) {
         <p className="text-sm text-muted-foreground">No alert subscriptions yet.</p>
       ) : (
         <ul className="space-y-2">
-          {subscriptions.map(subscription => (
+          {subscriptions.map((subscription) => (
             <li
               key={subscription.id}
               className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2"
@@ -326,7 +326,7 @@ function SubscriptionsSection({ supabase, userId }: SectionProps) {
                 <SelectValue placeholder="Choose a wallet…" />
               </SelectTrigger>
               <SelectContent>
-                {alertableWallets.map(wallet => (
+                {alertableWallets.map((wallet) => (
                   <SelectItem key={wallet.id} value={wallet.id}>
                     {wallet.label} ({wallet.chain})
                   </SelectItem>

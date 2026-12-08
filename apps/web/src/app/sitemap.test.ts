@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import sitemap from './sitemap';
 
 /**
@@ -9,7 +10,7 @@ import sitemap from './sitemap';
  */
 describe('sitemap', () => {
   const entries = sitemap();
-  const urls = entries.map(entry => entry.url);
+  const urls = entries.map((entry) => entry.url);
 
   it('lists the public static routes on the canonical origin', () => {
     expect(urls).toContain('https://stackr.ie/');
@@ -20,33 +21,33 @@ describe('sitemap', () => {
     expect(urls).toContain('https://stackr.ie/privacy');
     expect(urls).toContain('https://stackr.ie/terms');
     expect(urls).toContain('https://stackr.ie/support');
-    urls.forEach(url => expect(url).toMatch(/^https:\/\/stackr\.ie\//));
+    urls.forEach((url) => expect(url).toMatch(/^https:\/\/stackr\.ie\//));
   });
 
   it('excludes api, labs, the /charts redirect, and address-keyed wallet routes', () => {
-    urls.forEach(url => {
+    urls.forEach((url) => {
       expect(url).not.toContain('/api');
       expect(url).not.toContain('/labs');
       expect(url).not.toContain('/charts');
       expect(url).not.toContain('/wallet/view');
     });
-    expect(urls.filter(url => url.includes('/wallet'))).toEqual(['https://stackr.ie/wallet/add']);
+    expect(urls.filter((url) => url.includes('/wallet'))).toEqual(['https://stackr.ie/wallet/add']);
   });
 
   it('omits the routes that are noindexed in their route metadata', () => {
-    ['/settings', '/account', '/login', '/auth/callback'].forEach(route => {
+    ['/settings', '/account', '/login', '/auth/callback'].forEach((route) => {
       expect(urls).not.toContain(`https://stackr.ie${route}`);
     });
   });
 
   it('stamps every entry with one shared build timestamp', () => {
-    entries.forEach(entry => expect(entry.lastModified).toBeInstanceOf(Date));
-    const stamps = new Set(entries.map(entry => String(entry.lastModified)));
+    entries.forEach((entry) => expect(entry.lastModified).toBeInstanceOf(Date));
+    const stamps = new Set(entries.map((entry) => String(entry.lastModified)));
     expect(stamps.size).toBe(1);
   });
 
   it('ranks the dashboard above the inner pages', () => {
-    const [home] = entries.filter(entry => entry.url === 'https://stackr.ie/');
+    const [home] = entries.filter((entry) => entry.url === 'https://stackr.ie/');
     expect(home?.priority).toBe(1);
   });
 });

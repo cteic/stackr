@@ -1,12 +1,13 @@
 'use client';
 
+import { maskFiat } from '@/lib/mask-fiat';
 import type { HealthPosition, Protocol } from '@stackr/models';
 import { chainMeta } from '@stackr/models';
-import { AlertTriangle } from 'lucide-react';
-import { Badge, Button, Callout, Card, ChainAvatar, Skeleton } from '@stackr/ui';
-import { formatFiat, type ZestV2Position } from '@stackr/services';
 import type { UseHealthPositionsResult } from '@stackr/queries';
-import { maskFiat } from '@/lib/mask-fiat';
+import { formatFiat, type ZestV2Position } from '@stackr/services';
+import { Badge, Button, Callout, Card, ChainAvatar, Skeleton } from '@stackr/ui';
+import { AlertTriangle } from 'lucide-react';
+
 import { RiskPill } from './risk-pill';
 
 const protocolLabels: Record<Protocol, string> = {
@@ -148,14 +149,14 @@ export function LiquidationHealthCard({
         )
       ) : (
         <ul className="flex flex-col gap-2">
-          {positions.map(position => (
+          {positions.map((position) => (
             <PricedHealthPositionRow
               key={`${position.protocol}:${position.address}`}
               position={position}
               hideBalance={hideBalance}
             />
           ))}
-          {zestV2Positions.map(position => (
+          {zestV2Positions.map((position) => (
             <ZestV2HealthPositionRow key={position.address} position={position} />
           ))}
         </ul>

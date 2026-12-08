@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { NftAssetSchema, type NftAsset } from './nft.js';
 
 const fullAsset: NftAsset = {

@@ -75,7 +75,7 @@ function resolveStep(text: string): { definition: StepDefinition; captures: stri
     }
   }
   throw new Error(
-    `No step definition matches: "${text}". Register one with defineStep() in steps.ts.`,
+    `No step definition matches: "${text}". Register one with defineStep() in steps.ts.`
   );
 }
 
@@ -92,7 +92,7 @@ export function runFeature(featureFile: string): void {
     test(`${featureFile}: ${scenario.name}`, async ({ page }, testInfo) => {
       // Steps that prepare the environment (init scripts) must all be
       // resolvable before any of them runs, so a typo fails fast.
-      const resolved = scenario.steps.map(text => ({ text, ...resolveStep(text) }));
+      const resolved = scenario.steps.map((text) => ({ text, ...resolveStep(text) }));
       for (const step of resolved) {
         await test.step(step.text, async () => {
           await step.definition.fn({ page, testInfo }, ...step.captures);

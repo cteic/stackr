@@ -1,18 +1,19 @@
 'use client';
 
-import { useState, type ChangeEvent } from 'react';
-import { Button, Callout, Card } from '@stackr/ui';
 import {
   getLightningReceiptStatus,
   type LightningReceiptSource,
 } from '@/lib/lightning-receipt-display';
+import { Button, Callout, Card } from '@stackr/ui';
+import { useState, type ChangeEvent } from 'react';
+
+import { LightningReceiptList } from './lightning-receipt-list';
 import {
   EXAMPLE_RECEIPTS,
   MAX_RECEIPT_BYTES,
   parseLightningReceipts,
   type LightningReceipt,
 } from './lightning-receipts';
-import { LightningReceiptList } from './lightning-receipt-list';
 
 export function LightningReceiptView() {
   const [receipts, setReceipts] = useState<LightningReceipt[]>([]);
@@ -47,7 +48,7 @@ export function LightningReceiptView() {
         <LightningReceiptImportControls
           isReading={isReading}
           canClear={source !== undefined}
-          onImport={event => void importReceipts(event)}
+          onImport={(event) => void importReceipts(event)}
           onLoadExamples={() => {
             setError(undefined);
             setReceipts(EXAMPLE_RECEIPTS);

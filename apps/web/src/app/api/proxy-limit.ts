@@ -110,7 +110,7 @@ export type RateLimitVerdict = 'allowed' | 'limited' | 'unidentified';
  */
 export async function checkProxyRateLimit(
   request: Request,
-  route: string,
+  route: string
 ): Promise<RateLimitVerdict> {
   const clientKey = resolveRateLimitKey(request);
   if (clientKey === null) return 'unidentified';

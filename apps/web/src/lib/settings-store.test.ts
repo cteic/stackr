@@ -1,7 +1,8 @@
-import { describe as feature, it as scenario, expect, beforeEach } from 'vitest';
-import { bdd } from './bdd';
-const { given, when, then } = bdd;
 import { getDefaultStore } from 'jotai';
+import { beforeEach, expect, describe as feature, it as scenario } from 'vitest';
+
+import { bdd } from './bdd';
+import { defaultCustomTheme, THEME_SEEDS } from './custom-theme';
 import {
   currencyAtom,
   customThemeAtom,
@@ -12,7 +13,7 @@ import {
   setCustomThemeTokenAtom,
 } from './settings-store';
 
-import { defaultCustomTheme, THEME_SEEDS } from './custom-theme';
+const { given, when, then } = bdd;
 
 const store = getDefaultStore();
 
@@ -32,7 +33,7 @@ feature('settings — custom theme', () => {
 
   scenario('an edited token is saved and persisted', () => {
     when('the background colour is changed', () =>
-      store.set(setCustomThemeTokenAtom, 'background', '#123456'),
+      store.set(setCustomThemeTokenAtom, 'background', '#123456')
     );
     then('the new value is held in state', () => {
       expect(store.get(customThemeAtom).tokens.background).toBe('#123456');
@@ -41,7 +42,7 @@ feature('settings — custom theme', () => {
       const raw = localStorage.getItem('stackr-settings');
       expect(raw).not.toBeNull();
       const persisted: { state: { customTheme: { tokens: { background: string } } } } = JSON.parse(
-        raw ?? '{}',
+        raw ?? '{}'
       );
       expect(persisted.state.customTheme.tokens.background).toBe('#123456');
     });
@@ -49,7 +50,7 @@ feature('settings — custom theme', () => {
 
   scenario('choosing a base theme reseeds the whole palette', () => {
     given('an edited terminal palette', () =>
-      store.set(setCustomThemeTokenAtom, 'primary', '#ff00ff'),
+      store.set(setCustomThemeTokenAtom, 'primary', '#ff00ff')
     );
     when('the base switches to kraken', () => store.set(setCustomThemeBaseAtom, 'kraken'));
     then('the base and palette match the kraken seed', () => {
@@ -62,7 +63,7 @@ feature('settings — custom theme', () => {
   scenario('reset restores the base seed palette', () => {
     given('a base of leather', () => store.set(setCustomThemeBaseAtom, 'leather'));
     given('an edited foreground', () =>
-      store.set(setCustomThemeTokenAtom, 'foreground', '#000000'),
+      store.set(setCustomThemeTokenAtom, 'foreground', '#000000')
     );
     when('the palette is reset', () => store.set(resetCustomThemeAtom));
     then('every token returns to the leather seed', () => {
@@ -84,8 +85,8 @@ feature('persisted settings migration', () => {
             customTheme: { base: 'not-a-theme', tokens: { background: '#abcdef' } },
           },
           version: 1,
-        }),
-      ),
+        })
+      )
     );
     when('the store rehydrates under the current version', async () => {
       await rehydrateSettings(store);
@@ -105,7 +106,7 @@ feature('persisted settings migration', () => {
 
   scenario('a non-object persisted blob resets every field', async () => {
     given('a store whose state is not an object', () =>
-      localStorage.setItem('stackr-settings', JSON.stringify({ state: null, version: 0 })),
+      localStorage.setItem('stackr-settings', JSON.stringify({ state: null, version: 0 }))
     );
     when('the store rehydrates', async () => {
       await rehydrateSettings(store);
@@ -120,8 +121,8 @@ feature('persisted settings migration', () => {
     given('a custom theme whose base is not a string', () =>
       localStorage.setItem(
         'stackr-settings',
-        JSON.stringify({ state: { customTheme: { base: 7, tokens: {} } }, version: 0 }),
-      ),
+        JSON.stringify({ state: { customTheme: { base: 7, tokens: {} } }, version: 0 })
+      )
     );
     when('the store rehydrates', async () => {
       await rehydrateSettings(store);
@@ -135,8 +136,8 @@ feature('persisted settings migration', () => {
     given('a valid base whose tokens are not an object', () =>
       localStorage.setItem(
         'stackr-settings',
-        JSON.stringify({ state: { customTheme: { base: 'kraken', tokens: 'oops' } }, version: 0 }),
-      ),
+        JSON.stringify({ state: { customTheme: { base: 'kraken', tokens: 'oops' } }, version: 0 })
+      )
     );
     when('the store rehydrates', async () => {
       await rehydrateSettings(store);
@@ -157,7 +158,7 @@ feature('settings — derived atom subscriptions', () => {
     });
 
     when('a theme token changes', () =>
-      store.set(setCustomThemeTokenAtom, 'background', '#101010'),
+      store.set(setCustomThemeTokenAtom, 'background', '#101010')
     );
 
     then('the currency subscriber is left alone', () => expect(currencyNotifications).toBe(0));
@@ -182,7 +183,7 @@ feature('settings — derived atom subscriptions', () => {
 
     then('the flag is set for this session', () => expect(store.get(hideBalanceAtom)).toBe(true));
     then('nothing about it reaches persisted storage', () =>
-      expect(localStorage.getItem('stackr-settings') ?? '').not.toContain('hideBalance'),
+      expect(localStorage.getItem('stackr-settings') ?? '').not.toContain('hideBalance')
     );
   });
 });

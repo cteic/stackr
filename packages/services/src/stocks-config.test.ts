@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { STOCKS_PROXY_PATH, stocksPublicBase, resolveStocksBase } from './stocks-config.js';
+
+import { resolveStocksBase, STOCKS_PROXY_PATH, stocksPublicBase } from './stocks-config.js';
 
 describe('resolveStocksBase', () => {
   it('targets the same-origin proxy path in the browser', () => {

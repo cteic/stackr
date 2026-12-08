@@ -1,5 +1,5 @@
-import { defineConfig } from 'vitest/config';
 import path from 'node:path';
+import { defineConfig } from 'vitest/config';
 
 // Logic-layer tests only: the tested modules are pure TS (state machine,
 // stores, adapters behind injected ports) with no react-native imports, so

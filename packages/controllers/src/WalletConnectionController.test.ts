@@ -1,11 +1,12 @@
-import { describe, expect, it, vi } from 'vitest';
 import type { Chain } from '@stackr/models';
+import { describe, expect, it, vi } from 'vitest';
+
 import { Messenger } from './Messenger.js';
 import {
-  WalletConnectionController,
   getDefaultWalletConnectionControllerState,
   selectAccountsByChain,
   selectConnectedAccounts,
+  WalletConnectionController,
   type WalletAccount,
   type WalletConnectionControllerActions,
   type WalletConnectionControllerEvents,
@@ -25,7 +26,7 @@ import {
 function createMockAdapter(
   id: string,
   chains: Chain[],
-  accountsOnConnect: WalletAccount[],
+  accountsOnConnect: WalletAccount[]
 ): WalletSourceAdapter & {
   emit: (accounts: WalletAccount[]) => void;
   connect: ReturnType<typeof vi.fn>;
@@ -47,13 +48,13 @@ function createMockAdapter(
     connect,
     disconnect,
     getAccounts: () => accounts,
-    onAccountsChanged: callback => {
+    onAccountsChanged: (callback) => {
       listener = callback;
       return () => {
         listener = null;
       };
     },
-    emit: next => {
+    emit: (next) => {
       accounts = next;
       listener?.(next);
     },
@@ -97,8 +98,8 @@ describe('WalletConnectionController', () => {
     const evm = createMockAdapter('evm', ['eth'], [EVM_ACCOUNT]);
     const { messenger, controller } = setup([evm]);
     const statuses: WalletSourceStatus[] = [];
-    messenger.subscribe('WalletConnectionController:stateChange', state =>
-      statuses.push(state.sources.evm.status),
+    messenger.subscribe('WalletConnectionController:stateChange', (state) =>
+      statuses.push(state.sources.evm.status)
     );
 
     await controller.connect('evm');

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import {
   buildShareMessage,
   CLIPBOARD_CLEAR_MS,
@@ -14,7 +15,7 @@ function mockClipboard(): ClipboardModule & { writes: string[] } {
   const writes: string[] = [];
   return {
     writes,
-    setStringAsync: value => {
+    setStringAsync: (value) => {
       writes.push(value);
       return Promise.resolve(true);
     },
@@ -25,7 +26,7 @@ function mockClipboard(): ClipboardModule & { writes: string[] } {
 function manualScheduler(): { schedule: Scheduler; fire(): void; pending(): number } {
   let queue: Array<{ fn: () => void; cancelled: boolean }> = [];
   return {
-    schedule: fn => {
+    schedule: (fn) => {
       const entry = { fn, cancelled: false };
       queue.push(entry);
       return () => {
@@ -33,12 +34,12 @@ function manualScheduler(): { schedule: Scheduler; fire(): void; pending(): numb
       };
     },
     fire() {
-      const due = queue.filter(entry => !entry.cancelled);
+      const due = queue.filter((entry) => !entry.cancelled);
       queue = [];
       for (const entry of due) entry.fn();
     },
     pending() {
-      return queue.filter(entry => !entry.cancelled).length;
+      return queue.filter((entry) => !entry.cancelled).length;
     },
   };
 }

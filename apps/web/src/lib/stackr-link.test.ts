@@ -1,13 +1,14 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { clearConnectedAddressesAtom, connectedAddressesAtom } from '@/lib/wallet-store';
+import type { Chain } from '@stackr/models';
 import { act, renderHook } from '@testing-library/react';
+import { getDefaultStore } from 'jotai';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
 import {
   groupAddressesByChain,
   readStoredLinkAddresses,
   useStackrLinkConnection,
 } from './stackr-link';
-import type { Chain } from '@stackr/models';
-import { getDefaultStore } from 'jotai';
-import { clearConnectedAddressesAtom, connectedAddressesAtom } from '@/lib/wallet-store';
 
 const store = getDefaultStore();
 
@@ -46,7 +47,7 @@ describe('readStoredLinkAddresses', () => {
       JSON.stringify([
         { chain: 'stx', address: STX_ADDRESS },
         { chain: 'eth', address: 'tampered' },
-      ]),
+      ])
     );
     expect(readStoredLinkAddresses()).toEqual([{ chain: 'stx', address: STX_ADDRESS }]);
   });
@@ -59,7 +60,7 @@ describe('groupAddressesByChain', () => {
         { chain: 'eth', address: ETH_ADDRESS },
         { chain: 'eth', address: ETH_ADDRESS },
         { chain: 'stx', address: STX_ADDRESS },
-      ]),
+      ])
     ).toEqual({ eth: [ETH_ADDRESS], stx: [STX_ADDRESS] });
   });
 });

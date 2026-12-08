@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+
 import { LightningReceiptView } from './lightning-receipt-view';
 
 export const metadata: Metadata = {

@@ -125,6 +125,6 @@ export interface OrderBookAdapter {
   serialize(
     rawBids: Array<[number, number]>,
     rawAsks: Array<[number, number]>,
-    pair: string,
+    pair: string
   ): OrderBook;
 }
