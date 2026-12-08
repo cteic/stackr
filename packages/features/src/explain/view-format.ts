@@ -42,15 +42,31 @@ export function locktimeBadge(status: LockStatus): BadgeView | undefined {
 }
 
 export function hiddenWarning(id: string, where: string, safe: SafeText): WarningView[] {
-  if (safe.hiddenCount === 0) return [];
-  const direction = safe.hasBidiControl
-    ? ' Some of them can reverse the order of the text around them.'
-    : '';
-  return [
-    {
+  const warnings: WarningView[] = [];
+  if (safe.hiddenCount > 0) {
+    const direction = safe.hasBidiControl
+      ? ' Some of them can reverse the order of the text around them.'
+      : '';
+    warnings.push({
       id,
       title: `${where} contains ${plural(safe.hiddenCount, 'hidden character')}`,
       body: `They are shown as labelled markers in brackets.${direction} Do not trust what the text appears to say.`,
-    },
-  ];
+    });
+  }
+  const { hasLookAlikeWord, hasMixedScript, hasUrl } = safe.findings;
+  if (hasLookAlikeWord || hasMixedScript) {
+    warnings.push({
+      id: `${id}-letters`,
+      title: `${where} uses letters that imitate ordinary ones`,
+      body: 'Some words are written in styled letters or another alphabet that looks Latin. They may not say what they appear to.',
+    });
+  }
+  if (hasUrl) {
+    warnings.push({
+      id: `${id}-link`,
+      title: `${where} contains a link`,
+      body: 'Anyone can write a link into this text. Stackr does not open it, and you should not either unless you trust the sender.',
+    });
+  }
+  return warnings;
 }
