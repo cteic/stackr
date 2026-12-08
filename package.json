@@ -1,6 +1,6 @@
 {
   "name": "stackr",
-  "license": "AGPL-3.0-only",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@12.23.0",
