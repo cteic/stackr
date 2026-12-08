@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { formatCrypto, formatFiat, formatUsd } from './format.js';
+import { formatChange, formatCrypto, formatFiat, formatUsd, maskFiat } from './format.js';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -50,5 +50,26 @@ describe('formatCrypto', () => {
     expect(results[99]).toBe('99.123');
     expect(formatCrypto(1.23456789, 4)).toBe('1.2346');
     expect(formatCrypto(1.23456789, 3)).toBe('1.235');
+  });
+});
+
+describe('formatChange', () => {
+  it('prefixes a plus sign on gains and flat moves', () => {
+    expect(formatChange(1.234)).toBe('+1.23%');
+    expect(formatChange(0)).toBe('+0.00%');
+  });
+
+  it('keeps the minus sign on losses', () => {
+    expect(formatChange(-2.5)).toBe('-2.50%');
+  });
+});
+
+describe('maskFiat', () => {
+  it('hides the value when balances are hidden', () => {
+    expect(maskFiat('$1,234.50', true)).toBe('••••');
+  });
+
+  it('shows the value otherwise', () => {
+    expect(maskFiat('$1,234.50', false)).toBe('$1,234.50');
   });
 });
