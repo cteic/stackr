@@ -3,11 +3,12 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { getPlatformProxy } from 'wrangler';
+
 import { makePilotStore } from './pilot-store.mjs';
 
 const configPath = fileURLToPath(new URL('./wrangler.jsonc', import.meta.url));
 
-test('Stackr alert storage on a fresh local D1 database', async t => {
+test('Stackr alert storage on a fresh local D1 database', async (t) => {
   const platform = await getPlatformProxy({ configPath, persist: false, remoteBindings: false });
   t.after(() => platform.dispose());
   const db = platform.env.DB;
@@ -16,9 +17,9 @@ test('Stackr alert storage on a fresh local D1 database', async t => {
     schema
       .replace(/^--.*$/gm, '')
       .split(';')
-      .map(sql => sql.trim())
+      .map((sql) => sql.trim())
       .filter(Boolean)
-      .map(sql => db.prepare(sql)),
+      .map((sql) => db.prepare(sql))
   );
   const store = makePilotStore(db);
   const a = 'fixture-owner-a';
@@ -32,7 +33,7 @@ test('Stackr alert storage on a fresh local D1 database', async t => {
     cooldownSeconds: 21600,
   };
   const dummyWallet = { id: 'watched', chain: 'stx', address: 'synthetic-a' };
-  const list = async owner => (await store.listSubscriptions(owner)).results;
+  const list = async (owner) => (await store.listSubscriptions(owner)).results;
 
   await t.test('rejects a subscription pointing to another owner’s wallet', async () => {
     await store.addWallet(a, dummyWallet);
@@ -52,7 +53,7 @@ test('Stackr alert storage on a fresh local D1 database', async t => {
     await assert.rejects(store.addSubscription(a, { ...subscription, id: 'duplicate' }), /UNIQUE/i);
     await assert.rejects(
       store.addSubscription(a, { ...subscription, id: 'low', protocol: 'granite', critical: 0.5 }),
-      /CHECK/i,
+      /CHECK/i
     );
     await assert.rejects(
       store.addSubscription(a, {
@@ -61,14 +62,14 @@ test('Stackr alert storage on a fresh local D1 database', async t => {
         protocol: 'granite',
         cooldownSeconds: 299,
       }),
-      /CHECK/i,
+      /CHECK/i
     );
   });
 
   await t.test(
     'rejects stale cooldown state updates and leaves the other owner untouched',
     async () => {
-      const attempt = band => store.saveState(a, 'sub', 0, { band, alertedAtMs: 1760000000000 });
+      const attempt = (band) => store.saveState(a, 'sub', 0, { band, alertedAtMs: 1760000000000 });
       const results = await Promise.all([attempt('warn'), attempt('critical')]);
       assert.deepEqual(results.toSorted(), [false, true]);
       const [row] = await list(a);
@@ -77,9 +78,9 @@ test('Stackr alert storage on a fresh local D1 database', async t => {
       assert.equal((await list(b))[0].state_revision, 0);
       assert.equal(
         await store.saveState('missing', 'sub', 0, { band: 'critical', alertedAtMs: 1 }),
-        false,
+        false
       );
-    },
+    }
   );
 
   await t.test('removes only the deleted wallet’s subscriptions', async () => {
