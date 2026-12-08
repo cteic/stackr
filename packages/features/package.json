@@ -22,6 +22,7 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
+    "@cteic/bitcoin-safety": "workspace:@stackr/bitcoin-safety@*",
     "@stackr/models": "workspace:*",
     "@stackr/services": "workspace:*"
   },
