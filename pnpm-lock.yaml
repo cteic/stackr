@@ -270,6 +270,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@cteic/btc-hrt':
+        specifier: workspace:@stackr/btc-hrt@*
+        version: link:../../packages/btc-hrt
       '@rainbow-me/rainbowkit':
         specifier: ^2.2.4
         version: 2.2.11(f6685ab41911fa132b8b469c942c0cfb)

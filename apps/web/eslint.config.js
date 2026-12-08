@@ -1,7 +1,10 @@
 import { next } from '@stackr/eslint-config';
 
 export default [
-  { ignores: ['storybook-static/'] },
+  // public/wasm/btc-hrt/ holds the Explain decoder's Go runtime glue, copied in
+  // by scripts/fetch-explain-decoder.mjs and gitignored. It is the Go project's
+  // file, checked by digest, not code this repo writes.
+  { ignores: ['storybook-static/', 'public/wasm/btc-hrt/'] },
   ...next,
   {
     // NFT media is served from arbitrary, non-enumerable IPFS gateways, which
