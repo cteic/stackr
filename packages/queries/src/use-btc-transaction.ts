@@ -1,6 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
 import type { BtcTransaction } from '@stackr/models';
 import { fetchBtcTipHeight, fetchBtcTransaction } from '@stackr/services';
+import { useQuery } from '@tanstack/react-query';
+
 import { queryKeys } from './keys.js';
 import { retryRemoteRead, type RemoteReadError } from './retry.js';
 
@@ -14,8 +15,8 @@ export function useBtcTransaction(txid: string) {
     queryKey: queryKeys.btcTransaction(txid),
     queryFn: () => fetchBtcTransaction(txid),
     enabled: txid.length > 0,
-    staleTime: query => (query.state.data?.status.confirmed ? Infinity : 15_000),
-    refetchInterval: query => (query.state.data?.status.confirmed ? false : 30_000),
+    staleTime: (query) => (query.state.data?.status.confirmed ? Infinity : 15_000),
+    refetchInterval: (query) => (query.state.data?.status.confirmed ? false : 30_000),
     retry: retryRemoteRead,
   });
 }

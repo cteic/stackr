@@ -1,5 +1,11 @@
-import { describe, expect, it } from 'vitest';
-import { normalizeCoinGeckoPrices, normalizeMarketChart } from './prices';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  fetchPriceHistory,
+  fetchPrices,
+  normalizeCoinGeckoPrices,
+  normalizeMarketChart,
+} from './prices';
 
 const NOW = '2026-06-10T00:00:00.000Z';
 
@@ -53,5 +59,46 @@ describe('normalizeMarketChart', () => {
       { timestamp: 1, price: 10 },
       { timestamp: 2, price: 20 },
     ]);
+  });
+});
+
+describe('CoinGecko fetches', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function stubResponse(response: Response) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(response))
+    );
+  }
+
+  it('returns a price per requested chain', async () => {
+    stubResponse(Response.json({ bitcoin: { usd: 65_000, usd_24h_change: 1 } }));
+
+    const [price] = await fetchPrices(['btc']);
+
+    expect(price).toMatchObject({ chain: 'btc', usdPrice: 65_000, fiatPrice: 65_000 });
+  });
+
+  it('rejects prices when CoinGecko answers with an error status', async () => {
+    stubResponse(new Response('', { status: 429 }));
+
+    await expect(fetchPrices(['btc'])).rejects.toThrow('CoinGecko API error: 429');
+  });
+
+  it('returns the market chart as history points', async () => {
+    stubResponse(Response.json({ prices: [[1_700_000_000_000, 65_000]] }));
+
+    await expect(fetchPriceHistory('btc')).resolves.toEqual([
+      { timestamp: 1_700_000_000_000, price: 65_000 },
+    ]);
+  });
+
+  it('rejects history when CoinGecko answers with an error status', async () => {
+    stubResponse(new Response('', { status: 500 }));
+
+    await expect(fetchPriceHistory('eth', 30, 'eur')).rejects.toThrow('CoinGecko API error: 500');
   });
 });

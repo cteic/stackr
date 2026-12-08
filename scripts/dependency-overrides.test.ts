@@ -52,10 +52,10 @@ function zodRange(manifest: unknown): string | undefined {
 }
 
 function workspaceManifests(): string[] {
-  return ['apps', 'packages'].flatMap(group =>
+  return ['apps', 'packages'].flatMap((group) =>
     readdirSync(join(root, group), { withFileTypes: true })
-      .filter(entry => entry.isDirectory())
-      .map(entry => join(root, group, entry.name, 'package.json')),
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => join(root, group, entry.name, 'package.json'))
   );
 }
 
@@ -74,7 +74,7 @@ describe('decode-uri-component override', () => {
   it('resolves no version below the patched 0.5.1', () => {
     const lockfile = readFileSync(join(root, 'pnpm-lock.yaml'), 'utf8');
     const versions = [...lockfile.matchAll(/^ {2}decode-uri-component@([\d.]+):$/gm)].map(
-      match => match[1] ?? '',
+      (match) => match[1] ?? ''
     );
 
     expect(versions.length).toBeGreaterThan(0);
@@ -109,7 +109,7 @@ describe('picomatch overrides', () => {
   it('resolves no version below its major’s patched release', () => {
     const lockfile = readFileSync(join(root, 'pnpm-lock.yaml'), 'utf8');
     const versions = [...lockfile.matchAll(/^ {2}picomatch@([\d.]+):$/gm)].map(
-      match => match[1] ?? '',
+      (match) => match[1] ?? ''
     );
 
     expect(versions.length).toBeGreaterThan(0);
@@ -124,8 +124,8 @@ describe('picomatch overrides', () => {
 describe('zod in workspace packages', () => {
   it('requires the patched 4.6.6 line wherever our own code depends on zod', () => {
     const ranges = workspaceManifests()
-      .map(path => ({ path, range: zodRange(readJson(path)) }))
-      .filter(entry => entry.range !== undefined);
+      .map((path) => ({ path, range: zodRange(readJson(path)) }))
+      .filter((entry) => entry.range !== undefined);
 
     expect(ranges.length).toBeGreaterThan(0);
     for (const { path, range } of ranges) {

@@ -1,15 +1,15 @@
-import { z } from 'zod';
+import { absoluteUrl, resolveSiteUrl } from '@/lib/site';
 import {
   chainMeta,
   ChainSchema,
-  CurrencySchema,
   currencyMeta,
+  CurrencySchema,
   validateAddress,
   type Chain,
   type Currency,
 } from '@stackr/models';
 import { fetchBalance, fetchPrices, formatFiat, getExplorerUrl } from '@stackr/services';
-import { absoluteUrl, resolveSiteUrl } from '@/lib/site';
+import { z } from 'zod';
 
 /**
  * The one tool the MCP endpoint exposes, and its implementation.
@@ -111,15 +111,15 @@ function toolError(message: string): ToolCallResult {
 export async function getWalletSummary(
   chain: Chain,
   address: string,
-  currency: Currency,
+  currency: Currency
 ): Promise<WalletSummary> {
   const balance = await fetchBalance(chain, address);
 
   // A missing price must not fail the balance read — the balance is the answer,
   // the fiat valuation is the garnish.
   const price = await fetchPrices([chain], currency).then(
-    prices => prices.find(entry => entry.chain === chain) ?? null,
-    () => null,
+    (prices) => prices.find((entry) => entry.chain === chain) ?? null,
+    () => null
   );
 
   const numericBalance = Number.parseFloat(balance.balance);
@@ -155,7 +155,7 @@ export async function callTool(name: string, rawArguments: unknown): Promise<Too
   if (!parsed.success) {
     const [issue] = parsed.error.issues;
     return toolError(
-      `Invalid arguments: ${issue?.path.join('.') || 'arguments'} — ${issue?.message ?? 'invalid'}`,
+      `Invalid arguments: ${issue?.path.join('.') || 'arguments'} — ${issue?.message ?? 'invalid'}`
     );
   }
 

@@ -1,9 +1,11 @@
-import { describe as feature, it as scenario, expect, beforeEach } from 'vitest';
-import { bdd } from '../lib/bdd';
-const { given, when, then } = bdd;
-import { maskFiat } from '../lib/mask-fiat';
 import { getDefaultStore } from 'jotai';
+import { beforeEach, expect, describe as feature, it as scenario } from 'vitest';
+
+import { bdd } from '../lib/bdd';
+import { maskFiat } from '../lib/mask-fiat';
 import { hideBalanceAtom, toggleHideBalanceAtom } from '../lib/settings-store';
+
+const { given, when, then } = bdd;
 
 const store = getDefaultStore();
 

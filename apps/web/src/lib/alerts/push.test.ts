@@ -1,5 +1,11 @@
-import { describe, expect, it } from 'vitest';
-import { extractSubscriptionKeys, urlBase64ToUint8Array } from './push';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  extractSubscriptionKeys,
+  subscribeToPush,
+  unsubscribeFromPush,
+  urlBase64ToUint8Array,
+} from './push';
 
 describe('urlBase64ToUint8Array', () => {
   it('decodes base64url (with url-safe chars, no padding) to the raw bytes', () => {
@@ -37,13 +43,110 @@ describe('extractSubscriptionKeys', () => {
 
   it('rejects a subscription with missing keys instead of storing junk', () => {
     expect(() =>
-      extractSubscriptionKeys({ endpoint: 'https://push.example.com/send/abc', keys: {} }),
+      extractSubscriptionKeys({ endpoint: 'https://push.example.com/send/abc', keys: {} })
     ).toThrow('push subscription missing endpoint or keys');
   });
 
   it('rejects a non-object payload', () => {
     expect(() => extractSubscriptionKeys(null)).toThrow(
-      'push subscription missing endpoint or keys',
+      'push subscription missing endpoint or keys'
     );
+  });
+});
+
+describe('browser push subscription', () => {
+  const ENDPOINT = 'https://push.example/endpoint';
+
+  interface FakeSubscription {
+    endpoint: string;
+    toJSON: () => unknown;
+    unsubscribe: () => Promise<boolean>;
+  }
+
+  function stubBrowser(options: {
+    existingEndpoint?: string;
+    permission?: NotificationPermission;
+  }) {
+    let current: FakeSubscription | null = null;
+
+    function register(endpoint: string): FakeSubscription {
+      current = {
+        endpoint,
+        toJSON: () => ({ endpoint, keys: { p256dh: 'p256', auth: 'auth' } }),
+        unsubscribe: async () => {
+          current = null;
+          return true;
+        },
+      };
+      return current;
+    }
+
+    if (options.existingEndpoint) register(options.existingEndpoint);
+
+    const pushManager = {
+      getSubscription: async () => current,
+      subscribe: async () => register(ENDPOINT),
+    };
+    vi.stubGlobal('PushManager', class {});
+    vi.stubGlobal('Notification', {
+      requestPermission: async () => options.permission ?? 'granted',
+    });
+    vi.stubGlobal('navigator', { serviceWorker: { ready: Promise.resolve({ pushManager }) } });
+    return pushManager;
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('creates a subscription with the VAPID key when none exists', async () => {
+    const pushManager = stubBrowser({});
+
+    await expect(subscribeToPush('aGVsbG8')).resolves.toEqual({
+      endpoint: ENDPOINT,
+      p256dh: 'p256',
+      authKey: 'auth',
+    });
+    await expect(pushManager.getSubscription()).resolves.toMatchObject({ endpoint: ENDPOINT });
+  });
+
+  it('reuses an existing subscription', async () => {
+    const existingEndpoint = 'https://push.example/existing';
+    const pushManager = stubBrowser({ existingEndpoint });
+
+    await expect(subscribeToPush('aGVsbG8')).resolves.toMatchObject({
+      endpoint: existingEndpoint,
+    });
+    await expect(pushManager.getSubscription()).resolves.toMatchObject({
+      endpoint: existingEndpoint,
+    });
+  });
+
+  it('refuses when notification permission is denied', async () => {
+    stubBrowser({ permission: 'denied' });
+
+    await expect(subscribeToPush('aGVsbG8')).rejects.toThrow(
+      'notification permission was not granted'
+    );
+  });
+
+  it('refuses in a browser without service workers', async () => {
+    vi.stubGlobal('navigator', {});
+
+    await expect(subscribeToPush('aGVsbG8')).rejects.toThrow('does not support web push');
+    await expect(unsubscribeFromPush()).resolves.toBeNull();
+  });
+
+  it('unsubscribes and returns the removed endpoint', async () => {
+    const pushManager = stubBrowser({ existingEndpoint: ENDPOINT });
+
+    await expect(unsubscribeFromPush()).resolves.toBe(ENDPOINT);
+    await expect(pushManager.getSubscription()).resolves.toBeNull();
+  });
+
+  it('returns null when there is nothing to unsubscribe', async () => {
+    stubBrowser({});
+
+    await expect(unsubscribeFromPush()).resolves.toBeNull();
   });
 });

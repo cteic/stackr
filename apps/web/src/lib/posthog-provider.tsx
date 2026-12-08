@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, type ReactNode } from 'react';
+import { capturePageview, initAnalytics } from '@stackr/analytics';
 import { usePathname } from 'next/navigation';
-import { initAnalytics, capturePageview } from '@stackr/analytics';
+import { useEffect, type ReactNode } from 'react';
 
 /**
  * Initialises privacy-preserving analytics once in the browser. All of the

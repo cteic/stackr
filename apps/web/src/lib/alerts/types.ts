@@ -1,5 +1,5 @@
-import { z } from 'zod';
 import { ChainSchema, ProtocolSchema } from '@stackr/models';
+import { z } from 'zod';
 
 /**
  * Ingress schemas for the Supabase rows the alerts UI reads. Supabase's REST

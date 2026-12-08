@@ -1,4 +1,5 @@
 import { memo } from 'react';
+
 import { computeAxisTicks } from '../core/axis.js';
 import type { PriceStudies } from '../core/price-studies.js';
 import { Axis } from './axis.js';

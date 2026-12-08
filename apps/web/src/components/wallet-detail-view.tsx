@@ -1,36 +1,35 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { ChainSchema, chainMeta } from '@stackr/models';
-import type { Chain } from '@stackr/models';
-import { useBalance, usePrices } from '@stackr/queries';
-import { selectActivityByWallet } from '@stackr/controllers';
-import { track } from '@stackr/analytics';
-import { formatFiat, supportsTokenPositions } from '@stackr/services';
-import {
-  Button,
-  Input,
-  Card,
-  Dialog,
-  DialogTrigger,
-  DialogContent,
-  DialogTitle,
-  DialogDescription,
-  DialogClose,
-  AddressDisplayer,
-  CopyButton,
-  Skeleton,
-} from '@stackr/ui';
-import { validateAddress } from '@stackr/models';
-import { useAtomValue, useSetAtom } from 'jotai';
-import { removeWalletAtom, updateLabelAtom, walletsAtom } from '@/lib/wallet-store';
-import { currencyAtom, hideBalanceAtom } from '@/lib/settings-store';
 import { Header } from '@/components/header';
 import { TokenPositions } from '@/components/token-positions';
 import { TransactionList } from '@/components/transaction-list';
 import { useActivityState, useTrackWallet } from '@/lib/controllers/activity-controller-provider';
+import { currencyAtom, hideBalanceAtom } from '@/lib/settings-store';
+import { removeWalletAtom, updateLabelAtom, walletsAtom } from '@/lib/wallet-store';
+import { track } from '@stackr/analytics';
+import { selectActivityByWallet } from '@stackr/controllers';
+import { chainMeta, ChainSchema, validateAddress } from '@stackr/models';
+import type { Chain } from '@stackr/models';
+import { useBalance, usePrices } from '@stackr/queries';
+import { formatFiat, supportsTokenPositions } from '@stackr/services';
+import {
+  AddressDisplayer,
+  Button,
+  Card,
+  CopyButton,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
+  Input,
+  Skeleton,
+} from '@stackr/ui';
+import { useAtomValue, useSetAtom } from 'jotai';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
 
 // Shared wallet-detail UI, rendered both by the server route
 // `/wallet/[chain]/[address]` (web) and the static query-param route
@@ -56,7 +55,7 @@ export function WalletDetailView({
   }, [chainResult.success, chain]);
 
   const wallets = useAtomValue(walletsAtom);
-  const wallet = wallets.find(w => w.chain === chain && w.address === address);
+  const wallet = wallets.find((w) => w.chain === chain && w.address === address);
   const removeWallet = useSetAtom(removeWalletAtom);
   const updateLabel = useSetAtom(updateLabelAtom);
   const currency = useAtomValue(currencyAtom);
@@ -76,7 +75,7 @@ export function WalletDetailView({
 
   const activityState = useActivityState();
   const transactions = selectActivityByWallet(activityState, address).filter(
-    activity => activity.source === chain,
+    (activity) => activity.source === chain
   );
   const txLoading =
     (activityState.status === 'loading' || activityState.status === 'idle') &&
@@ -140,7 +139,7 @@ export function WalletDetailView({
                   Change the display name for this wallet.
                 </DialogDescription>
                 <form
-                  onSubmit={e => {
+                  onSubmit={(e) => {
                     e.preventDefault();
                     if (editLabel.trim()) {
                       updateLabel(wallet.id, editLabel.trim());
@@ -152,7 +151,7 @@ export function WalletDetailView({
                   <Input
                     label="Label"
                     value={editLabel}
-                    onChange={e => setEditLabel(e.target.value)}
+                    onChange={(e) => setEditLabel(e.target.value)}
                     required
                   />
                   <div className="flex justify-end gap-2">

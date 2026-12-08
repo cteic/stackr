@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+
 import { generateSparklinePath } from '../core/sparkline.js';
 import { chartColors } from '../utils/color.js';
 

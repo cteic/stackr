@@ -1,4 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { WalletConnectModal } from '@/components/wallet-connect-modal';
+import { walletModalOpenAtom } from '@/lib/wallet-modal-store';
+import {
+  browserWalletAddressesAtom,
+  clearConnectedAddressesAtom,
+  connectedAddressesAtom,
+} from '@/lib/wallet-store';
+import { WalletReadyState } from '@solana/wallet-adapter-base';
 import {
   act,
   cleanup,
@@ -9,14 +16,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { getDefaultStore } from 'jotai';
-import { WalletReadyState } from '@solana/wallet-adapter-base';
-import { WalletConnectModal } from '@/components/wallet-connect-modal';
-import { walletModalOpenAtom } from '@/lib/wallet-modal-store';
-import {
-  browserWalletAddressesAtom,
-  clearConnectedAddressesAtom,
-  connectedAddressesAtom,
-} from '@/lib/wallet-store';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useWalletConnections, type WalletConnection } from './use-wallet-connections';
 
@@ -85,7 +85,7 @@ vi.mock('@/lib/sui-connect', () => ({
 }));
 
 function slushEntry(connections: WalletConnection[]): WalletConnection {
-  const entry = connections.find(connection => connection.id === 'slush');
+  const entry = connections.find((connection) => connection.id === 'slush');
   if (!entry) throw new Error('expected a slush entry in the wallet registry');
   return entry;
 }
@@ -208,7 +208,7 @@ describe('Wallet connect dialog: Phantom', () => {
     const error = await screen.findByRole('alert');
     expect(error.textContent).toContain('Connection failed or was cancelled.');
     expect(
-      screen.getByRole('link', { name: 'add a watch-only address' }).getAttribute('href'),
+      screen.getByRole('link', { name: 'add a watch-only address' }).getAttribute('href')
     ).toBe('/wallet/add');
     expect(solana.select).not.toHaveBeenCalled();
 
@@ -231,7 +231,7 @@ describe('Wallet connect dialog: Phantom', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
     const fallback = await screen.findByRole('link', { name: 'add a watch-only address' });
     // The test checks the dialog transition, not Next.js route navigation.
-    fallback.addEventListener('click', event => event.preventDefault());
+    fallback.addEventListener('click', (event) => event.preventDefault());
     fireEvent.click(fallback);
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -264,13 +264,13 @@ describe('Wallet connect dialog: Phantom', () => {
     expect(
       screen
         .getAllByRole('link', { name: 'Install' })
-        .some(link => link.getAttribute('href') === 'https://phantom.app/download'),
+        .some((link) => link.getAttribute('href') === 'https://phantom.app/download')
     ).toBe(false);
   });
 
   it.each([true, false])(
     'waits for Phantom approval past the selection timeout (already selected: %s)',
-    async alreadySelected => {
+    async (alreadySelected) => {
       vi.useFakeTimers();
       if (alreadySelected) {
         solana.wallet = phantom;
@@ -300,7 +300,7 @@ describe('Wallet connect dialog: Phantom', () => {
       expect(screen.getByRole('button', { name: 'Disconnect' })).toBeTruthy();
       expect(screen.queryByRole('alert')).toBeNull();
       expect(solana.connect).not.toHaveBeenCalled();
-    },
+    }
   );
 
   it('releases pending state when the selected adapter is removed', async () => {

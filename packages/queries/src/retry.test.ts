@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
 import { ServiceException } from '@stackr/services';
+import { describe, expect, it } from 'vitest';
+
 import { isRateLimitError, retryRemoteRead } from './retry.js';
 
 function rateLimited(): ServiceException {

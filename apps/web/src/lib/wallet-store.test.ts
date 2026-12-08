@@ -1,7 +1,7 @@
-import { describe as feature, it as scenario, expect, beforeEach } from 'vitest';
-import { bdd } from './bdd';
-const { given, when, then, and } = bdd;
 import { getDefaultStore } from 'jotai';
+import { beforeEach, expect, describe as feature, it as scenario } from 'vitest';
+
+import { bdd } from './bdd';
 import {
   addWalletAtom,
   clearConnectedAddressesAtom,
@@ -12,6 +12,8 @@ import {
   updateLabelAtom,
   walletsAtom,
 } from './wallet-store';
+
+const { given, when, then, and } = bdd;
 
 const store = getDefaultStore();
 
@@ -31,7 +33,7 @@ feature('watch-only wallets', () => {
         label: 'Cold storage',
         chain: 'btc',
         address: 'bc1qtest123',
-      }),
+      })
     );
     then('it appears in the wallet list with an id and timestamp', () => {
       const [wallet, ...rest] = store.get(walletsAtom);
@@ -46,7 +48,7 @@ feature('watch-only wallets', () => {
 
   scenario('a watch address can be removed', () => {
     given('a tracked Ethereum wallet', () =>
-      store.set(addWalletAtom, { label: 'Hot', chain: 'eth', address: ALICE }),
+      store.set(addWalletAtom, { label: 'Hot', chain: 'eth', address: ALICE })
     );
     when('it is removed by id', () => {
       const { id } = store.get(walletsAtom)[0];
@@ -59,7 +61,7 @@ feature('watch-only wallets', () => {
 
   scenario('a wallet label can be edited', () => {
     given('a wallet with an initial label', () =>
-      store.set(addWalletAtom, { label: 'Old Label', chain: 'sol', address: 'SolTest' }),
+      store.set(addWalletAtom, { label: 'Old Label', chain: 'sol', address: 'SolTest' })
     );
     when('the label is updated', () => {
       const { id } = store.get(walletsAtom)[0];
@@ -80,7 +82,7 @@ feature('connected wallet addresses', () => {
 
   scenario('a connected address is recorded per chain', () => {
     when('an Ethereum address connects', () =>
-      store.set(setConnectedAddressesAtom, 'eth', [VITALIK]),
+      store.set(setConnectedAddressesAtom, 'eth', [VITALIK])
     );
     then('it is stored under the eth key', () => {
       expect(store.get(connectedAddressesAtom).eth).toEqual([VITALIK]);
@@ -89,10 +91,10 @@ feature('connected wallet addresses', () => {
 
   scenario('reconnecting replaces the previous address for that chain', () => {
     given('a connected Ethereum address', () =>
-      store.set(setConnectedAddressesAtom, 'eth', [ALICE]),
+      store.set(setConnectedAddressesAtom, 'eth', [ALICE])
     );
     when('a different address connects on the same chain', () =>
-      store.set(setConnectedAddressesAtom, 'eth', [BOB]),
+      store.set(setConnectedAddressesAtom, 'eth', [BOB])
     );
     then('only the latest address remains', () => {
       expect(store.get(connectedAddressesAtom).eth).toEqual([BOB]);
@@ -141,8 +143,8 @@ feature('persisted wallet migration', () => {
         JSON.stringify({
           state: { wallets: [valid, { id: 'not-a-uuid', chain: 'doge' }] },
           version: 0,
-        }),
-      ),
+        })
+      )
     );
     when('the store rehydrates under the current version', async () => {
       await rehydrateWallets(store);
@@ -158,8 +160,8 @@ feature('persisted wallet migration', () => {
     given('a store missing its wallets array', () =>
       localStorage.setItem(
         'stackr-wallets',
-        JSON.stringify({ state: { wallets: 'not-an-array' }, version: 0 }),
-      ),
+        JSON.stringify({ state: { wallets: 'not-an-array' }, version: 0 })
+      )
     );
     when('the store rehydrates', async () => {
       await rehydrateWallets(store);
@@ -171,7 +173,7 @@ feature('persisted wallet migration', () => {
 
   scenario('a non-object persisted state rehydrates empty', async () => {
     given('a store whose state is not an object', () =>
-      localStorage.setItem('stackr-wallets', JSON.stringify({ state: null, version: 0 })),
+      localStorage.setItem('stackr-wallets', JSON.stringify({ state: null, version: 0 }))
     );
     when('the store rehydrates', async () => {
       await rehydrateWallets(store);

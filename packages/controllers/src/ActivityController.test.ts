@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
 import { ActivitySchema, type Chain, type Transaction } from '@stackr/models';
-import { Messenger } from './Messenger.js';
+import { describe, expect, it, vi } from 'vitest';
+
 import {
   ActivityController,
   dedupeAndSort,
@@ -14,6 +14,7 @@ import {
   type ActivityControllerState,
   type ActivityStatus,
 } from './ActivityController.js';
+import { Messenger } from './Messenger.js';
 import {
   WalletConnectionController,
   type WalletAccount,
@@ -89,7 +90,7 @@ describe('ActivityController.refresh', () => {
 
     expect(controller.state.status).toBe('ready');
     // Newest first, regardless of source.
-    expect(controller.state.items.map(item => item.hash)).toEqual(['e1', 'e2', 'b1']);
+    expect(controller.state.items.map((item) => item.hash)).toEqual(['e1', 'e2', 'b1']);
   });
 
   it('dedupes on (chain, hash) when two watched wallets see the same tx', async () => {
@@ -108,7 +109,7 @@ describe('ActivityController.refresh', () => {
     ]);
     await controller.refreshing;
 
-    const shareds = controller.state.items.filter(item => item.hash === 'shared');
+    const shareds = controller.state.items.filter((item) => item.hash === 'shared');
     expect(shareds).toHaveLength(1);
     // Attributed to the first wallet seen.
     expect(shareds[0]?.wallet).toBe('a');
@@ -135,7 +136,7 @@ describe('ActivityController.refresh', () => {
       table: { 'btc:x': [tx({ hash: 'b1', chain: 'btc' })] },
     });
     const statuses: ActivityStatus[] = [];
-    messenger.subscribe('ActivityController:stateChange', state => statuses.push(state.status));
+    messenger.subscribe('ActivityController:stateChange', (state) => statuses.push(state.status));
 
     controller.setWatchedWallets([{ chain: 'btc', address: 'x' }]);
     await controller.refreshing;
@@ -159,7 +160,7 @@ describe('ActivityController.refresh', () => {
     await controller.refreshing;
 
     expect(controller.state.status).toBe('ready');
-    expect(controller.state.items.map(item => item.hash)).toEqual(['b1']);
+    expect(controller.state.items.map((item) => item.hash)).toEqual(['b1']);
   });
 
   it('marks status error and rejects only when every source fails', async () => {
@@ -215,7 +216,7 @@ describe('ActivityController.refresh', () => {
       expect(fetchTransactions).toHaveBeenCalledOnce();
       expect(fetchTransactions).toHaveBeenCalledWith('eth', 'y');
       // …and the btc entry from the prior full refresh is retained.
-      expect(controller.state.items.map(item => item.hash).sort()).toEqual(['b1', 'e1']);
+      expect(controller.state.items.map((item) => item.hash).sort()).toEqual(['b1', 'e1']);
     });
   });
 });
@@ -232,13 +233,13 @@ describe('ActivityController ← WalletConnectionController coordination', () =>
       connect: async () => undefined,
       disconnect: async () => undefined,
       getAccounts: () => accounts,
-      onAccountsChanged: callback => {
+      onAccountsChanged: (callback) => {
         listener = callback;
         return () => {
           listener = null;
         };
       },
-      emit: next => {
+      emit: (next) => {
         accounts = next;
         listener?.(next);
       },
@@ -265,7 +266,7 @@ describe('ActivityController ← WalletConnectionController coordination', () =>
     adapter.emit([{ chain: 'eth', address: '0xabc' }]);
     await activity.refreshing;
 
-    expect(activity.state.items.map(item => item.hash)).toEqual(['e1']);
+    expect(activity.state.items.map((item) => item.hash)).toEqual(['e1']);
     expect(fetchTransactions).toHaveBeenCalledWith('eth', '0xabc');
   });
 
@@ -290,7 +291,7 @@ describe('ActivityController ← WalletConnectionController coordination', () =>
     adapter.emit([{ chain: 'eth', address: '0xabc' }]);
     await activity.refreshing;
 
-    expect(activity.state.items.map(item => item.hash)).toEqual(['e1', 'b1']);
+    expect(activity.state.items.map((item) => item.hash)).toEqual(['e1', 'b1']);
   });
 });
 
@@ -298,7 +299,7 @@ describe('activity enrichment and selectors', () => {
   it('toActivity maps direction and a transfer category', () => {
     const activity = toActivity(
       tx({ hash: 'e1', chain: 'eth', type: 'send', amount: '2', counterparty: '0xdef' }),
-      '0xme',
+      '0xme'
     );
     expect(activity).toMatchObject({
       source: 'eth',
@@ -313,7 +314,7 @@ describe('activity enrichment and selectors', () => {
   it('toActivity flags an indeterminate (Solana-style placeholder) row as unknown', () => {
     const activity = toActivity(
       tx({ hash: 's1', chain: 'sol', type: 'receive', amount: '0', counterparty: 'unknown' }),
-      'sol-addr',
+      'sol-addr'
     );
     expect(activity.category).toBe('unknown');
   });
@@ -330,31 +331,31 @@ describe('activity enrichment and selectors', () => {
 
     expect(
       selectActivityByWallet(state, 'b')
-        .map(i => i.hash)
-        .sort(),
+        .map((i) => i.hash)
+        .sort()
     ).toEqual(['b1', 'e2']);
     expect(
       selectActivityByChain(state, 'eth')
-        .map(i => i.hash)
-        .sort(),
+        .map((i) => i.hash)
+        .sort()
     ).toEqual(['e1', 'e2']);
   });
 
   it('dedupeAndSort collapses duplicates and orders newest-first', () => {
     const a = toActivity(
       tx({ hash: 'x', chain: 'eth', timestamp: '2026-06-01T00:00:00.000Z' }),
-      'a',
+      'a'
     );
     const dup = toActivity(
       tx({ hash: 'x', chain: 'eth', timestamp: '2026-06-01T00:00:00.000Z' }),
-      'b',
+      'b'
     );
     const newer = toActivity(
       tx({ hash: 'y', chain: 'eth', timestamp: '2026-06-05T00:00:00.000Z' }),
-      'a',
+      'a'
     );
 
     const result = dedupeAndSort([a, dup, newer]);
-    expect(result.map(i => i.hash)).toEqual(['y', 'x']);
+    expect(result.map((i) => i.hash)).toEqual(['y', 'x']);
   });
 });

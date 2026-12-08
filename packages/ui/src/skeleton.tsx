@@ -1,5 +1,6 @@
 import type { HTMLAttributes } from 'react';
 import { forwardRef } from 'react';
+
 import { cn } from './lib/utils.js';
 
 export interface SkeletonProps extends HTMLAttributes<HTMLDivElement> {
@@ -18,7 +19,7 @@ export const Skeleton = forwardRef<HTMLDivElement, SkeletonProps>(
       ref={ref}
       className={cn(
         'animate-shimmer rounded-md border border-border bg-muted bg-linear-to-r from-muted via-accent to-muted bg-[length:200%_100%]',
-        className,
+        className
       )}
       style={{
         width,
@@ -29,7 +30,7 @@ export const Skeleton = forwardRef<HTMLDivElement, SkeletonProps>(
       aria-hidden="true"
       {...props}
     />
-  ),
+  )
 );
 
 Skeleton.displayName = 'Skeleton';

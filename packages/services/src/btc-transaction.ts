@@ -1,6 +1,7 @@
-import { z } from 'zod';
 import type { BtcTransaction } from '@stackr/models';
 import { BtcTransactionSchema, BtcTxidSchema } from '@stackr/models';
+import { z } from 'zod';
+
 import { parseOrThrow } from './validate.js';
 
 /**
@@ -40,7 +41,7 @@ const EsploraTxSchema = z.object({
       witness: z.array(z.string()).optional(),
       is_coinbase: z.boolean(),
       sequence: z.number(),
-    }),
+    })
   ),
   vout: z.array(EsploraScriptSchema),
   status: z.discriminatedUnion('confirmed', [
@@ -79,7 +80,7 @@ function normalizeStatus(status: EsploraTx['status']): BtcTransaction['status'] 
 export function normalizeBtcTransaction(tx: EsploraTx): BtcTransaction {
   const vsize = Math.ceil(tx.weight / 4);
 
-  const inputs = tx.vin.map(vin => ({
+  const inputs = tx.vin.map((vin) => ({
     prevTxid: vin.is_coinbase ? '' : vin.txid,
     prevVout: vin.vout,
     address: vin.prevout?.scriptpubkey_address ?? null,
@@ -98,8 +99,8 @@ export function normalizeBtcTransaction(tx: EsploraTx): BtcTransaction {
   }));
 
   const taproot =
-    inputs.some(i => i.scriptType === TAPROOT_SCRIPT_TYPE) ||
-    outputs.some(o => o.scriptType === TAPROOT_SCRIPT_TYPE);
+    inputs.some((i) => i.scriptType === TAPROOT_SCRIPT_TYPE) ||
+    outputs.some((o) => o.scriptType === TAPROOT_SCRIPT_TYPE);
 
   return parseOrThrow(
     BtcTransactionSchema,
@@ -116,12 +117,12 @@ export function normalizeBtcTransaction(tx: EsploraTx): BtcTransaction {
       outputs,
       status: normalizeStatus(tx.status),
       flags: {
-        rbf: inputs.some(i => !i.isCoinbase && i.sequence < RBF_SEQUENCE_CEILING),
-        segwit: inputs.some(i => i.hasWitness),
+        rbf: inputs.some((i) => !i.isCoinbase && i.sequence < RBF_SEQUENCE_CEILING),
+        segwit: inputs.some((i) => i.hasWitness),
         taproot,
       },
     },
-    'btc.fetchTransaction(egress)',
+    'btc.fetchTransaction(egress)'
   );
 }
 
@@ -148,7 +149,7 @@ export async function fetchBtcTipHeight(): Promise<number> {
   return parseOrThrow(
     z.coerce.number().int().nonnegative(),
     (await res.text()).trim(),
-    'btc.fetchTipHeight(ingress)',
+    'btc.fetchTipHeight(ingress)'
   );
 }
 

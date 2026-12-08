@@ -1,15 +1,15 @@
-import { describe as feature, it as scenario, expect, beforeEach, afterEach } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/react';
 import { TooltipProvider } from '@stackr/ui';
-import type { ReactNode } from 'react';
-import { bdd } from '../lib/bdd';
+import { cleanup, render, screen } from '@testing-library/react';
 import { getDefaultStore } from 'jotai';
+import type { ReactNode } from 'react';
+import { afterEach, beforeEach, expect, describe as feature, it as scenario } from 'vitest';
+
+import { bdd } from '../lib/bdd';
 import {
   connectedAddressesAtom,
   setConnectedAddressesAtom,
   walletsAtom,
 } from '../lib/wallet-store';
-
 import { ChainStatusIndicators } from './chain-status-indicators';
 
 const store = getDefaultStore();
@@ -29,17 +29,23 @@ afterEach(cleanup);
 feature('chain status indicators', () => {
   scenario('renders a dot for every supported chain', () => {
     when('the header status row renders', () => renderWithProviders(<ChainStatusIndicators />));
-    then('all four chain icons are present', () => {
-      expect(screen.getByLabelText('ETH icon')).toBeTruthy();
-      expect(screen.getByLabelText('SOL icon')).toBeTruthy();
-      expect(screen.getByLabelText('STX icon')).toBeTruthy();
-      expect(screen.getByLabelText('BTC icon')).toBeTruthy();
+    then('each chain coin shows its own token logo', () => {
+      const logos = ['ETH', 'SOL', 'STX', 'BTC', 'SUI'].map((ticker) =>
+        screen.getByLabelText(`${ticker} icon`).querySelector('img')?.getAttribute('src')
+      );
+      expect(logos).toEqual([
+        '/tokens/eth.svg',
+        '/tokens/sol.svg',
+        '/tokens/stx.svg',
+        '/tokens/btc.svg',
+        '/tokens/sui.svg',
+      ]);
     });
   });
 
   scenario('a connected chain is lit and others are dimmed', () => {
     given('a connected Ethereum address', () =>
-      store.set(setConnectedAddressesAtom, 'eth', ['0xabc']),
+      store.set(setConnectedAddressesAtom, 'eth', ['0xabc'])
     );
     when('the status row renders', () => renderWithProviders(<ChainStatusIndicators />));
     then('the Ethereum dot is at full opacity', () => {

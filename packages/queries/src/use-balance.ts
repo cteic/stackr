@@ -1,6 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
 import type { Balance, Chain } from '@stackr/models';
 import { fetchBalance } from '@stackr/services';
+import { useQuery } from '@tanstack/react-query';
+
 import { queryKeys } from './keys.js';
 import { retryRemoteRead, type RemoteReadError } from './retry.js';
 

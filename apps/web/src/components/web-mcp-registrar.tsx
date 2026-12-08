@@ -39,7 +39,7 @@ interface ModelContextRegistrationOptions {
 interface ModelContext {
   registerTool(
     tool: ModelContextToolDefinition,
-    options?: ModelContextRegistrationOptions,
+    options?: ModelContextRegistrationOptions
   ): unknown;
 }
 
@@ -87,7 +87,7 @@ const INPUT_SCHEMA: Record<string, unknown> = {
 
 async function callWalletSummary(
   args: unknown,
-  signal: AbortSignal | undefined,
+  signal: AbortSignal | undefined
 ): Promise<ToolExecuteResult> {
   const response = await fetch('/mcp', {
     method: 'POST',
@@ -124,7 +124,7 @@ export function WebMcpRegistrar() {
         inputSchema: INPUT_SCHEMA,
         execute: (args, options) => callWalletSummary(args, options?.signal ?? controller.signal),
       },
-      { signal: controller.signal },
+      { signal: controller.signal }
     );
 
     return () => controller.abort();

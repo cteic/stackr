@@ -106,15 +106,15 @@ export function buildRobotsTxt(siteUrl: string, indexable: boolean): string {
     '# AND RELATED RIGHTS IN THE DIGITAL SINGLE MARKET.',
     'User-agent: *',
     'Content-Signal: search=yes, ai-input=yes, ai-train=no',
-    ...ALLOWED_PATHS.map(path => `Allow: ${path}`),
-    ...DISALLOWED_PATHS.map(path => `Disallow: ${path}`),
+    ...ALLOWED_PATHS.map((path) => `Allow: ${path}`),
+    ...DISALLOWED_PATHS.map((path) => `Disallow: ${path}`),
     '',
     `# Allowed on purpose: ${ALLOWED_CITATION_CRAWLERS.join(', ')}. These answer`,
     '# live questions and cite the source back, which is the whole point of being',
     '# crawlable at all. Do not add Disallow groups for them — ai-train=no above',
     '# already withholds training use. The groups below are training-only',
     '# crawlers, which cite nothing.',
-    ...BLOCKED_TRAINING_CRAWLERS.flatMap(userAgent => [
+    ...BLOCKED_TRAINING_CRAWLERS.flatMap((userAgent) => [
       '',
       `User-agent: ${userAgent}`,
       'Disallow: /',

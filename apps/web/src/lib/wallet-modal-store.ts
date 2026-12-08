@@ -1,6 +1,6 @@
-import { atom } from 'jotai';
-import type { Chain } from '@stackr/models';
 import { connectedAddressesAtom } from '@/lib/wallet-store';
+import type { Chain } from '@stackr/models';
+import { atom } from 'jotai';
 
 /**
  * Whether the connect-wallet dialog is open.
@@ -13,7 +13,9 @@ export const walletModalOpenAtom = atom(false);
 
 /** True when any source (browser wallet or Stackr Link) has written an address. */
 export function hasConnectedAddress(addresses: Partial<Record<Chain, string[]>>): boolean {
-  return Object.values(addresses).some(list => list !== undefined && list.length > 0);
+  return Object.values(addresses).some((list) => list !== undefined && list.length > 0);
 }
 
-export const anyWalletConnectedAtom = atom(get => hasConnectedAddress(get(connectedAddressesAtom)));
+export const anyWalletConnectedAtom = atom((get) =>
+  hasConnectedAddress(get(connectedAddressesAtom))
+);

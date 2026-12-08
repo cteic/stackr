@@ -17,7 +17,7 @@ import type { PortfolioControllerState } from './PortfolioController.js';
 
 /** The holdings that currently count toward the portfolio, after filtering. */
 export function selectIncludedHoldings(state: PortfolioControllerState) {
-  return state.holdings.filter(holding => state.includedChains.includes(holding.chain));
+  return state.holdings.filter((holding) => state.includedChains.includes(holding.chain));
 }
 
 /**
@@ -28,7 +28,7 @@ export function selectIncludedHoldings(state: PortfolioControllerState) {
 export function selectTotalValue(state: PortfolioControllerState): number {
   return selectIncludedHoldings(state).reduce(
     (total, holding) => total + holding.amount * holding.unitPrice,
-    0,
+    0
   );
 }
 

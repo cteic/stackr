@@ -8,7 +8,7 @@ const localStorageMock = {
     delete store[key];
   },
   clear: () => {
-    Object.keys(store).forEach(k => delete store[k]);
+    Object.keys(store).forEach((k) => delete store[k]);
   },
   key: (index: number) => Object.keys(store)[index] ?? null,
   get length() {

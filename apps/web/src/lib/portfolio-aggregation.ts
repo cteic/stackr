@@ -1,4 +1,5 @@
 import type { AssetHolding, Chain, GoldHolding, Price } from '@stackr/models';
+
 import { toTroyOunces } from './gold';
 
 /**
@@ -31,9 +32,9 @@ export interface CryptoAggregate {
  */
 export function aggregateCryptoPositions(
   positions: CryptoPosition[],
-  prices: Price[],
+  prices: Price[]
 ): CryptoAggregate {
-  const priceMap = new Map(prices.map(p => [p.chain, p]));
+  const priceMap = new Map(prices.map((p) => [p.chain, p]));
 
   const byChain = new Map<Chain, number>();
   let cryptoTotal = 0;
@@ -50,7 +51,7 @@ export function aggregateCryptoPositions(
 
   const perChain = [...byChain.entries()]
     .map(([chain, fiatValue]) => ({ chain, fiatValue }))
-    .filter(c => c.fiatValue > 0)
+    .filter((c) => c.fiatValue > 0)
     .sort((a, b) => b.fiatValue - a.fiatValue);
 
   return {
@@ -66,7 +67,7 @@ export function aggregateCryptoPositions(
  */
 export function sumGoldValue(
   holdings: Pick<GoldHolding, 'quantity' | 'unit'>[],
-  fiatPerOunce: number | undefined,
+  fiatPerOunce: number | undefined
 ): number {
   if (!fiatPerOunce) return 0;
   return holdings.reduce((sum, h) => sum + toTroyOunces(h.quantity, h.unit) * fiatPerOunce, 0);

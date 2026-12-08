@@ -1,8 +1,10 @@
-import { describe, expect, it } from 'vitest';
 import type { HealthPosition } from '@stackr/models';
+import { describe, expect, it } from 'vitest';
+
 import { healthQueryPairs, mergeHealthPositions } from './use-health-positions.js';
+
 function position(
-  overrides: Partial<HealthPosition> & { liquidationRisk: number },
+  overrides: Partial<HealthPosition> & { liquidationRisk: number }
 ): HealthPosition {
   return {
     chain: 'eth',
@@ -34,7 +36,7 @@ describe('mergeHealthPositions', () => {
       position({ address: '0x2', liquidationRisk: 0.9 }),
       position({ address: '0x3', liquidationRisk: 0.5 }),
     ]);
-    expect(merged.map(p => p.liquidationRisk)).toEqual([0.9, 0.5, 0.2]);
+    expect(merged.map((p) => p.liquidationRisk)).toEqual([0.9, 0.5, 0.2]);
   });
 
   it('returns an empty array when everything is a miss', () => {
@@ -49,7 +51,7 @@ describe('mergeHealthPositions', () => {
       undefined, // e.g. the Kamino read rejected
       position({ protocol: 'kamino', chain: 'sol', liquidationRisk: 0.6 }),
     ]);
-    expect(merged.map(p => p.protocol)).toEqual(['kamino', 'aave-v3']);
+    expect(merged.map((p) => p.protocol)).toEqual(['kamino', 'aave-v3']);
   });
 });
 

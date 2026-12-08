@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { HIRO_PROXY_PATH, hiroPublicBase, resolveHiroBase } from './hiro-config.js';
 
 describe('resolveHiroBase', () => {

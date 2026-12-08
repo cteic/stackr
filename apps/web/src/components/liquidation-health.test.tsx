@@ -1,12 +1,12 @@
-import { describe as feature, it as scenario, expect, afterEach } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/react';
-import { bdd } from '../lib/bdd';
 import type { HealthPosition } from '@stackr/models';
+import type { UseHealthPositionsResult } from '@stackr/queries';
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, expect, describe as feature, it as scenario } from 'vitest';
+
+import { bdd } from '../lib/bdd';
+import { LiquidationHealthCard } from './liquidation-health-card';
 
 const { given, when, then } = bdd;
-
-import type { UseHealthPositionsResult } from '@stackr/queries';
-import { LiquidationHealthCard } from './liquidation-health-card';
 
 let health: UseHealthPositionsResult;
 afterEach(cleanup);

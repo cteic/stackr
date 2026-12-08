@@ -1,15 +1,16 @@
-import { z } from 'zod';
-import { assertValidAddress } from './address-guard.js';
 import type { Chain, Transaction } from '@stackr/models';
 import { chainMeta, TransactionSchema } from '@stackr/models';
-import type { TransactionAdapter } from './ports.js';
-import { parseOrThrow } from './validate.js';
+import { z } from 'zod';
+
+import { assertValidAddress } from './address-guard.js';
 import { formatBaseUnits } from './base-units.js';
 import { resolveEtherscanBase } from './etherscan-config.js';
-import { resolveHiroBase } from './hiro-config.js';
-import { resolveSolanaRpcUrl } from './sol-rpc.js';
 import { safeFetch } from './fetch-wrapper.js';
+import { resolveHiroBase } from './hiro-config.js';
+import type { TransactionAdapter } from './ports.js';
 import { isRateLimited } from './service-error.js';
+import { resolveSolanaRpcUrl } from './sol-rpc.js';
+import { parseOrThrow } from './validate.js';
 
 const TransactionListSchema = z.array(TransactionSchema);
 
@@ -39,7 +40,7 @@ const BlockstreamTxSchema = z.object({
     z.object({
       scriptpubkey_address: z.string().optional(),
       value: z.number().optional(),
-    }),
+    })
   ),
   vin: z.array(
     z.object({
@@ -50,7 +51,7 @@ const BlockstreamTxSchema = z.object({
         })
         .nullable()
         .optional(),
-    }),
+    })
   ),
   status: z
     .object({
@@ -93,19 +94,19 @@ export function computeBtcAddressNet(tx: BlockstreamTx, address: string): number
  * so the UTXO direction logic is unit-testable.
  */
 export function normalizeBtcTransactions(txs: BlockstreamTx[], address: string): Transaction[] {
-  const normalized = txs.slice(0, 20).map(tx => {
+  const normalized = txs.slice(0, 20).map((tx) => {
     const net = computeBtcAddressNet(tx, address);
-    const funded = tx.vin.some(i => i.prevout?.scriptpubkey_address === address);
+    const funded = tx.vin.some((i) => i.prevout?.scriptpubkey_address === address);
     const type = net === null ? 'unknown' : net > 0 || (net === 0 && !funded) ? 'receive' : 'send';
 
     let counterparty = 'unknown';
     if (type === 'receive') {
       counterparty =
-        tx.vin.find(i => i.prevout?.scriptpubkey_address !== address)?.prevout
+        tx.vin.find((i) => i.prevout?.scriptpubkey_address !== address)?.prevout
           ?.scriptpubkey_address ?? 'unknown';
     } else if (type === 'send') {
       counterparty =
-        tx.vout.find(o => o.scriptpubkey_address !== address)?.scriptpubkey_address ?? 'unknown';
+        tx.vout.find((o) => o.scriptpubkey_address !== address)?.scriptpubkey_address ?? 'unknown';
     }
 
     return {
@@ -126,14 +127,14 @@ export function normalizeBtcTransactions(txs: BlockstreamTx[], address: string):
 
 async function fetchBtcTransactions(address: string): Promise<Transaction[]> {
   const res = await fetch(
-    `https://blockstream.info/api/address/${encodeURIComponent(address)}/txs`,
+    `https://blockstream.info/api/address/${encodeURIComponent(address)}/txs`
   );
   if (!res.ok) throw new Error(`Blockstream API error: ${res.status}`);
 
   const data = parseOrThrow(
     BlockstreamTxListSchema,
     await res.json(),
-    'btc.fetchTransactions(ingress)',
+    'btc.fetchTransactions(ingress)'
   );
   return normalizeBtcTransactions(data, address);
 }
@@ -166,7 +167,7 @@ type EtherscanTx = z.infer<typeof EtherscanTxSchema>;
 /** Normalize Etherscan txs into domain `Transaction`s. */
 export function normalizeEthTransactions(txs: EtherscanTx[], address: string): Transaction[] {
   const lower = address.toLowerCase();
-  const normalized = txs.map(tx => {
+  const normalized = txs.map((tx) => {
     const isReceive = tx.to?.toLowerCase() === lower;
     return {
       hash: tx.hash,
@@ -186,14 +187,14 @@ async function fetchEthTransactions(address: string): Promise<Transaction[]> {
   // Browser → same-origin `/api/etherscan` proxy (appends the server-only key);
   // else → public Etherscan base keyless.
   const res = await fetch(
-    `${resolveEtherscanBase()}?module=account&action=txlist&address=${encodeURIComponent(address)}&startblock=0&endblock=99999999&sort=desc&page=1&offset=20`,
+    `${resolveEtherscanBase()}?module=account&action=txlist&address=${encodeURIComponent(address)}&startblock=0&endblock=99999999&sort=desc&page=1&offset=20`
   );
   if (!res.ok) throw new Error(`Etherscan API error: ${res.status}`);
 
   const data = parseOrThrow(
     EtherscanTxListSchema,
     await res.json(),
-    'eth.fetchTransactions(ingress)',
+    'eth.fetchTransactions(ingress)'
   );
   if (data.status !== '1' || !Array.isArray(data.result)) return [];
 
@@ -231,8 +232,8 @@ type HiroTx = z.infer<typeof HiroTxSchema>;
  */
 export function normalizeStxTransactions(txs: HiroTx[], address: string): Transaction[] {
   const normalized = txs
-    .filter(tx => tx.tx_type === 'token_transfer')
-    .map(tx => {
+    .filter((tx) => tx.tx_type === 'token_transfer')
+    .map((tx) => {
       const isReceive = tx.token_transfer?.recipient_address === address;
       return {
         hash: tx.tx_id,
@@ -252,7 +253,7 @@ export function normalizeStxTransactions(txs: HiroTx[], address: string): Transa
 
 async function fetchStxTransactions(address: string): Promise<Transaction[]> {
   const res = await fetch(
-    `${resolveHiroBase()}/extended/v1/address/${encodeURIComponent(address)}/transactions?limit=20`,
+    `${resolveHiroBase()}/extended/v1/address/${encodeURIComponent(address)}/transactions?limit=20`
   );
   if (!res.ok) throw new Error(`Hiro API error: ${res.status}`);
 
@@ -282,7 +283,7 @@ type SolanaSignature = z.infer<typeof SolanaSignatureSchema>;
  * those are placeholdered — direction defaults to `receive` and amount to `0`.
  */
 export function normalizeSolTransactions(signatures: SolanaSignature[]): Transaction[] {
-  const normalized = signatures.map(sig => ({
+  const normalized = signatures.map((sig) => ({
     hash: sig.signature,
     chain: 'sol' as const,
     type: 'receive' as const,
@@ -324,7 +325,7 @@ const SolanaTransactionBatchSchema = z.array(
   z.object({
     id: z.number(),
     result: SolanaTransactionDetailSchema.nullable().optional(),
-  }),
+  })
 );
 
 type SolanaTransactionDetail = z.infer<typeof SolanaTransactionDetailSchema>;
@@ -348,10 +349,10 @@ type SolanaTransactionDetail = z.infer<typeof SolanaTransactionDetailSchema>;
  */
 export function normalizeSolTransactionDetail(
   owner: string,
-  detail: SolanaTransactionDetail,
+  detail: SolanaTransactionDetail
 ): Transaction | null {
   const { meta } = detail;
-  const keys = detail.transaction.message.accountKeys.map(key => key.pubkey);
+  const keys = detail.transaction.message.accountKeys.map((key) => key.pubkey);
   const hash = detail.transaction.signatures[0];
   if (hash === undefined) return null;
 
@@ -375,7 +376,7 @@ export function normalizeSolTransactionDetail(
   }
 
   const deltas = keys.map(
-    (_, index) => BigInt(meta.postBalances[index] ?? 0) - BigInt(meta.preBalances[index] ?? 0),
+    (_, index) => BigInt(meta.postBalances[index] ?? 0) - BigInt(meta.preBalances[index] ?? 0)
   );
 
   // Add the fee back for the fee payer, so the amount is the transfer itself.
@@ -417,7 +418,7 @@ export function normalizeSolTransactionDetail(
 const SOL_DETAIL_BATCH_SIZE = 10;
 
 async function fetchSolTransactionDetails(
-  signatures: string[],
+  signatures: string[]
 ): Promise<Map<string, SolanaTransactionDetail>> {
   const details = new Map<string, SolanaTransactionDetail>();
 
@@ -432,14 +433,14 @@ async function fetchSolTransactionDetails(
           id: index,
           method: 'getTransaction',
           params: [signature, { encoding: 'jsonParsed', maxSupportedTransactionVersion: 0 }],
-        })),
+        }))
       ),
     });
 
     const parsed = parseOrThrow(
       SolanaTransactionBatchSchema,
       await res.json(),
-      'sol.fetchTransactions(ingress)',
+      'sol.fetchTransactions(ingress)'
     );
 
     for (const entry of parsed) {
@@ -468,7 +469,7 @@ async function fetchSolTransactions(address: string): Promise<Transaction[]> {
   const data = parseOrThrow(
     SolanaSignaturesSchema,
     await sigRes.json(),
-    'sol.fetchTransactions(ingress)',
+    'sol.fetchTransactions(ingress)'
   );
   const signatures = data.result ?? [];
   if (signatures.length === 0) return [];
@@ -478,7 +479,7 @@ async function fetchSolTransactions(address: string): Promise<Transaction[]> {
   // the signature list — a degraded row beats an empty panel.
   let details: Map<string, SolanaTransactionDetail>;
   try {
-    details = await fetchSolTransactionDetails(signatures.map(sig => sig.signature));
+    details = await fetchSolTransactionDetails(signatures.map((sig) => sig.signature));
   } catch (error) {
     // A rate limit is the one failure that must not degrade quietly. Returning
     // signature-only rows here would resolve the query successfully, so the UI
@@ -487,7 +488,7 @@ async function fetchSolTransactions(address: string): Promise<Transaction[]> {
     return normalizeSolTransactions(signatures);
   }
 
-  const normalized = signatures.flatMap(sig => {
+  const normalized = signatures.flatMap((sig) => {
     const detail = details.get(sig.signature);
     if (!detail) {
       return normalizeSolTransactions([sig]);
@@ -563,12 +564,12 @@ export function normalizeSuiTransactions(txs: SuiTxBlock[], address: string): Tr
     if (!byDigest.has(tx.digest)) byDigest.set(tx.digest, tx);
   }
 
-  const normalized = [...byDigest.values()].map(tx => {
+  const normalized = [...byDigest.values()].map((tx) => {
     const changes = tx.balanceChanges ?? [];
     const sender = tx.transaction?.data?.sender;
 
     const mine = changes.find(
-      change => change.coinType === SUI_COIN_TYPE && suiOwnerAddress(change.owner) === address,
+      (change) => change.coinType === SUI_COIN_TYPE && suiOwnerAddress(change.owner) === address
     );
     const signed = mine?.amount;
     const isReceive = signed !== undefined ? !signed.startsWith('-') : sender !== address;
@@ -578,10 +579,10 @@ export function normalizeSuiTransactions(txs: SuiTxBlock[], address: string): Tr
     // On a send, the counterparty is whoever the SUI landed on; on a receive,
     // it's the block's sender.
     const recipient = changes.find(
-      change =>
+      (change) =>
         change.coinType === SUI_COIN_TYPE &&
         !change.amount.startsWith('-') &&
-        suiOwnerAddress(change.owner) !== address,
+        suiOwnerAddress(change.owner) !== address
     );
     const counterparty = isReceive
       ? (sender ?? 'unknown')
@@ -606,7 +607,7 @@ export function normalizeSuiTransactions(txs: SuiTxBlock[], address: string): Tr
   return parseOrThrow(
     TransactionListSchema,
     normalized.slice(0, 20),
-    'sui.fetchTransactions(egress)',
+    'sui.fetchTransactions(egress)'
   );
 }
 
@@ -643,12 +644,12 @@ async function fetchSuiTransactions(address: string): Promise<Transaction[]> {
   const fromData = parseOrThrow(
     SuiTxBlocksSchema,
     await fromRes.json(),
-    'sui.fetchTransactions(ingress)',
+    'sui.fetchTransactions(ingress)'
   );
   const toData = parseOrThrow(
     SuiTxBlocksSchema,
     await toRes.json(),
-    'sui.fetchTransactions(ingress)',
+    'sui.fetchTransactions(ingress)'
   );
 
   return normalizeSuiTransactions([...fromData.result.data, ...toData.result.data], address);

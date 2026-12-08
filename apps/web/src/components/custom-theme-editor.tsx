@@ -1,6 +1,18 @@
 'use client';
 
-import { RotateCcw } from 'lucide-react';
+import {
+  BASE_THEMES,
+  contrastRatio,
+  CUSTOM_THEME_TOKENS,
+  isBaseThemeId,
+  MIN_BODY_CONTRAST,
+} from '@/lib/custom-theme';
+import {
+  customThemeAtom,
+  resetCustomThemeAtom,
+  setCustomThemeBaseAtom,
+  setCustomThemeTokenAtom,
+} from '@/lib/settings-store';
 import {
   Button,
   Callout,
@@ -14,20 +26,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@stackr/ui';
-import {
-  BASE_THEMES,
-  CUSTOM_THEME_TOKENS,
-  MIN_BODY_CONTRAST,
-  contrastRatio,
-  isBaseThemeId,
-} from '@/lib/custom-theme';
 import { useAtomValue, useSetAtom } from 'jotai';
-import {
-  customThemeAtom,
-  resetCustomThemeAtom,
-  setCustomThemeBaseAtom,
-  setCustomThemeTokenAtom,
-} from '@/lib/settings-store';
+import { RotateCcw } from 'lucide-react';
 
 interface CustomThemeEditorProps {
   open: boolean;
@@ -59,7 +59,7 @@ export function CustomThemeEditor({ open, onOpenChange }: CustomThemeEditorProps
           </span>
           <Select
             value={customTheme.base}
-            onValueChange={value => {
+            onValueChange={(value) => {
               if (isBaseThemeId(value)) setCustomThemeBase(value);
             }}
           >
@@ -67,7 +67,7 @@ export function CustomThemeEditor({ open, onOpenChange }: CustomThemeEditorProps
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {BASE_THEMES.map(theme => (
+              {BASE_THEMES.map((theme) => (
                 <SelectItem key={theme.id} value={theme.id}>
                   {theme.label}
                 </SelectItem>
@@ -87,14 +87,14 @@ export function CustomThemeEditor({ open, onOpenChange }: CustomThemeEditorProps
         )}
 
         <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2">
-          {CUSTOM_THEME_TOKENS.map(token => (
+          {CUSTOM_THEME_TOKENS.map((token) => (
             <label key={token.key} className="flex items-center justify-between gap-2 text-sm">
               <span className="truncate">{token.label}</span>
               <input
                 type="color"
                 aria-label={token.label}
                 value={tokens[token.key]}
-                onChange={event => setCustomThemeToken(token.key, event.target.value)}
+                onChange={(event) => setCustomThemeToken(token.key, event.target.value)}
                 className="h-7 w-9 shrink-0 cursor-pointer rounded border border-border bg-transparent p-0"
               />
             </label>

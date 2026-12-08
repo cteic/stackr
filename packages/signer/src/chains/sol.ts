@@ -1,6 +1,7 @@
 import { ed25519 } from '@noble/curves/ed25519';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils';
 import { base58, base64 } from '@scure/base';
+
 import type {
   SignMessageResult,
   SignTransactionResult,
@@ -30,7 +31,7 @@ export function signSolMessage(privateKey: Uint8Array, message: string): SignMes
 
 export function signSolTransaction(
   privateKey: Uint8Array,
-  payload: SolTransactionPayload,
+  payload: SolTransactionPayload
 ): SignTransactionResult {
   const messageBytes = base64.decode(payload.messageBase64);
   const signature = ed25519.sign(messageBytes, privateKey);

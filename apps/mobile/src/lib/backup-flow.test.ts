@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import {
   backupFlowReducer,
   checkQuizAnswers,
@@ -21,7 +22,7 @@ describe('backupFlowReducer', () => {
         { type: 'hold-confirmed' },
         { type: 'start-quiz' },
         { type: 'quiz-passed' },
-      ]),
+      ])
     ).toBe('verified');
   });
 
@@ -96,7 +97,7 @@ describe('pickQuizIndexes', () => {
 describe('checkQuizAnswers', () => {
   const words =
     'abandon ability able about above absent absorb abstract absurd abuse access accident'.split(
-      ' ',
+      ' '
     );
 
   it('accepts correct answers ignoring case and whitespace', () => {

@@ -67,7 +67,7 @@ describe('service worker push url', () => {
   it('keeps a same-origin path, query and hash', async () => {
     const { push } = loadWorker();
     await expect(push({ title: 'Alert', url: '/wallet/stx/SP1?tab=health#zest' })).resolves.toBe(
-      '/wallet/stx/SP1?tab=health#zest',
+      '/wallet/stx/SP1?tab=health#zest'
     );
   });
 

@@ -1,7 +1,8 @@
-import type { Meta, StoryObj } from '@storybook/react-vite';
+import { formatAxisTime } from '@/lib/chart-assets';
 import { PriceChart } from '@stackr/charts/react';
 import { formatFiat } from '@stackr/services';
-import { formatAxisTime } from '@/lib/chart-assets';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+
 import { priceSeries } from './fixtures';
 import { PerfScenario } from './perf-scenario';
 
@@ -11,7 +12,7 @@ const HISTORY_POINTS = 168;
 const LIVE_TICKS = 60;
 const series = priceSeries(HISTORY_POINTS + LIVE_TICKS);
 const frames = Array.from({ length: LIVE_TICKS + 1 }, (_, i) =>
-  series.slice(0, HISTORY_POINTS + i),
+  series.slice(0, HISTORY_POINTS + i)
 );
 const HOVER_MOVES = 60;
 
@@ -37,7 +38,7 @@ function hoverAcross(root: HTMLElement, step: number) {
   const rect = svg.getBoundingClientRect();
   const x = 64 + ((rect.width - 80) * step) / HOVER_MOVES;
   svg.dispatchEvent(
-    new MouseEvent('mousemove', { bubbles: true, clientX: rect.left + x, clientY: rect.top + 120 }),
+    new MouseEvent('mousemove', { bubbles: true, clientX: rect.left + x, clientY: rect.top + 120 })
   );
 }
 
@@ -54,7 +55,7 @@ export const LiveTicks: Story = {
     <PerfScenario
       name="PriceChart: 60 live ticks on 168 points"
       steps={LIVE_TICKS}
-      render={step => chart(frames[step])}
+      render={(step) => chart(frames[step])}
     />
   ),
 };

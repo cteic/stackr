@@ -1,6 +1,7 @@
-import { atom } from 'jotai';
 import { WalletSchema } from '@stackr/models';
-import type { Wallet, CreateWallet, Chain } from '@stackr/models';
+import type { Chain, CreateWallet, Wallet } from '@stackr/models';
+import { atom } from 'jotai';
+
 import { persistedAtom } from './persisted-atom';
 
 // Bumped to 1 when persisted-state validation landed. Earlier stores held an
@@ -35,7 +36,7 @@ const { valueAtom: persistedWalletsAtom, rehydrate: rehydrateWallets } =
     'stackr-wallets',
     PERSIST_VERSION,
     { wallets: [] },
-    migrateWallets,
+    migrateWallets
   );
 
 export { rehydrateWallets };
@@ -45,10 +46,10 @@ export { rehydrateWallets };
  * in and expects them to still be there tomorrow.
  */
 export const walletsAtom = atom(
-  get => get(persistedWalletsAtom).wallets,
+  (get) => get(persistedWalletsAtom).wallets,
   (_get, set, wallets: Wallet[]) => {
     set(persistedWalletsAtom, { wallets });
-  },
+  }
 );
 
 type ConnectedAddresses = Partial<Record<Chain, string[]>>;
@@ -61,7 +62,7 @@ export const browserWalletAddressesAtom = atom<Pick<ConnectedAddresses, 'eth' | 
 
 /** The combined, non-persisted view of all connected wallet addresses. */
 export const connectedAddressesAtom = atom(
-  get => {
+  (get) => {
     const direct = get(directConnectedAddressesAtom);
     const browser = get(browserWalletAddressesAtom);
     if (!browser.eth?.length && !browser.sol?.length) return direct;
@@ -75,7 +76,7 @@ export const connectedAddressesAtom = atom(
   (_get, set, addresses: ConnectedAddresses) => {
     set(directConnectedAddressesAtom, addresses);
     set(browserWalletAddressesAtom, {});
-  },
+  }
 );
 
 export const addWalletAtom = atom(null, (get, set, input: CreateWallet) => {
@@ -92,14 +93,14 @@ export const addWalletAtom = atom(null, (get, set, input: CreateWallet) => {
 export const removeWalletAtom = atom(null, (get, set, id: string) => {
   set(
     walletsAtom,
-    get(walletsAtom).filter(w => w.id !== id),
+    get(walletsAtom).filter((w) => w.id !== id)
   );
 });
 
 export const updateLabelAtom = atom(null, (get, set, id: string, label: string) => {
   set(
     walletsAtom,
-    get(walletsAtom).map(w => (w.id === id ? { ...w, label } : w)),
+    get(walletsAtom).map((w) => (w.id === id ? { ...w, label } : w))
   );
 });
 
@@ -107,7 +108,7 @@ export const setConnectedAddressesAtom = atom(
   null,
   (get, set, chain: Chain, addresses: string[]) => {
     set(directConnectedAddressesAtom, { ...get(directConnectedAddressesAtom), [chain]: addresses });
-  },
+  }
 );
 
 export const clearConnectedAddressesAtom = atom(null, (get, set, chain: Chain) => {

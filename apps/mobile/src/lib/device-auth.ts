@@ -19,7 +19,7 @@ export type RevealAuthResult = 'passed' | 'failed' | 'unavailable';
  */
 export async function authenticateForReveal(
   module: LocalAuthModule,
-  platform: string,
+  platform: string
 ): Promise<RevealAuthResult> {
   try {
     const result = await module.authenticateAsync({

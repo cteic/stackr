@@ -1,8 +1,8 @@
+import { xchacha20poly1305 } from '@noble/ciphers/chacha';
 import { x25519 } from '@noble/curves/ed25519';
 import { hkdf } from '@noble/hashes/hkdf';
 import { sha256 } from '@noble/hashes/sha2';
 import { bytesToHex, hexToBytes, randomBytes, utf8ToBytes } from '@noble/hashes/utils';
-import { xchacha20poly1305 } from '@noble/ciphers/chacha';
 
 /**
  * Cryptographic core for Stackr Link: ephemeral X25519 agreement, HKDF key
@@ -36,7 +36,7 @@ export function generateChannelId(): string {
 export function deriveSessionKey(
   secretKey: Uint8Array,
   peerPublicKeyHex: string,
-  channel: string,
+  channel: string
 ): Uint8Array {
   const shared = x25519.getSharedSecret(secretKey, hexToBytes(peerPublicKeyHex));
   const key = hkdf(sha256, shared, utf8ToBytes(channel), utf8ToBytes(HKDF_INFO), 32);

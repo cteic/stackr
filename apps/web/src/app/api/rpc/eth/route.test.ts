@@ -43,7 +43,7 @@ describe('POST /api/rpc/eth', () => {
   beforeEach(() => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => Response.json({ jsonrpc: '2.0', id: 1, result: '0x0' })),
+      vi.fn(async () => Response.json({ jsonrpc: '2.0', id: 1, result: '0x0' }))
     );
   });
 
@@ -91,7 +91,7 @@ describe('POST /api/rpc/eth', () => {
 
   it('refuses methods outside the read-only allow-list', async () => {
     const res = await POST(
-      rpcRequest({ jsonrpc: '2.0', id: 1, method: 'eth_sendRawTransaction', params: ['0xdead'] }),
+      rpcRequest({ jsonrpc: '2.0', id: 1, method: 'eth_sendRawTransaction', params: ['0xdead'] })
     );
     const body = await res.json();
 
@@ -153,7 +153,7 @@ describe('POST /api/rpc/eth', () => {
       rawRpcRequest(ethCall, {
         'sec-fetch-site': 'same-origin',
         'x-forwarded-for': '198.51.100.4, 70.41.3.18',
-      }),
+      })
     );
 
     expect(res.status).toBe(200);
@@ -188,7 +188,7 @@ describe('POST /api/rpc/eth', () => {
       'fetch',
       vi.fn(async () => {
         throw new Error('connect ECONNREFUSED upstream-with-key');
-      }),
+      })
     );
 
     const res = await POST(rpcRequest(ethCall));
@@ -202,7 +202,7 @@ describe('POST /api/rpc/eth', () => {
     vi.stubEnv('ALCHEMY_API_KEY', 'secret-key-123');
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => new Response('error for url /v2/secret-key-123', { status: 500 })),
+      vi.fn(async () => new Response('error for url /v2/secret-key-123', { status: 500 }))
     );
 
     const res = await POST(rpcRequest(ethCall));

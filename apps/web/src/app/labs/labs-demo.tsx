@@ -1,25 +1,25 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import Link from 'next/link';
-import { Badge, Button, Callout, Card } from '@stackr/ui';
-import { chainMeta, currencyMeta, type Chain, type Currency } from '@stackr/models';
-import { formatFiat, getExplorerUrl } from '@stackr/services';
-import {
-  selectWeightedChange24h,
-  type ActivityStatus,
-  type WalletRef,
-  type PortfolioStatus,
-  type WalletSourceStatus,
-} from '@stackr/controllers';
 import { Header } from '@/components/header';
-import { useAtomValue } from 'jotai';
-import { walletsAtom } from '@/lib/wallet-store';
 import {
   ControllerProvider,
   useController,
   useControllers,
 } from '@/lib/controllers/controller-provider';
+import { walletsAtom } from '@/lib/wallet-store';
+import {
+  selectWeightedChange24h,
+  type ActivityStatus,
+  type PortfolioStatus,
+  type WalletRef,
+  type WalletSourceStatus,
+} from '@stackr/controllers';
+import { chainMeta, currencyMeta, type Chain, type Currency } from '@stackr/models';
+import { formatFiat, getExplorerUrl } from '@stackr/services';
+import { Badge, Button, Callout, Card } from '@stackr/ui';
+import { useAtomValue } from 'jotai';
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
 
 const CURRENCIES = Object.keys(currencyMeta) as Currency[];
 const CHAINS = Object.keys(chainMeta) as Chain[];
@@ -75,14 +75,14 @@ function LabsContent() {
 
   // Additive read of the existing wallet store — the controllers never mutate it.
   const wallets = useAtomValue(walletsAtom);
-  const walletRefs: WalletRef[] = wallets.map(w => ({ chain: w.chain, address: w.address }));
+  const walletRefs: WalletRef[] = wallets.map((w) => ({ chain: w.chain, address: w.address }));
 
   // Feed the watch-only wallet list into the activity controller. Connected
   // accounts already flow in through the WalletConnectionController:stateChange
   // subscription; this is the other trigger — the watch-only bridge. `walletRefs`
   // is derived from `wallets`, so keying the effect on `wallets` is sufficient.
   useEffect(() => {
-    activity.setWatchedWallets(wallets.map(w => ({ chain: w.chain, address: w.address })));
+    activity.setWatchedWallets(wallets.map((w) => ({ chain: w.chain, address: w.address })));
   }, [activity, wallets]);
 
   const [refreshError, setRefreshError] = useState<string | null>(null);
@@ -120,7 +120,7 @@ function LabsContent() {
 
   function toggleChain(chain: Chain) {
     const next = preferencesState.includedChains.includes(chain)
-      ? preferencesState.includedChains.filter(c => c !== chain)
+      ? preferencesState.includedChains.filter((c) => c !== chain)
       : [...preferencesState.includedChains, chain];
     preferences.setIncludedChains(next);
   }
@@ -158,7 +158,7 @@ function LabsContent() {
               Display currency
             </div>
             <div className="flex flex-wrap gap-2">
-              {CURRENCIES.map(currency => (
+              {CURRENCIES.map((currency) => (
                 <Button
                   key={currency}
                   size="sm"
@@ -176,7 +176,7 @@ function LabsContent() {
               Included chains
             </div>
             <div className="flex flex-wrap gap-2">
-              {CHAINS.map(chain => (
+              {CHAINS.map((chain) => (
                 <Button
                   key={chain}
                   size="sm"
@@ -219,7 +219,7 @@ function LabsContent() {
                     onClick={() =>
                       handleSourceAction(
                         sourceId,
-                        source.status === 'connected' ? 'disconnect' : 'connect',
+                        source.status === 'connected' ? 'disconnect' : 'connect'
                       )
                     }
                   >
@@ -231,7 +231,7 @@ function LabsContent() {
                 </div>
                 {source.accounts.length > 0 && (
                   <div className="flex flex-col gap-1">
-                    {source.accounts.map(account => (
+                    {source.accounts.map((account) => (
                       <div
                         key={`${account.chain}:${account.address}`}
                         className="flex items-center justify-between font-mono text-xs"
@@ -283,7 +283,7 @@ function LabsContent() {
 
           {portfolioState.holdings.length > 0 && (
             <div className="flex flex-col gap-2">
-              {portfolioState.holdings.map(holding => {
+              {portfolioState.holdings.map((holding) => {
                 const included = portfolioState.includedChains.includes(holding.chain);
                 return (
                   <div
@@ -296,7 +296,7 @@ function LabsContent() {
                       {holding.amount} {chainMeta[holding.chain].symbol} ·{' '}
                       {formatFiat(
                         holding.amount * holding.unitPrice,
-                        portfolioState.displayCurrency,
+                        portfolioState.displayCurrency
                       )}
                       {!included && ' · excluded'}
                     </span>
@@ -342,7 +342,7 @@ function LabsContent() {
 
           {activityState.items.length > 0 && (
             <ul className="flex flex-col gap-1">
-              {activityState.items.slice(0, 12).map(item => (
+              {activityState.items.slice(0, 12).map((item) => (
                 <li key={`${item.source}:${item.hash}`}>
                   <a
                     href={getExplorerUrl(item.source, 'tx', item.hash)}

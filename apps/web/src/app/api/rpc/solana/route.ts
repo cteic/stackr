@@ -1,4 +1,5 @@
 import { getCloudflareContext } from '@opennextjs/cloudflare';
+
 import { checkProxyRateLimit } from '../../proxy-limit';
 
 /**
@@ -85,7 +86,7 @@ function rpcError(status: number, code: number, message: string): Response {
       status,
       // `no-store`: error bodies can reflect request shape; never cache them.
       headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
-    },
+    }
   );
 }
 
@@ -144,7 +145,7 @@ export async function POST(request: Request): Promise<Response> {
   if (methods === null) {
     return rpcError(400, -32600, 'invalid JSON-RPC request');
   }
-  const refused = methods.find(method => !ALLOWED_METHODS.has(method));
+  const refused = methods.find((method) => !ALLOWED_METHODS.has(method));
   if (refused !== undefined) {
     return rpcError(403, -32601, `method not allowed by proxy: ${refused}`);
   }

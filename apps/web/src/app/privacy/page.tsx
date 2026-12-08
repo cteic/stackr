@@ -1,7 +1,7 @@
-import type { Metadata } from 'next';
 import { LegalList, LegalPage, LegalSection, SupportMailLink } from '@/components/legal-page';
 import { OPERATOR_COUNTRY, OPERATOR_NAME } from '@/lib/legal';
 import { SITE_NAME } from '@/lib/site';
+import type { Metadata } from 'next';
 
 // A server-rendered page can carry its own metadata; the layout.tsx indirection
 // the client-rendered routes use is not needed here.

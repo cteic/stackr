@@ -1,13 +1,13 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 
+import OGImage from './opengraph-image';
+
 vi.mock('fs', () => ({
   readFileSync: () => {
     throw new Error('fs.readFileSync is not implemented yet');
   },
 }));
-
-import OGImage from './opengraph-image';
 
 /**
  * Cloudflare Workers has no fs.readFileSync, so the bundled font fails to

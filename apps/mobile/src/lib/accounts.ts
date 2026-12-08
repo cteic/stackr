@@ -50,7 +50,7 @@ interface WalletIdentity {
  */
 export function buildAccountsView(
   sources: AccountSources,
-  makeIdentity: () => WalletIdentity,
+  makeIdentity: () => WalletIdentity
 ): AccountsView {
   const accounts: WalletAccount[] = [];
 
@@ -85,8 +85,8 @@ export function buildAccountsView(
   }
 
   const pending: PendingChain[] = LOCAL_CHAINS.filter(
-    chain => sources.localAddresses[chain] === null,
-  ).map(chain => ({ chain, reason: 'seed-not-ready' }));
+    (chain) => sources.localAddresses[chain] === null
+  ).map((chain) => ({ chain, reason: 'seed-not-ready' }));
 
   return { accounts, pending };
 }

@@ -1,16 +1,16 @@
-import { useCallback, useMemo } from 'react';
-import { Link, useFocusEffect } from 'expo-router';
-import { RefreshControl } from 'react-native';
-import { Button, ScrollView, Text, XStack } from 'tamagui';
-import { chainMeta } from '@stackr/models';
-import { formatFiat } from '@stackr/services';
-import { createPortfolioRowView, type PortfolioRowView } from '@stackr/features';
 import { BackupBanner } from '@/components/backup-banner';
 import { BalanceCard } from '@/components/balance-card';
 import { useAccountBalances, usePrices } from '@/lib/queries';
-import { useBackupStatus } from '@/lib/use-backup-status';
 import { useSignQueue } from '@/lib/sign-queue-singleton';
+import { useBackupStatus } from '@/lib/use-backup-status';
 import { useWalletState } from '@/lib/use-wallet-state';
+import { createPortfolioRowView, type PortfolioRowView } from '@stackr/features';
+import { chainMeta } from '@stackr/models';
+import { formatFiat } from '@stackr/services';
+import { Link, useFocusEffect } from 'expo-router';
+import { useCallback, useMemo } from 'react';
+import { RefreshControl } from 'react-native';
+import { Button, ScrollView, Text, XStack } from 'tamagui';
 
 const DISPLAY_CURRENCY = 'usd';
 
@@ -20,17 +20,17 @@ export default function BalanceScreen() {
 
   const balances = useAccountBalances(accountsView.accounts);
   const chains = useMemo(
-    () => [...new Set(accountsView.accounts.map(account => account.wallet.chain))],
-    [accountsView.accounts],
+    () => [...new Set(accountsView.accounts.map((account) => account.wallet.chain))],
+    [accountsView.accounts]
   );
   const prices = usePrices(chains, DISPLAY_CURRENCY);
 
   const rows: PortfolioRowView[] = useMemo(() => {
-    return accountsView.accounts.map(account => {
+    return accountsView.accounts.map((account) => {
       const balance = balances.data?.find(
-        entry => entry.account.wallet.id === account.wallet.id,
+        (entry) => entry.account.wallet.id === account.wallet.id
       )?.balance;
-      const price = prices.data?.find(entry => entry.chain === account.wallet.chain);
+      const price = prices.data?.find((entry) => entry.chain === account.wallet.chain);
       return createPortfolioRowView({
         wallet: account.wallet,
         balance,
@@ -43,7 +43,7 @@ export default function BalanceScreen() {
   const totalFiat = useMemo(() => {
     let total = 0;
     for (const entry of balances.data ?? []) {
-      const price = prices.data?.find(p => p.chain === entry.balance.chain);
+      const price = prices.data?.find((p) => p.chain === entry.balance.chain);
       if (price === undefined) continue;
       total += parseFloat(entry.balance.balance) * price.fiatPrice;
     }
@@ -57,7 +57,7 @@ export default function BalanceScreen() {
   useFocusEffect(
     useCallback(() => {
       void refreshBackup();
-    }, [refreshBackup]),
+    }, [refreshBackup])
   );
 
   return (
@@ -110,7 +110,7 @@ export default function BalanceScreen() {
       <BalanceCard
         totalFiatText={formatFiat(totalFiat, DISPLAY_CURRENCY)}
         rows={rows}
-        pendingChains={accountsView.pending.map(entry => chainMeta[entry.chain].name)}
+        pendingChains={accountsView.pending.map((entry) => chainMeta[entry.chain].name)}
       />
     </ScrollView>
   );

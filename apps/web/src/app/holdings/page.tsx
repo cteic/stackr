@@ -1,19 +1,19 @@
 'use client';
 
-import { useState } from 'react';
-import Link from 'next/link';
-import type { Chain } from '@stackr/models';
-import { currencyMeta, chainMeta, goldUnitMeta, assetCategoryMeta } from '@stackr/models';
-import { formatFiat, formatChange, formatCrypto } from '@stackr/services';
-import { maskFiat } from '@/lib/mask-fiat';
-import { useStockQuotes, usePrices } from '@stackr/queries';
-import { Button, Card, Badge, ChainAvatar, Input } from '@stackr/ui';
+import { ChainCoin } from '@/components/chain-coin';
+import { Header } from '@/components/header';
 import { toTroyOunces } from '@/lib/gold';
 import { useGoldPrice } from '@/lib/gold-price-queries';
-import { useAtomValue, useSetAtom } from 'jotai';
 import { holdingsAtom, removeHoldingAtom, updateHoldingAtom } from '@/lib/holdings-store';
+import { maskFiat } from '@/lib/mask-fiat';
 import { currencyAtom, hideBalanceAtom } from '@/lib/settings-store';
-import { Header } from '@/components/header';
+import { assetCategoryMeta, chainMeta, currencyMeta, goldUnitMeta } from '@stackr/models';
+import { usePrices, useStockQuotes } from '@stackr/queries';
+import { formatChange, formatCrypto, formatFiat } from '@stackr/services';
+import { Badge, Button, Card, Input } from '@stackr/ui';
+import { useAtomValue, useSetAtom } from 'jotai';
+import Link from 'next/link';
+import { useState } from 'react';
 
 const FOCUS_RING =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background rounded-sm';
@@ -33,32 +33,32 @@ export default function HoldingsPage() {
 
   const stockSymbols = holdings
     .filter((h): h is Extract<typeof h, { type: 'stock' }> => h.type === 'stock')
-    .map(h => h.symbol);
+    .map((h) => h.symbol);
 
   const { data: stockQuotes } = useStockQuotes(stockSymbols);
-  const quoteMap = new Map(stockQuotes?.map(q => [q.symbol, q]) ?? []);
+  const quoteMap = new Map(stockQuotes?.map((q) => [q.symbol, q]) ?? []);
 
   const cashHoldings = holdings.filter(
-    (h): h is Extract<typeof h, { type: 'cash' }> => h.type === 'cash',
+    (h): h is Extract<typeof h, { type: 'cash' }> => h.type === 'cash'
   );
   const stockHoldings = holdings.filter(
-    (h): h is Extract<typeof h, { type: 'stock' }> => h.type === 'stock',
+    (h): h is Extract<typeof h, { type: 'stock' }> => h.type === 'stock'
   );
   const cryptoHoldings = holdings.filter(
-    (h): h is Extract<typeof h, { type: 'crypto' }> => h.type === 'crypto',
+    (h): h is Extract<typeof h, { type: 'crypto' }> => h.type === 'crypto'
   );
   const goldHoldings = holdings.filter(
-    (h): h is Extract<typeof h, { type: 'gold' }> => h.type === 'gold',
+    (h): h is Extract<typeof h, { type: 'gold' }> => h.type === 'gold'
   );
   const assetHoldings = holdings.filter(
-    (h): h is Extract<typeof h, { type: 'asset' }> => h.type === 'asset',
+    (h): h is Extract<typeof h, { type: 'asset' }> => h.type === 'asset'
   );
 
   const { data: goldPrice } = useGoldPrice(currency, goldHoldings.length > 0);
 
-  const cryptoChains = [...new Set(cryptoHoldings.map(h => h.chain))] as Chain[];
+  const cryptoChains = [...new Set(cryptoHoldings.map((h) => h.chain))];
   const { data: prices } = usePrices(cryptoChains, currency);
-  const priceMap = new Map(prices?.map(p => [p.chain, p]) ?? []);
+  const priceMap = new Map(prices?.map((p) => [p.chain, p]) ?? []);
 
   const totalCash = cashHoldings.reduce((sum, h) => sum + h.amount, 0);
   const totalStocks = stockHoldings.reduce((sum, h) => {
@@ -71,7 +71,7 @@ export default function HoldingsPage() {
   }, 0);
   const totalGold = goldHoldings.reduce(
     (sum, h) => sum + (goldPrice ? toTroyOunces(h.quantity, h.unit) * goldPrice.fiatPerOunce : 0),
-    0,
+    0
   );
   // Like cash, asset values are summed in their own currency (no FX feed yet).
   const totalAssets = assetHoldings.reduce((sum, h) => sum + h.value, 0);
@@ -157,7 +157,7 @@ export default function HoldingsPage() {
               <div className="mb-6">
                 <h2 className="text-sm font-semibold text-muted-foreground mb-3">Cash & Savings</h2>
                 <div className="flex flex-col gap-2">
-                  {cashHoldings.map(h => (
+                  {cashHoldings.map((h) => (
                     <Card key={h.id} className="p-4">
                       <div className="flex items-center justify-between">
                         <div>
@@ -192,7 +192,7 @@ export default function HoldingsPage() {
               <div>
                 <h2 className="text-sm font-semibold text-muted-foreground mb-3">Stocks</h2>
                 <div className="flex flex-col gap-2">
-                  {stockHoldings.map(h => {
+                  {stockHoldings.map((h) => {
                     const quote = quoteMap.get(h.symbol);
                     const value = quote ? quote.price * h.shares : undefined;
                     return (
@@ -249,14 +249,18 @@ export default function HoldingsPage() {
               <div className="mt-6">
                 <h2 className="text-sm font-semibold text-muted-foreground mb-3">Crypto</h2>
                 <div className="flex flex-col gap-2">
-                  {cryptoHoldings.map(h => {
+                  {cryptoHoldings.map((h) => {
                     const meta = chainMeta[h.chain];
                     const price = priceMap.get(h.chain);
                     return (
                       <Card key={h.id} className="p-4">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-3">
-                            <ChainAvatar chain={h.chain} />
+                            <ChainCoin
+                              chain={h.chain}
+                              size={32}
+                              label={`${h.chain.toUpperCase()} icon`}
+                            />
                             <div>
                               <div className="font-medium">{h.label ?? meta.name}</div>
                               <div className="text-xs text-muted-foreground mt-0.5">
@@ -271,7 +275,7 @@ export default function HoldingsPage() {
                                   <div className="font-mono font-medium">
                                     {maskFiat(
                                       formatFiat(price.fiatPrice * h.quantity, currency),
-                                      hideBalance,
+                                      hideBalance
                                     )}
                                   </div>
                                   <Badge
@@ -305,7 +309,7 @@ export default function HoldingsPage() {
               <div className="mt-6">
                 <h2 className="text-sm font-semibold text-muted-foreground mb-3">Gold</h2>
                 <div className="flex flex-col gap-2">
-                  {goldHoldings.map(h => {
+                  {goldHoldings.map((h) => {
                     const value = goldPrice
                       ? toTroyOunces(h.quantity, h.unit) * goldPrice.fiatPerOunce
                       : undefined;
@@ -358,7 +362,7 @@ export default function HoldingsPage() {
               <div className="mt-6">
                 <h2 className="text-sm font-semibold text-muted-foreground mb-3">Assets</h2>
                 <div className="flex flex-col gap-2">
-                  {assetHoldings.map(h => (
+                  {assetHoldings.map((h) => (
                     <Card key={h.id} className="p-4">
                       <div className="flex items-center justify-between">
                         <div>
@@ -375,7 +379,7 @@ export default function HoldingsPage() {
                           {revaluingId === h.id ? (
                             <form
                               className="flex items-center gap-2"
-                              onSubmit={e => {
+                              onSubmit={(e) => {
                                 e.preventDefault();
                                 const value = parseFloat(revaluedInput);
                                 if (value > 0) {
@@ -389,7 +393,7 @@ export default function HoldingsPage() {
                                 step="0.01"
                                 min="0"
                                 value={revaluedInput}
-                                onChange={e => setRevaluedInput(e.target.value)}
+                                onChange={(e) => setRevaluedInput(e.target.value)}
                                 className="w-32"
                                 autoFocus
                               />

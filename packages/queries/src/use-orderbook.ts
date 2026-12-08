@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
 import type { OrderBook } from '@stackr/models';
-import { generateMockOrderBook, createKrakenOrderBookWs } from '@stackr/services';
+import { createKrakenOrderBookWs, generateMockOrderBook } from '@stackr/services';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 interface UseOrderbookOptions {
   pair: string;
@@ -50,7 +50,7 @@ export function useOrderbook({
         latest = null;
       }
     };
-    const ws = createKrakenOrderBookWs(pair, book => {
+    const ws = createKrakenOrderBookWs(pair, (book) => {
       latest = book;
       // The first book publishes at once so the page never waits on the timer.
       if (!published) {

@@ -17,10 +17,10 @@
 // PNG with node:zlib. That keeps a committed generator runnable on a clean
 // checkout with nothing but the repo's own toolchain.
 
-import { deflateSync } from 'node:zlib';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { deflateSync } from 'node:zlib';
 
 /** Dark terminal background, matching the `background` Tamagui token. */
 export const BACKGROUND_COLOR = '#0b0d10';
@@ -45,7 +45,7 @@ const WEB_BAR_RADIUS = 8;
 export const MARK_SPAN = WEB_BAR_PITCH * (BARS.length - 1) + WEB_BAR_WIDTH;
 
 /** Height of the mark over its width. The mark is wider than it is tall. */
-export const MARK_ASPECT = Math.max(...BARS.map(bar => bar.height)) / MARK_SPAN;
+export const MARK_ASPECT = Math.max(...BARS.map((bar) => bar.height)) / MARK_SPAN;
 
 /** Length of the mark's bounding-box diagonal, as a multiple of its width. */
 export const MARK_DIAGONAL_RATIO = Math.sqrt(1 + MARK_ASPECT ** 2);
@@ -142,10 +142,10 @@ export function buildMark({ size, markRatio }) {
 
 /** Tight bounding box around a set of shapes. */
 export function markBounds(shapes) {
-  const minX = Math.min(...shapes.map(shape => shape.x));
-  const minY = Math.min(...shapes.map(shape => shape.y));
-  const maxX = Math.max(...shapes.map(shape => shape.x + shape.width));
-  const maxY = Math.max(...shapes.map(shape => shape.y + shape.height));
+  const minX = Math.min(...shapes.map((shape) => shape.x));
+  const minY = Math.min(...shapes.map((shape) => shape.y));
+  const maxX = Math.max(...shapes.map((shape) => shape.x + shape.width));
+  const maxY = Math.max(...shapes.map((shape) => shape.y + shape.height));
   return { minX, minY, maxX, maxY, width: maxX - minX, height: maxY - minY };
 }
 
@@ -224,7 +224,7 @@ function compositeOver(pixels, offset, r, g, b, alpha) {
   for (const [channel, value] of [r, g, b].entries()) {
     const dst = pixels[offset + channel];
     pixels[offset + channel] = Math.round(
-      (value * alpha + dst * dstAlpha * (1 - alpha)) / outAlpha,
+      (value * alpha + dst * dstAlpha * (1 - alpha)) / outAlpha
     );
   }
   pixels[offset + 3] = Math.round(outAlpha * 255);

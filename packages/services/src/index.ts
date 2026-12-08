@@ -1,11 +1,18 @@
 import type { Balance, Chain, TokenPosition } from '@stackr/models';
+
 import { btcBalanceAdapter } from './btc.js';
-import { stxBalanceAdapter } from './stx.js';
 import { ethBalanceAdapter } from './eth.js';
-import { solBalanceAdapter } from './sol.js';
+import { aaveHealthAdapter } from './health/aave.js';
+import { arkadikoHealthAdapter } from './health/arkadiko.js';
+import { graniteHealthAdapter } from './health/granite.js';
+import { kaminoHealthAdapter } from './health/kamino.js';
+import { zestHealthAdapter } from './health/zest.js';
+import { stacksNftAdapter } from './nft/stacks.js';
+import type { BalanceAdapter, HealthAdapter, NftAdapter, TokenPositionAdapter } from './ports.js';
 import { solTokenPositionAdapter } from './sol-tokens.js';
+import { solBalanceAdapter } from './sol.js';
+import { stxBalanceAdapter } from './stx.js';
 import { suiBalanceAdapter } from './sui.js';
-import type { BalanceAdapter, TokenPositionAdapter } from './ports.js';
 
 // Provider ports (the contracts the app depends on) and the concrete adapters.
 export type {
@@ -134,12 +141,6 @@ export {
   graniteHealthAdapter,
   type GranitePositionInputs,
 } from './health/granite.js';
-import { aaveHealthAdapter } from './health/aave.js';
-import { kaminoHealthAdapter } from './health/kamino.js';
-import { zestHealthAdapter } from './health/zest.js';
-import { graniteHealthAdapter } from './health/granite.js';
-import { arkadikoHealthAdapter } from './health/arkadiko.js';
-import type { HealthAdapter, NftAdapter } from './ports.js';
 
 export { toIpfsGatewayUrl, DEFAULT_IPFS_GATEWAY } from './nft/ipfs-url.js';
 export {
@@ -159,7 +160,6 @@ export {
   stacksNftAdapter,
   type StacksNftDeps,
 } from './nft/stacks.js';
-import { stacksNftAdapter } from './nft/stacks.js';
 
 /**
  * All NFT adapters, one per chain × protocol. The `useNftHoldings` hook fans

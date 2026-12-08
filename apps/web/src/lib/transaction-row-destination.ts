@@ -7,7 +7,7 @@ type TransactionRowDestination =
 
 export function getTransactionRowDestination(
   chain: Chain,
-  hash: string,
+  hash: string
 ): TransactionRowDestination {
   return chain === 'btc'
     ? { external: false, href: `/tx/btc/${encodeURIComponent(hash)}` }

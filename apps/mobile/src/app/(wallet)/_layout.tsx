@@ -1,7 +1,7 @@
-import { Tabs, useRouter } from 'expo-router';
-import { Text } from 'tamagui';
 import { BackupInterstitial } from '@/components/backup-interstitial';
 import { useBackupStatus } from '@/lib/use-backup-status';
+import { Tabs, useRouter } from 'expo-router';
+import { Text } from 'tamagui';
 
 const colors = {
   background: '#0b0d10',

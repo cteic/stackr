@@ -1,10 +1,11 @@
-import { useSyncExternalStore } from 'react';
 import { WalletLinkSession, type LinkTransport } from '@stackr/wallet-link';
-import { getSigner } from './local-wallet-singleton';
-import { createLinkSignBridge, type LinkSignBridge } from './link-sign-bridge';
-import { createLinkSessionStore, type LinkSessionState } from './link-session-store';
-import { executeSign } from './link-signing';
+import { useSyncExternalStore } from 'react';
+
 import { readLinkConfig } from './link-config';
+import { createLinkSessionStore, type LinkSessionState } from './link-session-store';
+import { createLinkSignBridge, type LinkSignBridge } from './link-sign-bridge';
+import { executeSign } from './link-signing';
+import { getSigner } from './local-wallet-singleton';
 
 /**
  * Composition root for Stackr Link on the wallet. One bridge feeds the one
@@ -13,7 +14,7 @@ import { readLinkConfig } from './link-config';
  * stays out of the startup path.
  */
 
-const bridge: LinkSignBridge = createLinkSignBridge(request => executeSign(getSigner(), request));
+const bridge: LinkSignBridge = createLinkSignBridge((request) => executeSign(getSigner(), request));
 
 export function getLinkSignBridge(): LinkSignBridge {
   return bridge;

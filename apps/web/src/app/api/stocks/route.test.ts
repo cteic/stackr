@@ -32,7 +32,7 @@ describe('GET /api/stocks', () => {
   beforeEach(() => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => Response.json({ bestMatches: [] })),
+      vi.fn(async () => Response.json({ bestMatches: [] }))
     );
   });
 
@@ -112,7 +112,7 @@ describe('GET /api/stocks', () => {
     const res = await GET(
       new Request(`https://stackr.ie/api/stocks?${quoteQuery}`, {
         headers: { 'cf-connecting-ip': '203.0.113.10' },
-      }),
+      })
     );
 
     expect(res.status).toBe(403);
@@ -123,7 +123,7 @@ describe('GET /api/stocks', () => {
     const res = await GET(
       new Request(`https://stackr.ie/api/stocks?${quoteQuery}`, {
         headers: { 'sec-fetch-site': 'same-origin' },
-      }),
+      })
     );
 
     expect(res.status).toBe(429);
@@ -146,8 +146,8 @@ describe('GET /api/stocks', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () =>
-        Response.json({ Note: 'Thank you for using Alpha Vantage! 25 requests/day' }),
-      ),
+        Response.json({ Note: 'Thank you for using Alpha Vantage! 25 requests/day' })
+      )
     );
 
     const res = await GET(proxyRequest(quoteQuery));
@@ -207,7 +207,7 @@ describe('GET /api/stocks', () => {
       const cache = stubEdgeCache();
       vi.stubGlobal(
         'fetch',
-        vi.fn(async () => Response.json({ Information: 'rate limit reached' })),
+        vi.fn(async () => Response.json({ Information: 'rate limit reached' }))
       );
 
       await GET(proxyRequest(quoteQuery));
@@ -221,7 +221,7 @@ describe('GET /api/stocks', () => {
       'fetch',
       vi.fn(async () => {
         throw new Error('connect ECONNREFUSED upstream-with-key');
-      }),
+      })
     );
 
     const res = await GET(proxyRequest(quoteQuery));
@@ -235,7 +235,7 @@ describe('GET /api/stocks', () => {
     vi.stubEnv('ALPHAVANTAGE_API_KEY', 'secret-key-123');
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => new Response('error for url ?apikey=secret-key-123', { status: 500 })),
+      vi.fn(async () => new Response('error for url ?apikey=secret-key-123', { status: 500 }))
     );
 
     const res = await GET(proxyRequest(quoteQuery));

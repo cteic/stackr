@@ -1,11 +1,11 @@
 'use client';
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { TooltipProvider } from '@stackr/ui';
 import { ThemeProvider } from '@/components/theme-provider';
 import { LazyWalletLayer } from '@/components/wallet-layer-loader';
 import { ActivityControllerProvider } from '@/lib/controllers/activity-controller-provider';
-import { PostHogProvider, PostHogPageview } from '@/lib/posthog-provider';
+import { PostHogPageview, PostHogProvider } from '@/lib/posthog-provider';
+import { TooltipProvider } from '@stackr/ui';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 
 export function Providers({ children }: { children: ReactNode }) {
@@ -18,7 +18,7 @@ export function Providers({ children }: { children: ReactNode }) {
             refetchOnWindowFocus: true,
           },
         },
-      }),
+      })
   );
 
   return (

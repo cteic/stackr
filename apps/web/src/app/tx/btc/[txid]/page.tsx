@@ -1,7 +1,7 @@
+import { BtcTxDetail } from '@/components/btc-tx-detail';
+import { BtcTxidSchema } from '@stackr/models';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { BtcTxidSchema } from '@stackr/models';
-import { BtcTxDetail } from '@/components/btc-tx-detail';
 
 interface BtcTxPageProps {
   params: Promise<{ txid: string }>;

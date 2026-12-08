@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
+
 import {
   ANDROID_SAFE_DIAMETER_RATIO,
   ASSET_SPECS,
   BARS,
+  buildMark,
   COLOR_TYPE_RGB,
   COLOR_TYPE_RGBA,
-  buildMark,
   encodePng,
   markBounds,
   parseColor,
@@ -14,7 +15,7 @@ import {
 } from './generate-brand-assets.mjs';
 
 function specFor(file: string) {
-  const spec = ASSET_SPECS.find(candidate => candidate.file === file);
+  const spec = ASSET_SPECS.find((candidate) => candidate.file === file);
   if (spec === undefined) throw new Error(`No spec for ${file}`);
   return spec;
 }
@@ -26,7 +27,7 @@ function readUInt32BE(png: Buffer, offset: number) {
 describe('buildMark', () => {
   it('lays one bar per chain, left to right, with no overlap', () => {
     const shapes = buildMark({ size: 1024, markRatio: 0.62 });
-    expect(shapes.map(shape => shape.chain)).toEqual(BARS.map(bar => bar.chain));
+    expect(shapes.map((shape) => shape.chain)).toEqual(BARS.map((bar) => bar.chain));
     for (let index = 1; index < shapes.length; index += 1) {
       const previous = shapes[index - 1];
       expect(shapes[index].x).toBeGreaterThan(previous.x + previous.width);
@@ -35,7 +36,7 @@ describe('buildMark', () => {
 
   it('shares one baseline so the bars read as a chart', () => {
     const shapes = buildMark({ size: 1024, markRatio: 0.62 });
-    const baselines = shapes.map(shape => shape.y + shape.height);
+    const baselines = shapes.map((shape) => shape.y + shape.height);
     for (const baseline of baselines) {
       expect(baseline).toBeCloseTo(baselines[0], 6);
     }
@@ -146,7 +147,7 @@ describe('ASSET_SPECS', () => {
   });
 
   it('names every asset app.json references', () => {
-    expect(ASSET_SPECS.map(spec => spec.file).sort()).toEqual([
+    expect(ASSET_SPECS.map((spec) => spec.file).sort()).toEqual([
       'adaptive-icon.png',
       'favicon.png',
       'icon.png',

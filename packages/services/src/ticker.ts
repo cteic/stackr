@@ -56,7 +56,7 @@ export function parseTickerFrame(msg: KrakenTickerMessage): number | null {
  */
 export function createKrakenTickerWs(
   pair: string,
-  onTick: (tick: Tick) => void,
+  onTick: (tick: Tick) => void
 ): { close: () => void } {
   let ws: WebSocket | null = null;
   let closedByUser = false;
@@ -75,11 +75,11 @@ export function createKrakenTickerWs(
             channel: 'ticker',
             symbol: [pair],
           },
-        }),
+        })
       );
     };
 
-    ws.onmessage = event => {
+    ws.onmessage = (event) => {
       try {
         const msg: KrakenTickerMessage = JSON.parse(String(event.data));
         const price = parseTickerFrame(msg);

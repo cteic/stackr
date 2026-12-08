@@ -1,5 +1,6 @@
-import { describe as feature, it as scenario, expect, afterEach } from 'vitest';
-import { render, screen, cleanup, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import { afterEach, expect, describe as feature, it as scenario } from 'vitest';
+
 import { bdd } from '../lib/bdd';
 import { Footer } from './footer';
 
@@ -24,7 +25,7 @@ feature('footer', () => {
         const link = screen.getByRole('link', { name: /source/i });
         expect(link.className).toContain('focus-visible:ring-2');
         expect(link.className).toContain('focus-visible:ring-ring');
-      },
+      }
     );
   });
 
@@ -33,15 +34,15 @@ feature('footer', () => {
     then('the legal nav exposes the three public routes', () => {
       const nav = screen.getByRole('navigation', { name: 'Legal and support' });
       expect(within(nav).getByRole('link', { name: 'Privacy' }).getAttribute('href')).toBe(
-        '/privacy',
+        '/privacy'
       );
       expect(within(nav).getByRole('link', { name: 'Terms' }).getAttribute('href')).toBe('/terms');
       expect(within(nav).getByRole('link', { name: 'Support' }).getAttribute('href')).toBe(
-        '/support',
+        '/support'
       );
     });
     then('each legal link carries the same focus-visible ring as the source link', () => {
-      ['Privacy', 'Terms', 'Support'].forEach(name => {
+      ['Privacy', 'Terms', 'Support'].forEach((name) => {
         expect(screen.getByRole('link', { name }).className).toContain('focus-visible:ring-2');
       });
     });

@@ -1,36 +1,36 @@
 'use client';
 
-import Link from 'next/link';
-import { Button, Card } from '@stackr/ui';
-import { useAtomValue } from 'jotai';
-import { connectedAddressesAtom, walletsAtom } from '@/lib/wallet-store';
-import { currencyAtom, hideBalanceAtom } from '@/lib/settings-store';
-import { holdingsAtom } from '@/lib/holdings-store';
-import { useBalances, usePrices, usePriceHistory, useStockQuotes } from '@stackr/queries';
-import { formatFiat } from '@stackr/services';
-import { maskFiat } from '@/lib/mask-fiat';
-import type { Chain } from '@stackr/models';
+import { Collectibles } from '@/components/collectibles';
+import { FirstRunHero } from '@/components/first-run-hero';
 import { Header } from '@/components/header';
-import {
-  aggregateCryptoPositions,
-  sumAssetValue,
-  sumGoldValue,
-  type CryptoPosition,
-} from '@/lib/portfolio-aggregation';
+import { LiquidationHealth } from '@/components/liquidation-health';
+import { PortfolioBreakdown } from '@/components/portfolio-breakdown';
+import { PortfolioSummary } from '@/components/portfolio-summary';
+import { RecentActivity } from '@/components/recent-activity';
+import { WalletCard } from '@/components/wallet-card';
+import { WidgetErrorBoundary } from '@/components/widget-error-boundary';
 import {
   buildConnectedWallets,
   connectedAddressKeys,
   isConnectedWallet,
 } from '@/lib/connected-wallets';
 import { useGoldPrice } from '@/lib/gold-price-queries';
-import { WalletCard } from '@/components/wallet-card';
-import { PortfolioSummary } from '@/components/portfolio-summary';
-import { PortfolioBreakdown } from '@/components/portfolio-breakdown';
-import { RecentActivity } from '@/components/recent-activity';
-import { LiquidationHealth } from '@/components/liquidation-health';
-import { Collectibles } from '@/components/collectibles';
-import { FirstRunHero } from '@/components/first-run-hero';
-import { WidgetErrorBoundary } from '@/components/widget-error-boundary';
+import { holdingsAtom } from '@/lib/holdings-store';
+import { maskFiat } from '@/lib/mask-fiat';
+import {
+  aggregateCryptoPositions,
+  sumAssetValue,
+  sumGoldValue,
+  type CryptoPosition,
+} from '@/lib/portfolio-aggregation';
+import { currencyAtom, hideBalanceAtom } from '@/lib/settings-store';
+import { connectedAddressesAtom, walletsAtom } from '@/lib/wallet-store';
+import type { Chain } from '@stackr/models';
+import { useBalances, usePriceHistory, usePrices, useStockQuotes } from '@stackr/queries';
+import { formatFiat } from '@stackr/services';
+import { Button, Card } from '@stackr/ui';
+import { useAtomValue } from 'jotai';
+import Link from 'next/link';
 
 export default function DashboardPage() {
   const wallets = useAtomValue(walletsAtom);
@@ -48,30 +48,36 @@ export default function DashboardPage() {
 
   // Addresses (watched + connected) feed the liquidation-health adapters,
   // grouped by chain: EVM → Aave, Solana → Kamino, Stacks → Zest + Granite.
-  const evmAddresses = [...new Set(allWallets.filter(w => w.chain === 'eth').map(w => w.address))];
-  const solAddresses = [...new Set(allWallets.filter(w => w.chain === 'sol').map(w => w.address))];
+  const evmAddresses = [
+    ...new Set(allWallets.filter((w) => w.chain === 'eth').map((w) => w.address)),
+  ];
+  const solAddresses = [
+    ...new Set(allWallets.filter((w) => w.chain === 'sol').map((w) => w.address)),
+  ];
 
   // STX addresses feed the SIP-9 NFT adapter (Collectibles section). More
   // chains plug in here as their NFT adapters land (#93).
-  const stxAddresses = [...new Set(allWallets.filter(w => w.chain === 'stx').map(w => w.address))];
+  const stxAddresses = [
+    ...new Set(allWallets.filter((w) => w.chain === 'stx').map((w) => w.address)),
+  ];
 
   const balanceQueries = useBalances(allWallets);
 
   // Manual crypto positions are priced through the same feed as wallet balances,
   // so they need their chains in the price query too.
   const cryptoHoldings = holdings.filter(
-    (h): h is Extract<typeof h, { type: 'crypto' }> => h.type === 'crypto',
+    (h): h is Extract<typeof h, { type: 'crypto' }> => h.type === 'crypto'
   );
 
   const uniqueChains = [
-    ...new Set([...allWallets.map(w => w.chain), ...cryptoHoldings.map(h => h.chain)]),
+    ...new Set([...allWallets.map((w) => w.chain), ...cryptoHoldings.map((h) => h.chain)]),
   ] as Chain[];
   const { data: prices, isError: pricesError } = usePrices(uniqueChains, currency);
 
   const primaryChain = uniqueChains[0];
   const { data: priceHistory } = usePriceHistory(primaryChain ?? 'btc', 7, currency);
 
-  const priceMap = new Map(prices?.map(p => [p.chain, p]) ?? []);
+  const priceMap = new Map(prices?.map((p) => [p.chain, p]) ?? []);
 
   // Wallet balances and manual holdings collapse to the same priced shape, so
   // a manual position is indistinguishable from a watched balance downstream.
@@ -79,27 +85,27 @@ export default function DashboardPage() {
     const balance = balanceQueries[i]?.data;
     return balance ? [{ chain: wallet.chain, quantity: parseFloat(balance.balance) }] : [];
   });
-  const manualPositions = cryptoHoldings.map<CryptoPosition>(h => ({
+  const manualPositions = cryptoHoldings.map<CryptoPosition>((h) => ({
     chain: h.chain,
     quantity: h.quantity,
   }));
 
   const { cryptoTotal, perChain, weightedChange } = aggregateCryptoPositions(
     [...walletPositions, ...manualPositions],
-    prices ?? [],
+    prices ?? []
   );
 
   // Cash total
-  const cashHoldings = holdings.filter(h => h.type === 'cash');
+  const cashHoldings = holdings.filter((h) => h.type === 'cash');
   const cashTotal = cashHoldings.reduce((sum, h) => (h.type === 'cash' ? sum + h.amount : sum), 0);
 
   // Stock total
   const stockHoldings = holdings.filter(
-    (h): h is Extract<typeof h, { type: 'stock' }> => h.type === 'stock',
+    (h): h is Extract<typeof h, { type: 'stock' }> => h.type === 'stock'
   );
-  const stockSymbols = stockHoldings.map(h => h.symbol);
+  const stockSymbols = stockHoldings.map((h) => h.symbol);
   const { data: stockQuotes } = useStockQuotes(stockSymbols);
-  const quoteMap = new Map(stockQuotes?.map(q => [q.symbol, q]) ?? []);
+  const quoteMap = new Map(stockQuotes?.map((q) => [q.symbol, q]) ?? []);
   const stockTotal = stockHoldings.reduce((sum, h) => {
     const quote = quoteMap.get(h.symbol);
     return sum + (quote ? quote.price * h.shares : 0);
@@ -107,10 +113,10 @@ export default function DashboardPage() {
 
   // Gold and self-valued assets — the rest of "all you stack"
   const goldHoldings = holdings.filter(
-    (h): h is Extract<typeof h, { type: 'gold' }> => h.type === 'gold',
+    (h): h is Extract<typeof h, { type: 'gold' }> => h.type === 'gold'
   );
   const assetHoldings = holdings.filter(
-    (h): h is Extract<typeof h, { type: 'asset' }> => h.type === 'asset',
+    (h): h is Extract<typeof h, { type: 'asset' }> => h.type === 'asset'
   );
   const { data: goldPrice } = useGoldPrice(currency, goldHoldings.length > 0);
   const goldTotal = sumGoldValue(goldHoldings, goldPrice?.fiatPerOunce);
@@ -118,13 +124,13 @@ export default function DashboardPage() {
 
   const totalFiat = cryptoTotal + cashTotal + stockTotal + goldTotal + assetTotal;
 
-  const allLoaded = balanceQueries.every(q => !q.isLoading);
+  const allLoaded = balanceQueries.every((q) => !q.isLoading);
 
   // Only flag the summary as failed when the total genuinely couldn't be
   // computed — a partial total (e.g. cash priced fine, one wallet's balance
   // read failed) is still a real, useful number, not a dash.
   const summaryError =
-    allLoaded && totalFiat === 0 && (pricesError || balanceQueries.some(q => q.isError));
+    allLoaded && totalFiat === 0 && (pricesError || balanceQueries.some((q) => q.isError));
 
   const allocations = perChain.map(({ chain, fiatValue }) => ({
     chain,
@@ -132,7 +138,7 @@ export default function DashboardPage() {
     percentage: totalFiat > 0 ? (fiatValue / totalFiat) * 100 : 0,
   }));
 
-  const sparklineValues = priceHistory?.map(p => p.price);
+  const sparklineValues = priceHistory?.map((p) => p.price);
   const hasAnything = allWallets.length > 0 || holdings.length > 0;
 
   return (

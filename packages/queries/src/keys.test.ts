@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { queryKeys } from './keys.js';
 
 /**
@@ -30,13 +31,13 @@ describe('queryKeys', () => {
 
   it('makes the token-positions prefix invalidate every address', () => {
     expect(
-      isPrefixOf(queryKeys.tokenPositionsAll(), queryKeys.tokenPositions('sol', ADDRESS)),
+      isPrefixOf(queryKeys.tokenPositionsAll(), queryKeys.tokenPositions('sol', ADDRESS))
     ).toBe(true);
   });
 
   it('makes the transactions prefix invalidate every address', () => {
     expect(isPrefixOf(queryKeys.transactionsAll(), queryKeys.transactions('sol', ADDRESS))).toBe(
-      true,
+      true
     );
   });
 
@@ -50,7 +51,7 @@ describe('queryKeys', () => {
 
   it('puts the currency in the price key, so switching currency is a new entry', () => {
     expect(queryKeys.pricesByChains(['sol'], 'usd')).not.toEqual(
-      queryKeys.pricesByChains(['sol'], 'eur'),
+      queryKeys.pricesByChains(['sol'], 'eur')
     );
     expect(isPrefixOf(queryKeys.prices(), queryKeys.pricesByChains(['sol'], 'usd'))).toBe(true);
   });

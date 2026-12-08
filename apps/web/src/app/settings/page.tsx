@@ -1,7 +1,8 @@
 'use client';
 
-import { CurrencySchema, currencyMeta } from '@stackr/models';
-import type { Currency } from '@stackr/models';
+import { NarrowPage } from '@/components/narrow-page';
+import { currencyAtom } from '@/lib/settings-store';
+import { currencyMeta, CurrencySchema } from '@stackr/models';
 import {
   Card,
   NonCustodialNotice,
@@ -12,8 +13,6 @@ import {
   SelectValue,
 } from '@stackr/ui';
 import { useAtomValue, useSetAtom } from 'jotai';
-import { currencyAtom } from '@/lib/settings-store';
-import { NarrowPage } from '@/components/narrow-page';
 
 const currencies = CurrencySchema.options;
 
@@ -31,12 +30,18 @@ export default function SettingsPage() {
           <label htmlFor="currency" className="text-sm font-medium text-muted-foreground">
             Currency
           </label>
-          <Select value={currency} onValueChange={value => setCurrency(value as Currency)}>
+          <Select
+            value={currency}
+            onValueChange={(value) => {
+              const parsed = CurrencySchema.safeParse(value);
+              if (parsed.success) setCurrency(parsed.data);
+            }}
+          >
             <SelectTrigger id="currency">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {currencies.map(c => (
+              {currencies.map((c) => (
                 <SelectItem key={c} value={c}>
                   {currencyMeta[c].symbol} {currencyMeta[c].name} ({c.toUpperCase()})
                 </SelectItem>

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
 import { fetchSuiBalance } from './sui';
 
 /** Build a minimal `Response`-like object backing a single fetch call. */
@@ -76,7 +77,7 @@ describe('fetchSuiBalance', () => {
     await fetchSuiBalance(ADDRESS);
 
     const body = JSON.parse(
-      String(fn.mock.calls[0]?.[1] && (fn.mock.calls[0][1] as RequestInit).body),
+      String(fn.mock.calls[0]?.[1] && (fn.mock.calls[0][1] as RequestInit).body)
     );
     expect(body).toMatchObject({ method: 'suix_getBalance', params: [ADDRESS, '0x2::sui::SUI'] });
   });

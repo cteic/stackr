@@ -1,7 +1,8 @@
 import { chainMeta, type Chain } from '@stackr/models';
 import { Text, View } from 'tamagui';
-import { chainColors } from '../theme/colors';
+
 import { Row } from '../primitives';
+import { chainColors } from '../theme/colors';
 
 export interface ChainBadgeProps {
   chain: Chain;

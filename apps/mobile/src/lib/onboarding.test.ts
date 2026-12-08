@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { deriveOnboarding, type OnboardingInput } from './onboarding';
 
 function input(overrides: Partial<OnboardingInput>): OnboardingInput {
@@ -27,8 +28,8 @@ describe('deriveOnboarding', () => {
   it('is signed-out when no session exists, regardless of wallet flags', () => {
     expect(
       deriveOnboarding(
-        input({ authenticated: false, hasEthereumWallet: false, hasSolanaWallet: false }),
-      ).phase,
+        input({ authenticated: false, hasEthereumWallet: false, hasSolanaWallet: false })
+      ).phase
     ).toBe('signed-out');
   });
 

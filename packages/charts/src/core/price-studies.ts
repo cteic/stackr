@@ -77,7 +77,7 @@ function relativeStrength(points: readonly DataPoint[], period: number): DataPoi
 
 export function calculatePriceStudies(
   points: readonly DataPoint[],
-  selection: PriceStudySelection,
+  selection: PriceStudySelection
 ): PriceStudies {
   const studies: PriceStudies = {};
   if (selection.bollinger) studies.bollinger = bollingerBands(points, 20);

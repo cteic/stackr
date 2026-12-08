@@ -1,34 +1,35 @@
 import { describe, expect, it } from 'vitest';
+
 import { sanitizePathname } from './path-privacy';
 
 describe('sanitizePathname', () => {
   it('masks an EVM address in the wallet route', () => {
     expect(sanitizePathname('/wallet/eth/0x71C7656EC7ab88b098defB751B7401B5f6d8976F')).toBe(
-      '/wallet/eth/:address',
+      '/wallet/eth/:address'
     );
   });
 
   it('masks a Bitcoin bech32 address', () => {
     expect(sanitizePathname('/wallet/btc/bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq')).toBe(
-      '/wallet/btc/:address',
+      '/wallet/btc/:address'
     );
   });
 
   it('masks a Bitcoin legacy address', () => {
     expect(sanitizePathname('/wallet/btc/1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa')).toBe(
-      '/wallet/btc/:address',
+      '/wallet/btc/:address'
     );
   });
 
   it('masks a Solana address', () => {
     expect(sanitizePathname('/wallet/sol/4Nd1mYvK7QzXhBuRWnu7Lk8YkQYsHvTkXfDQxFeqnEjV')).toBe(
-      '/wallet/sol/:address',
+      '/wallet/sol/:address'
     );
   });
 
   it('masks a Stacks address', () => {
     expect(sanitizePathname('/wallet/stx/SP2J6ZY48GV1EZ5V2V5RB9MP66SW86PYKKNRV9EJ7')).toBe(
-      '/wallet/stx/:address',
+      '/wallet/stx/:address'
     );
   });
 

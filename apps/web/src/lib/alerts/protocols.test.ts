@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { alertableChains, protocolsForChain } from './protocols';
 
 describe('protocolsForChain', () => {

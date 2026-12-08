@@ -1,4 +1,5 @@
 import { getCloudflareContext } from '@opennextjs/cloudflare';
+
 import { checkProxyRateLimit } from '../../proxy-limit';
 
 /**
@@ -57,7 +58,7 @@ function proxyError(status: number, message: string): Response {
     {
       status,
       headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
-    },
+    }
   );
 }
 
@@ -84,7 +85,7 @@ function isCallReadBody(parsed: unknown): boolean {
   if (typeof parsed !== 'object' || parsed === null) return false;
   if (!('sender' in parsed) || typeof parsed.sender !== 'string') return false;
   if (!('arguments' in parsed) || !Array.isArray(parsed.arguments)) return false;
-  return parsed.arguments.every(argument => typeof argument === 'string');
+  return parsed.arguments.every((argument) => typeof argument === 'string');
 }
 
 interface RouteContext {
@@ -94,7 +95,7 @@ interface RouteContext {
 async function handle(
   request: Request,
   context: RouteContext,
-  allowedPaths: RegExp[],
+  allowedPaths: RegExp[]
 ): Promise<{ upstreamPath: string } | Response> {
   // Same-origin restriction. Mirrors the other proxies: a cross-origin Origin
   // is rejected and Sec-Fetch-Site must positively assert same-origin.
@@ -118,11 +119,11 @@ async function handle(
   const { path } = await context.params;
   // encodeURIComponent leaves '.' alone, so a whole '..' segment would pass
   // the allow-list and then be resolved by fetch into a different path.
-  if (path.some(segment => segment === '.' || segment === '..')) {
+  if (path.some((segment) => segment === '.' || segment === '..')) {
     return proxyError(403, 'request not allowed by proxy');
   }
-  const upstreamPath = path.map(segment => encodeURIComponent(segment)).join('/');
-  if (!allowedPaths.some(pattern => pattern.test(upstreamPath))) {
+  const upstreamPath = path.map((segment) => encodeURIComponent(segment)).join('/');
+  if (!allowedPaths.some((pattern) => pattern.test(upstreamPath))) {
     return proxyError(403, 'request not allowed by proxy');
   }
 

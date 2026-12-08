@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
 import { fetchGoldPrice, normalizeGoldPrice } from './gold.js';
 
 /** Build a minimal `Response`-like object backing a single fetch call. */
@@ -23,7 +24,7 @@ describe('normalizeGoldPrice', () => {
       {
         'pax-gold': { eur: 2100.5, eur_24h_change: 0.8, usd: 2300.25, usd_24h_change: 1.2 },
       },
-      'eur',
+      'eur'
     );
 
     expect(price).toEqual({ fiatPerOunce: 2100.5, change24h: 0.8, currency: 'eur' });
@@ -49,7 +50,7 @@ describe('fetchGoldPrice', () => {
     const price = await fetchGoldPrice('usd');
 
     expect(fn).toHaveBeenCalledWith(
-      'https://api.coingecko.com/api/v3/simple/price?ids=pax-gold&vs_currencies=usd,usd&include_24hr_change=true',
+      'https://api.coingecko.com/api/v3/simple/price?ids=pax-gold&vs_currencies=usd,usd&include_24hr_change=true'
     );
     expect(price.fiatPerOunce).toBe(2300);
     expect(price.change24h).toBe(-0.4);

@@ -1,5 +1,6 @@
-import type { Meta, StoryObj } from '@storybook/react-vite';
 import { DepthChart } from '@stackr/charts/react';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+
 import { orderBookFeed } from './fixtures';
 import { PerfScenario } from './perf-scenario';
 
@@ -21,7 +22,7 @@ export const BookUpdates: Story = {
     <PerfScenario
       name="DepthChart: 60 book updates, 25 levels"
       steps={UPDATES}
-      render={step => (
+      render={(step) => (
         <div className="w-[360px]">
           <DepthChart bids={feed[step].bids} asks={feed[step].asks} dimensions={dimensions} />
         </div>

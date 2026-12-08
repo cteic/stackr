@@ -1,11 +1,11 @@
 'use client';
 
-import type { ReactNode } from 'react';
-import Link from 'next/link';
-import type { BtcTxDetailView as Detail, BtcTxRowView } from '@stackr/features';
-import { Badge, Card, CopyButton } from '@stackr/ui';
-import { getMempoolTxUrl } from '@stackr/services';
 import { Header } from '@/components/header';
+import type { BtcTxRowView, BtcTxDetailView as Detail } from '@stackr/features';
+import { getMempoolTxUrl } from '@stackr/services';
+import { Badge, Card, CopyButton } from '@stackr/ui';
+import Link from 'next/link';
+import type { ReactNode } from 'react';
 
 interface TxRowListProps {
   title: string;
@@ -19,7 +19,7 @@ function TxRowList({ title, rows }: TxRowListProps) {
         {title} ({rows.length})
       </h2>
       <ul className="flex flex-col gap-2">
-        {rows.map(row => (
+        {rows.map((row) => (
           <li
             key={row.key}
             className={`flex items-start justify-between gap-3 rounded-md p-2 text-xs ${row.isMine ? 'bg-primary/10 ring-1 ring-primary/40' : ''}`}

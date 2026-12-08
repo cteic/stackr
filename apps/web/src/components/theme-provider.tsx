@@ -1,8 +1,8 @@
 'use client';
 
+import { CustomThemeStyle } from '@/components/custom-theme-style';
 import { ThemeProvider as NextThemesProvider } from 'next-themes';
 import type { ReactNode } from 'react';
-import { CustomThemeStyle } from '@/components/custom-theme-style';
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   return (

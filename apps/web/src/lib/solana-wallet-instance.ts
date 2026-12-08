@@ -50,5 +50,5 @@ export function getSolanaWallets(): SolanaWalletEntry[] {
 
 /** Just the adapter instances, in the order `WalletProvider` should list them. */
 export function getSolanaWalletAdapters(): Adapter[] {
-  return getSolanaWallets().map(entry => entry.adapter);
+  return getSolanaWallets().map((entry) => entry.adapter);
 }

@@ -16,7 +16,7 @@ const receiptSchema = z.strictObject({
     .trim()
     .min(1)
     .max(140)
-    .refine(text => !Array.from(text).some(char => char.charCodeAt(0) < 32))
+    .refine((text) => !Array.from(text).some((char) => char.charCodeAt(0) < 32))
     .optional(),
   simulated: z.boolean().optional(),
 });

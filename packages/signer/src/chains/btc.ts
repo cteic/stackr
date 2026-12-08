@@ -3,6 +3,7 @@ import { sha256 } from '@noble/hashes/sha256';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils';
 import { base64, hex } from '@scure/base';
 import * as btc from '@scure/btc-signer';
+
 import { SignerError, signerErrorCodes } from '../errors.js';
 import type {
   BtcTransactionPayload,
@@ -43,7 +44,7 @@ export function signBtcMessage(privateKey: Uint8Array, message: string): SignMes
 
 export function signBtcTransaction(
   privateKey: Uint8Array,
-  payload: BtcTransactionPayload,
+  payload: BtcTransactionPayload
 ): SignTransactionResult {
   const transaction = btc.Transaction.fromPSBT(base64.decode(payload.psbtBase64));
   try {
@@ -51,7 +52,7 @@ export function signBtcTransaction(
   } catch {
     throw new SignerError(
       signerErrorCodes.signingFailed,
-      'No PSBT input is signable with this account',
+      'No PSBT input is signable with this account'
     );
   }
   try {

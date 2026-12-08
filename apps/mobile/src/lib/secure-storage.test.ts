@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+
 import { createExpoSecureStorage, type SecureStoreModule } from './secure-storage';
 
 function fakeStore(): SecureStoreModule & { backing: Map<string, string> } {

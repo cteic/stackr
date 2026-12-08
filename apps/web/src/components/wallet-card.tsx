@@ -1,12 +1,14 @@
 'use client';
 
-import Link from 'next/link';
-import type { Wallet, Balance, Price, Currency } from '@stackr/models';
-import { createPortfolioRowView } from '@stackr/features';
-import { ChainAvatar, ItemLayout, Skeleton, Badge } from '@stackr/ui';
-import { Sparkline } from '@stackr/charts/react';
+import { ChainCoin } from '@/components/chain-coin';
 import { useEnsName } from '@/lib/ens-queries';
+import { isEthAddress } from '@/lib/eth-address';
 import { walletHref } from '@/lib/wallet-href';
+import { Sparkline } from '@stackr/charts/react';
+import { createPortfolioRowView } from '@stackr/features';
+import type { Balance, Currency, Price, Wallet } from '@stackr/models';
+import { Badge, ItemLayout, Skeleton } from '@stackr/ui';
+import Link from 'next/link';
 
 interface WalletCardProps {
   wallet: Wallet;
@@ -39,7 +41,7 @@ export function WalletCard({
   });
 
   const { data: ensName } = useEnsName(
-    wallet.chain === 'eth' ? (wallet.address as `0x${string}`) : undefined,
+    wallet.chain === 'eth' && isEthAddress(wallet.address) ? wallet.address : undefined
   );
 
   return (
@@ -48,7 +50,7 @@ export function WalletCard({
       className="block rounded-lg border bg-card p-4 transition-colors hover:border-ring"
     >
       <div className="flex items-center gap-3">
-        <ChainAvatar chain={wallet.chain} size="md" />
+        <ChainCoin chain={wallet.chain} size={32} label={`${wallet.chain.toUpperCase()} icon`} />
         <ItemLayout
           titleLeft={
             <div className="flex items-center gap-1.5">

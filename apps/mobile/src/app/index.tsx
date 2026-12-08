@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
-import { Redirect } from 'expo-router';
-import { useLoginWithEmail } from '@privy-io/expo';
-import { Button, Input, Spinner, Text, YStack } from 'tamagui';
 import { readPrivyConfig } from '@/lib/privy-config';
 import { useWalletState } from '@/lib/use-wallet-state';
+import { useLoginWithEmail } from '@privy-io/expo';
+import { Redirect } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Button, Input, Spinner, Text, YStack } from 'tamagui';
 
 function CenteredScreen({ children }: { children: React.ReactNode }) {
   return (

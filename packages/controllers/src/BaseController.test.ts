@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+
 import {
   BaseController,
   deriveStateForFlag,
@@ -30,7 +31,7 @@ class CounterController extends BaseController<'Counter', CounterState, CounterM
   }
 
   increment() {
-    this.update(state => {
+    this.update((state) => {
       state.count += 1;
     });
   }

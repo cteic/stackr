@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { toIpfsGatewayUrl, DEFAULT_IPFS_GATEWAY } from './ipfs-url.js';
+
+import { DEFAULT_IPFS_GATEWAY, toIpfsGatewayUrl } from './ipfs-url.js';
 
 describe('toIpfsGatewayUrl', () => {
   it('routes ipfs://<cid>/<path> through the default gateway', () => {
     expect(toIpfsGatewayUrl('ipfs://QmHash/3413.png')).toBe(
-      `${DEFAULT_IPFS_GATEWAY}QmHash/3413.png`,
+      `${DEFAULT_IPFS_GATEWAY}QmHash/3413.png`
     );
   });
 
   it('strips the redundant ipfs/ prefix in ipfs://ipfs/<cid>', () => {
     expect(toIpfsGatewayUrl('ipfs://ipfs/QmHash/art.png')).toBe(
-      `${DEFAULT_IPFS_GATEWAY}QmHash/art.png`,
+      `${DEFAULT_IPFS_GATEWAY}QmHash/art.png`
     );
   });
 
@@ -18,14 +19,14 @@ describe('toIpfsGatewayUrl', () => {
     expect(
       toIpfsGatewayUrl(
         'https://cloudflare-ipfs.com/ipfs/QmHash/art.png',
-        'https://my.gateway/ipfs/',
-      ),
+        'https://my.gateway/ipfs/'
+      )
     ).toBe('https://my.gateway/ipfs/QmHash/art.png');
   });
 
   it('URL-encodes path segments with spaces and unicode', () => {
     expect(toIpfsGatewayUrl('ipfs://QmHash/cool art.png')).toBe(
-      `${DEFAULT_IPFS_GATEWAY}QmHash/cool%20art.png`,
+      `${DEFAULT_IPFS_GATEWAY}QmHash/cool%20art.png`
     );
   });
 
@@ -35,7 +36,7 @@ describe('toIpfsGatewayUrl', () => {
 
   it('respects a custom gateway without a trailing slash', () => {
     expect(toIpfsGatewayUrl('ipfs://QmHash/a.png', 'https://g.io/ipfs')).toBe(
-      'https://g.io/ipfs/QmHash/a.png',
+      'https://g.io/ipfs/QmHash/a.png'
     );
   });
 

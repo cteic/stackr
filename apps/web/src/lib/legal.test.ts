@@ -1,6 +1,7 @@
-import { describe as feature, it as scenario, expect } from 'vitest';
-import { LEGAL_LAST_UPDATED, LEGAL_LINKS, SUPPORT_EMAIL, SUPPORT_FAQ } from './legal';
+import { expect, describe as feature, it as scenario } from 'vitest';
+
 import sitemap from '../app/sitemap';
+import { LEGAL_LAST_UPDATED, LEGAL_LINKS, SUPPORT_EMAIL, SUPPORT_FAQ } from './legal';
 
 /**
  * The legal facts are static data, so the tests pin the contract the rest of
@@ -9,12 +10,12 @@ import sitemap from '../app/sitemap';
  */
 feature('legal facts', () => {
   scenario('every footer link is a site-relative route listed in the sitemap', () => {
-    const sitemapUrls = sitemap().map(entry => entry.url);
-    LEGAL_LINKS.forEach(link => {
+    const sitemapUrls = sitemap().map((entry) => entry.url);
+    LEGAL_LINKS.forEach((link) => {
       expect(link.href).toMatch(/^\/[a-z-]+$/);
       expect(sitemapUrls).toContain(`https://stackr.ie${link.href}`);
     });
-    expect(new Set(LEGAL_LINKS.map(link => link.href)).size).toBe(LEGAL_LINKS.length);
+    expect(new Set(LEGAL_LINKS.map((link) => link.href)).size).toBe(LEGAL_LINKS.length);
   });
 
   scenario('the support address lives on the production domain', () => {
@@ -26,7 +27,7 @@ feature('legal facts', () => {
   });
 
   scenario('the FAQ answers the questions a store reviewer or new user asks first', () => {
-    const questions = SUPPORT_FAQ.map(entry => entry.question);
+    const questions = SUPPORT_FAQ.map((entry) => entry.question);
     expect(questions).toHaveLength(5);
     expect(questions).toEqual(
       expect.arrayContaining([
@@ -35,9 +36,9 @@ feature('legal facts', () => {
         expect.stringMatching(/non-custodial/i),
         expect.stringMatching(/delete my account/i),
         expect.stringMatching(/recovery phrase/i),
-      ]),
+      ])
     );
-    SUPPORT_FAQ.forEach(entry => {
+    SUPPORT_FAQ.forEach((entry) => {
       expect(entry.question.endsWith('?')).toBe(true);
       expect(entry.answer.length).toBeGreaterThan(40);
     });

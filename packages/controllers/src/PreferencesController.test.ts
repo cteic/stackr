@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
+
 import { Messenger } from './Messenger.js';
 import {
-  PreferencesController,
   getDefaultPreferencesControllerState,
+  PreferencesController,
   type PreferencesControllerActions,
   type PreferencesControllerEvents,
 } from './PreferencesController.js';

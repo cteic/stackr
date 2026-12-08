@@ -1,5 +1,7 @@
+import { chainMeta, ChainSchema } from '@stackr/models';
 import { describe, expect, it } from 'vitest';
-import { ChainSchema, chainMeta } from '@stackr/models';
+
+import { PRODUCTION_SITE_URL } from './site';
 import {
   breadcrumbSchema,
   organizationSchema,
@@ -8,12 +10,11 @@ import {
   webApplicationSchema,
   webSiteSchema,
 } from './structured-data';
-import { PRODUCTION_SITE_URL } from './site';
 
 describe('serializeJsonLd', () => {
   it('escapes < so a value cannot close the enclosing script element', () => {
     expect(serializeJsonLd({ name: '</script><img>' })).toBe(
-      '{"name":"\\u003c/script>\\u003cimg>"}',
+      '{"name":"\\u003c/script>\\u003cimg>"}'
     );
   });
 });
@@ -62,7 +63,7 @@ describe('webApplicationSchema', () => {
 
   it('lists every supported chain by name in the feature list', () => {
     const [chainFeature] = supportedFeatureList(schema.featureList);
-    ChainSchema.options.forEach(chain => {
+    ChainSchema.options.forEach((chain) => {
       expect(chainFeature).toContain(chainMeta[chain].name);
     });
   });
@@ -86,7 +87,7 @@ describe('breadcrumbSchema', () => {
         { name: 'Portfolio', path: '/' },
         { name: 'Add a wallet', path: '/wallet/add' },
       ],
-      PRODUCTION_SITE_URL,
+      PRODUCTION_SITE_URL
     );
 
     expect(schema['@type']).toBe('BreadcrumbList');

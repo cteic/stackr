@@ -33,7 +33,7 @@ export interface ExpiringClipboard {
 export function createExpiringClipboard(
   module: ClipboardModule,
   schedule: Scheduler,
-  clearAfterMs: number = CLIPBOARD_CLEAR_MS,
+  clearAfterMs: number = CLIPBOARD_CLEAR_MS
 ): ExpiringClipboard {
   let cancel: (() => void) | null = null;
 

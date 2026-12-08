@@ -1,11 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { validateAddress, type Chain } from '@stackr/models';
-import { AnnouncedAddressSchema, type AnnouncedAddress } from '@stackr/wallet-link/messages';
-import type { WebLinkSession } from '@stackr/wallet-link';
-import { useSetAtom } from 'jotai';
 import { clearConnectedAddressesAtom, setConnectedAddressesAtom } from '@/lib/wallet-store';
+import { validateAddress, type Chain } from '@stackr/models';
+import type { WebLinkSession } from '@stackr/wallet-link';
+import { AnnouncedAddressSchema, type AnnouncedAddress } from '@stackr/wallet-link/messages';
+import { useSetAtom } from 'jotai';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 /**
  * Stackr Link: pair the Stackr Wallet mobile signer with the web portfolio.
@@ -45,7 +45,7 @@ export function readStoredLinkAddresses(): AnnouncedAddress[] {
   }
   const parsed = StoredAddressesSchema.safeParse(json);
   if (!parsed.success) return [];
-  return parsed.data.filter(entry => validateAddress(entry.chain, entry.address).valid);
+  return parsed.data.filter((entry) => validateAddress(entry.chain, entry.address).valid);
 }
 
 function writeStoredLinkAddresses(addresses: AnnouncedAddress[]): void {
@@ -58,7 +58,7 @@ function clearStoredLinkAddresses(): void {
 
 /** Group announced addresses into the wallet store's per-chain shape. */
 export function groupAddressesByChain(
-  addresses: AnnouncedAddress[],
+  addresses: AnnouncedAddress[]
 ): Partial<Record<Chain, string[]>> {
   const grouped: Partial<Record<Chain, string[]>> = {};
   for (const { chain, address } of addresses) {
@@ -101,7 +101,7 @@ export function useStackrLinkConnection(): StackrLinkConnection {
       }
       setChains(linkedChains);
     },
-    [setConnectedAddresses],
+    [setConnectedAddresses]
   );
 
   // Restore a remembered link on mount.
@@ -116,7 +116,7 @@ export function useStackrLinkConnection(): StackrLinkConnection {
       writeStoredLinkAddresses(addresses);
       applyGrouped(groupAddressesByChain(addresses));
     },
-    [applyGrouped],
+    [applyGrouped]
   );
 
   const disconnect = useCallback(() => {
@@ -150,7 +150,7 @@ export interface StackrLinkPairing {
  * and the realtime relay has no further job in a read-only portfolio.
  */
 export function useStackrLinkPairing(
-  onAddresses: (addresses: AnnouncedAddress[]) => void,
+  onAddresses: (addresses: AnnouncedAddress[]) => void
 ): StackrLinkPairing {
   const [status, setStatus] = useState<StackrLinkPairingStatus>('idle');
   const [qrText, setQrText] = useState<string | null>(null);
@@ -178,14 +178,14 @@ export function useStackrLinkPairing(
           anonKey: SUPABASE_ANON_KEY,
         });
         const session = link.WebLinkSession.create(transport);
-        session.onAddresses = addresses => {
+        session.onAddresses = (addresses) => {
           onAddressesRef.current(addresses);
           setStatus('paired');
           teardown();
         };
         session.onPeerDisconnect = () => {
           sessionRef.current = null;
-          setStatus(current => (current === 'paired' ? current : 'idle'));
+          setStatus((current) => (current === 'paired' ? current : 'idle'));
         };
         sessionRef.current = session;
         setQrText(session.qrPayload());

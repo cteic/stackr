@@ -120,7 +120,7 @@ export const THEME_SEEDS: Record<BaseThemeId, CustomThemeTokens> = {
 };
 
 export function isBaseThemeId(value: string): value is BaseThemeId {
-  return BASE_THEMES.some(theme => theme.id === value);
+  return BASE_THEMES.some((theme) => theme.id === value);
 }
 
 export const DEFAULT_BASE_THEME: BaseThemeId = 'terminal';

@@ -1,5 +1,6 @@
-import { z } from 'zod';
 import { ChainSchema, ProtocolSchema } from '@stackr/models';
+import { z } from 'zod';
+
 import type { AlertState, RiskBand } from './types.js';
 import { RiskBandSchema } from './types.js';
 
@@ -75,7 +76,7 @@ async function request(
   method: string,
   path: string,
   body?: unknown,
-  prefer?: string,
+  prefer?: string
 ): Promise<unknown> {
   const fetchImpl = config.fetchImpl ?? fetch;
   const response = await fetchImpl(`${config.url}/rest/v1/${path}`, {
@@ -104,7 +105,7 @@ function parseRows<T>(
   data: unknown,
   schema: z.ZodType<T>,
   table: string,
-  onRejected?: (row: unknown) => void,
+  onRejected?: (row: unknown) => void
 ): T[] {
   if (!Array.isArray(data)) {
     throw new Error(`alerts: expected an array from ${table}`);
@@ -141,7 +142,7 @@ export interface SweepBatch {
 
 export async function claimSweepSubscriptions(
   config: SupabaseServiceConfig,
-  maxPositions: number,
+  maxPositions: number
 ): Promise<SweepBatch> {
   const data = await request(config, 'POST', 'rpc/claim_alert_sweep', {
     max_positions: maxPositions,
@@ -153,7 +154,7 @@ export async function claimSweepSubscriptions(
   const subscriptions = parseRows(
     batch.subscriptions,
     SweepSubscriptionSchema,
-    'claim_alert_sweep',
+    'claim_alert_sweep'
   );
   return {
     total: batch.total,
@@ -171,20 +172,20 @@ const PushSubscriptionOwnerSchema = PushSubscriptionRowSchema.pick({ user_id: tr
 
 export async function fetchPushSubscriptions(
   config: SupabaseServiceConfig,
-  userIds: string[],
+  userIds: string[]
 ): Promise<PushSubscriptionBatch> {
   const rejectedUserIds = new Set<string>();
   if (userIds.length === 0) {
     return { rows: [], rejectedUserIds };
   }
-  userIds.forEach(id => assertUuid(id, 'user id'));
+  userIds.forEach((id) => assertUuid(id, 'user id'));
   const filter = `user_id=in.(${userIds.join(',')})`;
   const data = await request(
     config,
     'GET',
-    `push_subscriptions?select=id,user_id,endpoint,p256dh,auth_key&platform=eq.web&${filter}`,
+    `push_subscriptions?select=id,user_id,endpoint,p256dh,auth_key&platform=eq.web&${filter}`
   );
-  const rows = parseRows(data, PushSubscriptionRowSchema, 'push_subscriptions', row => {
+  const rows = parseRows(data, PushSubscriptionRowSchema, 'push_subscriptions', (row) => {
     const owner = PushSubscriptionOwnerSchema.safeParse(row);
     if (owner.success) {
       rejectedUserIds.add(owner.data.user_id);
@@ -196,7 +197,7 @@ export async function fetchPushSubscriptions(
 export async function saveSubscriptionState(
   config: SupabaseServiceConfig,
   subscriptionId: string,
-  state: AlertState,
+  state: AlertState
 ): Promise<void> {
   assertUuid(subscriptionId, 'subscription id');
   await request(
@@ -204,13 +205,13 @@ export async function saveSubscriptionState(
     'PATCH',
     `alert_subscriptions?id=eq.${subscriptionId}`,
     { last_band: state.band, last_alerted_at: state.alertedAt },
-    'return=minimal',
+    'return=minimal'
   );
 }
 
 export async function insertAlertEvents(
   config: SupabaseServiceConfig,
-  events: AlertEventInsert[],
+  events: AlertEventInsert[]
 ): Promise<void> {
   if (events.length === 0) {
     return;
@@ -220,7 +221,7 @@ export async function insertAlertEvents(
 
 export async function deletePushSubscription(
   config: SupabaseServiceConfig,
-  pushSubscriptionId: string,
+  pushSubscriptionId: string
 ): Promise<void> {
   assertUuid(pushSubscriptionId, 'push subscription id');
   await request(
@@ -228,6 +229,6 @@ export async function deletePushSubscription(
     'DELETE',
     `push_subscriptions?id=eq.${pushSubscriptionId}`,
     undefined,
-    'return=minimal',
+    'return=minimal'
   );
 }

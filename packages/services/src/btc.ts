@@ -1,10 +1,11 @@
-import { z } from 'zod';
-import { assertValidAddress } from './address-guard.js';
 import type { Balance } from '@stackr/models';
 import { BalanceSchema, chainMeta } from '@stackr/models';
+import { z } from 'zod';
+
+import { assertValidAddress } from './address-guard.js';
+import { formatBaseUnits } from './base-units.js';
 import type { BalanceAdapter } from './ports.js';
 import { parseOrThrow } from './validate.js';
-import { formatBaseUnits } from './base-units.js';
 
 const BLOCKSTREAM_API = 'https://blockstream.info/api';
 
@@ -41,7 +42,7 @@ export async function fetchBtcBalance(address: string): Promise<Balance> {
   const data = parseOrThrow(
     BlockstreamAddressSchema,
     await res.json(),
-    'btc.fetchBalance(ingress)',
+    'btc.fetchBalance(ingress)'
   );
 
   const confirmedBalance =
@@ -64,12 +65,12 @@ export async function fetchBtcBalance(address: string): Promise<Balance> {
       balance,
       updatedAt: new Date().toISOString(),
     },
-    'btc.fetchBalance(egress)',
+    'btc.fetchBalance(egress)'
   );
 }
 
 /** Blockstream-backed implementation of the BTC balance port. */
 export const btcBalanceAdapter: BalanceAdapter = {
   chain: 'btc',
-  fetchBalance: address => fetchBtcBalance(address),
+  fetchBalance: (address) => fetchBtcBalance(address),
 };

@@ -1,6 +1,6 @@
-import { beforeEach, describe as feature, it as scenario, expect, vi } from 'vitest';
+import { beforeEach, expect, describe as feature, it as scenario, vi } from 'vitest';
+
 import { bdd } from './bdd';
-const { given, when, then, and } = bdd;
 import {
   connectSuiWallet,
   disconnectSuiWallet,
@@ -10,6 +10,8 @@ import {
   restoreSuiWallet,
   subscribeSuiWalletAvailability,
 } from './sui-connect';
+
+const { given, when, then, and } = bdd;
 
 /**
  * Fake Wallet Standard registry. The real `getWallets()` is a window-backed
@@ -110,7 +112,7 @@ feature('Sui wallet discovery over the Wallet Standard registry', () => {
 
   scenario('availability changes reach subscribers on register/unregister', () => {
     const seen: boolean[] = [];
-    const unsubscribe = subscribeSuiWalletAvailability(available => seen.push(available));
+    const unsubscribe = subscribeSuiWalletAvailability((available) => seen.push(available));
 
     when('a Sui wallet registers', () => {
       registry.wallets = [makeWallet({ connect: async () => ({}) })];
@@ -140,7 +142,7 @@ feature('connectSuiWallet', () => {
 
     then('the address comes back', () => expect(addresses).toEqual([SUI_ADDRESS]));
     and('the session is remembered for a silent restore', () =>
-      expect(isSuiWalletRemembered()).toBe(true),
+      expect(isSuiWalletRemembered()).toBe(true)
     );
   });
 
@@ -163,7 +165,7 @@ feature('connectSuiWallet', () => {
     });
 
     await then('only the valid, deduped Sui addresses survive', async () =>
-      expect(await connectSuiWallet()).toEqual([SUI_ADDRESS, OTHER_SUI_ADDRESS]),
+      expect(await connectSuiWallet()).toEqual([SUI_ADDRESS, OTHER_SUI_ADDRESS])
     );
   });
 
@@ -178,7 +180,7 @@ feature('connectSuiWallet', () => {
     });
 
     await then('the wallet accounts are used', async () =>
-      expect(await connectSuiWallet()).toEqual([SUI_ADDRESS]),
+      expect(await connectSuiWallet()).toEqual([SUI_ADDRESS])
     );
   });
 

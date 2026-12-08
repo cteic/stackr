@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fetchZestPosition, normalizeZestGlobalData } from './zest.js';
+
 import { serializeClarityArg, type ClarityArg, type ClarityValue } from './clarity.js';
+import { fetchZestPosition, normalizeZestGlobalData } from './zest.js';
 
 /** Zest's `ONE_8` fixed-point scale, used to build figures in the wire shape. */
 const ONE_8 = 100_000_000n;
@@ -30,7 +31,7 @@ function clarityTuple(data: Record<string, bigint>): ClarityValue {
   return {
     kind: 'tuple',
     data: Object.fromEntries(
-      Object.entries(data).map(([key, value]) => [key, { kind: 'uint' as const, value }]),
+      Object.entries(data).map(([key, value]) => [key, { kind: 'uint' as const, value }])
     ),
   };
 }
@@ -40,7 +41,7 @@ function argTuple(data: Record<string, bigint>): ClarityArg {
   return {
     kind: 'tuple',
     data: Object.fromEntries(
-      Object.entries(data).map(([key, value]) => [key, { kind: 'uint' as const, value }]),
+      Object.entries(data).map(([key, value]) => [key, { kind: 'uint' as const, value }])
     ),
   };
 }
@@ -60,7 +61,7 @@ describe('normalizeZestGlobalData', () => {
         ltv: 0.4,
         liquidationThreshold: 0.8,
         healthFactor: 50,
-      }),
+      })
     );
 
     expect(position).toMatchObject({
@@ -84,7 +85,7 @@ describe('normalizeZestGlobalData', () => {
         ltv: 0.8,
         liquidationThreshold: 0.8,
         healthFactor: 1,
-      }),
+      })
     );
     expect(position?.liquidationRisk).toBe(1);
   });
@@ -98,7 +99,7 @@ describe('normalizeZestGlobalData', () => {
         ltv: 0.9,
         liquidationThreshold: 0.8,
         healthFactor: 0,
-      }),
+      })
     );
     expect(position?.liquidationRisk).toBeCloseTo(1.125, 6); // 0.9 / 0.8
     expect(position?.liquidationRisk).toBeGreaterThan(1);
@@ -113,7 +114,7 @@ describe('normalizeZestGlobalData', () => {
         ltv: 0,
         liquidationThreshold: 0.8,
         healthFactor: 100,
-      }),
+      })
     );
     expect(position).not.toBeNull();
     expect(position?.debtValueUsd).toBe(0);
@@ -129,7 +130,7 @@ describe('normalizeZestGlobalData', () => {
         ltv: 0,
         liquidationThreshold: 0,
         healthFactor: 0,
-      }),
+      })
     );
     expect(position).toBeNull();
   });
@@ -153,7 +154,7 @@ describe('fetchZestPosition', () => {
         ltv: 0.5,
         liquidationThreshold: 0.8,
         healthFactor: 30,
-      }),
+      })
     );
 
     const position = await fetchZestPosition('SP2J6ZY48GV1EZ5V2V5RB9MP66SW86PYKKNRV9EJ7', {
@@ -171,18 +172,18 @@ describe('fetchZestPosition', () => {
       serializeClarityArg({
         kind: 'standard-principal',
         address: 'SP2J6ZY48GV1EZ5V2V5RB9MP66SW86PYKKNRV9EJ7',
-      }),
+      })
     );
   });
 
   it('propagates an upstream HTTP error (no swallowing)', async () => {
     const fetchFn = vi.fn(
-      async () => ({ ok: false, status: 503, statusText: 'Service Unavailable' }) as Response,
+      async () => ({ ok: false, status: 503, statusText: 'Service Unavailable' }) as Response
     );
     await expect(
       fetchZestPosition('SP2J6ZY48GV1EZ5V2V5RB9MP66SW86PYKKNRV9EJ7', {
         fetchFn: fetchFn as unknown as typeof fetch,
-      }),
+      })
     ).rejects.toThrow(/503/);
   });
 });

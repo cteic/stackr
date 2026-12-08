@@ -1,10 +1,11 @@
-import { describe as feature, it as scenario, expect, beforeEach, afterEach } from 'vitest';
-import { renderHook, cleanup, waitFor } from '@testing-library/react';
+import { cleanup, renderHook, waitFor } from '@testing-library/react';
 import { useAtomValue } from 'jotai';
+import { afterEach, beforeEach, expect, describe as feature, it as scenario } from 'vitest';
+
 import { bdd } from './bdd';
-import { walletsAtom } from './wallet-store';
 import { holdingsAtom } from './holdings-store';
 import { currencyAtom } from './settings-store';
+import { walletsAtom } from './wallet-store';
 
 const { given, when, then } = bdd;
 
@@ -39,8 +40,8 @@ feature('persisted state reaches a mounted component', () => {
             },
           ],
         },
-        1,
-      ),
+        1
+      )
     );
 
     const { result } = renderHook(() => useAtomValue(walletsAtom));
@@ -74,8 +75,8 @@ feature('persisted state reaches a mounted component', () => {
             { id: 'not-a-uuid', chain: 'doge' },
           ],
         },
-        0,
-      ),
+        0
+      )
     );
 
     const { result } = renderHook(() => useAtomValue(walletsAtom));

@@ -1,7 +1,7 @@
 import { generateLinePath } from '../core/line.js';
-import { createLinearScale } from '../core/scales.js';
 import { closePath, lineTo } from '../core/paths.js';
 import type { PriceStudies } from '../core/price-studies.js';
+import { createLinearScale } from '../core/scales.js';
 import type { DataPoint } from '../core/types.js';
 import { chartColors } from '../utils/color.js';
 
@@ -20,19 +20,19 @@ interface PriceStudyLayersProps {
 export function PriceStudyLayers({ studies, scaleX, scaleY }: PriceStudyLayersProps) {
   const bands = studies.bollinger ?? [];
   const upper = generateLinePath(
-    bands.map(point => ({ x: point.x, y: point.upper })),
+    bands.map((point) => ({ x: point.x, y: point.upper })),
     scaleX,
-    scaleY,
+    scaleY
   );
   const middle = generateLinePath(
-    bands.map(point => ({ x: point.x, y: point.middle })),
+    bands.map((point) => ({ x: point.x, y: point.middle })),
     scaleX,
-    scaleY,
+    scaleY
   );
   const lower = generateLinePath(
-    bands.map(point => ({ x: point.x, y: point.lower })),
+    bands.map((point) => ({ x: point.x, y: point.lower })),
     scaleX,
-    scaleY,
+    scaleY
   );
   const fill =
     bands.length >= 2
@@ -40,7 +40,7 @@ export function PriceStudyLayers({ studies, scaleX, scaleY }: PriceStudyLayersPr
         bands
           .slice()
           .reverse()
-          .map(point => lineTo(scaleX(point.x), scaleY(point.lower)))
+          .map((point) => lineTo(scaleX(point.x), scaleY(point.lower)))
           .join('') +
         closePath()
       : '';
@@ -89,7 +89,7 @@ export function RsiPane({ data, scaleX, left, right, top }: RsiPaneProps) {
       <text x={left} y={top + 14} fill={studyColors.rsi} fontSize={11}>
         RSI 14
       </text>
-      {[70, 30].map(level => (
+      {[70, 30].map((level) => (
         <g key={level} transform={`translate(0, ${scaleY(level)})`}>
           <line x1={left} x2={right} stroke={chartColors.crosshair} strokeDasharray="4 4" />
           <text

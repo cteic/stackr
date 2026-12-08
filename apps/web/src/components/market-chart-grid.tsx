@@ -1,12 +1,12 @@
 'use client';
 
-import { DepthChart, PriceChart } from '@stackr/charts/react';
+import { Orderbook } from '@/components/orderbook';
+import { formatAxisTime, getMarketChangeClass, getMarketChartColumnSpan } from '@/lib/chart-assets';
 import type { DataPoint, PriceStudies, PriceStudySelection } from '@stackr/charts/core';
+import { DepthChart, PriceChart } from '@stackr/charts/react';
 import type { Currency, OrderBook } from '@stackr/models';
 import { formatChange, formatFiat } from '@stackr/services';
 import { Button, Callout, Card, Skeleton } from '@stackr/ui';
-import { Orderbook } from '@/components/orderbook';
-import { formatAxisTime, getMarketChangeClass, getMarketChartColumnSpan } from '@/lib/chart-assets';
 
 interface ChartBodyProps {
   isLoading: boolean;
@@ -54,8 +54,8 @@ function ChartBody({
       data={points}
       studies={studies}
       height={360}
-      formatValue={value => formatFiat(value, currency)}
-      formatTime={ms => formatAxisTime(ms, rangeDays)}
+      formatValue={(value) => formatFiat(value, currency)}
+      formatTime={(ms) => formatAxisTime(ms, rangeDays)}
     />
   );
 }

@@ -1,17 +1,18 @@
-import type { Metadata, Viewport } from 'next';
-import {
-  IBM_Plex_Mono,
-  Schibsted_Grotesk,
-  Hanken_Grotesk,
-  Bricolage_Grotesque,
-  Spline_Sans_Mono,
-} from 'next/font/google';
-import { Providers } from '@/lib/providers';
+import { Footer } from '@/components/footer';
 import { ServiceWorkerRegistrar } from '@/components/service-worker-registrar';
 import { WebMcpRegistrar } from '@/components/web-mcp-registrar';
-import { Footer } from '@/components/footer';
+import { Providers } from '@/lib/providers';
 import { isProductionSiteUrl, resolveSiteUrl, SITE_DESCRIPTION, SITE_NAME } from '@/lib/site';
 import { JsonLd, organizationSchema, webSiteSchema } from '@/lib/structured-data';
+import type { Metadata, Viewport } from 'next';
+import {
+  Bricolage_Grotesque,
+  Hanken_Grotesk,
+  IBM_Plex_Mono,
+  Schibsted_Grotesk,
+  Spline_Sans_Mono,
+} from 'next/font/google';
+
 import './globals.css';
 
 // Per-theme typefaces, exposed as CSS variables that each theme class picks up.

@@ -76,7 +76,7 @@ function normalizeHeader(value: string): string {
  */
 export async function detectContentType(
   url: string,
-  fetchImpl: typeof fetch = fetch,
+  fetchImpl: typeof fetch = fetch
 ): Promise<string | undefined> {
   try {
     const res = await fetchImpl(url, { method: 'GET', headers: { Range: 'bytes=0-0' } });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { ETH_PROXY_PATH, ethPublicRpcUrl, resolveEthRpcUrl } from './eth-rpc.js';
 
 describe('resolveEthRpcUrl', () => {

@@ -11,8 +11,7 @@
 //
 // Deliberately dependency-free: it runs from a bare checkout with nothing
 // installed, the same as everything else in the quality gate.
-
-import { readdirSync, readFileSync, existsSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const DIR = '.github/workflows';
@@ -27,7 +26,7 @@ const problems = [];
 let checked = 0;
 
 for (const file of readdirSync(DIR)
-  .filter(f => /\.ya?ml$/.test(f))
+  .filter((f) => /\.ya?ml$/.test(f))
   .sort()) {
   const lines = readFileSync(join(DIR, file), 'utf8').split('\n');
 
@@ -48,7 +47,7 @@ for (const file of readdirSync(DIR)
     }
     if (timeoutValue !== null && timeoutValue > MAX_SANE_MINUTES) {
       problems.push(
-        `${file}:${jobLine}  job "${job}" allows ${timeoutValue} minutes — over the ${MAX_SANE_MINUTES}-minute ceiling`,
+        `${file}:${jobLine}  job "${job}" allows ${timeoutValue} minutes — over the ${MAX_SANE_MINUTES}-minute ceiling`
       );
     }
   };
@@ -95,7 +94,7 @@ if (problems.length > 0) {
   for (const p of problems) console.error(`  ${p}`);
   console.error(
     `\nAdd \`timeout-minutes: <n>\` beside each job's \`runs-on:\`, sized to roughly` +
-      `\nthree times the job's normal duration. Without it the job inherits 360 minutes.`,
+      `\nthree times the job's normal duration. Without it the job inherits 360 minutes.`
   );
   process.exit(1);
 }

@@ -1,5 +1,6 @@
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils';
 import { describe, expect, it } from 'vitest';
+
 import { slip10DerivePath, slip10MasterFromSeed } from './slip10.js';
 
 /**
@@ -14,10 +15,10 @@ describe('slip10 (ed25519)', () => {
   it('derives the vector-1 master node', () => {
     const node = slip10MasterFromSeed(hexToBytes(SEED_1));
     expect(bytesToHex(node.privateKey)).toBe(
-      '2b4be7f19ee27bbf30c667b642d5f4aa69fd169872f8fc3059c08ebae2eb19e7',
+      '2b4be7f19ee27bbf30c667b642d5f4aa69fd169872f8fc3059c08ebae2eb19e7'
     );
     expect(bytesToHex(node.chainCode)).toBe(
-      '90046a93de5380a72b5e45010748567d5ea02bbf6522f979e05c0d8d8ca9fffb',
+      '90046a93de5380a72b5e45010748567d5ea02bbf6522f979e05c0d8d8ca9fffb'
     );
   });
 
@@ -56,10 +57,10 @@ describe('slip10 (ed25519)', () => {
   it('derives the vector-2 master node', () => {
     const node = slip10MasterFromSeed(hexToBytes(SEED_2));
     expect(bytesToHex(node.privateKey)).toBe(
-      '171cb88b1b3c1db25add599712e36245d75bc65a1a5c9e18d76f9f2b1eab4012',
+      '171cb88b1b3c1db25add599712e36245d75bc65a1a5c9e18d76f9f2b1eab4012'
     );
     expect(bytesToHex(node.chainCode)).toBe(
-      'ef70a74db9c3a5af931b5fe73ed8e1a53464133654fd55e7a66f8570b8e33c3b',
+      'ef70a74db9c3a5af931b5fe73ed8e1a53464133654fd55e7a66f8570b8e33c3b'
     );
   });
 

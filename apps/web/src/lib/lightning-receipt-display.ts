@@ -12,7 +12,7 @@ function formatSats(amount: number): string {
 }
 
 export function getLightningReceiptDisplay(
-  receipt: Pick<LightningReceipt, 'amountSats' | 'direction' | 'feeSats' | 'timestamp'>,
+  receipt: Pick<LightningReceipt, 'amountSats' | 'direction' | 'feeSats' | 'timestamp'>
 ) {
   return {
     direction: receipt.direction === 'sent' ? 'Outgoing' : 'Incoming',
@@ -27,7 +27,7 @@ export type LightningReceiptSource = 'example' | 'import';
 export function getLightningReceiptStatus(
   isReading: boolean,
   source: LightningReceiptSource | undefined,
-  count: number,
+  count: number
 ): string {
   if (isReading) return 'Reading receipt file…';
   if (source === 'import') return `${count} imported ${count === 1 ? 'receipt' : 'receipts'}.`;

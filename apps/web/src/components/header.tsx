@@ -1,16 +1,16 @@
 'use client';
 
+import { ChainStatusIndicators } from '@/components/chain-status-indicators';
+import { MobileNav } from '@/components/mobile-nav';
+import { ThemePicker } from '@/components/theme-picker';
+import { WalletConnectButton } from '@/components/wallet-connect-button';
+import { isNavLinkActive, NAV_LINK_CLASS } from '@/lib/nav-active';
+import { hideBalanceAtom, toggleHideBalanceAtom } from '@/lib/settings-store';
+import { Button } from '@stackr/ui';
+import { useAtomValue, useSetAtom } from 'jotai';
+import { Eye, EyeOff } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Eye, EyeOff } from 'lucide-react';
-import { Button } from '@stackr/ui';
-import { ChainStatusIndicators } from '@/components/chain-status-indicators';
-import { WalletConnectButton } from '@/components/wallet-connect-button';
-import { ThemePicker } from '@/components/theme-picker';
-import { MobileNav } from '@/components/mobile-nav';
-import { useAtomValue, useSetAtom } from 'jotai';
-import { hideBalanceAtom, toggleHideBalanceAtom } from '@/lib/settings-store';
-import { isNavLinkActive, NAV_LINK_CLASS } from '@/lib/nav-active';
 
 const NAV_LINKS = [
   { href: '/holdings', label: 'Holdings' },

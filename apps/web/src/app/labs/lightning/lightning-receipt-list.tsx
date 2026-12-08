@@ -1,11 +1,12 @@
-import { Badge, Card } from '@stackr/ui';
 import { getLightningReceiptDisplay } from '@/lib/lightning-receipt-display';
-import { type LightningReceipt, STATUS_LABEL } from './lightning-receipts';
+import { Badge, Card } from '@stackr/ui';
+
+import { STATUS_LABEL, type LightningReceipt } from './lightning-receipts';
 
 export function LightningReceiptList({ receipts }: { receipts: LightningReceipt[] }) {
   return (
     <ul className="space-y-3" aria-label="Lightning receipts">
-      {receipts.map(receipt => {
+      {receipts.map((receipt) => {
         const display = getLightningReceiptDisplay(receipt);
         return (
           <li key={receipt.id}>

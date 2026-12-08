@@ -1,12 +1,13 @@
-import { createPublicClient, getAddress, http, maxUint256, type PublicClient } from 'viem';
-import { assertValidAddress } from '../address-guard.js';
-import { mainnet } from 'viem/chains';
 import type { HealthPosition, HealthPositionNative } from '@stackr/models';
 import { HealthPositionSchema } from '@stackr/models';
-import type { HealthAdapter } from '../ports.js';
-import { resolveEthRpcUrl } from '../eth-rpc.js';
-import { parseOrThrow } from '../validate.js';
+import { createPublicClient, getAddress, http, maxUint256, type PublicClient } from 'viem';
+import { mainnet } from 'viem/chains';
+
+import { assertValidAddress } from '../address-guard.js';
 import { formatBaseUnits } from '../base-units.js';
+import { resolveEthRpcUrl } from '../eth-rpc.js';
+import type { HealthAdapter } from '../ports.js';
+import { parseOrThrow } from '../validate.js';
 
 /**
  * Aave v3 liquidation-health adapter (Track B of ADR 0016).
@@ -93,7 +94,7 @@ async function readUserAccountData(address: string): Promise<AaveAccountData> {
  */
 export function normalizeAaveAccountData(
   address: string,
-  data: AaveAccountData,
+  data: AaveAccountData
 ): HealthPosition | null {
   const [totalCollateralBase, totalDebtBase, , currentLiquidationThreshold, ltv, healthFactor] =
     data;
@@ -134,7 +135,7 @@ export function normalizeAaveAccountData(
       oracle: 'aave-oracle',
       updatedAt: new Date().toISOString(),
     },
-    'aave.fetchPosition(egress)',
+    'aave.fetchPosition(egress)'
   );
 }
 
@@ -144,7 +145,7 @@ export function normalizeAaveAccountData(
  */
 export async function fetchAavePosition(
   address: string,
-  read: (address: string) => Promise<AaveAccountData> = readUserAccountData,
+  read: (address: string) => Promise<AaveAccountData> = readUserAccountData
 ): Promise<HealthPosition | null> {
   assertValidAddress('eth', address);
   return normalizeAaveAccountData(address, await read(address));

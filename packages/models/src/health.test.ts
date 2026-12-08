@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { HealthPositionSchema, ProtocolSchema } from './health.js';
 
 describe('HealthPositionSchema', () => {
@@ -30,7 +31,7 @@ describe('HealthPositionSchema', () => {
 
   it('rejects a non-ISO updatedAt', () => {
     expect(() =>
-      HealthPositionSchema.parse({ ...validPosition, updatedAt: 'yesterday' }),
+      HealthPositionSchema.parse({ ...validPosition, updatedAt: 'yesterday' })
     ).toThrow();
   });
 

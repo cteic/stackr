@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
 import {
   fetchKaminoPosition,
   normalizeKaminoObligations,
@@ -135,7 +136,7 @@ describe('fetchKaminoPosition', () => {
     await fetchKaminoPosition('7u3HeHxYDLhnCoErrtycNokbQYbWGzLs6JSDqGAv5PfF');
 
     expect(fn).toHaveBeenCalledWith(
-      'https://api.kamino.finance/kamino-market/7u3HeHxYDLhnCoErrtycNokbQYbWGzLs6JSDqGAv5PfF/users/7u3HeHxYDLhnCoErrtycNokbQYbWGzLs6JSDqGAv5PfF/obligations',
+      'https://api.kamino.finance/kamino-market/7u3HeHxYDLhnCoErrtycNokbQYbWGzLs6JSDqGAv5PfF/users/7u3HeHxYDLhnCoErrtycNokbQYbWGzLs6JSDqGAv5PfF/obligations'
     );
   });
 
@@ -151,7 +152,7 @@ describe('fetchKaminoPosition', () => {
 
     const position = await fetchKaminoPosition(
       '7u3HeHxYDLhnCoErrtycNokbQYbWGzLs6JSDqGAv5PfF',
-      fetchObligations,
+      fetchObligations
     );
 
     expect(fetchObligations).toHaveBeenCalledWith('7u3HeHxYDLhnCoErrtycNokbQYbWGzLs6JSDqGAv5PfF');
@@ -162,7 +163,7 @@ describe('fetchKaminoPosition', () => {
   it('returns null when the wallet has no obligations', async () => {
     const fetchObligations = vi.fn(async (): Promise<KaminoObligation[]> => []);
     expect(
-      await fetchKaminoPosition('7u3HeHxYDLhnCoErrtycNokbQYbWGzLs6JSDqGAv5PfF', fetchObligations),
+      await fetchKaminoPosition('7u3HeHxYDLhnCoErrtycNokbQYbWGzLs6JSDqGAv5PfF', fetchObligations)
     ).toBeNull();
   });
 
@@ -172,7 +173,7 @@ describe('fetchKaminoPosition', () => {
     });
 
     await expect(
-      fetchKaminoPosition('7u3HeHxYDLhnCoErrtycNokbQYbWGzLs6JSDqGAv5PfF', fetchObligations),
+      fetchKaminoPosition('7u3HeHxYDLhnCoErrtycNokbQYbWGzLs6JSDqGAv5PfF', fetchObligations)
     ).rejects.toThrow('Kamino API error: 503');
   });
 });

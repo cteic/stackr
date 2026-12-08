@@ -1,5 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { useLiveOrderbookFallback } from './use-live-orderbook-fallback';
 
 describe('useLiveOrderbookFallback', () => {
@@ -26,7 +27,7 @@ describe('useLiveOrderbookFallback', () => {
     const onFallback = vi.fn();
     const { rerender } = renderHook(
       ({ hasOrderbook }) => useLiveOrderbookFallback(true, hasOrderbook, onFallback, 8_000),
-      { initialProps: { hasOrderbook: false } },
+      { initialProps: { hasOrderbook: false } }
     );
 
     vi.advanceTimersByTime(4_000);

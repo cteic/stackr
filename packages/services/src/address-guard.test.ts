@@ -1,7 +1,8 @@
-import { describe, expect, it, vi, afterEach } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
 import { assertValidAddress } from './address-guard.js';
-import { isServiceException } from './service-error.js';
 import { fetchBtcBalance } from './btc.js';
+import { isServiceException } from './service-error.js';
 import { fetchTransactions } from './transactions.js';
 
 afterEach(() => {
@@ -11,7 +12,7 @@ afterEach(() => {
 describe('assertValidAddress', () => {
   it('passes a well-formed address through silently', () => {
     expect(() =>
-      assertValidAddress('eth', '0x00000000219ab540356cBB839Cbe05303d7705Fa'),
+      assertValidAddress('eth', '0x00000000219ab540356cBB839Cbe05303d7705Fa')
     ).not.toThrow();
   });
 

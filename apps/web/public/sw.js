@@ -13,7 +13,7 @@ sw.addEventListener('install', () => {
   sw.skipWaiting();
 });
 
-sw.addEventListener('activate', event => {
+sw.addEventListener('activate', (event) => {
   event.waitUntil(sw.clients.claim());
 });
 
@@ -34,7 +34,7 @@ function sameOriginPath(raw) {
   }
 }
 
-sw.addEventListener('push', event => {
+sw.addEventListener('push', (event) => {
   if (!event.data) {
     return;
   }
@@ -60,11 +60,11 @@ sw.addEventListener('push', event => {
       icon: '/icons/icon-192.svg',
       badge: '/icons/icon-192.svg',
       data: { url },
-    }),
+    })
   );
 });
 
-sw.addEventListener('notificationclick', event => {
+sw.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const url =
     event.notification.data && typeof event.notification.data.url === 'string'
@@ -72,7 +72,7 @@ sw.addEventListener('notificationclick', event => {
       : '/';
 
   event.waitUntil(
-    sw.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(windows => {
+    sw.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
       for (const client of windows) {
         if ('focus' in client) {
           client.navigate(url);
@@ -80,6 +80,6 @@ sw.addEventListener('notificationclick', event => {
         }
       }
       return sw.clients.openWindow(url);
-    }),
+    })
   );
 });

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 test('collectibles page is reachable from the nav', async ({ page }) => {
   await page.goto('/');

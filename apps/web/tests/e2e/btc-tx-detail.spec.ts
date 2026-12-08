@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 const TXID = '540dc188aade3a05e385d73ba750177cd61783df09f24fd962957c2633c040ed';
 const SENDER = 'bc1qgstp56wymznm97rq3wunts029m34fgaf29rm4f';
@@ -35,7 +35,7 @@ const ESPLORA_TX = {
 
 /** Serve every Blockstream call from fixtures so the test never touches mainnet. */
 async function mockEsplora(page: Page) {
-  await page.route('https://blockstream.info/api/**', route => {
+  await page.route('https://blockstream.info/api/**', (route) => {
     const path = new URL(route.request().url()).pathname.replace('/api', '');
     if (path === `/address/${ME}/txs`) return route.fulfill({ json: [ESPLORA_TX] });
     if (path === `/address/${ME}`) {
@@ -63,18 +63,18 @@ test('a Bitcoin activity row opens the in-app transaction page', async ({ page }
 
   const row = page.getByRole('link', { name: /Received/ }).first();
   await expect(row).toBeVisible();
-  const before = await row.evaluate(element => getComputedStyle(element).boxShadow);
+  const before = await row.evaluate((element) => getComputedStyle(element).boxShadow);
   // Navigate with the keyboard rather than asserting the CSS class.
   for (let step = 0; step < 60; step++) {
     await page.keyboard.press('Tab');
-    if (await row.evaluate(element => document.activeElement === element)) break;
+    if (await row.evaluate((element) => document.activeElement === element)) break;
   }
   await expect(row).toBeFocused();
   await expect
-    .poll(() => row.evaluate(element => getComputedStyle(element).boxShadow))
+    .poll(() => row.evaluate((element) => getComputedStyle(element).boxShadow))
     .not.toBe(before);
   await expect
-    .poll(() => row.evaluate(element => getComputedStyle(element).boxShadow))
+    .poll(() => row.evaluate((element) => getComputedStyle(element).boxShadow))
     .not.toBe('none');
   await page.keyboard.press('Enter');
 
@@ -85,6 +85,6 @@ test('a Bitcoin activity row opens the in-app transaction page', async ({ page }
   await expect(page.getByText('+0.00057300 BTC')).toBeVisible();
   await expect(page.getByRole('link', { name: 'View on mempool.space' })).toHaveAttribute(
     'href',
-    `https://mempool.space/tx/${TXID}`,
+    `https://mempool.space/tx/${TXID}`
   );
 });

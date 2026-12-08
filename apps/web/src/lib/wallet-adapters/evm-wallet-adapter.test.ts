@@ -1,5 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { wagmiConfig } from '@/lib/wagmi-config';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { createEvmWalletAdapter } from './evm-wallet-adapter';
 
 // Stub wagmi's imperative core. The adapter's contract is "map wagmi account
 // state to WalletAccounts and forward connect/disconnect/watch" — we assert
@@ -13,8 +15,6 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('wagmi/actions', () => mocks);
-
-import { createEvmWalletAdapter } from './evm-wallet-adapter';
 
 describe('createEvmWalletAdapter', () => {
   beforeEach(() => {
@@ -71,7 +71,7 @@ describe('createEvmWalletAdapter', () => {
     const adapter = createEvmWalletAdapter(wagmiConfig);
     const received: unknown[] = [];
 
-    adapter.onAccountsChanged(accounts => received.push(accounts));
+    adapter.onAccountsChanged((accounts) => received.push(accounts));
 
     // The adapter wires watchAccount's onChange; fire it with a now-connected
     // account and assert the mapped result reached our callback.

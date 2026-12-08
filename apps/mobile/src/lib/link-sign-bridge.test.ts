@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
 import type { SignResult, WalletSignRequest } from '@stackr/wallet-link';
+import { describe, expect, it } from 'vitest';
+
 import { createLinkSignBridge } from './link-sign-bridge';
 import { peerLabel } from './link-signing';
 import type { SignRequest } from './sign-requests';
@@ -27,7 +28,7 @@ function capture(): {
     Promise.resolve({ status: 'approved', signature: 'deadbeef' });
   const bridge = createLinkSignBridge(executor);
   const delivered: SignRequest[] = [];
-  bridge.transport.start(request => delivered.push(request));
+  bridge.transport.start((request) => delivered.push(request));
   return { bridge, delivered };
 }
 
@@ -51,7 +52,7 @@ describe('createLinkSignBridge origin binding', () => {
     void bridge.handleSessionRequest(walletRequest({ id: 'a' }), CHANNEL_A);
     void bridge.handleSessionRequest(walletRequest({ id: 'b' }), CHANNEL_B);
 
-    expect(delivered.map(request => request.origin)).toEqual([
+    expect(delivered.map((request) => request.origin)).toEqual([
       peerLabel(CHANNEL_A),
       peerLabel(CHANNEL_B),
     ]);

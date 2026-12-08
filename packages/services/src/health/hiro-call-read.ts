@@ -1,6 +1,7 @@
 import { z } from 'zod';
-import { parseOrThrow } from '../validate.js';
+
 import { resolveHiroBase } from '../hiro-config.js';
+import { parseOrThrow } from '../validate.js';
 import {
   deserializeClarityHex,
   serializeClarityArg,
@@ -56,7 +57,7 @@ export interface CallReadDeps {
  */
 export async function callReadOnly(
   options: CallReadOptions,
-  deps: CallReadDeps = {},
+  deps: CallReadDeps = {}
 ): Promise<ClarityValue> {
   const fetchFn = deps.fetchFn ?? fetch;
 
@@ -76,19 +77,19 @@ export async function callReadOnly(
 
   if (!res.ok) {
     throw new Error(
-      `Hiro call-read error (${options.contractName}.${options.functionName}): ${res.status} ${res.statusText}`,
+      `Hiro call-read error (${options.contractName}.${options.functionName}): ${res.status} ${res.statusText}`
     );
   }
 
   const envelope = parseOrThrow(
     CallReadResponseSchema,
     await res.json(),
-    `${options.contractName}.${options.functionName}(ingress)`,
+    `${options.contractName}.${options.functionName}(ingress)`
   );
 
   if (!envelope.okay || envelope.result === undefined) {
     throw new Error(
-      `Hiro call-read rejected (${options.contractName}.${options.functionName}): ${envelope.cause ?? 'no result'}`,
+      `Hiro call-read rejected (${options.contractName}.${options.functionName}): ${envelope.cause ?? 'no result'}`
     );
   }
 

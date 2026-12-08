@@ -1,5 +1,6 @@
 import { deriveAccount } from '@stackr/signer';
 import { describe, expect, it } from 'vitest';
+
 import { buildAccountsView, type LocalAddresses } from './accounts';
 
 const ETH_ADDRESS = '0x1111111111111111111111111111111111111111';
@@ -27,7 +28,7 @@ describe('buildAccountsView', () => {
   it('maps Privy embedded addresses to labelled wallet rows', () => {
     const view = buildAccountsView(
       { ethereumAddress: ETH_ADDRESS, solanaAddress: SOL_ADDRESS, localAddresses: NO_LOCAL },
-      identity,
+      identity
     );
 
     expect(view.accounts).toHaveLength(2);
@@ -41,27 +42,27 @@ describe('buildAccountsView', () => {
       address: SOL_ADDRESS,
       label: 'Solana',
     });
-    expect(view.accounts.every(account => account.source === 'privy')).toBe(true);
+    expect(view.accounts.every((account) => account.source === 'privy')).toBe(true);
   });
 
   it('drops a malformed address instead of querying it', () => {
     const view = buildAccountsView(
       { ethereumAddress: 'not-an-address', solanaAddress: SOL_ADDRESS, localAddresses: NO_LOCAL },
-      identity,
+      identity
     );
 
-    expect(view.accounts.map(account => account.wallet.chain)).toEqual(['sol']);
+    expect(view.accounts.map((account) => account.wallet.chain)).toEqual(['sol']);
   });
 
   it('lists BTC/STX/SUI as pending only until the seed derivation lands', () => {
     const view = buildAccountsView(
       { ethereumAddress: null, solanaAddress: null, localAddresses: NO_LOCAL },
-      identity,
+      identity
     );
 
     expect(view.accounts).toEqual([]);
-    expect(view.pending.map(entry => entry.chain)).toEqual(['btc', 'stx', 'sui']);
-    expect(view.pending.every(entry => entry.reason === 'seed-not-ready')).toBe(true);
+    expect(view.pending.map((entry) => entry.chain)).toEqual(['btc', 'stx', 'sui']);
+    expect(view.pending.every((entry) => entry.reason === 'seed-not-ready')).toBe(true);
   });
 
   it('promotes derived local addresses to source=local rows and clears pending', () => {
@@ -71,11 +72,11 @@ describe('buildAccountsView', () => {
         solanaAddress: SOL_ADDRESS,
         localAddresses: { btc: BTC_ADDRESS, stx: STX_ADDRESS, sui: SUI_ADDRESS },
       },
-      identity,
+      identity
     );
 
     expect(view.pending).toEqual([]);
-    expect(view.accounts.map(account => [account.wallet.chain, account.source])).toEqual([
+    expect(view.accounts.map((account) => [account.wallet.chain, account.source])).toEqual([
       ['eth', 'privy'],
       ['sol', 'privy'],
       ['btc', 'local'],
@@ -92,10 +93,10 @@ describe('buildAccountsView', () => {
         solanaAddress: null,
         localAddresses: { btc: BTC_ADDRESS, stx: null, sui: SUI_ADDRESS },
       },
-      identity,
+      identity
     );
 
     expect(view.pending).toEqual([{ chain: 'stx', reason: 'seed-not-ready' }]);
-    expect(view.accounts.map(account => account.wallet.chain)).toEqual(['btc', 'sui']);
+    expect(view.accounts.map((account) => account.wallet.chain)).toEqual(['btc', 'sui']);
   });
 });

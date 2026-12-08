@@ -1,10 +1,11 @@
 'use client';
 
-import Link from 'next/link';
-import { Button, ChainAvatar } from '@stackr/ui';
-import type { Chain, CreateWallet } from '@stackr/models';
-import { useAtomValue, useSetAtom } from 'jotai';
+import { ChainCoin } from '@/components/chain-coin';
 import { addWalletAtom, walletsAtom } from '@/lib/wallet-store';
+import type { Chain, CreateWallet } from '@stackr/models';
+import { Button } from '@stackr/ui';
+import { useAtomValue, useSetAtom } from 'jotai';
+import Link from 'next/link';
 
 /**
  * Well-known public addresses that boot the dashboard in one click: enough to
@@ -45,8 +46,8 @@ export function FirstRunHero() {
   const addWallet = useSetAtom(addWalletAtom);
 
   function loadDemoPortfolio() {
-    const existing = new Set(wallets.map(w => w.address.toLowerCase()));
-    DEMO_WALLETS.filter(w => !existing.has(w.address.toLowerCase())).forEach(addWallet);
+    const existing = new Set(wallets.map((w) => w.address.toLowerCase()));
+    DEMO_WALLETS.filter((w) => !existing.has(w.address.toLowerCase())).forEach(addWallet);
   }
 
   return (
@@ -67,7 +68,7 @@ export function FirstRunHero() {
         <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2" aria-label="Supported chains">
           {CHAINS.map(({ chain, name }) => (
             <li key={chain} className="flex items-center gap-2">
-              <ChainAvatar chain={chain} size="sm" aria-hidden="true" />
+              <ChainCoin chain={chain} size={22} />
               <span className="font-mono text-xs text-muted-foreground">{name}</span>
             </li>
           ))}

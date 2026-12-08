@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { createStacksWalletAdapter } from './stacks-wallet-adapter';
+
 // Stub the stacks-connect ACL module. The adapter's contract is "turn a Stacks
 // session into a STX + BTC account pair and forward connect/disconnect" — the
 // one source that yields two accounts from a single connection.
@@ -10,8 +12,6 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/stacks-connect', () => mocks);
-
-import { createStacksWalletAdapter } from './stacks-wallet-adapter';
 
 describe('createStacksWalletAdapter', () => {
   beforeEach(() => {
@@ -55,7 +55,7 @@ describe('createStacksWalletAdapter', () => {
   it('re-reads accounts on a cross-tab storage event', () => {
     const adapter = createStacksWalletAdapter();
     const received: unknown[] = [];
-    const unsubscribe = adapter.onAccountsChanged(accounts => received.push(accounts));
+    const unsubscribe = adapter.onAccountsChanged((accounts) => received.push(accounts));
 
     mocks.readStacksAddresses.mockReturnValue({ stx: 'SP999', btc: 'bc1qy' });
     window.dispatchEvent(new StorageEvent('storage'));

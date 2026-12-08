@@ -1,21 +1,21 @@
-import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { HealthPosition } from '@stackr/models';
 import { useHealthPositions } from '@stackr/queries';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const { fetchLegacy, fetchZestV2 } = vi.hoisted(() => ({
   fetchLegacy: vi.fn(),
   fetchZestV2: vi.fn(),
 }));
 
-vi.mock('@stackr/services', async importOriginal => {
+vi.mock('@stackr/services', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@stackr/services')>();
   return {
     ...actual,
     // Use real TanStack queries with replaceable service boundaries.
-    healthAdapters: actual.healthAdapters.map(adapter => ({
+    healthAdapters: actual.healthAdapters.map((adapter) => ({
       ...adapter,
       fetchPosition: adapter.protocol === 'zest' ? fetchLegacy : async () => null,
     })),
@@ -63,7 +63,7 @@ describe('lending health results', () => {
     const initial = { address, collateralAssetCount: 1, debtAssetCount: 1 };
     const refreshed = { ...initial, collateralAssetCount: 2, debtAssetCount: 0 };
     fetchZestV2.mockImplementation(async (requested: string) =>
-      requested === address ? initial : null,
+      requested === address ? initial : null
     );
     const result = mount();
     await waitFor(() => {
@@ -72,7 +72,7 @@ describe('lending health results', () => {
     });
 
     fetchZestV2.mockImplementation(async (requested: string) =>
-      requested === address ? refreshed : null,
+      requested === address ? refreshed : null
     );
     act(() => result.current.refresh());
 

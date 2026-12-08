@@ -21,7 +21,7 @@ export function truncateAddress(address: string, visible = 4): string {
 export function formatSignedAmount(
   direction: 'send' | 'receive',
   amount: string,
-  symbol: string,
+  symbol: string
 ): string {
   const sign = direction === 'receive' ? '+' : '-';
   return `${sign}${amount} ${symbol}`;

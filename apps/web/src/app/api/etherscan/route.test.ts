@@ -31,7 +31,7 @@ describe('GET /api/etherscan', () => {
   beforeEach(() => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => Response.json({ status: '1', message: 'OK', result: '0' })),
+      vi.fn(async () => Response.json({ status: '1', message: 'OK', result: '0' }))
     );
   });
 
@@ -125,7 +125,7 @@ describe('GET /api/etherscan', () => {
     const res = await GET(
       new Request(`https://stackr.ie/api/etherscan?${balanceQuery}`, {
         headers: { 'cf-connecting-ip': '203.0.113.10' },
-      }),
+      })
     );
 
     expect(res.status).toBe(403);
@@ -136,7 +136,7 @@ describe('GET /api/etherscan', () => {
     const res = await GET(
       new Request(`https://stackr.ie/api/etherscan?${balanceQuery}`, {
         headers: { 'sec-fetch-site': 'same-origin' },
-      }),
+      })
     );
 
     expect(res.status).toBe(429);
@@ -150,7 +150,7 @@ describe('GET /api/etherscan', () => {
           'sec-fetch-site': 'same-origin',
           'x-forwarded-for': '198.51.100.7, 70.41.3.18',
         },
-      }),
+      })
     );
 
     expect(res.status).toBe(200);
@@ -175,7 +175,7 @@ describe('GET /api/etherscan', () => {
       'fetch',
       vi.fn(async () => {
         throw new Error('connect ECONNREFUSED upstream-with-key');
-      }),
+      })
     );
 
     const res = await GET(proxyRequest(balanceQuery));
@@ -189,7 +189,7 @@ describe('GET /api/etherscan', () => {
     vi.stubEnv('ETHERSCAN_API_KEY', 'secret-key-123');
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => new Response('error for url ?apikey=secret-key-123', { status: 500 })),
+      vi.fn(async () => new Response('error for url ?apikey=secret-key-123', { status: 500 }))
     );
 
     const res = await GET(proxyRequest(balanceQuery));

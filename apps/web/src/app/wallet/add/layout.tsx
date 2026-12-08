@@ -1,6 +1,6 @@
-import type { Metadata } from 'next';
-import { breadcrumbSchema, JsonLd } from '@/lib/structured-data';
 import { resolveSiteUrl } from '@/lib/site';
+import { breadcrumbSchema, JsonLd } from '@/lib/structured-data';
+import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: 'Add a Wallet — Watch BTC, ETH, STX, SOL or SUI | Stackr',
@@ -18,7 +18,7 @@ export default function AddWalletLayout({ children }: { children: React.ReactNod
             { name: 'Portfolio', path: '/' },
             { name: 'Add a wallet', path: '/wallet/add' },
           ],
-          resolveSiteUrl(),
+          resolveSiteUrl()
         )}
       />
       {children}

@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
+
 import { parseOrThrow } from './validate';
 
 const Schema = z.object({ id: z.string(), n: z.number() });
@@ -11,7 +12,7 @@ describe('parseOrThrow', () => {
 
   it('throws with the context label and the offending path when validation fails', () => {
     expect(() => parseOrThrow(Schema, { id: 'a', n: 'nope' }, 'btc.fetchBalance(ingress)')).toThrow(
-      /btc\.fetchBalance\(ingress\): response failed validation — n:/,
+      /btc\.fetchBalance\(ingress\): response failed validation — n:/
     );
   });
 

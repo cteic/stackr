@@ -1,7 +1,7 @@
-import { atom } from 'jotai';
 import { CurrencySchema } from '@stackr/models';
 import type { Currency } from '@stackr/models';
-import { persistedAtom } from './persisted-atom';
+import { atom } from 'jotai';
+
 import {
   CUSTOM_THEME_TOKENS,
   defaultCustomTheme,
@@ -11,6 +11,7 @@ import {
   type CustomTheme,
   type CustomThemeTokenKey,
 } from './custom-theme';
+import { persistedAtom } from './persisted-atom';
 
 // v1 added persisted-state validation. v2 dropped the BYO Etherscan / Alpha
 // Vantage API-key fields: those keys are now app-owned and applied server-side
@@ -69,7 +70,7 @@ const { valueAtom: settingsAtom, rehydrate: rehydrateSettings } = persistedAtom(
   'stackr-settings',
   PERSIST_VERSION,
   defaultSettings(),
-  migrateSettings,
+  migrateSettings
 );
 
 export { settingsAtom, rehydrateSettings };
@@ -84,17 +85,17 @@ export { settingsAtom, rehydrateSettings };
  * currency string that did not move re-renders nothing.
  */
 export const currencyAtom = atom(
-  get => get(settingsAtom).currency,
+  (get) => get(settingsAtom).currency,
   (get, set, currency: Currency) => {
     set(settingsAtom, { ...get(settingsAtom), currency });
-  },
+  }
 );
 
 export const customThemeAtom = atom(
-  get => get(settingsAtom).customTheme,
+  (get) => get(settingsAtom).customTheme,
   (get, set, customTheme: CustomTheme) => {
     set(settingsAtom, { ...get(settingsAtom), customTheme });
-  },
+  }
 );
 
 /**
@@ -118,7 +119,7 @@ export const setCustomThemeTokenAtom = atom(
   (get, set, key: CustomThemeTokenKey, value: string) => {
     const current = get(customThemeAtom);
     set(customThemeAtom, { ...current, tokens: { ...current.tokens, [key]: value } });
-  },
+  }
 );
 
 export const resetCustomThemeAtom = atom(null, (get, set) => {

@@ -20,8 +20,8 @@ function toGateway(cidAndPath: string, gateway: string): string {
   const base = gateway.endsWith('/') ? gateway : `${gateway}/`;
   const [cid, ...rest] = cidAndPath.split('/');
   const path = rest
-    .filter(segment => segment.length > 0)
-    .map(segment => encodeURIComponent(segment))
+    .filter((segment) => segment.length > 0)
+    .map((segment) => encodeURIComponent(segment))
     .join('/');
   return path.length > 0 ? `${base}${cid}/${path}` : `${base}${cid}`;
 }

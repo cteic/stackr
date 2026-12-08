@@ -1,10 +1,11 @@
 'use client';
 
-import { useState } from 'react';
-import { useAtom } from 'jotai';
-import { useWalletConnections, type WalletId } from '@/lib/use-wallet-connections';
 import { useStackrLinkConnection } from '@/lib/stackr-link';
+import { useWalletConnections, type WalletId } from '@/lib/use-wallet-connections';
 import { walletModalOpenAtom } from '@/lib/wallet-modal-store';
+import { useAtom } from 'jotai';
+import { useState } from 'react';
+
 import { WalletConnectModalView, type WalletAction } from './wallet-connect-modal-view';
 
 interface WalletConnectModalProps {

@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
+
 import {
+  buildStacksNftAsset,
   fetchStacksNfts,
-  parseAssetIdentifier,
-  tokenIdFromRepr,
-  normalizeStxFloor,
   mergeTokenMetadata,
+  normalizeStxFloor,
+  parseAssetIdentifier,
+  parseGammaMetadata,
+  parseHiroMetadata,
+  tokenIdFromRepr,
 } from './stacks.js';
 
 // Sanitized Hiro holdings response (`/extended/v1/tokens/nft/holdings`). The
@@ -122,7 +126,7 @@ describe('mergeTokenMetadata', () => {
   it('prefers Gamma and fills gaps from Hiro', () => {
     const merged = mergeTokenMetadata(
       { name: 'Gamma name', contentType: 'image/png' },
-      { name: 'Hiro name', description: 'Hiro desc', mediaUrl: 'ipfs://hiro' },
+      { name: 'Hiro name', description: 'Hiro desc', mediaUrl: 'ipfs://hiro' }
     );
     expect(merged.name).toBe('Gamma name');
     expect(merged.description).toBe('Hiro desc');
@@ -200,5 +204,151 @@ describe('fetchStacksNfts', () => {
       detectType,
     });
     expect(assets).toEqual([]);
+  });
+});
+
+describe('identifier helpers on unusual input', () => {
+  it('keeps the whole id as the contract when there is no asset name', () => {
+    expect(parseAssetIdentifier('SP000.contract')).toEqual({
+      contractId: 'SP000.contract',
+      assetName: '',
+    });
+  });
+
+  it('returns the repr unchanged when it carries no digits', () => {
+    expect(tokenIdFromRepr('none')).toBe('none');
+  });
+
+  it('accepts a numeric floor and trims a whole-STX amount', () => {
+    expect(normalizeStxFloor(2_000_000)).toEqual({ amount: '2', symbol: 'STX' });
+  });
+
+  it('returns undefined for a floor that is not a number', () => {
+    expect(normalizeStxFloor('abc')).toBeUndefined();
+  });
+});
+
+describe('parseHiroMetadata', () => {
+  it('returns null for a payload that fails validation', () => {
+    expect(parseHiroMetadata({ metadata: { name: 42 } })).toBeNull();
+  });
+
+  it('falls back to the cached image, then the token URI, for media', () => {
+    expect(parseHiroMetadata({ metadata: { cached_image: 'https://c/img.png' } })?.mediaUrl).toBe(
+      'https://c/img.png'
+    );
+    expect(parseHiroMetadata({ token_uri: 'ipfs://Qm/1.json' })?.mediaUrl).toBe('ipfs://Qm/1.json');
+  });
+
+  it('drops attributes without a value and defaults a missing trait name', () => {
+    const meta = parseHiroMetadata({
+      metadata: { attributes: [{ value: 'Gold' }, { trait_type: 'Hat' }] },
+    });
+
+    expect(meta?.attributes).toEqual([{ trait: '', value: 'Gold' }]);
+  });
+
+  it('leaves attributes undefined when none survive', () => {
+    const meta = parseHiroMetadata({ metadata: { attributes: [{ trait_type: 'Hat' }] } });
+
+    expect(meta).not.toBeNull();
+    expect(meta?.attributes).toBeUndefined();
+  });
+});
+
+describe('parseGammaMetadata', () => {
+  it('returns null for a payload that fails validation', () => {
+    expect(parseGammaMetadata({ name: 1 })).toBeNull();
+  });
+
+  it('reads the fallback fields when the preferred ones are missing', () => {
+    expect(
+      parseGammaMetadata({
+        title: 'Title',
+        image_url: 'https://g/image.png',
+        mime_type: 'image/png',
+        collection_name: 'Guild',
+        collection: { floor: '1.5' },
+        rank: 7,
+      })
+    ).toEqual({
+      name: 'Title',
+      description: undefined,
+      mediaUrl: 'https://g/image.png',
+      contentType: 'image/png',
+      collectionName: 'Guild',
+      floorPrice: { amount: '1.5', symbol: 'STX' },
+      totalItems: undefined,
+      rarityRank: 7,
+    });
+  });
+
+  it('reads a top-level floor and the bare image field', () => {
+    const meta = parseGammaMetadata({ image: 'https://g/bare.png', floor_price: 500_000 });
+
+    expect(meta).toMatchObject({
+      mediaUrl: 'https://g/bare.png',
+      floorPrice: { amount: '0.5', symbol: 'STX' },
+    });
+  });
+
+  it('leaves the floor undefined when none is reported', () => {
+    const meta = parseGammaMetadata({});
+
+    expect(meta).not.toBeNull();
+    expect(meta?.floorPrice).toBeUndefined();
+  });
+});
+
+describe('buildStacksNftAsset', () => {
+  const deps = {
+    gateway: 'https://gw.example/ipfs/',
+    detectType: async () => 'image/png',
+  };
+  const base = {
+    contractId: 'SP000.contract',
+    tokenId: '1',
+    owner: 'SP2J6ZY48GV1EZ5V2V5RB9MP66SW86PYKKNRV9EJ7',
+  };
+
+  it('drops a token with no media', async () => {
+    await expect(
+      buildStacksNftAsset({ ...base, assetName: 'Thing', metadata: {} }, deps)
+    ).resolves.toBeNull();
+  });
+
+  it('names an unnamed token after its asset and omits an empty collection', async () => {
+    const asset = await buildStacksNftAsset(
+      { ...base, assetName: '', metadata: { mediaUrl: 'ipfs://Qm/1.png' } },
+      deps
+    );
+
+    expect(asset).toMatchObject({
+      name: 'Token #1',
+      media: { url: 'https://gw.example/ipfs/Qm/1.png', contentType: 'image/png' },
+    });
+    expect(asset?.collection).toBeUndefined();
+  });
+
+  it('names the collection after the contract when only a floor is known', async () => {
+    const asset = await buildStacksNftAsset(
+      {
+        ...base,
+        assetName: '',
+        metadata: { mediaUrl: 'https://x/1.png', floorPrice: { amount: '1', symbol: 'STX' } },
+      },
+      deps
+    );
+
+    expect(asset?.collection).toMatchObject({ name: 'SP000.contract' });
+  });
+
+  it('keeps a collection when only the item count is known', async () => {
+    const asset = await buildStacksNftAsset(
+      { ...base, assetName: '', metadata: { mediaUrl: 'https://x/1.png', totalItems: 100 } },
+      deps
+    );
+
+    expect(asset?.collection).toMatchObject({ name: 'SP000.contract', totalItems: 100 });
   });
 });
