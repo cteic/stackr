@@ -28,15 +28,16 @@
   "devDependencies": {
     "@commitlint/cli": "^19.6.1",
     "@commitlint/config-conventional": "^19.6.0",
+    "@cteic/vitest-config": "^1.0.2",
     "@stackr/eslint-config": "workspace:*",
     "@stackr/prettier-config": "workspace:*",
-    "@vitest/coverage-v8": "^3.2.6",
+    "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^9.39.3",
     "husky": "^9.1.7",
     "lint-staged": "^15.3.0",
     "prettier": "^3.10.1",
     "turbo": "^2.11.13",
-    "vitest": "^3.2.6"
+    "vitest": "^5.1.2"
   },
   "lint-staged": {
     "*.{js,jsx,ts,tsx}": [

@@ -2,6 +2,7 @@
 
 import { ChainCoin } from '@/components/chain-coin';
 import { useEnsName } from '@/lib/ens-queries';
+import { isEthAddress } from '@/lib/eth-address';
 import { walletHref } from '@/lib/wallet-href';
 import { Sparkline } from '@stackr/charts/react';
 import { createPortfolioRowView } from '@stackr/features';
@@ -40,7 +41,7 @@ export function WalletCard({
   });
 
   const { data: ensName } = useEnsName(
-    wallet.chain === 'eth' ? (wallet.address as `0x${string}`) : undefined
+    wallet.chain === 'eth' && isEthAddress(wallet.address) ? wallet.address : undefined
   );
 
   return (

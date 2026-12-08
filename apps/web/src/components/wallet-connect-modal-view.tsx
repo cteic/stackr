@@ -2,9 +2,10 @@
 
 import { ChainCoin } from '@/components/chain-coin';
 import { StackrLinkPane } from '@/components/stackr-link-pane';
+import { formatChainSymbols } from '@/lib/chain-labels';
 import type { StackrLinkConnection } from '@/lib/stackr-link';
 import type { WalletConnection, WalletId } from '@/lib/use-wallet-connections';
-import { chainMeta, ChainSchema, type Chain } from '@stackr/models';
+import { ChainSchema, type Chain } from '@stackr/models';
 import { Button, Dialog, DialogContent, DialogDescription, DialogTitle } from '@stackr/ui';
 import Link from 'next/link';
 
@@ -53,7 +54,7 @@ function StackrLinkRow({ stackrLink, busy, onPair }: StackrLinkRowProps) {
             <div className="text-sm font-semibold text-foreground">Stackr Wallet</div>
             <div className="text-xs text-muted-foreground">
               {stackrLink.connected
-                ? stackrLink.chains.map((c) => chainMeta[c].symbol).join(' · ')
+                ? formatChainSymbols(stackrLink.chains)
                 : 'Pair the mobile signer by QR'}
             </div>
           </div>
@@ -106,9 +107,7 @@ function BrowserWalletRow({
           <ChainIconStack chains={wallet.chains} />
           <div className="min-w-0">
             <div className="text-sm font-semibold text-foreground">{wallet.name}</div>
-            <div className="text-xs text-muted-foreground">
-              {wallet.chains.map((c) => chainMeta[c].symbol).join(' · ')}
-            </div>
+            <div className="text-xs text-muted-foreground">{formatChainSymbols(wallet.chains)}</div>
           </div>
         </div>
 

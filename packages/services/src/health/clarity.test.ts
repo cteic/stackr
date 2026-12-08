@@ -5,7 +5,9 @@ import {
   decodeStacksAddress,
   deserializeClarityHex,
   expectOk,
+  hexToBytes,
   serializeClarityArg,
+  tupleString,
   tupleUint,
   unwrapOptional,
 } from './clarity.js';
@@ -153,5 +155,136 @@ describe('serializeClarityArg', () => {
         },
       ],
     });
+  });
+});
+
+describe('clarity decoding of less common values', () => {
+  const u16 = (hex: string) => hex.padStart(32, '0');
+
+  it('rejects odd-length and non-hex input', () => {
+    expect(() => hexToBytes('0x123')).toThrow('odd-length hex string (3)');
+    expect(() => hexToBytes('zz')).toThrow('invalid hex at byte 0');
+  });
+
+  it('reads hex without a 0x prefix', () => {
+    expect(Array.from(hexToBytes('0aff'))).toEqual([10, 255]);
+  });
+
+  it("decodes a negative int from two's complement", () => {
+    expect(deserializeClarityHex(`0x00${'ff'.repeat(16)}`)).toEqual({ kind: 'int', value: -1n });
+  });
+
+  it('decodes a positive int', () => {
+    expect(deserializeClarityHex(`0x00${u16('05')}`)).toEqual({ kind: 'int', value: 5n });
+  });
+
+  it('decodes a buffer', () => {
+    const value = deserializeClarityHex('0x0200000002abcd');
+
+    expect(value.kind === 'buffer' && bytesToHex(value.bytes)).toBe('abcd');
+  });
+
+  it('decodes standard and contract principals with their prefix kept', () => {
+    const standard = `05${'16'}${'11'.repeat(20)}`;
+    const contract = `06${'16'}${'22'.repeat(20)}02${'6869'}`;
+
+    const decoded = deserializeClarityHex(`0x0b00000002${standard}${contract}`);
+
+    expect(
+      decoded.kind === 'list' &&
+        decoded.values.map((value) => value.kind === 'principal' && bytesToHex(value.serialized))
+    ).toEqual([standard, contract]);
+  });
+
+  it('decodes ascii and utf8 strings', () => {
+    expect(deserializeClarityHex('0x0d000000026869')).toEqual({ kind: 'string', value: 'hi' });
+    expect(deserializeClarityHex('0x0e00000002c3a9')).toEqual({ kind: 'string', value: '\u00e9' });
+  });
+
+  it('decodes an (err ...) response without throwing', () => {
+    expect(deserializeClarityHex(`0x0801${u16('01')}`)).toEqual({
+      kind: 'response',
+      ok: false,
+      value: { kind: 'uint', value: 1n },
+    });
+  });
+
+  it('throws on truncated input', () => {
+    expect(() => deserializeClarityHex('0x')).toThrow('unexpected end of input');
+    expect(() => deserializeClarityHex('0x01ff')).toThrow('unexpected end of input');
+  });
+});
+
+describe('clarity unwrapping guards', () => {
+  const uint = { kind: 'uint', value: 1n } as const;
+
+  it('rejects a non-response in expectOk', () => {
+    expect(() => expectOk(uint)).toThrow('expected a response, got uint');
+  });
+
+  it('rejects a non-optional in unwrapOptional', () => {
+    expect(() => unwrapOptional(uint)).toThrow('expected an optional, got uint');
+  });
+
+  it('rejects a non-tuple or non-number field in tupleUint', () => {
+    expect(() => tupleUint(uint, 'a')).toThrow('expected a tuple, got uint');
+    expect(() =>
+      tupleUint({ kind: 'tuple', data: { a: { kind: 'bool', value: true } } }, 'a')
+    ).toThrow('tuple field "a" is bool, expected a number');
+  });
+
+  it('reads an int field through tupleUint', () => {
+    expect(tupleUint({ kind: 'tuple', data: { a: { kind: 'int', value: -3n } } }, 'a')).toBe(-3n);
+  });
+
+  it('reads a string field and guards its shape in tupleString', () => {
+    const tuple = {
+      kind: 'tuple',
+      data: { name: { kind: 'string', value: 'sBTC' }, amount: uint },
+    } as const;
+
+    expect(tupleString(tuple, 'name')).toBe('sBTC');
+    expect(() => tupleString(uint, 'name')).toThrow('expected a tuple, got uint');
+    expect(() => tupleString(tuple, 'missing')).toThrow('tuple is missing field "missing"');
+    expect(() => tupleString(tuple, 'amount')).toThrow(
+      'tuple field "amount" is uint, expected a string'
+    );
+  });
+});
+
+describe('clarity encoding guards', () => {
+  it('refuses a negative uint', () => {
+    expect(() => serializeClarityArg({ kind: 'uint', value: -1n })).toThrow(
+      'cannot encode a negative value as uint'
+    );
+  });
+
+  it('refuses a uint wider than 128 bits', () => {
+    expect(() => serializeClarityArg({ kind: 'uint', value: 1n << 128n })).toThrow(
+      'uint exceeds 128 bits'
+    );
+  });
+
+  it('refuses a contract id without a contract name', () => {
+    expect(() =>
+      serializeClarityArg({
+        kind: 'contract-principal',
+        contractId: 'SP2J6ZY48GV1EZ5V2V5RB9MP66SW86PYKKNRV9EJ7',
+      })
+    ).toThrow('invalid contract id');
+  });
+
+  it('re-emits raw serialized bytes verbatim', () => {
+    expect(serializeClarityArg({ kind: 'raw', serialized: Uint8Array.of(9) })).toBe('0x09');
+  });
+
+  it('rejects an address whose body has the wrong size', () => {
+    expect(() => decodeStacksAddress(`SP${'0'.repeat(30)}`)).toThrow(
+      'invalid Stacks address body size'
+    );
+  });
+
+  it('rejects an address with characters outside the c32 alphabet', () => {
+    expect(() => decodeStacksAddress(`SPU${'0'.repeat(30)}`)).toThrow('not a c32-encoded string');
   });
 });
