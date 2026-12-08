@@ -196,7 +196,7 @@ export default function AddHoldingPage() {
                 </label>
                 <Select
                   value={cashCurrency}
-                  onValueChange={(value) => setCashCurrency(value as Currency)}
+                  onValueChange={(value) => setCashCurrency(CurrencySchema.parse(value))}
                 >
                   <SelectTrigger id="cash-currency">
                     <SelectValue />
