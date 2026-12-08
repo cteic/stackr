@@ -1,8 +1,9 @@
 'use client';
 
+import { ChainCoin } from '@/components/chain-coin';
 import { addWalletAtom, walletsAtom } from '@/lib/wallet-store';
 import type { Chain, CreateWallet } from '@stackr/models';
-import { Button, ChainAvatar } from '@stackr/ui';
+import { Button } from '@stackr/ui';
 import { useAtomValue, useSetAtom } from 'jotai';
 import Link from 'next/link';
 
@@ -67,7 +68,7 @@ export function FirstRunHero() {
         <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2" aria-label="Supported chains">
           {CHAINS.map(({ chain, name }) => (
             <li key={chain} className="flex items-center gap-2">
-              <ChainAvatar chain={chain} size="sm" aria-hidden="true" />
+              <ChainCoin chain={chain} size={22} />
               <span className="font-mono text-xs text-muted-foreground">{name}</span>
             </li>
           ))}

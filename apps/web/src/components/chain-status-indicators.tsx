@@ -5,6 +5,8 @@ import { chainMeta, type Chain } from '@stackr/models';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@stackr/ui';
 import { useAtomValue } from 'jotai';
 
+import { ChainCoin } from './chain-coin';
+
 const CHAINS: Chain[] = ['eth', 'sol', 'stx', 'btc', 'sui'];
 
 /**
@@ -24,20 +26,7 @@ export function ChainStatusIndicators() {
           <Tooltip key={chain}>
             <TooltipTrigger asChild>
               <span className={connected ? 'opacity-100' : 'opacity-70'}>
-                <span
-                  className="chain-coin"
-                  data-chain={chain}
-                  role="img"
-                  aria-label={`${chain.toUpperCase()} icon`}
-                >
-                  <img
-                    className="chain-coin-face"
-                    src={`/tokens/${chain}.svg`}
-                    alt=""
-                    width={28}
-                    height={28}
-                  />
-                </span>
+                <ChainCoin chain={chain} label={`${chain.toUpperCase()} icon`} />
               </span>
             </TooltipTrigger>
             <TooltipContent>

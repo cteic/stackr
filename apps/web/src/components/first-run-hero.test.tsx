@@ -33,6 +33,17 @@ describe('FirstRunHero', () => {
     );
   });
 
+  it('shows a coin logo beside each supported chain', () => {
+    render(<FirstRunHero />);
+
+    const list = screen.getByRole('list', { name: 'Supported chains' });
+    const coins = Array.from(list.querySelectorAll('img.chain-coin-face'));
+    expect(coins.map((img) => img.getAttribute('src'))).toEqual(
+      expect.arrayContaining(['/tokens/btc.svg', '/tokens/eth.svg', '/tokens/stx.svg'])
+    );
+    expect(coins).toHaveLength(5);
+  });
+
   it('loads the demo portfolio as clearly-labelled watch-only wallets', () => {
     render(<FirstRunHero />);
 
