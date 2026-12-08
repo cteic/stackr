@@ -1,5 +1,6 @@
 'use client';
 
+import { AlternateChart, ChartViewSwitch } from '@/components/chart-view-switch';
 import { Header } from '@/components/header';
 import { MarketChartGrid } from '@/components/market-chart-grid';
 import {
@@ -13,6 +14,7 @@ import {
   isRangeAllowed,
   toDataPoints,
 } from '@/lib/chart-assets';
+import { availableChartViews, resolveChartView, type ChartView } from '@/lib/chart-views';
 import { holdingsAtom } from '@/lib/holdings-store';
 import { currencyAtom } from '@/lib/settings-store';
 import { useLiveOrderbookFallback } from '@/lib/use-live-orderbook-fallback';
@@ -50,6 +52,7 @@ export default function MarketsPage() {
   const [selectedId, setSelectedId] = useState('');
   const [rangeDays, setRangeDays] = useState(7);
   const [mode, setMode] = useState<'mock' | 'live'>('live');
+  const [requestedView, setRequestedView] = useState<ChartView>('price');
   const [selection, setSelection] = useState<PriceStudySelection>({
     bollinger: false,
     ema: false,
@@ -62,6 +65,8 @@ export default function MarketsPage() {
 
   const selected = findAsset(options, selectedId) ?? options[0];
   const range = CHART_RANGES.find((r) => r.days === rangeDays) ?? CHART_RANGES[1];
+  // A view the new asset does not support falls back to the price line.
+  const view = resolveChartView(requestedView, selected);
 
   // Stocks are daily-only — fall back off 24H whenever a stock becomes active.
   useEffect(() => {
@@ -165,7 +170,9 @@ export default function MarketsPage() {
           </div>
         </div>
 
-        <div className="mb-4 flex flex-wrap items-center gap-2">
+        <div
+          className={`mb-4 flex flex-wrap items-center gap-2 ${view === 'price' ? '' : 'hidden'}`}
+        >
           {CHART_RANGES.map((r) => {
             const allowed = selected ? isRangeAllowed(selected, r) : true;
             const active = r.days === rangeDays;
@@ -196,6 +203,16 @@ export default function MarketsPage() {
           orderbook={orderbook}
           selection={selection}
           onToggle={toggleStudy}
+          viewSwitch={
+            <ChartViewSwitch
+              views={availableChartViews(selected)}
+              view={view}
+              onChange={setRequestedView}
+            />
+          }
+          alternateChart={
+            view === 'price' ? undefined : <AlternateChart view={view} chain={cryptoChain} />
+          }
           chart={{
             isLoading: activeQuery.isLoading,
             isError: activeQuery.isError,

@@ -1,0 +1,53 @@
+import type { CandleInterval } from '@stackr/models';
+
+import type { ChartAsset } from './chart-assets';
+
+export type ChartView = 'price' | 'candles' | 'stock-to-flow';
+
+export interface ChartViewOption {
+  id: ChartView;
+  label: string;
+}
+
+const PRICE: ChartViewOption = { id: 'price', label: 'Price' };
+const CANDLES: ChartViewOption = { id: 'candles', label: 'Heikin Ashi' };
+const STOCK_TO_FLOW: ChartViewOption = { id: 'stock-to-flow', label: 'Stock-to-Flow' };
+
+/**
+ * The chart views an asset supports. Candles come from Kraken, which only
+ * quotes the crypto pairs, and Stock-to-Flow is a Bitcoin issuance model, so
+ * stocks get the price line alone and only BTC gets all three.
+ */
+export function availableChartViews(asset: ChartAsset | undefined): ChartViewOption[] {
+  if (asset?.kind !== 'crypto') return [PRICE];
+  return asset.chain === 'btc' ? [PRICE, CANDLES, STOCK_TO_FLOW] : [PRICE, CANDLES];
+}
+
+/** The requested view when the asset supports it, otherwise the price line. */
+export function resolveChartView(view: ChartView, asset: ChartAsset | undefined): ChartView {
+  return availableChartViews(asset).some((option) => option.id === view) ? view : 'price';
+}
+
+export interface CandleIntervalOption {
+  value: CandleInterval;
+  label: string;
+}
+
+export const CANDLE_INTERVALS: CandleIntervalOption[] = [
+  { value: '1h', label: '1H' },
+  { value: '4h', label: '4H' },
+  { value: '1d', label: '1D' },
+  { value: '1w', label: '1W' },
+];
+
+/** How many candles the chart draws. The rest are history for the indicators. */
+export const VISIBLE_CANDLES = 120;
+
+/**
+ * The `days` value that picks the right axis label granularity for a candle
+ * interval in `formatAxisTime`: month and day for intraday candles, month and
+ * year for daily and weekly ones.
+ */
+export function candleAxisDays(interval: CandleInterval): number {
+  return interval === '1h' || interval === '4h' ? 30 : 365;
+}
