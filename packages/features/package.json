@@ -13,6 +13,10 @@
     "./safety": {
       "types": "./dist/safety/index.d.ts",
       "import": "./dist/safety/index.js"
+    },
+    "./explain": {
+      "types": "./dist/explain/index.d.ts",
+      "import": "./dist/explain/index.js"
     }
   },
   "files": [
@@ -27,6 +31,7 @@
   },
   "dependencies": {
     "@cteic/bitcoin-safety": "workspace:@stackr/bitcoin-safety@*",
+    "@cteic/btc-hrt": "workspace:@stackr/btc-hrt@*",
     "@stackr/models": "workspace:*",
     "@stackr/services": "workspace:*"
   },
