@@ -41,6 +41,9 @@ the two can never drift apart.
 | `prices()`                            | Every spot-price read                         |
 | `pricesByChains(chains, currency)`    | One currency × chain set                      |
 | `priceHistory(chain, days, currency)` | One chain's series at one window and currency |
+| `ohlcAll()`                           | Every chain's USD candle series               |
+| `ohlc(chain, interval)`               | One chain's candles at one interval           |
+| `btcLongHistory()`                    | The full BTC daily USD price history          |
 | `nfts()`                              | Every NFT holdings read                       |
 | `nftHoldings(protocol, address)`      | One protocol × address                        |
 | `stockSearch(query)`                  | One symbol-search query                       |
@@ -68,6 +71,8 @@ all — they get a long `staleTime` and an explicit refresh action.
 | Token positions    | 120s        | 300s              |
 | Liquidation health | 5 min       | none — on demand  |
 | NFT holdings       | 10 min      | none — on demand  |
+| OHLC candles       | 60s         | 300s              |
+| BTC long history   | 24h         | none              |
 
 ## Retry and error typing
 
