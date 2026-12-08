@@ -1,6 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { extractSubscriptionKeys, urlBase64ToUint8Array } from './push';
+import {
+  extractSubscriptionKeys,
+  subscribeToPush,
+  unsubscribeFromPush,
+  urlBase64ToUint8Array,
+} from './push';
 
 describe('urlBase64ToUint8Array', () => {
   it('decodes base64url (with url-safe chars, no padding) to the raw bytes', () => {
@@ -46,5 +51,99 @@ describe('extractSubscriptionKeys', () => {
     expect(() => extractSubscriptionKeys(null)).toThrow(
       'push subscription missing endpoint or keys'
     );
+  });
+});
+
+describe('browser push subscription', () => {
+  const ENDPOINT = 'https://push.example/endpoint';
+
+  function fakeSubscription() {
+    const subscription = {
+      endpoint: ENDPOINT,
+      unsubscribed: false,
+      toJSON: () => ({ endpoint: ENDPOINT, keys: { p256dh: 'p256', auth: 'auth' } }),
+      unsubscribe: async () => {
+        subscription.unsubscribed = true;
+        return true;
+      },
+    };
+    return subscription;
+  }
+
+  function stubBrowser(options: {
+    existing?: ReturnType<typeof fakeSubscription> | null;
+    permission?: NotificationPermission;
+  }) {
+    const created = fakeSubscription();
+    const subscribeCalls: unknown[] = [];
+    vi.stubGlobal('PushManager', class {});
+    vi.stubGlobal('Notification', {
+      requestPermission: async () => options.permission ?? 'granted',
+    });
+    vi.stubGlobal('navigator', {
+      serviceWorker: {
+        ready: Promise.resolve({
+          pushManager: {
+            getSubscription: async () => options.existing ?? null,
+            subscribe: async (request: unknown) => {
+              subscribeCalls.push(request);
+              return created;
+            },
+          },
+        }),
+      },
+    });
+    return { created, subscribeCalls };
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('creates a subscription with the VAPID key when none exists', async () => {
+    const { subscribeCalls } = stubBrowser({});
+
+    await expect(subscribeToPush('aGVsbG8')).resolves.toEqual({
+      endpoint: ENDPOINT,
+      p256dh: 'p256',
+      authKey: 'auth',
+    });
+    expect(subscribeCalls).toHaveLength(1);
+  });
+
+  it('reuses an existing subscription', async () => {
+    const { subscribeCalls } = stubBrowser({ existing: fakeSubscription() });
+
+    await expect(subscribeToPush('aGVsbG8')).resolves.toMatchObject({ endpoint: ENDPOINT });
+    expect(subscribeCalls).toHaveLength(0);
+  });
+
+  it('refuses when notification permission is denied', async () => {
+    stubBrowser({ permission: 'denied' });
+
+    await expect(subscribeToPush('aGVsbG8')).rejects.toThrow(
+      'notification permission was not granted'
+    );
+  });
+
+  it('refuses in a browser without service workers', async () => {
+    vi.stubGlobal('navigator', {});
+
+    await expect(subscribeToPush('aGVsbG8')).rejects.toThrow('does not support web push');
+    await expect(unsubscribeFromPush()).resolves.toBeNull();
+  });
+
+  it('unsubscribes and returns the removed endpoint', async () => {
+    const existing = fakeSubscription();
+    stubBrowser({ existing });
+
+    await expect(unsubscribeFromPush()).resolves.toBe(ENDPOINT);
+    expect(existing.unsubscribed).toBe(true);
+  });
+
+  it('returns null when there is nothing to unsubscribe', async () => {
+    stubBrowser({ existing: null });
+
+    await expect(unsubscribeFromPush()).resolves.toBeNull();
   });
 });
