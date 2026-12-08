@@ -51,6 +51,7 @@ const chainDataConnect = [
   'https://fullnode.mainnet.sui.io', // SUI balances + transactions (services/sui)
   'https://api.kamino.finance', // Kamino liquidation-health reads (services/health/kamino)
   'wss://ws.kraken.com', // live ticker + order book (services/ticker, orderbook)
+  'https://api.kraken.com', // USD OHLC candles (services/ohlc)
 ];
 
 const analyticsConnect = [
