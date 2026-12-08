@@ -29,11 +29,16 @@ afterEach(cleanup);
 feature('chain status indicators', () => {
   scenario('renders a dot for every supported chain', () => {
     when('the header status row renders', () => renderWithProviders(<ChainStatusIndicators />));
-    then('all four chain icons are present', () => {
+    then('every chain coin is present', () => {
       expect(screen.getByLabelText('ETH icon')).toBeTruthy();
       expect(screen.getByLabelText('SOL icon')).toBeTruthy();
       expect(screen.getByLabelText('STX icon')).toBeTruthy();
       expect(screen.getByLabelText('BTC icon')).toBeTruthy();
+      expect(screen.getByLabelText('SUI icon')).toBeTruthy();
+    });
+    then('each coin shows its token logo', () => {
+      const face = screen.getByLabelText('STX icon').querySelector('img');
+      expect(face?.getAttribute('src')).toBe('/tokens/stx.svg');
     });
   });
 

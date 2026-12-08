@@ -292,3 +292,73 @@
     text-decoration: none;
   }
 }
+
+/* ================================================================
+   HEADER CHAIN COINS — each coin bobs on its own rhythm and spins
+   on hover with a glow in its brand colour.
+   ================================================================ */
+.chain-coin {
+  display: block;
+  perspective: 600px;
+  animation: chain-coin-bob var(--coin-dur, 5s) ease-in-out var(--coin-delay, 0s) infinite;
+}
+.chain-coin-face {
+  display: block;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+  transition:
+    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.4s ease;
+  will-change: transform;
+}
+.chain-coin[data-chain='btc'] {
+  --coin-dur: 5s;
+  --coin-delay: 0s;
+  --coin-glow: rgba(247, 147, 26, 0.55);
+}
+.chain-coin[data-chain='eth'] {
+  --coin-dur: 5.6s;
+  --coin-delay: -1.4s;
+  --coin-glow: rgba(98, 126, 234, 0.55);
+}
+.chain-coin[data-chain='stx'] {
+  --coin-dur: 4.8s;
+  --coin-delay: -0.7s;
+  --coin-glow: rgba(85, 70, 255, 0.55);
+}
+.chain-coin[data-chain='sol'] {
+  --coin-dur: 5.3s;
+  --coin-delay: -2.1s;
+  --coin-glow: rgba(20, 241, 149, 0.5);
+}
+.chain-coin[data-chain='sui'] {
+  --coin-dur: 5.1s;
+  --coin-delay: -3s;
+  --coin-glow: rgba(78, 162, 255, 0.55);
+}
+.chain-coin:hover .chain-coin-face {
+  transform: translateY(-3px) rotateY(360deg) scale(1.08);
+  box-shadow: 0 8px 16px var(--coin-glow, rgba(0, 0, 0, 0.45));
+}
+@keyframes chain-coin-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chain-coin {
+    animation: none;
+  }
+  .chain-coin-face {
+    transition: none;
+  }
+  .chain-coin:hover .chain-coin-face {
+    transform: none;
+  }
+}
