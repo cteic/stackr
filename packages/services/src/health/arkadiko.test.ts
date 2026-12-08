@@ -179,10 +179,11 @@ describe('fetchArkadikoPosition', () => {
 
   /** Route the composed reads by the function name in the call-read URL. */
   function router(responses: Record<string, string>) {
-    return vi.fn(async (url: string) => {
+    return vi.fn<typeof fetch>(async (input) => {
+      const url = String(input);
       for (const [fn, result] of Object.entries(responses)) {
         if (url.includes(fn)) {
-          return { ok: true, json: async () => ({ okay: true, result }) };
+          return Response.json({ okay: true, result });
         }
       }
       throw new Error(`unexpected url ${url}`);
@@ -198,7 +199,7 @@ describe('fetchArkadikoPosition', () => {
     });
 
     const position = await fetchArkadikoPosition(WALLET, {
-      fetchFn: fetchFn as unknown as typeof fetch,
+      fetchFn,
     });
 
     expect(position?.protocol).toBe('arkadiko');
@@ -214,7 +215,7 @@ describe('fetchArkadikoPosition', () => {
     });
 
     const position = await fetchArkadikoPosition(WALLET, {
-      fetchFn: fetchFn as unknown as typeof fetch,
+      fetchFn,
     });
 
     expect(position).toBeNull();
@@ -223,22 +224,19 @@ describe('fetchArkadikoPosition', () => {
   });
 
   it('rejects an invalid address before any network call', async () => {
-    const fetchFn = vi.fn();
+    const fetchFn = vi.fn<typeof fetch>();
     await expect(
       fetchArkadikoPosition('not-a-stacks-address', {
-        fetchFn: fetchFn as unknown as typeof fetch,
+        fetchFn,
       })
     ).rejects.toThrow();
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
   it('propagates a rejected call-read envelope (no swallowing)', async () => {
-    const fetchFn = vi.fn(async () => ({
-      ok: true,
-      json: async () => ({ okay: false, cause: 'Runtime error' }),
-    }));
-    await expect(
-      fetchArkadikoPosition(WALLET, { fetchFn: fetchFn as unknown as typeof fetch })
-    ).rejects.toThrow('Runtime error');
+    const fetchFn = vi.fn<typeof fetch>(async () =>
+      Response.json({ okay: false, cause: 'Runtime error' })
+    );
+    await expect(fetchArkadikoPosition(WALLET, { fetchFn })).rejects.toThrow('Runtime error');
   });
 });

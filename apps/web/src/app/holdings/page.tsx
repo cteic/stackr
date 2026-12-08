@@ -6,7 +6,6 @@ import { useGoldPrice } from '@/lib/gold-price-queries';
 import { holdingsAtom, removeHoldingAtom, updateHoldingAtom } from '@/lib/holdings-store';
 import { maskFiat } from '@/lib/mask-fiat';
 import { currencyAtom, hideBalanceAtom } from '@/lib/settings-store';
-import type { Chain } from '@stackr/models';
 import { assetCategoryMeta, chainMeta, currencyMeta, goldUnitMeta } from '@stackr/models';
 import { usePrices, useStockQuotes } from '@stackr/queries';
 import { formatChange, formatCrypto, formatFiat } from '@stackr/services';
@@ -56,7 +55,7 @@ export default function HoldingsPage() {
 
   const { data: goldPrice } = useGoldPrice(currency, goldHoldings.length > 0);
 
-  const cryptoChains = [...new Set(cryptoHoldings.map((h) => h.chain))] as Chain[];
+  const cryptoChains = [...new Set(cryptoHoldings.map((h) => h.chain))];
   const { data: prices } = usePrices(cryptoChains, currency);
   const priceMap = new Map(prices?.map((p) => [p.chain, p]) ?? []);
 

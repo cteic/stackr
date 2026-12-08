@@ -74,15 +74,16 @@ describe('fetchGranitePosition', () => {
 
   /** Route the three composed reads by the function name in the URL. */
   function router(responses: { collateral: string; position: string; collateralParams: string }) {
-    return vi.fn(async (url: string) => {
+    return vi.fn<typeof fetch>(async (input) => {
+      const url = String(input);
       if (url.includes('get-user-collaterals-value')) {
-        return { ok: true, json: async () => ({ okay: true, result: responses.collateral }) };
+        return Response.json({ okay: true, result: responses.collateral });
       }
       if (url.includes('get-user-position')) {
-        return { ok: true, json: async () => ({ okay: true, result: responses.position }) };
+        return Response.json({ okay: true, result: responses.position });
       }
       if (url.includes('get-collateral')) {
-        return { ok: true, json: async () => ({ okay: true, result: responses.collateralParams }) };
+        return Response.json({ okay: true, result: responses.collateralParams });
       }
       throw new Error(`unexpected url ${url}`);
     });
@@ -105,7 +106,7 @@ describe('fetchGranitePosition', () => {
     });
 
     const position = await fetchGranitePosition(WALLET, {
-      fetchFn: fetchFn as unknown as typeof fetch,
+      fetchFn,
     });
 
     expect(position?.collateralValueUsd).toBe(10_000);
@@ -121,14 +122,14 @@ describe('fetchGranitePosition', () => {
     });
 
     const position = await fetchGranitePosition(WALLET, {
-      fetchFn: fetchFn as unknown as typeof fetch,
+      fetchFn,
     });
     expect(position).toBeNull();
   });
 
   it('propagates an upstream HTTP error (no swallowing)', async () => {
-    const fetchFn = vi.fn(
-      async () => ({ ok: false, status: 500, statusText: 'Internal Server Error' }) as Response
+    const fetchFn = vi.fn<typeof fetch>(
+      async () => new Response(null, { status: 500, statusText: 'Internal Server Error' })
     );
     await expect(fetchGranitePosition(WALLET, { fetchFn })).rejects.toThrow(/500/);
   });
