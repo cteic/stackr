@@ -44,3 +44,6 @@ coverage/
 
 # Supabase CLI local state
 supabase/.temp/
+
+# Storybook
+storybook-static/

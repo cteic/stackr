@@ -4,14 +4,12 @@ import type { PriceStudies } from '../core/price-studies.js';
 import { createLinearScale, computeDomain } from '../core/scales.js';
 import { generateLinePath } from '../core/line.js';
 import { generateAreaPath } from '../core/area.js';
-import { computeAxisTicks } from '../core/axis.js';
 import { bisectNearest } from '../core/tooltip-math.js';
 import { chartColors } from '../utils/color.js';
-import { Axis } from './axis.js';
-import { Grid } from './grid.js';
 import { Crosshair } from './crosshair.js';
 import { ChartTooltip } from './tooltip.js';
-import { PriceStudyLayers, RsiPane, RSI_PANE_HEIGHT } from './price-study-layers.js';
+import { RSI_PANE_HEIGHT } from './price-study-layers.js';
+import { PriceChartPlot } from './price-chart-plot.js';
 
 export interface PriceChartProps {
   /** Time-series points — `x` is a timestamp (ms), `y` is the price. */
@@ -32,6 +30,16 @@ export interface PriceChartProps {
 const margin = { top: 16, right: 16, bottom: 28, left: 64 };
 const DEFAULT_WIDTH = 640;
 
+// Module-level defaults keep the formatter props stable between renders, so
+// the memoised plot layer is not rebuilt on every pointer move.
+function defaultFormatValue(value: number): string {
+  return value.toLocaleString();
+}
+
+function defaultFormatTime(value: number): string {
+  return new Date(value).toLocaleDateString();
+}
+
 /**
  * A large, interactive price chart — axes, grid, gradient-filled area, and a
  * Kraken-style crosshair + tooltip that snaps to the nearest point on hover.
@@ -44,8 +52,8 @@ export function PriceChart({
   lineColor = chartColors.line,
   fillColor,
   interpolation = 'monotone',
-  formatValue = value => value.toLocaleString(),
-  formatTime = value => new Date(value).toLocaleDateString(),
+  formatValue = defaultFormatValue,
+  formatTime = defaultFormatTime,
   className,
 }: PriceChartProps) {
   const gradientId = useId();
@@ -128,8 +136,6 @@ export function PriceChart({
   }
 
   const timeTickCount = width < 420 ? 3 : 6;
-  const xTicks = computeAxisTicks(geometry.xDomain, geometry.scaleX, timeTickCount, formatTime);
-  const yTicks = computeAxisTicks(geometry.yDomain, geometry.scaleY, 5, formatValue);
 
   // Keep the tooltip box inside the plot area near the edges.
   const tooltipX = hover ? Math.min(hover.px, width - margin.right - 132) : 0;
@@ -146,59 +152,24 @@ export function PriceChart({
         onMouseLeave={handleLeave}
         style={{ display: 'block', maxWidth: '100%' }}
       >
-        <defs>
-          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={fill} stopOpacity={0.28} />
-            <stop offset="100%" stopColor={fill} stopOpacity={0} />
-          </linearGradient>
-        </defs>
-
-        <Grid xTicks={xTicks} yTicks={yTicks} width={width} height={height} margin={margin} />
-
-        {geometry.areaPath && <path d={geometry.areaPath} fill={`url(#${gradientId})`} />}
-        {geometry.linePath && (
-          <path
-            d={geometry.linePath}
-            fill="none"
-            stroke={lineColor}
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        )}
-
-        {studies && (
-          <PriceStudyLayers studies={studies} scaleX={geometry.scaleX} scaleY={geometry.scaleY} />
-        )}
-
-        <Axis
-          domain={geometry.yDomain}
-          scale={geometry.scaleY}
-          orientation="left"
-          position={margin.left}
-          length={height - margin.top - margin.bottom}
-          tickCount={5}
-          formatTick={formatValue}
+        <PriceChartPlot
+          xDomain={geometry.xDomain}
+          yDomain={geometry.yDomain}
+          scaleX={geometry.scaleX}
+          scaleY={geometry.scaleY}
+          linePath={geometry.linePath}
+          areaPath={geometry.areaPath}
+          studies={studies}
+          width={width}
+          height={height}
+          margin={margin}
+          timeTickCount={timeTickCount}
+          gradientId={gradientId}
+          lineColor={lineColor}
+          fillColor={fill}
+          formatValue={formatValue}
+          formatTime={formatTime}
         />
-        <Axis
-          domain={geometry.xDomain}
-          scale={geometry.scaleX}
-          orientation="bottom"
-          position={height - margin.bottom}
-          length={width - margin.left - margin.right}
-          tickCount={timeTickCount}
-          formatTick={formatTime}
-        />
-
-        {showRsi && (
-          <RsiPane
-            data={rsi}
-            scaleX={geometry.scaleX}
-            left={margin.left}
-            right={width - margin.right}
-            top={height}
-          />
-        )}
 
         {hover && (
           <>

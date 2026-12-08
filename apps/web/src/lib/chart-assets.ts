@@ -120,16 +120,21 @@ export function canAppendLiveTicks(currency: Currency): boolean {
   return currency === 'usd';
 }
 
+// toLocaleTimeString and toLocaleDateString with options build a new
+// formatter on every call. The axis formats a label per tick per render.
+const hourMinute = new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit' });
+const monthDay = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
+const monthYear = new Intl.DateTimeFormat('en-US', { month: 'short', year: '2-digit' });
+
 /** Axis/tooltip time label, granularity chosen to suit the selected range. */
 export function formatAxisTime(ms: number, days: number): string {
-  const date = new Date(ms);
   if (days <= 1) {
-    return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+    return hourMinute.format(ms);
   }
   if (days <= 30) {
-    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    return monthDay.format(ms);
   }
-  return date.toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
+  return monthYear.format(ms);
 }
 
 export function getMarketChartColumnSpan(isCrypto: boolean): string {
