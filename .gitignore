@@ -47,3 +47,7 @@ supabase/.temp/
 
 # Storybook
 storybook-static/
+
+# Explain decoder: unpacked by scripts/fetch-explain-decoder.mjs, never committed
+.explain-decoder/
+apps/web/public/wasm/btc-hrt/
