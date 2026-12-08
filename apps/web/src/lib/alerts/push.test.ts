@@ -57,43 +57,42 @@ describe('extractSubscriptionKeys', () => {
 describe('browser push subscription', () => {
   const ENDPOINT = 'https://push.example/endpoint';
 
-  function fakeSubscription() {
-    const subscription = {
-      endpoint: ENDPOINT,
-      unsubscribed: false,
-      toJSON: () => ({ endpoint: ENDPOINT, keys: { p256dh: 'p256', auth: 'auth' } }),
-      unsubscribe: async () => {
-        subscription.unsubscribed = true;
-        return true;
-      },
-    };
-    return subscription;
+  interface FakeSubscription {
+    endpoint: string;
+    toJSON: () => unknown;
+    unsubscribe: () => Promise<boolean>;
   }
 
   function stubBrowser(options: {
-    existing?: ReturnType<typeof fakeSubscription> | null;
+    existingEndpoint?: string;
     permission?: NotificationPermission;
   }) {
-    const created = fakeSubscription();
-    const subscribeCalls: unknown[] = [];
+    let current: FakeSubscription | null = null;
+
+    function register(endpoint: string): FakeSubscription {
+      current = {
+        endpoint,
+        toJSON: () => ({ endpoint, keys: { p256dh: 'p256', auth: 'auth' } }),
+        unsubscribe: async () => {
+          current = null;
+          return true;
+        },
+      };
+      return current;
+    }
+
+    if (options.existingEndpoint) register(options.existingEndpoint);
+
+    const pushManager = {
+      getSubscription: async () => current,
+      subscribe: async () => register(ENDPOINT),
+    };
     vi.stubGlobal('PushManager', class {});
     vi.stubGlobal('Notification', {
       requestPermission: async () => options.permission ?? 'granted',
     });
-    vi.stubGlobal('navigator', {
-      serviceWorker: {
-        ready: Promise.resolve({
-          pushManager: {
-            getSubscription: async () => options.existing ?? null,
-            subscribe: async (request: unknown) => {
-              subscribeCalls.push(request);
-              return created;
-            },
-          },
-        }),
-      },
-    });
-    return { created, subscribeCalls };
+    vi.stubGlobal('navigator', { serviceWorker: { ready: Promise.resolve({ pushManager }) } });
+    return pushManager;
   }
 
   afterEach(() => {
@@ -101,21 +100,26 @@ describe('browser push subscription', () => {
   });
 
   it('creates a subscription with the VAPID key when none exists', async () => {
-    const { subscribeCalls } = stubBrowser({});
+    const pushManager = stubBrowser({});
 
     await expect(subscribeToPush('aGVsbG8')).resolves.toEqual({
       endpoint: ENDPOINT,
       p256dh: 'p256',
       authKey: 'auth',
     });
-    expect(subscribeCalls).toHaveLength(1);
+    await expect(pushManager.getSubscription()).resolves.toMatchObject({ endpoint: ENDPOINT });
   });
 
   it('reuses an existing subscription', async () => {
-    const { subscribeCalls } = stubBrowser({ existing: fakeSubscription() });
+    const existingEndpoint = 'https://push.example/existing';
+    const pushManager = stubBrowser({ existingEndpoint });
 
-    await expect(subscribeToPush('aGVsbG8')).resolves.toMatchObject({ endpoint: ENDPOINT });
-    expect(subscribeCalls).toHaveLength(0);
+    await expect(subscribeToPush('aGVsbG8')).resolves.toMatchObject({
+      endpoint: existingEndpoint,
+    });
+    await expect(pushManager.getSubscription()).resolves.toMatchObject({
+      endpoint: existingEndpoint,
+    });
   });
 
   it('refuses when notification permission is denied', async () => {
@@ -134,15 +138,14 @@ describe('browser push subscription', () => {
   });
 
   it('unsubscribes and returns the removed endpoint', async () => {
-    const existing = fakeSubscription();
-    stubBrowser({ existing });
+    const pushManager = stubBrowser({ existingEndpoint: ENDPOINT });
 
     await expect(unsubscribeFromPush()).resolves.toBe(ENDPOINT);
-    expect(existing.unsubscribed).toBe(true);
+    await expect(pushManager.getSubscription()).resolves.toBeNull();
   });
 
   it('returns null when there is nothing to unsubscribe', async () => {
-    stubBrowser({ existing: null });
+    stubBrowser({});
 
     await expect(unsubscribeFromPush()).resolves.toBeNull();
   });

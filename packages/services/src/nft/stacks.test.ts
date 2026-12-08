@@ -249,9 +249,10 @@ describe('parseHiroMetadata', () => {
   });
 
   it('leaves attributes undefined when none survive', () => {
-    expect(
-      parseHiroMetadata({ metadata: { attributes: [{ trait_type: 'Hat' }] } })?.attributes
-    ).toBeUndefined();
+    const meta = parseHiroMetadata({ metadata: { attributes: [{ trait_type: 'Hat' }] } });
+
+    expect(meta).not.toBeNull();
+    expect(meta?.attributes).toBeUndefined();
   });
 });
 
@@ -292,7 +293,10 @@ describe('parseGammaMetadata', () => {
   });
 
   it('leaves the floor undefined when none is reported', () => {
-    expect(parseGammaMetadata({})?.floorPrice).toBeUndefined();
+    const meta = parseGammaMetadata({});
+
+    expect(meta).not.toBeNull();
+    expect(meta?.floorPrice).toBeUndefined();
   });
 });
 

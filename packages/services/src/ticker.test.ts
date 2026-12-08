@@ -116,6 +116,25 @@ describe('createKrakenTickerWs', () => {
     expect(FakeWebSocket.instances).toHaveLength(6);
   });
 
+  it('restores the feed on the replacement socket', () => {
+    const ticks: unknown[] = [];
+    createKrakenTickerWs('BTC/USD', (tick) => ticks.push(tick));
+    const first = latestSocket();
+
+    first.onclose?.();
+    vi.advanceTimersByTime(15_000);
+    const replacement = latestSocket();
+    replacement.onopen?.();
+    replacement.onmessage?.({ data: JSON.stringify(tickerFrame(65_000)) });
+
+    expect(replacement).not.toBe(first);
+    expect(JSON.parse(replacement.sent[0] ?? '{}')).toEqual({
+      method: 'subscribe',
+      params: { channel: 'ticker', symbol: ['BTC/USD'] },
+    });
+    expect(ticks).toEqual([{ timestamp: 1_700_000_015_000, price: 65_000 }]);
+  });
+
   it('stops reconnecting once closed by the caller', () => {
     const feed = createKrakenTickerWs('BTC/USD', () => undefined);
     latestSocket().onclose?.();

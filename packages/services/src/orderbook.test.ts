@@ -237,7 +237,7 @@ describe('applyBookFrame with a one-sided frame', () => {
         25
       )
     ).toBe(true);
-    expect(state.asks.size).toBe(0);
+    expect(bookStateToLadders(state)).toEqual({ bids: [[1, 2]], asks: [] });
   });
 });
 
@@ -330,6 +330,29 @@ describe('createKrakenOrderBookWs', () => {
     latestSocket().onclose?.();
     vi.advanceTimersByTime(15_000);
     expect(FakeWebSocket.instances).toHaveLength(6);
+  });
+
+  it('restores the feed on the replacement socket', () => {
+    const updates: unknown[] = [];
+    createKrakenOrderBookWs('ETH/USD', (book) => updates.push(book), 10);
+    const first = latestSocket();
+
+    first.onclose?.();
+    vi.advanceTimersByTime(15_000);
+    const replacement = latestSocket();
+    replacement.onopen?.();
+    replacement.onmessage?.({
+      data: JSON.stringify(snapshotFrame([[100, 1]], [[101, 2]])),
+    });
+
+    expect(replacement).not.toBe(first);
+    expect(JSON.parse(replacement.sent[0] ?? '{}')).toEqual({
+      method: 'subscribe',
+      params: { channel: 'book', symbol: ['ETH/USD'], depth: 10 },
+    });
+    expect(updates).toMatchObject([
+      { pair: 'ETH/USD', bids: [{ price: 100 }], asks: [{ price: 101 }] },
+    ]);
   });
 
   it('resets the backoff once a reconnect succeeds', () => {
