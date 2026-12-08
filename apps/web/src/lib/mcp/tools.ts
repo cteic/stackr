@@ -10,6 +10,8 @@ import {
 } from '@stackr/models';
 import { fetchBalance, fetchPrices, formatFiat, getExplorerUrl } from '@stackr/services';
 import { absoluteUrl, resolveSiteUrl } from '@/lib/site';
+import { callExplainTool, EXPLAIN_TOOL, EXPLAIN_TOOL_NAME } from './explain-tool';
+import { getServerDecoder } from './server-decoder';
 
 /**
  * The one tool the MCP endpoint exposes, and its implementation.
@@ -74,6 +76,8 @@ export const TOOLS = [
       additionalProperties: false,
     },
   },
+  // Listed only when a server-side decoder exists; see server-decoder.ts.
+  ...(getServerDecoder() === undefined ? [] : [EXPLAIN_TOOL]),
 ];
 
 export interface WalletSummary {
@@ -147,6 +151,10 @@ export async function getWalletSummary(
 }
 
 export async function callTool(name: string, rawArguments: unknown): Promise<ToolCallResult> {
+  const decoder = getServerDecoder();
+  if (name === EXPLAIN_TOOL_NAME && decoder !== undefined) {
+    return callExplainTool(decoder, rawArguments);
+  }
   if (name !== WALLET_SUMMARY_TOOL_NAME) {
     return toolError(`Unknown tool: ${name}`);
   }
