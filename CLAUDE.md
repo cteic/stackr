@@ -31,7 +31,7 @@ Stackr is a multi-chain address watcher where users can add BTC/STX/ETH/SOL/SUI 
 ## Workspace Structure
 
 - `packages/tsconfig-config` — Shared TypeScript configs
-- `packages/prettier-config` — Shared Prettier config
+- Prettier config: `@cteic/prettier-config` from foundry, with local overrides in `.prettierrc.js`
 - `packages/eslint-config` — Shared ESLint flat configs
 - `packages/models` — Zod schemas + types (Wallet, Balance, Chain)
 - `packages/services` — Multi-chain API clients (BTC, STX, ETH, SOL, SUI)
