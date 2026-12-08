@@ -23,6 +23,13 @@ export {
   type ReadyInfo,
   type Shape,
 } from './guards.ts';
+export { assertImportsProvided, compileWasm, type WasmSource } from './instantiate.ts';
+export {
+  type GoWasmModule,
+  loadGoWasm,
+  type LoadGoWasmOptions,
+  type LoadTiming,
+} from './loader.ts';
 export {
   assertIntegrity,
   DEFAULT_MANIFEST_NAME,
