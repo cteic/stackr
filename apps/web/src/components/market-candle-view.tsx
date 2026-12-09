@@ -1,7 +1,8 @@
 'use client';
 
+import { CandleIntervalControls } from '@/components/candle-interval-controls';
 import { formatAxisTime } from '@/lib/chart-assets';
-import { CANDLE_INTERVALS, candleAxisDays, VISIBLE_CANDLES } from '@/lib/chart-views';
+import { candleAxisDays, hasEnoughCandleHistory, VISIBLE_CANDLES } from '@/lib/chart-views';
 import type { Candle, CandleInterval, Chain } from '@stackr/models';
 import { useOhlc } from '@stackr/queries';
 import { formatFiat } from '@stackr/services';
@@ -12,8 +13,6 @@ import { CandlestickChart } from '@cteic/charts/react';
 
 const CHART_HEIGHT = 560;
 const PANE_HEIGHT = 110;
-// Fewer candles than this and neither indicator has finished warming up.
-const MIN_CANDLES = 40;
 
 function formatUsd(value: number): string {
   return formatFiat(value, 'usd');
@@ -49,7 +48,7 @@ export function CandleChartBody({
       </div>
     );
   }
-  if (candles.length < MIN_CANDLES) {
+  if (!hasEnoughCandleHistory(candles.length)) {
     return (
       <div className="flex h-[560px] items-center justify-center text-sm text-muted-foreground">
         Not enough candle history for this interval.
@@ -105,23 +104,7 @@ export function MarketCandleView({ chain }: MarketCandleViewProps) {
 
   return (
     <div data-testid="candle-chart" className="w-full">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div role="group" aria-label="Candle interval" className="flex flex-wrap gap-2">
-          {CANDLE_INTERVALS.map(({ value, label }) => (
-            <Button
-              key={value}
-              type="button"
-              size="sm"
-              variant={value === interval ? 'primary' : 'outline'}
-              aria-pressed={value === interval}
-              onClick={() => setInterval(value)}
-            >
-              {label}
-            </Button>
-          ))}
-        </div>
-        <p className="text-xs text-muted-foreground">Candles are quoted in USD.</p>
-      </div>
+      <CandleIntervalControls interval={interval} onChange={setInterval} />
       <CandleChartBody
         isLoading={query.isLoading}
         isError={query.isError}

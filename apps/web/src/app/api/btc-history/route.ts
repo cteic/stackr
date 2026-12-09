@@ -53,6 +53,22 @@ function resolveEdgeCache(): EdgeCache | undefined {
   return isEdgeCache(candidate) ? candidate : undefined;
 }
 
+async function cachedResponse(cache: EdgeCache, key: Request): Promise<Response | undefined> {
+  try {
+    return await cache.match(key);
+  } catch {
+    return undefined;
+  }
+}
+
+async function storeResponse(cache: EdgeCache, key: Request, response: Response): Promise<void> {
+  try {
+    await cache.put(key, response);
+  } catch {
+    return;
+  }
+}
+
 function proxyError(status: number, message: string): Response {
   return Response.json(
     { error: message },
@@ -84,7 +100,7 @@ export async function GET(request: Request): Promise<Response> {
   const edgeCache = resolveEdgeCache();
   const cacheKey = new Request(`${url.origin}${url.pathname}`);
   if (edgeCache) {
-    const hit = await edgeCache.match(cacheKey);
+    const hit = await cachedResponse(edgeCache, cacheKey);
     if (hit) return hit;
   }
 
@@ -118,7 +134,7 @@ export async function GET(request: Request): Promise<Response> {
   });
 
   if (edgeCache) {
-    await edgeCache.put(cacheKey, response.clone());
+    await storeResponse(edgeCache, cacheKey, response.clone());
   }
 
   return response;

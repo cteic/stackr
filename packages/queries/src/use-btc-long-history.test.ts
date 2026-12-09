@@ -1,28 +1,67 @@
-import { QueryClient } from '@tanstack/react-query';
+import { environmentManager, QueryClient, QueryObserver } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { queryKeys } from './keys.js';
-import { retryRemoteRead } from './retry.js';
 import { btcLongHistoryQueryOptions } from './use-btc-long-history.js';
 
 const DAY_S = 86_400;
 
 describe('btcLongHistoryQueryOptions', () => {
   afterEach(() => {
+    environmentManager.setIsServer(() => true);
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
+
+  function stubChart() {
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    let calls = 0;
+    const fetchMock = vi.fn(async () => {
+      calls += 1;
+      return Response.json({ values: [{ x: nowSeconds, y: 50_000 + calls }] });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
+  }
 
   it('takes its key from the factory', () => {
     expect(btcLongHistoryQueryOptions().queryKey).toEqual(queryKeys.btcLongHistory());
   });
 
-  it('trusts the series for a day and does not poll', () => {
-    const options = btcLongHistoryQueryOptions();
+  it('reuses the series for a day, then reads it again', async () => {
+    vi.useFakeTimers();
+    const fetchMock = stubChart();
+    const client = new QueryClient();
 
-    expect(options.staleTime).toBe(86_400_000);
-    expect(options.gcTime).toBe(86_400_000);
-    expect(options.refetchInterval).toBeUndefined();
-    expect(options.retry).toBe(retryRemoteRead);
+    const price = async () => (await client.fetchQuery(btcLongHistoryQueryOptions()))[0]?.price;
+    expect(await price()).toBe(50_001);
+    await vi.advanceTimersByTimeAsync(23 * 3_600_000);
+    expect(await price()).toBe(50_001);
+    await vi.advanceTimersByTimeAsync(2 * 3_600_000);
+    expect(await price()).toBe(50_002);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not poll while a chart is subscribed', async () => {
+    // React Query never polls on a server, and Node looks like one.
+    environmentManager.setIsServer(() => false);
+    vi.useFakeTimers();
+    const fetchMock = stubChart();
+    const observer = new QueryObserver(new QueryClient(), btcLongHistoryQueryOptions());
+    const unsubscribe = observer.subscribe(() => undefined);
+
+    await vi.advanceTimersByTimeAsync(6 * 3_600_000);
+    expect(observer.getCurrentResult().data?.[0]?.price).toBe(50_001);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    unsubscribe();
+  });
+
+  it('gives up at once on a rate limit', async () => {
+    const limited = vi.fn(async () => new Response('slow down', { status: 429 }));
+    vi.stubGlobal('fetch', limited);
+
+    await expect(new QueryClient().fetchQuery(btcLongHistoryQueryOptions())).rejects.toThrow();
+    expect(limited).toHaveBeenCalledTimes(1);
   });
 
   it('fetches the series, dropping days with no price', async () => {
