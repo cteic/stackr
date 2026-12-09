@@ -12,6 +12,17 @@ const KRAKEN_BODY = {
   },
 };
 
+function stubCandles() {
+  let calls = 0;
+  const fetchMock = vi.fn(async () => {
+    calls += 1;
+    const row = [1734480000, '223', '226', '204', String(200 + calls), '213', '254', 38281];
+    return Response.json({ error: [], result: { SOLUSD: [row], last: 1734480000 } });
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
 describe('ohlcQueryOptions', () => {
   afterEach(() => {
     environmentManager.setIsServer(() => true);
@@ -25,17 +36,15 @@ describe('ohlcQueryOptions', () => {
 
   it('reuses candles for a minute, then reads them again', async () => {
     vi.useFakeTimers();
-    const fetchMock = vi.fn(async () => Response.json(KRAKEN_BODY));
-    vi.stubGlobal('fetch', fetchMock);
+    const fetchMock = stubCandles();
     const client = new QueryClient();
+    const close = async () => (await client.fetchQuery(ohlcQueryOptions('sol', '1d')))[0]?.close;
 
-    await client.fetchQuery(ohlcQueryOptions('sol', '1d'));
+    expect(await close()).toBe(201);
     await vi.advanceTimersByTimeAsync(59_000);
-    await client.fetchQuery(ohlcQueryOptions('sol', '1d'));
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-
+    expect(await close()).toBe(201);
     await vi.advanceTimersByTimeAsync(2_000);
-    await client.fetchQuery(ohlcQueryOptions('sol', '1d'));
+    expect(await close()).toBe(202);
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
@@ -43,14 +52,14 @@ describe('ohlcQueryOptions', () => {
     // React Query never polls on a server, and Node looks like one.
     environmentManager.setIsServer(() => false);
     vi.useFakeTimers();
-    const fetchMock = vi.fn(async () => Response.json(KRAKEN_BODY));
-    vi.stubGlobal('fetch', fetchMock);
+    const fetchMock = stubCandles();
     const observer = new QueryObserver(new QueryClient(), ohlcQueryOptions('sol', '1d'));
     const unsubscribe = observer.subscribe(() => undefined);
 
     await vi.advanceTimersByTimeAsync(1);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(observer.getCurrentResult().data?.[0]?.close).toBe(201);
     await vi.advanceTimersByTimeAsync(300_000);
+    expect(observer.getCurrentResult().data?.[0]?.close).toBe(202);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     unsubscribe();
   });

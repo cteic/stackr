@@ -15,7 +15,11 @@ describe('btcLongHistoryQueryOptions', () => {
 
   function stubChart() {
     const nowSeconds = Math.floor(Date.now() / 1000);
-    const fetchMock = vi.fn(async () => Response.json({ values: [{ x: nowSeconds, y: 50_000 }] }));
+    let calls = 0;
+    const fetchMock = vi.fn(async () => {
+      calls += 1;
+      return Response.json({ values: [{ x: nowSeconds, y: 50_000 + calls }] });
+    });
     vi.stubGlobal('fetch', fetchMock);
     return fetchMock;
   }
@@ -29,13 +33,12 @@ describe('btcLongHistoryQueryOptions', () => {
     const fetchMock = stubChart();
     const client = new QueryClient();
 
-    await client.fetchQuery(btcLongHistoryQueryOptions());
+    const price = async () => (await client.fetchQuery(btcLongHistoryQueryOptions()))[0]?.price;
+    expect(await price()).toBe(50_001);
     await vi.advanceTimersByTimeAsync(23 * 3_600_000);
-    await client.fetchQuery(btcLongHistoryQueryOptions());
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-
+    expect(await price()).toBe(50_001);
     await vi.advanceTimersByTimeAsync(2 * 3_600_000);
-    await client.fetchQuery(btcLongHistoryQueryOptions());
+    expect(await price()).toBe(50_002);
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
@@ -48,6 +51,7 @@ describe('btcLongHistoryQueryOptions', () => {
     const unsubscribe = observer.subscribe(() => undefined);
 
     await vi.advanceTimersByTimeAsync(6 * 3_600_000);
+    expect(observer.getCurrentResult().data?.[0]?.price).toBe(50_001);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     unsubscribe();
   });
