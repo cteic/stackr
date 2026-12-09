@@ -18,6 +18,7 @@ import { suiBalanceAdapter } from './sui.js';
 export type {
   BalanceAdapter,
   PriceAdapter,
+  CandleAdapter,
   TransactionAdapter,
   StockAdapter,
   TokenPositionAdapter,
@@ -49,6 +50,13 @@ export {
   normalizeMarketChart,
   coinGeckoPriceAdapter,
 } from './prices.js';
+export {
+  fetchOhlc,
+  normalizeKrakenOhlc,
+  parseKrakenOhlc,
+  krakenCandleAdapter,
+  type KrakenOhlcRow,
+} from './ohlc.js';
 export { fetchGoldPrice, normalizeGoldPrice, type GoldPrice } from './gold.js';
 export { ETH_PROXY_PATH, ethPublicRpcUrl, resolveEthRpcUrl } from './eth-rpc.js';
 export {
