@@ -13,6 +13,7 @@ concurrency:
 jobs:
   pr-size:
     name: PR size
+    if: ${{ !(github.base_ref == 'main' && github.head_ref == 'dev') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -24,6 +25,7 @@ jobs:
 
   stale-base:
     name: Stale base
+    if: ${{ !(github.base_ref == 'main' && github.head_ref == 'dev') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
