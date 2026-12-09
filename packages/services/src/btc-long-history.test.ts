@@ -94,7 +94,7 @@ describe('thinToWeekly', () => {
   it('treats a point exactly on the cutoff as recent', () => {
     const points = dailyPoints(WEEK_START, 3);
 
-    const thinned = thinToWeekly(points, WEEK_START + 10 * DAY_MS, 10 * DAY_MS);
+    const thinned = thinToWeekly(points, WEEK_START + DAY_MS + 10 * DAY_MS, 10 * DAY_MS);
 
     expect(thinned).toEqual(points);
   });
