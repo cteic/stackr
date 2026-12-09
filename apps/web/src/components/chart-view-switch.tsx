@@ -16,7 +16,7 @@ interface ChartViewSwitchProps {
 export function ChartViewSwitch({ views, view, onChange }: ChartViewSwitchProps) {
   if (views.length < 2) return null;
   return (
-    <div role="group" aria-label="Chart view" className="mb-3 flex flex-wrap gap-2">
+    <div role="group" aria-label="Chart view" className="flex flex-wrap gap-2">
       {views.map(({ id, label }) => (
         <Button
           key={id}

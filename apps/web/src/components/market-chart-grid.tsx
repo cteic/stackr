@@ -137,8 +137,11 @@ export function MarketChartGrid({
     <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
       <div className={`flex min-w-0 flex-col gap-4 ${getMarketChartColumnSpan(isCrypto)}`}>
         <Card className="p-4">
-          <div className="mb-3 flex items-baseline justify-between gap-3">
-            <div className="text-sm font-semibold">{assetLabel ?? '—'}</div>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="text-sm font-semibold">{assetLabel ?? '—'}</div>
+              {viewSwitch}
+            </div>
             {last !== undefined && (
               <div className="flex items-baseline gap-2">
                 <span className="font-mono text-lg font-semibold">
@@ -153,7 +156,6 @@ export function MarketChartGrid({
             )}
           </div>
 
-          {viewSwitch}
           {alternateChart ?? (
             <div data-testid="price-chart" className="w-full">
               <StudyControls
