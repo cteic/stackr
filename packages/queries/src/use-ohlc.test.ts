@@ -1,8 +1,7 @@
-import { QueryClient } from '@tanstack/react-query';
+import { environmentManager, QueryClient, QueryObserver } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { queryKeys } from './keys.js';
-import { retryRemoteRead } from './retry.js';
 import { ohlcQueryOptions } from './use-ohlc.js';
 
 const KRAKEN_BODY = {
@@ -15,6 +14,8 @@ const KRAKEN_BODY = {
 
 describe('ohlcQueryOptions', () => {
   afterEach(() => {
+    environmentManager.setIsServer(() => true);
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
@@ -22,12 +23,54 @@ describe('ohlcQueryOptions', () => {
     expect(ohlcQueryOptions('sol', '1d').queryKey).toEqual(queryKeys.ohlc('sol', '1d'));
   });
 
-  it('uses the shared retry policy and the price-history cadence', () => {
-    const options = ohlcQueryOptions('sol', '1d');
+  it('reuses candles for a minute, then reads them again', async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn(async () => Response.json(KRAKEN_BODY));
+    vi.stubGlobal('fetch', fetchMock);
+    const client = new QueryClient();
 
-    expect(options.retry).toBe(retryRemoteRead);
-    expect(options.staleTime).toBe(60_000);
-    expect(options.refetchInterval).toBe(300_000);
+    await client.fetchQuery(ohlcQueryOptions('sol', '1d'));
+    await vi.advanceTimersByTimeAsync(59_000);
+    await client.fetchQuery(ohlcQueryOptions('sol', '1d'));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(2_000);
+    await client.fetchQuery(ohlcQueryOptions('sol', '1d'));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('polls every five minutes while a chart is subscribed', async () => {
+    // React Query never polls on a server, and Node looks like one.
+    environmentManager.setIsServer(() => false);
+    vi.useFakeTimers();
+    const fetchMock = vi.fn(async () => Response.json(KRAKEN_BODY));
+    vi.stubGlobal('fetch', fetchMock);
+    const observer = new QueryObserver(new QueryClient(), ohlcQueryOptions('sol', '1d'));
+    const unsubscribe = observer.subscribe(() => undefined);
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(300_000);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    unsubscribe();
+  });
+
+  it('retries a server error and gives up at once on a rate limit', async () => {
+    vi.useFakeTimers();
+    const flaky = vi
+      .fn()
+      .mockResolvedValueOnce(new Response('busy', { status: 503 }))
+      .mockResolvedValueOnce(Response.json(KRAKEN_BODY));
+    vi.stubGlobal('fetch', flaky);
+    const recovered = new QueryClient().fetchQuery(ohlcQueryOptions('sol', '1d'));
+    await vi.advanceTimersByTimeAsync(5_000);
+    await expect(recovered).resolves.toHaveLength(1);
+    expect(flaky).toHaveBeenCalledTimes(2);
+
+    const limited = vi.fn(async () => new Response('slow down', { status: 429 }));
+    vi.stubGlobal('fetch', limited);
+    await expect(new QueryClient().fetchQuery(ohlcQueryOptions('sol', '1h'))).rejects.toThrow();
+    expect(limited).toHaveBeenCalledTimes(1);
   });
 
   it('fetches and normalizes candles for the chain and interval', async () => {

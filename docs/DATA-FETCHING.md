@@ -43,7 +43,7 @@ the two can never drift apart.
 | `priceHistory(chain, days, currency)` | One chain's series at one window and currency |
 | `ohlcAll()`                           | Every chain's USD candle series               |
 | `ohlc(chain, interval)`               | One chain's candles at one interval           |
-| `btcLongHistory()`                    | The full BTC daily USD price history          |
+| `btcLongHistory()`                    | BTC USD price: daily for 2 years, then weekly |
 | `nfts()`                              | Every NFT holdings read                       |
 | `nftHoldings(protocol, address)`      | One protocol × address                        |
 | `stockSearch(query)`                  | One symbol-search query                       |
