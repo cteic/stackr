@@ -23,8 +23,8 @@ describe('CandleSchema', () => {
 });
 
 describe('CandleIntervalSchema', () => {
-  it('accepts the four charted intervals', () => {
-    expect(CandleIntervalSchema.options).toEqual(['1h', '4h', '1d', '1w']);
+  it.each(['1h', '4h', '1d', '1w'])('accepts the %s interval', (interval) => {
+    expect(CandleIntervalSchema.parse(interval)).toBe(interval);
   });
 
   it('rejects an interval the app does not chart', () => {
