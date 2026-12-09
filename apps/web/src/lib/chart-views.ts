@@ -1,4 +1,4 @@
-import type { CandleInterval } from '@stackr/models';
+import { chainMeta, type CandleInterval, type Chain } from '@stackr/models';
 
 import type { ChartAsset } from './chart-assets';
 
@@ -71,4 +71,8 @@ export function formatCrosshairTime(ms: number): string {
  */
 export function candleAxisDays(interval: CandleInterval): number {
   return interval === '1d' || interval === '1w' ? 365 : 30;
+}
+
+export function candleChartTitle(chain: Chain): string {
+  return `${chainMeta[chain].symbol}/USD · Heikin Ashi`;
 }

@@ -4,6 +4,7 @@ import type { ChartAsset } from './chart-assets';
 import {
   availableChartViews,
   candleAxisDays,
+  candleChartTitle,
   formatCrosshairTime,
   hasEnoughCandleHistory,
   resolveChartView,
@@ -64,5 +65,12 @@ describe('hasEnoughCandleHistory', () => {
   it('needs 40 candles for the indicators to warm up', () => {
     expect(hasEnoughCandleHistory(39)).toBe(false);
     expect(hasEnoughCandleHistory(40)).toBe(true);
+  });
+});
+
+describe('candleChartTitle', () => {
+  it('names the USD pair and the candle style', () => {
+    expect(candleChartTitle('btc')).toBe('BTC/USD · Heikin Ashi');
+    expect(candleChartTitle('stx')).toBe('STX/USD · Heikin Ashi');
   });
 });

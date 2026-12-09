@@ -47,10 +47,12 @@ describe('CandleChartBody', () => {
   it('draws the latest 120 candles with bands, volume, awesome and RSI panes', () => {
     const { container } = render(<CandleChartBody {...idle} candles={waveCandles(200)} />);
     expect(container.querySelectorAll('[data-layer="candles"] rect')).toHaveLength(120);
-    expect(container.querySelector('[data-layer="bollinger"]')).not.toBeNull();
-    for (const pane of ['volume', 'awesome', 'rsi']) {
-      expect(container.querySelector(`[data-pane="${pane}"]`)).not.toBeNull();
-    }
+    expect(container.querySelector('[data-layer="bollinger"] path')?.getAttribute('d')).toMatch(
+      /^M[\d.-]+,[\d.-]+L/
+    );
+    expect(container.querySelectorAll('[data-pane="volume"] rect')).toHaveLength(120);
+    expect(container.querySelectorAll('[data-pane="awesome"] rect').length).toBeGreaterThan(0);
+    expect(container.querySelector('[data-pane="rsi"] path[d^="M"]')).not.toBeNull();
     expect(screen.getByText('BTC/USD · Heikin Ashi')).toBeTruthy();
   });
 

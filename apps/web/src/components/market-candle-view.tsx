@@ -4,11 +4,12 @@ import { CandleIntervalControls } from '@/components/candle-interval-controls';
 import { formatAxisTime } from '@/lib/chart-assets';
 import {
   candleAxisDays,
+  candleChartTitle,
   formatCrosshairTime,
   hasEnoughCandleHistory,
   VISIBLE_CANDLES,
 } from '@/lib/chart-views';
-import { chainMeta, type Candle, type CandleInterval, type Chain } from '@stackr/models';
+import type { Candle, CandleInterval, Chain } from '@stackr/models';
 import { useOhlc } from '@stackr/queries';
 import { formatFiat } from '@stackr/services';
 import { Button, Callout, Skeleton } from '@stackr/ui';
@@ -79,6 +80,14 @@ export function CandleChartBody({
   );
 }
 
+function ChartHelp() {
+  return (
+    <p className="mt-2 text-xs text-muted-foreground">
+      Scroll to zoom, drag to look back, double-click to return to the latest candle.
+    </p>
+  );
+}
+
 interface MarketCandleViewProps {
   chain: Chain;
 }
@@ -103,11 +112,9 @@ export function MarketCandleView({ chain }: MarketCandleViewProps) {
         }}
         candles={query.data ?? []}
         interval={interval}
-        title={`${chainMeta[chain].symbol}/USD · Heikin Ashi`}
+        title={candleChartTitle(chain)}
       />
-      <p className="mt-2 text-xs text-muted-foreground">
-        Scroll to zoom, drag to look back, double-click to return to the latest candle.
-      </p>
+      <ChartHelp />
     </div>
   );
 }
