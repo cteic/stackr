@@ -61,7 +61,13 @@ describe('normalizeKrakenOhlc', () => {
   it('rejects a row whose price is not a number', () => {
     const bad: KrakenOhlcRow = [1734480000, 'n/a', '1', '1', '1', '1', '1', 1];
 
-    expect(() => normalizeKrakenOhlc([bad])).toThrow(/ohlc\.fetchOhlc\(egress\)/);
+    expect(() => normalizeKrakenOhlc([bad])).toThrow(/ohlc\.fetchOhlc\(ingress rows\)/);
+  });
+
+  it('rejects a price with a thousands separator instead of reading it as 1', () => {
+    const bad: KrakenOhlcRow = [1734480000, '1,234.5', '1300', '1200', '1250', '1250', '2', 1];
+
+    expect(() => normalizeKrakenOhlc([bad])).toThrow(/ohlc\.fetchOhlc\(ingress rows\)/);
   });
 });
 
