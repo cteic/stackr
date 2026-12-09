@@ -173,7 +173,7 @@ const mockBtcHistory = Array.from({ length: 500 }, (_, i) => ({
   price: 250 * 1.012 ** i,
 }));
 
-test('shows Heikin Ashi candles with only the accelerator and DMI panes', async ({ page }) => {
+test('shows Heikin Ashi candles with the preset studies and zoom controls', async ({ page }) => {
   await mockCoinGecko(page);
   await mockKrakenOhlc(page);
   await page.goto('/market');
@@ -185,9 +185,15 @@ test('shows Heikin Ashi candles with only the accelerator and DMI panes', async 
 
   const chart = page.getByTestId('candle-chart');
   await expect(chart.locator('svg')).toBeVisible();
-  await expect(chart.locator('[data-pane="accelerator"]')).toBeVisible();
-  await expect(chart.locator('[data-pane="dmi"]')).toBeVisible();
-  await expect(chart.locator('[data-pane="rsi"]')).toHaveCount(0);
+  for (const pane of ['volume', 'awesome', 'rsi']) {
+    await expect(chart.locator(`[data-pane="${pane}"]`)).toBeVisible();
+  }
+  await expect(chart.locator('[data-layer="bollinger"]')).toBeVisible();
+  const candleCount = await chart.locator('[data-layer="candles"] rect').count();
+  await chart.getByRole('button', { name: 'Zoom out' }).click();
+  await expect
+    .poll(() => chart.locator('[data-layer="candles"] rect').count())
+    .toBeGreaterThan(candleCount);
   await expect(chart.getByText('Candles are quoted in USD.')).toBeVisible();
   // The price-line controls belong to the other view.
   await expect(page.getByRole('group', { name: 'Chart indicators' })).toHaveCount(0);

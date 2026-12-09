@@ -14,7 +14,8 @@ function waveCandles(count: number): Candle[] {
       open: mid - 150,
       high: mid + 400,
       low: mid - 400,
-      close: mid + 150,
+      close: mid + (i % 4 === 0 ? -200 : 150),
+      volume: 10 + (i % 7),
     };
   });
 }
@@ -34,16 +35,29 @@ afterEach(cleanup);
 
 describe('CandleChartBody', () => {
   const interval: CandleInterval = '1d';
-  const idle = { isLoading: false, isError: false, onRetry: () => undefined, interval };
+  const idle = {
+    isLoading: false,
+    isError: false,
+    onRetry: () => undefined,
+    interval,
+    title: 'BTC/USD · Heikin Ashi',
+  };
 
-  it('draws the last 120 candles with an accelerator pane and a DMI pane', () => {
+  it('draws the latest 120 candles with bands, volume, awesome and RSI panes', () => {
     const { container } = render(<CandleChartBody {...idle} candles={waveCandles(200)} />);
-    const accelerator = container.querySelector('[data-pane="accelerator"]');
-    expect(accelerator?.querySelectorAll('rect')).toHaveLength(120);
-    expect(container.querySelector('[data-pane="dmi"]')).not.toBeNull();
-    expect(container.querySelector('[data-pane="rsi"]')).toBeNull();
-    // 120 candle bodies plus 120 accelerator bars
-    expect(container.querySelectorAll('rect')).toHaveLength(240);
+    expect(container.querySelectorAll('[data-layer="candles"] rect')).toHaveLength(120);
+    expect(container.querySelector('[data-layer="bollinger"]')).not.toBeNull();
+    for (const pane of ['volume', 'awesome', 'rsi']) {
+      expect(container.querySelector(`[data-pane="${pane}"]`)).not.toBeNull();
+    }
+    expect(screen.getByText('BTC/USD · Heikin Ashi')).toBeTruthy();
+  });
+
+  it('offers zoom controls', () => {
+    render(<CandleChartBody {...idle} candles={waveCandles(200)} />);
+    for (const name of ['Zoom in', 'Zoom out', 'Back to latest']) {
+      expect(screen.getByRole('button', { name })).toBeTruthy();
+    }
   });
 
   it('says so when there is too little history for the indicators', () => {

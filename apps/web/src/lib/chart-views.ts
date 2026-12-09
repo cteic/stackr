@@ -34,6 +34,7 @@ export interface CandleIntervalOption {
 }
 
 export const CANDLE_INTERVALS: CandleIntervalOption[] = [
+  { value: '15m', label: '15m' },
   { value: '1h', label: '1H' },
   { value: '4h', label: '4H' },
   { value: '1d', label: '1D' },
@@ -43,11 +44,24 @@ export const CANDLE_INTERVALS: CandleIntervalOption[] = [
 /** How many candles the chart draws. The rest are history for the indicators. */
 export const VISIBLE_CANDLES = 120;
 
+const crosshairTime = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  year: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  timeZone: 'UTC',
+});
+
+export function formatCrosshairTime(ms: number): string {
+  return crosshairTime.format(ms);
+}
+
 /**
  * The `days` value that picks the right axis label granularity for a candle
  * interval in `formatAxisTime`: month and day for intraday candles, month and
  * year for daily and weekly ones.
  */
 export function candleAxisDays(interval: CandleInterval): number {
-  return interval === '1h' || interval === '4h' ? 30 : 365;
+  return interval === '1d' || interval === '1w' ? 365 : 30;
 }

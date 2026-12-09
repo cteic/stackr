@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ChartAsset } from './chart-assets';
-import { availableChartViews, candleAxisDays, resolveChartView } from './chart-views';
+import {
+  availableChartViews,
+  candleAxisDays,
+  formatCrosshairTime,
+  resolveChartView,
+} from './chart-views';
 
 const btc: ChartAsset = { kind: 'crypto', chain: 'btc', label: 'Bitcoin (BTC)' };
 const eth: ChartAsset = { kind: 'crypto', chain: 'eth', label: 'Ethereum (ETH)' };
@@ -38,8 +43,15 @@ describe('resolveChartView', () => {
   });
 });
 
+describe('formatCrosshairTime', () => {
+  it('shows the date and the UTC time of the candle', () => {
+    expect(formatCrosshairTime(Date.UTC(2026, 10, 11, 12, 0))).toBe('11 Nov 26, 12:00');
+  });
+});
+
 describe('candleAxisDays', () => {
   it('labels intraday candles by day and longer candles by month', () => {
+    expect(candleAxisDays('15m')).toBe(30);
     expect(candleAxisDays('1h')).toBe(30);
     expect(candleAxisDays('4h')).toBe(30);
     expect(candleAxisDays('1d')).toBe(365);
