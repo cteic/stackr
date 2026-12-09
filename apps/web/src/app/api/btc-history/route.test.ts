@@ -63,9 +63,7 @@ describe('GET /api/btc-history', () => {
 
   it('fetches the unsampled upstream chart', async () => {
     const fetchMock = stubUpstream(upstreamChart(3));
-
     const res = await GET(routeRequest());
-
     expect(res.status).toBe(200);
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(fetchMock.mock.calls[0]?.[0]).toContain('api.blockchain.info/charts/market-price');
@@ -74,9 +72,7 @@ describe('GET /api/btc-history', () => {
 
   it('returns price points with millisecond timestamps', async () => {
     stubUpstream(upstreamChart(2));
-
     const series = await readSeries(await GET(routeRequest()));
-
     expect(series).toEqual([
       { timestamp: NOW - DAY_MS, price: 1 },
       { timestamp: NOW, price: 2 },
@@ -135,27 +131,14 @@ describe('GET /api/btc-history', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('refuses cross-site requests flagged by Sec-Fetch-Site', async () => {
-    const fetchMock = stubUpstream(upstreamChart(3));
-
-    const res = await GET(routeRequest({ 'sec-fetch-site': 'cross-site' }));
-
-    expect(res.status).toBe(403);
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it('rejects requests that omit Sec-Fetch-Site', async () => {
-    const fetchMock = stubUpstream(upstreamChart(3));
-
-    const res = await GET(
-      new Request('https://stackr.ie/api/btc-history', {
-        headers: { 'cf-connecting-ip': '203.0.113.20' },
-      })
-    );
-
-    expect(res.status).toBe(403);
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
+  it.each([{ 'sec-fetch-site': 'cross-site' }, { 'sec-fetch-site': '' }])(
+    'refuses a request that is not same-site: %o',
+    async (headers) => {
+      const fetchMock = stubUpstream(upstreamChart(3));
+      expect((await GET(routeRequest(headers))).status).toBe(403);
+      expect(fetchMock).not.toHaveBeenCalled();
+    }
+  );
 
   it('fails closed when no client IP can be resolved', async () => {
     const fetchMock = stubUpstream(upstreamChart(3));
@@ -207,23 +190,15 @@ describe('GET /api/btc-history', () => {
     expect(res.headers.get('cache-control')).toBe('no-store');
   });
 
-  it('answers 502 when the upstream body is not JSON', async () => {
+  it.each([
+    ['the body is not JSON', new Response('<html>busy</html>', { status: 200 })],
+    ['no point has a price', Response.json({ values: [{ x: NOW_S, y: 0 }] })],
+  ])('answers 502 when %s', async (_case, upstream) => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => new Response('<html>busy</html>', { status: 200 }))
+      vi.fn(async () => upstream)
     );
-
-    const res = await GET(routeRequest());
-
-    expect(res.status).toBe(502);
-  });
-
-  it('answers 502 when the upstream has no priced point', async () => {
-    stubUpstream({ values: [{ x: NOW_S, y: 0 }] });
-
-    const res = await GET(routeRequest());
-
-    expect(res.status).toBe(502);
+    expect((await GET(routeRequest())).status).toBe(502);
   });
 
   describe('edge cache (caches.default, Workers runtime only)', () => {
@@ -239,6 +214,15 @@ describe('GET /api/btc-history', () => {
       vi.stubGlobal('caches', { default: cache });
       return cache;
     }
+
+    it('still answers when the cache itself fails', async () => {
+      stubUpstream(upstreamChart(3));
+      const broken = () => Promise.reject(new Error('cache down'));
+      vi.stubGlobal('caches', { default: { match: broken, put: broken } });
+      const res = await GET(routeRequest());
+      expect(res.status).toBe(200);
+      expect(await readSeries(res)).toHaveLength(3);
+    });
 
     it('serves the cached series while the upstream is down', async () => {
       stubUpstream(upstreamChart(3));
