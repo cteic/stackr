@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ChartAsset } from './chart-assets';
-import { availableChartViews, candleAxisDays, resolveChartView } from './chart-views';
+import {
+  availableChartViews,
+  candleAxisDays,
+  hasEnoughCandleHistory,
+  resolveChartView,
+} from './chart-views';
 
 const btc: ChartAsset = { kind: 'crypto', chain: 'btc', label: 'Bitcoin (BTC)' };
 const eth: ChartAsset = { kind: 'crypto', chain: 'eth', label: 'Ethereum (ETH)' };
@@ -44,5 +49,12 @@ describe('candleAxisDays', () => {
     expect(candleAxisDays('4h')).toBe(30);
     expect(candleAxisDays('1d')).toBe(365);
     expect(candleAxisDays('1w')).toBe(365);
+  });
+});
+
+describe('hasEnoughCandleHistory', () => {
+  it('needs 40 candles for the indicators to warm up', () => {
+    expect(hasEnoughCandleHistory(39)).toBe(false);
+    expect(hasEnoughCandleHistory(40)).toBe(true);
   });
 });
