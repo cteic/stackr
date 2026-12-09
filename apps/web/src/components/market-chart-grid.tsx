@@ -7,6 +7,7 @@ import { DepthChart, PriceChart } from '@stackr/charts/react';
 import type { Currency, OrderBook } from '@stackr/models';
 import { formatChange, formatFiat } from '@stackr/services';
 import { Button, Callout, Card, Skeleton } from '@stackr/ui';
+import type { ReactNode } from 'react';
 
 interface ChartBodyProps {
   isLoading: boolean;
@@ -112,6 +113,10 @@ interface MarketChartGridProps {
   last?: number;
   changePct?: number;
   orderbook: OrderBook | null;
+  /** Buttons that pick the chart view, drawn above the chart. */
+  viewSwitch?: ReactNode;
+  /** A chart to draw in place of the price line and its indicator controls. */
+  alternateChart?: ReactNode;
 }
 
 export function MarketChartGrid({
@@ -125,6 +130,8 @@ export function MarketChartGrid({
   last,
   changePct,
   orderbook,
+  viewSwitch,
+  alternateChart,
 }: MarketChartGridProps) {
   return (
     <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
@@ -146,15 +153,18 @@ export function MarketChartGrid({
             )}
           </div>
 
-          <div data-testid="price-chart" className="w-full">
-            <StudyControls
-              selection={selection}
-              studies={chart.studies}
-              onToggle={onToggle}
-              showHistoryHint={!chart.isLoading && !chart.isError}
-            />
-            <ChartBody {...chart} />
-          </div>
+          {viewSwitch}
+          {alternateChart ?? (
+            <div data-testid="price-chart" className="w-full">
+              <StudyControls
+                selection={selection}
+                studies={chart.studies}
+                onToggle={onToggle}
+                showHistoryHint={!chart.isLoading && !chart.isError}
+              />
+              <ChartBody {...chart} />
+            </div>
+          )}
         </Card>
 
         {isCrypto && (

@@ -144,3 +144,71 @@ test('keeps the depth scale steady as nearby book levels change', async ({ page 
   await expect(original).not.toHaveAttribute('d', originalPath);
   await expect(midpoint).toHaveAttribute('x1', before);
 });
+
+// 200 daily Kraken rows: [timeSec, open, high, low, close, vwap, volume, count].
+const mockKrakenRows = Array.from({ length: 200 }, (_, i) => {
+  const mid = 60_000 + 4_000 * Math.sin(i / 9);
+  const time = Math.floor(now / 1000) - (199 - i) * 86_400;
+  return [
+    time,
+    String(mid - 150),
+    String(mid + 400),
+    String(mid - 400),
+    String(mid + 150),
+    String(mid),
+    '12.5',
+    100,
+  ];
+});
+
+async function mockKrakenOhlc(page: Page) {
+  await page.route('**/api.kraken.com/0/public/OHLC**', (route) =>
+    route.fulfill({ json: { error: [], result: { XXBTZUSD: mockKrakenRows, last: 0 } } })
+  );
+}
+
+// Weekly points from 2015, rising, in the shape /api/btc-history returns.
+const mockBtcHistory = Array.from({ length: 500 }, (_, i) => ({
+  timestamp: Date.UTC(2015, 0, 1) + i * 7 * 86_400_000,
+  price: 250 * 1.012 ** i,
+}));
+
+test('shows Heikin Ashi candles with only the accelerator and DMI panes', async ({ page }) => {
+  await mockCoinGecko(page);
+  await mockKrakenOhlc(page);
+  await page.goto('/market');
+
+  await page
+    .getByRole('group', { name: 'Chart view' })
+    .getByRole('button', { name: 'Heikin Ashi' })
+    .click();
+
+  const chart = page.getByTestId('candle-chart');
+  await expect(chart.locator('svg')).toBeVisible();
+  await expect(chart.locator('[data-pane="accelerator"]')).toBeVisible();
+  await expect(chart.locator('[data-pane="dmi"]')).toBeVisible();
+  await expect(chart.locator('[data-pane="rsi"]')).toHaveCount(0);
+  await expect(chart.getByText('Candles are quoted in USD.')).toBeVisible();
+  // The price-line controls belong to the other view.
+  await expect(page.getByRole('group', { name: 'Chart indicators' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '24H' })).toBeHidden();
+
+  await chart.getByRole('button', { name: '4H' }).click();
+  await expect(chart.locator('svg')).toBeVisible();
+});
+
+test('shows the stock-to-flow chart for bitcoin with its not-a-forecast note', async ({ page }) => {
+  await mockCoinGecko(page);
+  await page.route('**/api/btc-history', (route) => route.fulfill({ json: mockBtcHistory }));
+  await page.goto('/market');
+
+  await page
+    .getByRole('group', { name: 'Chart view' })
+    .getByRole('button', { name: 'Stock-to-Flow' })
+    .click();
+
+  const chart = page.getByTestId('stock-to-flow-chart');
+  await expect(chart.getByRole('img', { name: /stock-to-flow model/ })).toBeVisible();
+  await expect(chart.locator('[data-series="model"]')).toBeVisible();
+  await expect(chart.getByRole('note')).toContainText('It is not a forecast');
+});
