@@ -273,6 +273,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@cteic/charts':
+        specifier: ^1.2.0
+        version: 1.2.0(react@19.3.1)
       '@rainbow-me/rainbowkit':
         specifier: ^2.2.4
         version: 2.2.11(f6685ab41911fa132b8b469c942c0cfb)
@@ -2101,6 +2104,14 @@ packages:
   '@csstools/css-tokenizer@4.0.0':
     resolution: {integrity: sha512-QxULHAm7cNu72w97JUNCBFODFaXpbDg+dP8b/oWFAZ2MTRppA3U00Y2L1HqaS4J6yBqxwa/Y3nMBaxVKbB/NsA==}
     engines: {node: '>=20.19.0'}
+
+  '@cteic/charts@1.2.0':
+    resolution: {integrity: sha512-52B0210v0cPa03THHQQsUMgZUAYWmFnvtl0udq1hF+ZClJ5oQk6Jr5jR71Gcf+MnCcmS0PfPNQFanw0OG6XDDw==}
+    peerDependencies:
+      react: ^18.0.0 || ^19.0.0
+    peerDependenciesMeta:
+      react:
+        optional: true
 
   '@cteic/prettier-config@1.1.1':
     resolution: {integrity: sha512-pY67xbKz06o2svy074YJr5Vz4C54haV446FxfTq1q9B3oEkQrPkdiTqv8jbwh8etxmQBMx6+KU8zhxieYaKuwA==}
@@ -13891,6 +13902,10 @@ snapshots:
   '@csstools/css-syntax-patches-for-csstree@1.0.29': {}
 
   '@csstools/css-tokenizer@4.0.0': {}
+
+  '@cteic/charts@1.2.0(react@19.3.1)':
+    optionalDependencies:
+      react: 19.3.1
 
   '@cteic/prettier-config@1.1.1(prettier@3.10.1)(supports-color@10.2.2)':
     dependencies:
