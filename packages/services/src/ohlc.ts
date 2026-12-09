@@ -56,14 +56,17 @@ const KrakenOhlcResponseSchema = z.object({
  * `time` is the bucket start in Unix seconds. Prices and volume arrive as
  * decimal strings.
  */
+/** A plain decimal such as `"97000.1"`. `parseFloat` would read `"1,234.5"` as 1. */
+const KrakenDecimalSchema = z.string().regex(/^-?\d+(\.\d+)?$/);
+
 const KrakenOhlcRowSchema = z.tuple([
   z.number(),
-  z.string(),
-  z.string(),
-  z.string(),
-  z.string(),
-  z.string(),
-  z.string(),
+  KrakenDecimalSchema,
+  KrakenDecimalSchema,
+  KrakenDecimalSchema,
+  KrakenDecimalSchema,
+  KrakenDecimalSchema,
+  KrakenDecimalSchema,
   z.number(),
 ]);
 
@@ -78,7 +81,8 @@ export type KrakenOhlcRow = z.infer<typeof KrakenOhlcRowSchema>;
  * drawing a broken candle.
  */
 export function normalizeKrakenOhlc(rows: KrakenOhlcRow[]): Candle[] {
-  const candles = rows.map(([time, open, high, low, close, , volume]) => ({
+  const checked = parseOrThrow(KrakenOhlcRowsSchema, rows, 'ohlc.fetchOhlc(ingress rows)');
+  const candles = checked.map(([time, open, high, low, close, , volume]) => ({
     time: time * 1000,
     open: Number.parseFloat(open),
     high: Number.parseFloat(high),
