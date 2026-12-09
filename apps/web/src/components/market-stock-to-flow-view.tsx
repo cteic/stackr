@@ -71,10 +71,12 @@ export function StockToFlowBody({ isLoading, isError, onRetry, prices }: StockTo
  * axis. The note under the chart is part of the view: the model is a curve
  * fit and must not read as a forecast.
  */
-export function StockToFlowPanel(props: StockToFlowBodyProps) {
+type StockToFlowPanelProps = StockToFlowBodyProps;
+
+export function StockToFlowPanel({ isLoading, isError, onRetry, prices }: StockToFlowPanelProps) {
   return (
     <div data-testid="stock-to-flow-chart" className="w-full">
-      <StockToFlowBody {...props} />
+      <StockToFlowBody {...{ isLoading, isError, onRetry, prices }} />
       <p role="note" className="mt-3 text-xs text-muted-foreground">
         Stock-to-flow is supply divided by one year of new coins. The dashed line is a curve fitted
         to past prices in 2019. It is not a forecast, and price has spent long periods far from it.
