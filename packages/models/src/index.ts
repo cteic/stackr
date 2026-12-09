@@ -9,6 +9,7 @@ export {
   type Price,
   type PriceHistoryPoint,
 } from './price.js';
+export { CandleSchema, CandleIntervalSchema, type Candle, type CandleInterval } from './candle.js';
 export { OrderSchema, OrderBookSchema, type Order, type OrderBook } from './orderbook.js';
 export { TransactionSchema, type Transaction } from './transaction.js';
 export {
