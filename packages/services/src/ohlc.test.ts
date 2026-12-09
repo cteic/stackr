@@ -94,6 +94,15 @@ describe('parseKrakenOhlc', () => {
     );
   });
 
+  it('rejects a price with a thousands separator instead of reading it as 1', () => {
+    const payload = {
+      error: [],
+      result: { XXBTZUSD: [[1734480000, '1,234.5', '1', '1', '1', '1', '1', 1]], last: 0 },
+    };
+
+    expect(() => parseKrakenOhlc(payload)).toThrow(/ohlc\.fetchOhlc\(ingress rows\)/);
+  });
+
   it('rejects a row of the wrong shape', () => {
     expect(() =>
       parseKrakenOhlc({ error: [], result: { SOLUSD: [[1734480000, 1, 2, 3]], last: 1 } })
