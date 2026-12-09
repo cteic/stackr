@@ -1,4 +1,4 @@
-import type { Chain, Currency, Protocol } from '@stackr/models';
+import type { CandleInterval, Chain, Currency, Protocol } from '@stackr/models';
 
 /**
  * Every remote read's cache key, built here and nowhere else.
@@ -29,6 +29,10 @@ export const queryKeys = {
     [...queryKeys.prices(), currency, ...chains] as const,
   priceHistory: (chain: Chain, days: number, currency: Currency = 'usd') =>
     [...queryKeys.all, 'price-history', chain, days, currency] as const,
+  ohlcAll: () => [...queryKeys.all, 'ohlc'] as const,
+  ohlc: (chain: Chain, interval: CandleInterval) =>
+    [...queryKeys.ohlcAll(), chain, interval] as const,
+  btcLongHistory: () => [...queryKeys.all, 'btc-long-history'] as const,
   nfts: () => [...queryKeys.all, 'nfts'] as const,
   nftHoldings: (protocol: string, address: string) =>
     [...queryKeys.nfts(), protocol, address] as const,
