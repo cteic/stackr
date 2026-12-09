@@ -5,6 +5,7 @@ import {
   availableChartViews,
   candleAxisDays,
   formatCrosshairTime,
+  hasEnoughCandleHistory,
   resolveChartView,
 } from './chart-views';
 
@@ -56,5 +57,12 @@ describe('candleAxisDays', () => {
     expect(candleAxisDays('4h')).toBe(30);
     expect(candleAxisDays('1d')).toBe(365);
     expect(candleAxisDays('1w')).toBe(365);
+  });
+});
+
+describe('hasEnoughCandleHistory', () => {
+  it('needs 40 candles for the indicators to warm up', () => {
+    expect(hasEnoughCandleHistory(39)).toBe(false);
+    expect(hasEnoughCandleHistory(40)).toBe(true);
   });
 });

@@ -1,8 +1,9 @@
 import type { Candle, CandleInterval } from '@stackr/models';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { CandleChartBody } from './market-candle-view';
+import { CandleChartBody, MarketCandleView } from './market-candle-view';
 
 const DAY_MS = 86_400_000;
 
@@ -64,11 +65,38 @@ describe('CandleChartBody', () => {
     render(<CandleChartBody {...idle} candles={waveCandles(20)} />);
     expect(screen.getByText('Not enough candle history for this interval.')).toBeTruthy();
   });
+});
 
-  it('offers a retry when the read fails', () => {
-    const onRetry = vi.fn();
-    render(<CandleChartBody {...idle} isError onRetry={onRetry} candles={[]} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(onRetry).toHaveBeenCalledOnce();
+describe('MarketCandleView', () => {
+  it('shows the chart after Retry recovers from a failed read', async () => {
+    const rows = waveCandles(60).map((candle) => [
+      candle.time / 1000,
+      String(candle.open),
+      String(candle.high),
+      String(candle.low),
+      String(candle.close),
+      '0',
+      '1',
+      1,
+    ]);
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(new Response('slow down', { status: 429 }))
+        .mockResolvedValue(Response.json({ error: [], result: { XBTUSD: rows, last: 0 } }))
+    );
+    const { container } = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MarketCandleView chain="btc" />
+      </QueryClientProvider>
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+
+    await vi.waitFor(() => {
+      expect(container.querySelector('[data-pane="awesome"]')).not.toBeNull();
+    });
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
   });
 });

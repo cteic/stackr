@@ -41,6 +41,13 @@ export const CANDLE_INTERVALS: CandleIntervalOption[] = [
   { value: '1w', label: '1W' },
 ];
 
+// Fewer candles than this and neither indicator has finished warming up.
+export const MIN_CANDLE_HISTORY = 40;
+
+export function hasEnoughCandleHistory(count: number): boolean {
+  return count >= MIN_CANDLE_HISTORY;
+}
+
 /** How many candles the chart draws. The rest are history for the indicators. */
 export const VISIBLE_CANDLES = 120;
 
