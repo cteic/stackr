@@ -1,11 +1,11 @@
 'use client';
 
 import { toDataPoints } from '@/lib/chart-assets';
-import type { PriceHistoryPoint } from '@stackr/models';
 import { useBtcLongHistory } from '@stackr/queries';
 import { Button, Callout, Skeleton } from '@stackr/ui';
 import { useMemo } from 'react';
 
+import type { DataPoint } from '@cteic/charts/core';
 import { StockToFlowChart } from '@cteic/charts/react';
 
 const CHART_HEIGHT = 460;
@@ -30,12 +30,10 @@ interface StockToFlowBodyProps {
   isLoading: boolean;
   isError: boolean;
   onRetry: () => void;
-  history: PriceHistoryPoint[];
+  prices: DataPoint[];
 }
 
-export function StockToFlowBody({ isLoading, isError, onRetry, history }: StockToFlowBodyProps) {
-  const prices = useMemo(() => toDataPoints(history), [history]);
-
+export function StockToFlowBody({ isLoading, isError, onRetry, prices }: StockToFlowBodyProps) {
   if (isLoading) {
     return <Skeleton width="100%" height={CHART_HEIGHT} />;
   }
@@ -73,24 +71,31 @@ export function StockToFlowBody({ isLoading, isError, onRetry, history }: StockT
  * axis. The note under the chart is part of the view: the model is a curve
  * fit and must not read as a forecast.
  */
-export function MarketStockToFlowView() {
-  const query = useBtcLongHistory();
-
+export function StockToFlowPanel(props: StockToFlowBodyProps) {
   return (
     <div data-testid="stock-to-flow-chart" className="w-full">
-      <StockToFlowBody
-        isLoading={query.isLoading}
-        isError={query.isError}
-        onRetry={() => {
-          void query.refetch();
-        }}
-        history={query.data ?? []}
-      />
+      <StockToFlowBody {...props} />
       <p role="note" className="mt-3 text-xs text-muted-foreground">
         Stock-to-flow is supply divided by one year of new coins. The dashed line is a curve fitted
         to past prices in 2019. It is not a forecast, and price has spent long periods far from it.
         Prices are in USD on a log scale.
       </p>
     </div>
+  );
+}
+
+export function MarketStockToFlowView() {
+  const query = useBtcLongHistory();
+  const prices = useMemo(() => toDataPoints(query.data ?? []), [query.data]);
+
+  return (
+    <StockToFlowPanel
+      isLoading={query.isLoading}
+      isError={query.isError}
+      onRetry={() => {
+        void query.refetch();
+      }}
+      prices={prices}
+    />
   );
 }
