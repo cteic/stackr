@@ -34,6 +34,7 @@ const KRAKEN_USD_PAIR: Record<Chain, string> = {
 
 /** Kraken's `interval` query value, in minutes, for each charted interval. */
 const KRAKEN_INTERVAL_MINUTES: Record<CandleInterval, number> = {
+  '15m': 15,
   '1h': 60,
   '4h': 240,
   '1d': 1440,

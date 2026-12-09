@@ -2,17 +2,23 @@
 
 import { CandleIntervalControls } from '@/components/candle-interval-controls';
 import { formatAxisTime } from '@/lib/chart-assets';
-import { candleAxisDays, hasEnoughCandleHistory, VISIBLE_CANDLES } from '@/lib/chart-views';
+import {
+  candleAxisDays,
+  candleChartTitle,
+  formatCrosshairTime,
+  hasEnoughCandleHistory,
+  VISIBLE_CANDLES,
+} from '@/lib/chart-views';
 import type { Candle, CandleInterval, Chain } from '@stackr/models';
 import { useOhlc } from '@stackr/queries';
 import { formatFiat } from '@stackr/services';
 import { Button, Callout, Skeleton } from '@stackr/ui';
 import { useState } from 'react';
 
-import { CandlestickChart } from '@cteic/charts/react';
+import { TradingChart } from '@cteic/charts/react';
 
-const CHART_HEIGHT = 560;
-const PANE_HEIGHT = 110;
+const CHART_HEIGHT = 600;
+const PANE_HEIGHT = 90;
 
 function formatUsd(value: number): string {
   return formatFiat(value, 'usd');
@@ -24,6 +30,7 @@ interface CandleChartBodyProps {
   onRetry: () => void;
   candles: Candle[];
   interval: CandleInterval;
+  title: string;
 }
 
 export function CandleChartBody({
@@ -32,13 +39,14 @@ export function CandleChartBody({
   onRetry,
   candles,
   interval,
+  title,
 }: CandleChartBodyProps) {
   if (isLoading) {
     return <Skeleton width="100%" height={CHART_HEIGHT} />;
   }
   if (isError) {
     return (
-      <div className="flex h-[560px] flex-col items-center justify-center gap-3 px-4">
+      <div className="flex h-[600px] flex-col items-center justify-center gap-3 px-4">
         <Callout variant="error" className="w-full">
           Couldn&apos;t load candles. The data source failed to respond.
         </Callout>
@@ -50,42 +58,33 @@ export function CandleChartBody({
   }
   if (!hasEnoughCandleHistory(candles.length)) {
     return (
-      <div className="flex h-[560px] items-center justify-center text-sm text-muted-foreground">
+      <div className="flex h-[600px] items-center justify-center text-sm text-muted-foreground">
         Not enough candle history for this interval.
       </div>
     );
   }
   const axisDays = candleAxisDays(interval);
   return (
-    <CandlestickChart
+    <TradingChart
+      key={interval}
       data={candles}
       variant="heikin-ashi"
-      visibleCount={VISIBLE_CANDLES}
-      accelerator={{ height: PANE_HEIGHT }}
-      dmi={{ height: PANE_HEIGHT }}
+      title={title}
+      initialVisibleCount={VISIBLE_CANDLES}
+      paneHeight={PANE_HEIGHT}
       height={CHART_HEIGHT}
       formatValue={formatUsd}
       formatTime={(ms) => formatAxisTime(ms, axisDays)}
+      formatCrosshairTime={formatCrosshairTime}
     />
   );
 }
 
-const LEGEND: { swatch: string; text: string }[] = [
-  { swatch: 'bg-[#00b275]', text: 'Green: rising candle, momentum building, buyers (+DI)' },
-  { swatch: 'bg-[#e53935]', text: 'Red: falling candle, momentum fading, sellers (-DI)' },
-  { swatch: 'bg-[#26c6da]', text: 'Blue: trend strength (ADX). Above 25 is a trend' },
-];
-
-function ColourKey() {
+function ChartHelp() {
   return (
-    <ul aria-label="Colour key" className="mt-3 space-y-1 text-xs text-muted-foreground">
-      {LEGEND.map(({ swatch, text }) => (
-        <li key={text} className="flex items-center gap-2">
-          <span aria-hidden className={`inline-block h-2 w-2 rounded-full ${swatch}`} />
-          {text}
-        </li>
-      ))}
-    </ul>
+    <p className="mt-2 text-xs text-muted-foreground">
+      Scroll to zoom, drag to look back, double-click to return to the latest candle.
+    </p>
   );
 }
 
@@ -113,8 +112,9 @@ export function MarketCandleView({ chain }: MarketCandleViewProps) {
         }}
         candles={query.data ?? []}
         interval={interval}
+        title={candleChartTitle(chain)}
       />
-      <ColourKey />
+      <ChartHelp />
     </div>
   );
 }
