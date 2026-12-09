@@ -240,36 +240,36 @@ describe('GET /api/btc-history', () => {
       return cache;
     }
 
-    it('serves a cache hit without touching the upstream', async () => {
-      const fetchMock = stubUpstream(upstreamChart(3));
-      const cache = stubEdgeCache();
-
-      const first = await GET(routeRequest());
-      expect(first.status).toBe(200);
-      expect(cache.put).toHaveBeenCalledOnce();
-
+    it('serves the cached series while the upstream is down', async () => {
+      stubUpstream(upstreamChart(3));
+      stubEdgeCache();
+      expect((await GET(routeRequest())).status).toBe(200);
+      stubUpstream({ error: 'down' }, 500);
       const second = await GET(routeRequest());
+
       expect(second.status).toBe(200);
-      expect(fetchMock).toHaveBeenCalledOnce();
       expect(await readSeries(second)).toHaveLength(3);
     });
 
-    it('keys the cache on the bare path, ignoring client query params', async () => {
+    it('shares one cache entry whatever query string the client adds', async () => {
       stubUpstream(upstreamChart(3));
-      const cache = stubEdgeCache();
-
+      stubEdgeCache();
       await GET(routeRequest({}, '?bust=1'));
+      stubUpstream({ error: 'down' }, 500);
+      const other = await GET(routeRequest({}, '?other=2'));
 
-      expect(cache.put.mock.calls[0]?.[0].url).toBe('https://stackr.ie/api/btc-history');
+      expect(other.status).toBe(200);
+      expect(await readSeries(other)).toHaveLength(3);
     });
 
-    it('does not cache an invalid upstream payload', async () => {
+    it('does not cache an invalid payload and recovers on the next valid one', async () => {
       stubUpstream({ status: 'error' });
-      const cache = stubEdgeCache();
-
-      await GET(routeRequest());
-
-      expect(cache.put).not.toHaveBeenCalled();
+      stubEdgeCache();
+      expect((await GET(routeRequest())).status).toBe(502);
+      stubUpstream(upstreamChart(3));
+      const next = await GET(routeRequest());
+      expect(next.status).toBe(200);
+      expect(await readSeries(next)).toHaveLength(3);
     });
   });
 });
