@@ -4,7 +4,7 @@ import { z } from 'zod';
  * The candle widths the app charts. Each one is a fixed-width bucket, so a
  * series at one interval has evenly spaced `time` values.
  */
-export const CandleIntervalSchema = z.enum(['1h', '4h', '1d', '1w']);
+export const CandleIntervalSchema = z.enum(['15m', '1h', '4h', '1d', '1w']);
 
 export type CandleInterval = z.infer<typeof CandleIntervalSchema>;
 

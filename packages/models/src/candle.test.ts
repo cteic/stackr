@@ -23,7 +23,7 @@ describe('CandleSchema', () => {
 });
 
 describe('CandleIntervalSchema', () => {
-  it.each(['1h', '4h', '1d', '1w'])('accepts the %s interval', (interval) => {
+  it.each(['15m', '1h', '4h', '1d', '1w'])('accepts the %s interval', (interval) => {
     expect(CandleIntervalSchema.parse(interval)).toBe(interval);
   });
 
