@@ -29,5 +29,5 @@ jobs:
     with:
       build-dir: apps/web/.next
       build-command: pnpm turbo run build --filter=@stackr/web...
-      node-version: '22'
+      node-version: '24'
       timeout-minutes: 25
