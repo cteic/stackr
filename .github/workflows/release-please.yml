@@ -13,6 +13,6 @@ permissions:
 
 jobs:
   release:
-    uses: cteic/foundry/.github/workflows/release-please.yml@559a95b75999fef6892ec10149e2489c2aed8bf6
+    uses: cteic/foundry/.github/workflows/release-please.yml@d1ea0cabb3881b2994d4e75295b7362f6041b6a4
     secrets:
       release-token: ${{ secrets.RELEASE_TOKEN }}

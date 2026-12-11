@@ -69,5 +69,5 @@ pnpm test:e2e       # Run Playwright e2e tests
 - **`dev`** — integration branch. Default branch on GitHub. Every feature/chore/docs PR targets `dev`.
 - **`feat/...`, `fix/...`, `chore/...`, `docs/...`** — short-lived branches off `dev`. Merge back into `dev` via PR.
 - **`hotfix/...`** — branches off `main` for urgent production fixes. PR to `main`, then cherry-pick into `dev` (see `.claude/commands/hotfix.md`).
-- **Releases:** merge the open `chore: release x.y.z` PR into `dev`, then PR `dev → main` with a merge commit. release-please tags the version when it reaches `main`.
+- **Releases:** merge the open `chore: release x.y.z` PR into `dev`, then PR `dev → main` with a merge commit straight away. release-please tags the version when it reaches `main`. A change that lands on `dev` in between ships too, but is listed under the next version.
 - See `.github/pull_request_template.md` for PR body shape (`Closes #N` or `Type:` tag).
