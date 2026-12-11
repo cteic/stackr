@@ -1,4 +1,27 @@
 export {
+  describeMsat,
+  describeSats,
+  formatInteger,
+  groupDigits,
+  MSAT_PER_SAT,
+  parseAmount,
+  SATS_PER_BTC,
+  toDecimal,
+  type AmountDisplay,
+} from './amount.ts';
+export { assetNames } from './assets.ts';
+export {
+  BtcHrtError,
+  errorCodes,
+  goErrorCodes,
+  isErrorCode,
+  loaderErrorCodes,
+  messageForCode,
+  packageErrorCodes,
+  type ErrorCode,
+  type ErrorMessage,
+} from './errors.ts';
+export {
   isExplainResult,
   isIntegerString,
   isInvoiceSummary,
