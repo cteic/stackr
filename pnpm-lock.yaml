@@ -273,6 +273,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@cteic/btc-hrt':
+        specifier: workspace:@stackr/btc-hrt@*
+        version: link:../../packages/btc-hrt
       '@cteic/charts':
         specifier: ^1.2.0
         version: 1.2.0(react@19.3.1)
