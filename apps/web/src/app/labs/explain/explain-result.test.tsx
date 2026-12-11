@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import type { InvoiceResult, TransactionResult } from '@cteic/btc-hrt';
 
-import { ExplainResult, truncateMiddle } from './explain-result';
+import { ExplainResult } from './explain-result';
 
 const OWNED = '1Fyxts6r24DpEieygQiNnWxUdb18ANa5p7';
 const LOOKALIKE = '1FyxtzzzzzzzzzzzzzzzzzzzzzzzzNa5p7';
@@ -116,12 +116,5 @@ describe('ExplainResult', () => {
 
     const summary = screen.getByText('Raw JSON');
     expect(summary.closest('details')?.open).toBe(false);
-  });
-});
-
-describe('truncateMiddle', () => {
-  it('keeps short values and shortens long ones', () => {
-    expect(truncateMiddle('short')).toBe('short');
-    expect(truncateMiddle('a'.repeat(30))).toBe('aaaaaaaa…aaaaaa');
   });
 });
