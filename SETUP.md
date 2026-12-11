@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- **Node 24+** — pin via `.nvmrc` or your version manager of choice.
+- **Node 24+**: pin via `.nvmrc` or your version manager of choice.
 - **pnpm 9.15+** — `corepack enable && corepack prepare pnpm@9.15.4 --activate`.
 
 ## Install
