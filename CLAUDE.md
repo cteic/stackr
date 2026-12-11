@@ -61,7 +61,7 @@ pnpm test:e2e       # Run Playwright e2e tests
 - All packages scoped under `@stackr/*`
 - Commit messages follow Conventional Commits (enforced by commitlint)
 - ESLint flat config format
-- Node 22+, pnpm 9+
+- Node 24+, pnpm 9+
 
 ## Branching (GitFlow)
 
