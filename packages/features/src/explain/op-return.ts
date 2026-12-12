@@ -21,7 +21,7 @@ export function opReturnData(scriptHex: string): Uint8Array | undefined {
     const opcode = script[at] ?? 0;
     let length: number;
     let start: number;
-    if (opcode >= 1 && opcode <= MAX_DIRECT_PUSH) {
+    if (opcode <= MAX_DIRECT_PUSH) {
       length = opcode;
       start = at + 1;
     } else if (opcode === OP_PUSHDATA1) {
@@ -51,7 +51,7 @@ export function opReturnText(scriptHex: string): string | undefined {
   const data = opReturnData(scriptHex);
   if (data === undefined || data.length === 0) return undefined;
   try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(data);
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(data);
   } catch {
     return undefined;
   }

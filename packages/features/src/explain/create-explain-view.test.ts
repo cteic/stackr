@@ -79,6 +79,16 @@ describe('rawJson', () => {
 });
 
 describe('formatting', () => {
+  it('formats the invoice expiry through the invoice view', () => {
+    const view = createExplainView(COFFEE);
+
+    if (view.kind !== 'invoice') throw new Error('expected an invoice');
+    expect(view.facts.find((fact) => fact.label === 'Expires')).toMatchObject({
+      value: '2017-06-01 10:58:38 UTC',
+      detail: '1 minute after creation at 2017-06-01 10:57:38 UTC',
+    });
+  });
+
   it('formats timestamps in UTC without a locale', () => {
     expect(formatTimestamp('2017-06-01T10:57:38Z')).toBe('2017-06-01 10:57:38 UTC');
     expect(formatTimestamp('not a date')).toBe('not a date');

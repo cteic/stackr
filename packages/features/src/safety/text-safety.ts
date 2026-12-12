@@ -112,6 +112,9 @@ function marker(part: Extract<SafeTextPart, { kind: 'hidden' }>): string {
 }
 
 function truncate(text: string, maxLength: number): { kept: string; truncated: boolean } {
+  if (!Number.isInteger(maxLength) || maxLength < 0) {
+    throw new RangeError(`maxLength must be a whole number of 0 or more, not ${maxLength}.`);
+  }
   let kept = '';
   let count = 0;
   for (const character of text) {

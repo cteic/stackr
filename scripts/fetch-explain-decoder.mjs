@@ -1,9 +1,10 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = new URL('..', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 export const UNPACK_DIR = join(ROOT, '.explain-decoder');
 export const PUBLIC_DIR = join(ROOT, 'apps/web/public/wasm/btc-hrt');
 export const PACKAGE_NAME = '@cteic/btc-hrt';
@@ -52,6 +53,22 @@ export function filesToCopy(manifest) {
   return [manifest.wasm.name, manifest.wasmExec.name, MANIFEST_NAME, LICENCE_NAME];
 }
 
+export function installFiles(wasmDir, manifest, publicDir) {
+  const staging = `${publicDir}.staging`;
+  rmSync(staging, { recursive: true, force: true });
+  mkdirSync(staging, { recursive: true });
+  try {
+    for (const name of filesToCopy(manifest)) {
+      copyFileSync(join(wasmDir, name), join(staging, name));
+    }
+  } catch (error) {
+    rmSync(staging, { recursive: true, force: true });
+    throw error;
+  }
+  rmSync(publicDir, { recursive: true, force: true });
+  renameSync(staging, publicDir);
+}
+
 function unpack(tarball) {
   rmSync(UNPACK_DIR, { recursive: true, force: true });
   mkdirSync(UNPACK_DIR, { recursive: true });
@@ -79,17 +96,13 @@ function main(argv) {
   const manifest = parseManifest(readFileSync(join(wasmDir, MANIFEST_NAME), 'utf8'));
   verifyFiles(wasmDir, manifest);
 
-  rmSync(PUBLIC_DIR, { recursive: true, force: true });
-  mkdirSync(PUBLIC_DIR, { recursive: true });
-  for (const name of filesToCopy(manifest)) {
-    copyFileSync(join(wasmDir, name), join(PUBLIC_DIR, name));
-  }
+  installFiles(wasmDir, manifest, PUBLIC_DIR);
   console.log(
     `Copied ${PACKAGE_NAME} ${version} (${manifest.goVersion}) into ${PUBLIC_DIR}. Digests verified.`
   );
 }
 
-if (process.argv[1] === new URL(import.meta.url).pathname) {
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     main(process.argv.slice(2));
   } catch (error) {

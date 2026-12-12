@@ -96,8 +96,8 @@ export function transactionView(
     networkBadge(transaction.network),
     { label: transaction.segwit ? 'Segwit' : 'Legacy', tone: 'default' },
     transaction.signals_rbf
-      ? { label: 'Replaceable (RBF)', tone: 'warning' }
-      : { label: 'Not replaceable', tone: 'default' },
+      ? { label: 'Signals RBF', tone: 'warning' }
+      : { label: 'Does not signal RBF', tone: 'default' },
   ];
   const lock = locktimeBadge(transaction.locktime_status);
   if (lock !== undefined) badges.push(lock);
