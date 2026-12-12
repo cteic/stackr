@@ -20,6 +20,7 @@
     "build-storybook": "storybook build --quiet -o storybook-static"
   },
   "dependencies": {
+    "@cteic/charts": "^1.2.0",
     "@rainbow-me/rainbowkit": "^2.2.4",
     "@solana/wallet-adapter-base": "^0.9.28",
     "@solana/wallet-adapter-phantom": "^0.9.30",
@@ -64,7 +65,7 @@
     "@tailwindcss/postcss": "^4.3.5",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
-    "@types/node": "^22.10.5",
+    "@types/node": "^24.19.2",
     "@types/react": "^19.0.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^5.2.0",

@@ -39,7 +39,7 @@ Stackr uses GitFlow: `main` is the production branch, `dev` is the integration b
 ## Notes
 
 - Every other PR (features, chores, docs) targets `dev`. Hotfixes are the only PRs that target `main`.
-- Releases happen by opening a PR `dev → main` with a tag at the merge commit (driven by release-please or manually).
+- Releases happen by opening a PR `dev → main` after merging the open `chore: release x.y.z` PR into `dev`. Open it straight away: a change that lands on `dev` in between ships too, but is listed under the next version. release-please tags the version when it reaches `main`.
 - Branch protection is not enforced via GitHub (Free tier). Discipline replaces enforcement — never direct-push to `main` or `dev`.
 - If `gh pr create` returns a URL, surface it prominently in the user-facing message so they can tap to merge.
 - Cloudflare deploys are triggered by pushes to `main` only.

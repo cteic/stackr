@@ -45,6 +45,21 @@ describe('queryKeys', () => {
     expect(isPrefixOf(queryKeys.balances(), queryKeys.tokenPositions('sol', ADDRESS))).toBe(false);
   });
 
+  it('makes the ohlc prefix invalidate every chain and interval', () => {
+    expect(queryKeys.ohlc('btc', '1d')).toEqual(['stackr', 'ohlc', 'btc', '1d']);
+    expect(isPrefixOf(queryKeys.ohlcAll(), queryKeys.ohlc('btc', '1d'))).toBe(true);
+    expect(isPrefixOf(queryKeys.ohlcAll(), queryKeys.ohlc('sui', '1w'))).toBe(true);
+  });
+
+  it('puts the interval in the ohlc key, so switching interval is a new entry', () => {
+    expect(queryKeys.ohlc('btc', '1h')).not.toEqual(queryKeys.ohlc('btc', '4h'));
+  });
+
+  it('keeps the long BTC history apart from the windowed price history', () => {
+    expect(queryKeys.btcLongHistory()).toEqual(['stackr', 'btc-long-history']);
+    expect(isPrefixOf(queryKeys.btcLongHistory(), queryKeys.priceHistory('btc', 365))).toBe(false);
+  });
+
   it('separates two addresses on the same chain', () => {
     expect(queryKeys.balance('sol', ADDRESS)).not.toEqual(queryKeys.balance('sol', 'other'));
   });

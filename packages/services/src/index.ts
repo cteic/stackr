@@ -18,6 +18,7 @@ import { suiBalanceAdapter } from './sui.js';
 export type {
   BalanceAdapter,
   PriceAdapter,
+  CandleAdapter,
   TransactionAdapter,
   StockAdapter,
   TokenPositionAdapter,
@@ -49,8 +50,27 @@ export {
   normalizeMarketChart,
   coinGeckoPriceAdapter,
 } from './prices.js';
+export {
+  fetchOhlc,
+  normalizeKrakenOhlc,
+  parseKrakenOhlc,
+  krakenCandleAdapter,
+  type KrakenOhlcRow,
+} from './ohlc.js';
 export { fetchGoldPrice, normalizeGoldPrice, type GoldPrice } from './gold.js';
 export { ETH_PROXY_PATH, ethPublicRpcUrl, resolveEthRpcUrl } from './eth-rpc.js';
+export {
+  BTC_HISTORY_PROXY_PATH,
+  btcHistoryPublicUrl,
+  resolveBtcHistoryUrl,
+} from './btc-history-config.js';
+export {
+  BTC_HISTORY_DAILY_WINDOW_MS,
+  fetchBtcLongHistory,
+  buildBtcLongHistory,
+  normalizeBlockchainInfoChart,
+  thinToWeekly,
+} from './btc-long-history.js';
 export {
   ETHERSCAN_PROXY_PATH,
   etherscanPublicBase,

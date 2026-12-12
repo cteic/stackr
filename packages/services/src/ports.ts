@@ -1,5 +1,7 @@
 import type {
   Balance,
+  Candle,
+  CandleInterval,
   Chain,
   Currency,
   HealthPosition,
@@ -42,6 +44,14 @@ export interface BalanceAdapter {
 export interface PriceAdapter {
   fetchPrices(chains: Chain[], currency?: Currency): Promise<Price[]>;
   fetchPriceHistory(chain: Chain, days?: number, currency?: Currency): Promise<PriceHistoryPoint[]>;
+}
+
+/**
+ * Fixed-interval OHLC candles for a chain's native asset. Candles are always
+ * quoted in USD and returned oldest first.
+ */
+export interface CandleAdapter {
+  fetchOhlc(chain: Chain, interval: CandleInterval): Promise<Candle[]>;
 }
 
 /**
