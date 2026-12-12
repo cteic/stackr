@@ -596,6 +596,9 @@ importers:
       '@cteic/bitcoin-safety':
         specifier: workspace:@stackr/bitcoin-safety@*
         version: link:../bitcoin-safety
+      '@cteic/btc-hrt':
+        specifier: workspace:@stackr/btc-hrt@*
+        version: link:../btc-hrt
       '@stackr/models':
         specifier: workspace:*
         version: link:../models
