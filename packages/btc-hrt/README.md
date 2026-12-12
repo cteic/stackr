@@ -8,12 +8,15 @@ with a Go WebAssembly module and checks the result with `isExplainResult`.
   `efe45f744fa209c4e159fc5e9a18128b7089f504` (release-prep, unpublished).
 - Licence: MIT, in `LICENSE` and `NOTICE`.
 - Copied unchanged apart from formatting and dropped comments: `amount.ts`, `decoder.ts`,
-  `errors.ts`, `index.ts`, `result.ts`, `shared.ts`.
+  `errors.ts`, `result.ts`, `shared.ts`.
 - Changed: `assets.ts` drops `assetUrls()`, and `browser.ts` requires
   `baseUrl`. The upstream default resolves the module with
   `new URL('../wasm/btc-hrt.wasm', import.meta.url)`, which makes webpack look
   for a 10.8 MB file this copy does not carry. Stackr always serves the files
   from `public/wasm/btc-hrt/` and passes `baseUrl`.
+- Changed: `index.ts` drops the module-level `explain`, `load` and `close`.
+  They use a decoder with no `baseUrl`, so they always fail in this copy. Call
+  `createBtcHrt({ baseUrl })` instead.
 - Left out: `node.ts`, `cli.ts` and the tests, which stay upstream.
 
 The WebAssembly files are not in git. `scripts/fetch-explain-decoder.mjs`
