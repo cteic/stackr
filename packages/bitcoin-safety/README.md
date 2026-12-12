@@ -10,5 +10,12 @@ dependency, so no elliptic-curve code comes with it.
 - Copied unchanged apart from formatting and dropped comments: `look-alike.ts` and its unit test.
 
 `@stackr/features/safety` wraps it behind `AddressLookAlike`, and imports it as `@cteic/bitcoin-safety/*` through a
-workspace alias, so moving to the published package changes no import. Delete
-this folder when it lands.
+workspace alias, so moving to the published package changes no import.
+
+When the package lands on npm, remove this copy in this order:
+
+1. In `packages/features/package.json`, change the value of
+   `@cteic/bitcoin-safety` to the published version range. Keep the key, so
+   the imports stay the same.
+2. Run `pnpm install` to update the lockfile.
+3. Delete this folder.
