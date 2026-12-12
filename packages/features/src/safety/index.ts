@@ -1,4 +1,14 @@
 export {
+  addressLookAlike,
+  findLookAlike,
+  sameAddress,
+  toRanges,
+  type AddressLookAlike,
+  type DifferingRange,
+  type LookAlikeMatch,
+  type OwnedAddress,
+} from './address-lookalike.js';
+export {
   classifyCharacter,
   formatCodePoint,
   revealHiddenCharacters,
