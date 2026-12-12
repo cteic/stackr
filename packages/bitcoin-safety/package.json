@@ -2,7 +2,7 @@
   "name": "@stackr/bitcoin-safety",
   "version": "0.1.0",
   "private": true,
-  "description": "Vendored look-alike module of @cteic/bitcoin-safety 0.1.0 until it is on npm. See README.md.",
+  "description": "Vendored text-hygiene and look-alike modules of @cteic/bitcoin-safety 0.1.0 until it is on npm. See README.md.",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
@@ -10,6 +10,10 @@
     "./look-alike": {
       "types": "./dist/look-alike.d.ts",
       "import": "./dist/look-alike.js"
+    },
+    "./text-hygiene": {
+      "types": "./dist/text-hygiene.d.ts",
+      "import": "./dist/text-hygiene.js"
     }
   },
   "files": [
