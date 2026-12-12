@@ -40,7 +40,9 @@ export function headlineParts(result: ExplainResult): HeadlinePart[] {
 
 function decoderPart(text: string): HeadlinePart {
   const safe = textSafety.inspect(text);
-  return safe.hiddenCount === 0 ? { kind: 'text', text } : { kind: 'untrusted', safe };
+  return safe.hiddenCount === 0 && !safe.truncated
+    ? { kind: 'text', text }
+    : { kind: 'untrusted', safe };
 }
 
 export function plainHeadline(parts: readonly HeadlinePart[]): string {
@@ -49,7 +51,8 @@ export function plainHeadline(parts: readonly HeadlinePart[]): string {
 
 export function headlineWithoutDescription(result: ExplainResult): string | undefined {
   if (!hasDescription(result)) {
-    return textSafety.inspect(result.headline).hiddenCount === 0 ? result.headline : undefined;
+    const safe = textSafety.inspect(result.headline);
+    return safe.hiddenCount === 0 && !safe.truncated ? result.headline : undefined;
   }
   const split = splitInvoiceHeadline(result.headline);
   if (split === undefined) return undefined;
