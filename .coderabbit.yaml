@@ -9,7 +9,8 @@ tone_instructions: >-
 reviews:
   profile: chill
   request_changes_workflow: false
-  high_level_summary: true
+  # The author writes the PR description, so CodeRabbit adds nothing to it.
+  high_level_summary: false
   collapse_walkthrough: true
   sequence_diagrams: false
   poem: false
