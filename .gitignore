@@ -50,3 +50,4 @@ storybook-static/
 
 .explain-decoder/
 apps/web/public/wasm/btc-hrt/
+apps/web/public/wasm/btc-hrt.staging/
