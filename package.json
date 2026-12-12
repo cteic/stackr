@@ -24,7 +24,8 @@
     "test:e2e": "turbo run test:e2e --filter=@stackr/web",
     "clean": "turbo run clean && rm -rf node_modules",
     "prepare": "husky",
-    "test:e2e:mobile": "maestro test apps/mobile/.maestro"
+    "test:e2e:mobile": "maestro test apps/mobile/.maestro",
+    "explain:decoder": "node scripts/fetch-explain-decoder.mjs"
   },
   "devDependencies": {
     "@commitlint/cli": "^19.6.1",
