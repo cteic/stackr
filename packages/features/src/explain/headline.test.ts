@@ -46,6 +46,12 @@ describe('headlineParts', () => {
 
     expect(parts).toMatchObject([{ kind: 'untrusted' }]);
   });
+
+  it('treats decoder text as untrusted when it is too long to check in full', () => {
+    const parts = headlineParts({ ...SEGWIT, headline: `${'x'.repeat(640)}\u202E` });
+
+    expect(parts).toMatchObject([{ kind: 'untrusted', safe: { truncated: true } }]);
+  });
 });
 
 describe('headlineWithoutDescription', () => {
@@ -65,6 +71,12 @@ describe('headlineWithoutDescription', () => {
 
   it('returns a transaction headline unchanged', () => {
     expect(headlineWithoutDescription(SEGWIT)).toBe(SEGWIT.headline);
+  });
+
+  it('gives up on a headline too long to check in full', () => {
+    expect(
+      headlineWithoutDescription({ ...SEGWIT, headline: `${'x'.repeat(640)}\u202E` })
+    ).toBeUndefined();
   });
 
   it('gives up on a headline of an unexpected shape', () => {

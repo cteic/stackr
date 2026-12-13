@@ -116,6 +116,7 @@ function words(text: string): readonly string[] {
 
 function scriptOf(word: string): RegExp | null {
   const letters = Array.from(word).filter((character) => /\p{L}/u.test(character));
+  if (letters.length === 0) return null;
   return LOOKALIKE_SCRIPTS.find((script) => letters.every((letter) => script.test(letter))) ?? null;
 }
 
