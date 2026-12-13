@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.2.0](https://github.com/cteic/stackr/compare/v0.1.0...v0.2.0) (2026-12-13)
+
+
+### Features
+
+* **features:** add the invoice view and createExplainView ([3ec5e9d](https://github.com/cteic/stackr/commit/3ec5e9dcd4817888a73c5f6d70e19b44a2f43ebe))
+* **features:** add the transaction view for Explain with yours and look-alike outputs ([2dfbfec](https://github.com/cteic/stackr/commit/2dfbfecf8bff5ed7270c1262b6f742c3c62a585b))
+* **features:** flag Bitcoin addresses that imitate one of the user's ([23348f7](https://github.com/cteic/stackr/commit/23348f77ed1c0fba0c25d0894840964f4124b0ec))
+* **features:** reveal hidden characters in untrusted text ([3cfc447](https://github.com/cteic/stackr/commit/3cfc447ec2992519852de65cb2986caca51ad5ac))
+* **features:** split the decoder headline so its description renders safely ([c510943](https://github.com/cteic/stackr/commit/c5109431f568732a3c491c86b91db53d22152e6f))
+* **web:** add addressPieces to split an address at its differing ranges ([3769377](https://github.com/cteic/stackr/commit/376937731d9833bf176e3f52bc92764d742c980a))
+
+
+### Bug Fixes
+
+* **bitcoin-safety:** stop flagging numbers as look-alike words ([055b9c3](https://github.com/cteic/stackr/commit/055b9c33842ef77cd59f045f2e8abe57cc7c0acc))
+* **btc-hrt:** drop the default decoder exports that cannot load ([38a0163](https://github.com/cteic/stackr/commit/38a016338adf9bfb3f48c115e1b807fbe33e0b24))
+* **features:** check all untrusted text in headlines and OP_RETURN data ([4e853c6](https://github.com/cteic/stackr/commit/4e853c60ca3867fc6191184277389b5c09c71db1))
+* **features:** refuse a text limit that would leave text uncut ([f2455ee](https://github.com/cteic/stackr/commit/f2455ee22edd583eebff0b5d37bccc8c52778f9c))
+* **features:** say whether a transaction signals RBF, not whether it can be replaced ([4db85b9](https://github.com/cteic/stackr/commit/4db85b93ac0fc4aa6de0b8f5c45798a04c688725))
+* **scripts:** install the decoder safely from any checkout path ([a1d9c02](https://github.com/cteic/stackr/commit/a1d9c021555e1786081b3fd1720d941cb993c2fd))
+* **web:** announce every explanation politely and split the Explain box ([7297b2c](https://github.com/cteic/stackr/commit/7297b2cb284a78413d0d531c66e95f70d69d5180))
+* **web:** show (empty) for an empty description and split ExplainResult ([4c1809b](https://github.com/cteic/stackr/commit/4c1809b1f60acf28e0bf07abf94f45bb08ff3a38))
+* **web:** show hidden characters in warning titles as markers ([bd2a83a](https://github.com/cteic/stackr/commit/bd2a83a77431199cd79a2640a77f91f9510a134e))
+
 ## 0.1.0 (2026-12-12)
 
 
