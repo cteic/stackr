@@ -111,6 +111,25 @@ describe('ExplainResult', () => {
     expect(screen.getAllByText('zzzzzzzzzzzzzzzzzzzzzzzz').length).toBeGreaterThan(0);
   });
 
+  it('shows a hidden character in the user’s own label as a marker in the warning', () => {
+    render(
+      <ExplainResult
+        view={createExplainView(TRANSACTION, [{ address: OWNED, label: 'Cold\u202Estorage' }])}
+      />
+    );
+
+    const warning = screen.getByTestId('explain-warning');
+    expect(warning.textContent).not.toContain('\u202E');
+    expect(within(warning).getAllByLabelText(/hidden character U\+202E/).length).toBeGreaterThan(0);
+  });
+
+  it('shows (empty) for an invoice with an empty description', () => {
+    const empty = { ...INVOICE, invoice: { ...INVOICE.invoice, description: '' } };
+    render(<ExplainResult view={createExplainView(empty)} />);
+
+    expect(screen.getByText('(empty)')).toBeTruthy();
+  });
+
   it('keeps the raw JSON behind a disclosure', () => {
     render(<ExplainResult view={createExplainView(TRANSACTION)} />);
 

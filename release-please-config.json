@@ -1,30 +1,17 @@
 {
   "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "bootstrap-sha": "7db5bc85e13debeb3a19ed694cbd923a31995bf9",
+  "initial-version": "0.1.0",
+  "bump-minor-pre-major": true,
+  "include-component-in-tag": false,
+  "pull-request-title-pattern": "chore: release ${version}",
+  "group-pull-request-title-pattern": "chore: release ${version}",
+  "pull-request-header": "Merging this sets the version on `dev`. The tag and the GitHub release follow when `dev` reaches `main`.",
+  "pull-request-footer": "Type: release",
   "packages": {
-    "apps/web": {
+    ".": {
       "release-type": "node",
-      "component": "web",
-      "changelog-path": "CHANGELOG.md"
-    },
-    "packages/models": {
-      "release-type": "node",
-      "component": "models",
-      "changelog-path": "CHANGELOG.md"
-    },
-    "packages/services": {
-      "release-type": "node",
-      "component": "services",
-      "changelog-path": "CHANGELOG.md"
-    },
-    "packages/queries": {
-      "release-type": "node",
-      "component": "queries",
-      "changelog-path": "CHANGELOG.md"
-    },
-    "packages/ui": {
-      "release-type": "node",
-      "component": "ui",
-      "changelog-path": "CHANGELOG.md"
+      "package-name": "stackr"
     }
   }
 }

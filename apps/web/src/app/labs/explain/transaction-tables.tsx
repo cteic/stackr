@@ -29,6 +29,38 @@ function Destination({ row }: { row: OutputRowView }) {
   );
 }
 
+export interface OutputRowProps {
+  row: OutputRowView;
+}
+
+function OutputRow({ row }: OutputRowProps) {
+  return (
+    <tr className="border-b border-border last:border-b-0">
+      <td className={`${CELL} font-mono text-muted-foreground`}>{row.index}</td>
+      <td className={`${CELL} text-right font-mono`}>
+        <div>{row.amount.sats}</div>
+        <div className="text-xs text-muted-foreground">{row.amount.btc}</div>
+      </td>
+      <td className={CELL}>
+        <div className="flex flex-wrap items-center gap-2">
+          <Destination row={row} />
+          <CopyButton text={row.destination} label="Copy" aria-label={row.copyName} />
+          {row.owner !== undefined && <Badge variant="success">Yours: {row.owner}</Badge>}
+          {row.lookAlike !== undefined && (
+            <Badge variant="error">Look-alike of {row.lookAlike.label}</Badge>
+          )}
+        </div>
+        {row.message !== undefined && (
+          <p className="mt-1 text-xs text-muted-foreground">
+            Message: <SafeTextView safe={row.message} className="text-foreground" />
+          </p>
+        )}
+      </td>
+      <td className={`${CELL} text-muted-foreground`}>{row.scriptType}</td>
+    </tr>
+  );
+}
+
 export interface OutputsTableProps {
   outputs: readonly OutputRowView[];
 }
@@ -60,33 +92,37 @@ export function OutputsTable({ outputs }: OutputsTableProps) {
         </thead>
         <tbody>
           {outputs.map((row) => (
-            <tr key={row.index} className="border-b border-border last:border-b-0">
-              <td className={`${CELL} font-mono text-muted-foreground`}>{row.index}</td>
-              <td className={`${CELL} text-right font-mono`}>
-                <div>{row.amount.sats}</div>
-                <div className="text-xs text-muted-foreground">{row.amount.btc}</div>
-              </td>
-              <td className={CELL}>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Destination row={row} />
-                  <CopyButton text={row.destination} label="Copy" aria-label={row.copyName} />
-                  {row.owner !== undefined && <Badge variant="success">Yours: {row.owner}</Badge>}
-                  {row.lookAlike !== undefined && (
-                    <Badge variant="error">Look-alike of {row.lookAlike.label}</Badge>
-                  )}
-                </div>
-                {row.message !== undefined && (
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Message: <SafeTextView safe={row.message} className="text-foreground" />
-                  </p>
-                )}
-              </td>
-              <td className={`${CELL} text-muted-foreground`}>{row.scriptType}</td>
-            </tr>
+            <OutputRow key={row.index} row={row} />
           ))}
         </tbody>
       </table>
     </div>
+  );
+}
+
+export interface InputRowProps {
+  row: InputRowView;
+}
+
+function InputRow({ row }: InputRowProps) {
+  return (
+    <tr className="border-b border-border last:border-b-0">
+      <td className={`${CELL} font-mono text-muted-foreground`}>{row.index}</td>
+      <td className={CELL}>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-mono" title={row.outpoint}>
+            {truncateMiddle(row.outpoint, 10, 8)}
+          </span>
+          <CopyButton
+            text={row.outpoint}
+            label="Copy"
+            aria-label={`Copy outpoint of input ${row.index}`}
+          />
+        </div>
+      </td>
+      <td className={`${CELL} font-mono`}>{row.sequence}</td>
+      <td className={`${CELL} text-muted-foreground`}>{row.notes}</td>
+    </tr>
   );
 }
 
@@ -121,23 +157,7 @@ export function InputsTable({ inputs }: InputsTableProps) {
         </thead>
         <tbody>
           {inputs.map((row) => (
-            <tr key={row.index} className="border-b border-border last:border-b-0">
-              <td className={`${CELL} font-mono text-muted-foreground`}>{row.index}</td>
-              <td className={CELL}>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono" title={row.outpoint}>
-                    {truncateMiddle(row.outpoint, 10, 8)}
-                  </span>
-                  <CopyButton
-                    text={row.outpoint}
-                    label="Copy"
-                    aria-label={`Copy outpoint of input ${row.index}`}
-                  />
-                </div>
-              </td>
-              <td className={`${CELL} font-mono`}>{row.sequence}</td>
-              <td className={`${CELL} text-muted-foreground`}>{row.notes}</td>
-            </tr>
+            <InputRow key={row.index} row={row} />
           ))}
         </tbody>
       </table>
