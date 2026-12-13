@@ -40,7 +40,7 @@ describe('transactionView', () => {
     expect(view.badges.map((badge) => badge.label)).toEqual([
       'mainnet',
       'Segwit',
-      'Not replaceable',
+      'Does not signal RBF',
       'Height lock',
     ]);
     expect(view.outputs).toHaveLength(2);

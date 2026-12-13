@@ -65,21 +65,39 @@ describe('ExplainBoxView', () => {
   });
 
   it('adds a line on Shift+Enter instead of explaining', () => {
-    const explain = vi.fn<LoadedDecoder['explain']>(() => RESULT);
     render(
       <ExplainBoxView
-        decoder={{ status: 'ready', decoder: loaded(explain) }}
+        decoder={{ status: 'ready', decoder: loaded(() => RESULT) }}
         owned={[]}
         now={NOW}
       />
     );
+    const notBlocked = fireEvent.keyDown(
+      screen.getByLabelText('Lightning invoice or raw transaction hex'),
+      { key: 'Enter', shiftKey: true }
+    );
 
-    fireEvent.keyDown(screen.getByLabelText('Lightning invoice or raw transaction hex'), {
-      key: 'Enter',
-      shiftKey: true,
-    });
+    expect(notBlocked).toBe(true);
+    expect(screen.queryByTestId('explain-result')).toBeNull();
+  });
 
-    expect(explain).not.toHaveBeenCalled();
+  it('announces a second explanation of the same input afresh', () => {
+    render(
+      <ExplainBoxView
+        decoder={{ status: 'ready', decoder: loaded(() => RESULT) }}
+        owned={[]}
+        now={NOW}
+      />
+    );
+    const input = screen.getByLabelText('Lightning invoice or raw transaction hex');
+    const announcer = screen.getByTestId('explain-announcer');
+    fireEvent.change(input, { target: { value: '0200' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    const updates = new MutationObserver(() => undefined);
+    updates.observe(announcer, { childList: true, subtree: true, characterData: true });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(updates.takeRecords().length).toBeGreaterThan(0);
+    expect(announcer.textContent).toBe(RESULT.headline);
   });
 
   it('shows the error code, its help and the decoder’s own words', () => {
@@ -94,6 +112,7 @@ describe('ExplainBoxView', () => {
     expect(error.textContent).toContain('invalid_tx');
     expect(error.textContent).toContain('unexpected EOF');
     expect(screen.getByTestId('explain-announcer').textContent).toMatch(/^Invalid transaction\./);
+    expect(error.getAttribute('role')).toBeNull();
   });
 
   it('shows why the decoder failed to start', () => {

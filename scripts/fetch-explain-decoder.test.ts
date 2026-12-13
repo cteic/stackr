@@ -1,10 +1,10 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import {
-  filesToCopy,
+  installFiles,
   MANIFEST_NAME,
   parseManifest,
   sha384Integrity,
@@ -59,14 +59,30 @@ describe('verifyFiles', () => {
   });
 });
 
-describe('filesToCopy', () => {
-  it('copies the licences with the module, as the package licence requires', () => {
-    const { manifest } = fixture('module', 'glue');
-    expect(filesToCopy(manifest)).toEqual([
-      'btc-hrt.wasm',
-      'wasm_exec.js',
-      MANIFEST_NAME,
-      'THIRD_PARTY_LICENSES.txt',
-    ]);
+function installable(licence: string | undefined) {
+  const { dir, manifest } = fixture('module', 'glue');
+  writeFileSync(join(dir, MANIFEST_NAME), JSON.stringify(manifest));
+  if (licence !== undefined) writeFileSync(join(dir, 'THIRD_PARTY_LICENSES.txt'), licence);
+  const publicDir = join(mkdtempSync(join(tmpdir(), 'explain-public-')), 'btc-hrt');
+  return { dir, manifest, publicDir };
+}
+
+describe('installFiles', () => {
+  it('installs the licences with the module, as the package licence requires', () => {
+    const { dir, manifest, publicDir } = installable('Go licence text');
+    installFiles(dir, manifest, publicDir);
+    expect(readFileSync(join(publicDir, 'THIRD_PARTY_LICENSES.txt'), 'utf8')).toBe(
+      'Go licence text'
+    );
+    expect(readFileSync(join(publicDir, 'btc-hrt.wasm'), 'utf8')).toBe('module');
+  });
+
+  it('keeps the previous install when the package has no licence file', () => {
+    const { dir, manifest, publicDir } = installable(undefined);
+    mkdirSync(publicDir, { recursive: true });
+    writeFileSync(join(publicDir, 'btc-hrt.wasm'), 'previous');
+    expect(() => installFiles(dir, manifest, publicDir)).toThrow('THIRD_PARTY_LICENSES.txt');
+    expect(readFileSync(join(publicDir, 'btc-hrt.wasm'), 'utf8')).toBe('previous');
+    expect(existsSync(`${publicDir}.staging`)).toBe(false);
   });
 });
