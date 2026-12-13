@@ -129,13 +129,17 @@ describe('explain_bitcoin with a server decoder', () => {
     expect(extra).toMatchObject({ isError: true });
     expect(extra.text).toContain('Invalid arguments');
     expect(long.isError).toBe(true);
+    expect(long.text).toMatch(/^Invalid arguments: input: /);
     expect(explain).not.toHaveBeenCalled();
   });
 
   it('refuses an unknown network', async () => {
-    const { isError } = await toolResult(await POST(call({ input: 'lnbc1', network: 'liquid' })));
+    const { text, isError } = await toolResult(
+      await POST(call({ input: 'lnbc1', network: 'liquid' }))
+    );
 
     expect(isError).toBe(true);
+    expect(text).toMatch(/^Invalid arguments: network: /);
     expect(explain).not.toHaveBeenCalled();
   });
 });
