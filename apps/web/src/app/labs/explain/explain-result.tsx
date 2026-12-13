@@ -2,6 +2,7 @@
 
 import { amountLabel, copyLabel, countedTitle, showsPlainValue } from '@/lib/explain/result-labels';
 import type { ExplainView, FactView, IdentifierView } from '@stackr/features/explain';
+import { textSafety } from '@stackr/features/safety';
 import { AddressDisplayer, Badge, Callout, Card, CopyButton } from '@stackr/ui';
 import type { ReactNode } from 'react';
 
@@ -113,7 +114,9 @@ function Headline({ view }: ResultPartProps) {
 function Warnings({ view }: ResultPartProps) {
   return view.warnings.map((warning) => (
     <Callout key={warning.id} variant="warning" data-testid="explain-warning">
-      <p className="font-semibold">{warning.title}</p>
+      <p className="font-semibold">
+        <SafeTextView safe={textSafety.inspect(warning.title)} />
+      </p>
       <p className="mt-1 text-sm">{warning.body}</p>
     </Callout>
   ));

@@ -1,3 +1,4 @@
+import { textSafety } from '@stackr/features/safety';
 import { describe, expect, it } from 'vitest';
 
 import { amountLabel, copyLabel, countedTitle, showsPlainValue } from './result-labels';
@@ -18,37 +19,17 @@ describe('result labels', () => {
 });
 
 describe('showsPlainValue', () => {
-  const safe = { parts: [], hiddenCount: 0, hasBidiControl: false, truncated: false, plain: '' };
-
   it('shows the plain value when there is no untrusted text', () => {
     expect(showsPlainValue({ label: 'Expires', value: 'soon' })).toBe(true);
   });
 
   it('shows the plain value, such as (empty), when the untrusted text is empty', () => {
-    expect(
-      showsPlainValue({
-        label: 'Description',
-        value: '(empty)',
-        safe: {
-          ...safe,
-          findings: { hasMixedScript: false, hasLookAlikeWord: false, hasUrl: false },
-        },
-      })
-    ).toBe(true);
+    const fact = { label: 'Description', value: '(empty)', safe: textSafety.inspect('') };
+    expect(showsPlainValue(fact)).toBe(true);
   });
 
   it('shows the checked text when it has content', () => {
-    expect(
-      showsPlainValue({
-        label: 'Description',
-        value: 'x',
-        safe: {
-          ...safe,
-          parts: [{ kind: 'text', text: 'x' }],
-          plain: 'x',
-          findings: { hasMixedScript: false, hasLookAlikeWord: false, hasUrl: false },
-        },
-      })
-    ).toBe(false);
+    const fact = { label: 'Description', value: 'x', safe: textSafety.inspect('x') };
+    expect(showsPlainValue(fact)).toBe(false);
   });
 });
