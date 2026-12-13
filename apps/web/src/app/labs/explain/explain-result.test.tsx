@@ -111,6 +111,13 @@ describe('ExplainResult', () => {
     expect(screen.getAllByText('zzzzzzzzzzzzzzzzzzzzzzzz').length).toBeGreaterThan(0);
   });
 
+  it('shows (empty) for an invoice with an empty description', () => {
+    const empty = { ...INVOICE, invoice: { ...INVOICE.invoice, description: '' } };
+    render(<ExplainResult view={createExplainView(empty)} />);
+
+    expect(screen.getByText('(empty)')).toBeTruthy();
+  });
+
   it('keeps the raw JSON behind a disclosure', () => {
     render(<ExplainResult view={createExplainView(TRANSACTION)} />);
 
