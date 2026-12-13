@@ -145,6 +145,9 @@ function LabsContent() {
         <Link href="/labs/lightning" className="w-fit rounded-sm text-sm underline">
           Lightning receipts
         </Link>
+        <Link href="/labs/explain" className="w-fit rounded-sm text-sm underline">
+          Explain an invoice or transaction
+        </Link>
 
         {/* PreferencesController — the source of truth for display preferences */}
         <Card className="flex flex-col gap-4 p-5">
