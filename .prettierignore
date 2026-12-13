@@ -17,3 +17,6 @@ apps/web/next-env.d.ts
 
 # Storybook build output
 apps/web/storybook-static
+
+# Written by release-please, which uses its own bullet style
+CHANGELOG.md

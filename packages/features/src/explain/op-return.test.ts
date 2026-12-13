@@ -27,6 +27,14 @@ describe('opReturnText', () => {
     expect(opReturnText(`6a05${hex('a\u202Eb')}`)).toBe('a\u202Eb');
   });
 
+  it('reads past an empty OP_0 push', () => {
+    expect(opReturnText(`6a0001${hex('h')}`)).toBe('h');
+  });
+
+  it('keeps a leading byte order mark, for the safety check to reveal', () => {
+    expect(opReturnText(`6a04${hex('\u{FEFF}a')}`)).toBe('\u{FEFF}a');
+  });
+
   it('refuses bytes that are not UTF-8', () => {
     expect(opReturnText('6a02ff00')).toBeUndefined();
   });

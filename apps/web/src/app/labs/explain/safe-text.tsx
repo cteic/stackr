@@ -1,3 +1,4 @@
+import { addressPieces } from '@/lib/explain/address-pieces';
 import type { DifferingRange, SafeText } from '@stackr/features/safety';
 import { cn } from '@stackr/ui';
 
@@ -36,14 +37,7 @@ export interface AddressDiffProps {
 }
 
 export function AddressDiff({ address, differing, className }: AddressDiffProps) {
-  const pieces: { text: string; differs: boolean }[] = [];
-  let at = 0;
-  for (const range of differing) {
-    if (range.start > at) pieces.push({ text: address.slice(at, range.start), differs: false });
-    pieces.push({ text: address.slice(range.start, range.end), differs: true });
-    at = range.end;
-  }
-  if (at < address.length) pieces.push({ text: address.slice(at), differs: false });
+  const pieces = addressPieces(address, differing);
 
   return (
     <span className={cn('break-all font-mono', className)}>
