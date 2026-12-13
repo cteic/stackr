@@ -100,3 +100,25 @@ describe('formatting', () => {
     expect(formatDuration(90)).toBe('90 seconds');
   });
 });
+
+describe('warnings from the text hygiene findings', () => {
+  it('warns about a link and imitation letters in the description', () => {
+    const description = 'Refund at evil[.]com, ѕupport team';
+    const view = createExplainView({
+      ...COFFEE,
+      headline: `Pay 250,000 sats to 03e715...d9ad for "${description}". Expired 1 Jun 2017.`,
+      invoice: { ...COFFEE.invoice, description },
+    });
+
+    expect(view.warnings.map(({ title, body }) => ({ title, body }))).toEqual([
+      {
+        title: 'The description uses letters that imitate ordinary ones',
+        body: expect.stringMatching(/another alphabet that looks Latin/),
+      },
+      {
+        title: 'The description contains a link',
+        body: expect.stringMatching(/Stackr does not open it/),
+      },
+    ]);
+  });
+});
