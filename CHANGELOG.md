@@ -10,7 +10,16 @@
 * **features:** flag Bitcoin addresses that imitate one of the user's ([23348f7](https://github.com/cteic/stackr/commit/23348f77ed1c0fba0c25d0894840964f4124b0ec))
 * **features:** reveal hidden characters in untrusted text ([3cfc447](https://github.com/cteic/stackr/commit/3cfc447ec2992519852de65cb2986caca51ad5ac))
 * **features:** split the decoder headline so its description renders safely ([c510943](https://github.com/cteic/stackr/commit/c5109431f568732a3c491c86b91db53d22152e6f))
+* **features:** warn about links and imitation letters in untrusted text ([ecd031c](https://github.com/cteic/stackr/commit/ecd031ccd3d585174ba3bf328eed78e23f5c9335))
 * **web:** add addressPieces to split an address at its differing ranges ([3769377](https://github.com/cteic/stackr/commit/376937731d9833bf176e3f52bc92764d742c980a))
+* **web:** add safe-text and transaction table components for Explain ([fcfbbde](https://github.com/cteic/stackr/commit/fcfbbde3bb42e34b77ac0db92149e9d92e11ab8d))
+* **web:** add the Explain box at /labs/explain ([b6c7d58](https://github.com/cteic/stackr/commit/b6c7d5846dfcd52ed048c6464a956683fcf4901b))
+* **web:** add the Explain box component with its tests ([49ac0c7](https://github.com/cteic/stackr/commit/49ac0c7688ad7bafd0b211439de38c06bef0a65b))
+* **web:** add the explain_bitcoin MCP tool behind a server decoder seam ([23ddaff](https://github.com/cteic/stackr/commit/23ddaffebab16cc49074b73f8a0f139c1635823d))
+* **web:** add the explain_bitcoin tool handler and server decoder seam ([bb975f8](https://github.com/cteic/stackr/commit/bb975f859e9ef8f9ca3844da6d7dd7404e6f18d6))
+* **web:** load the Explain decoder once per tab, and tell absent from broken ([eb845e4](https://github.com/cteic/stackr/commit/eb845e4359ba6f48b99325255e38eca81a85e427))
+* **web:** render Explain results with untrusted text shown as data ([34cb714](https://github.com/cteic/stackr/commit/34cb7142628c344f2422593eab4e66bfc87788a0))
+* **web:** run Explain decodes against the user's own Bitcoin addresses ([b89c5a0](https://github.com/cteic/stackr/commit/b89c5a084f212d78e4e0c8c083b0c33ca880aa9f))
 
 
 ### Bug Fixes
