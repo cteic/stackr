@@ -65,15 +65,13 @@ describe('ExplainBoxView', () => {
   });
 
   it('adds a line on Shift+Enter instead of explaining', () => {
-    const explain = vi.fn<LoadedDecoder['explain']>(() => RESULT);
     render(
       <ExplainBoxView
-        decoder={{ status: 'ready', decoder: loaded(explain) }}
+        decoder={{ status: 'ready', decoder: loaded(() => RESULT) }}
         owned={[]}
         now={NOW}
       />
     );
-
     const notBlocked = fireEvent.keyDown(
       screen.getByLabelText('Lightning invoice or raw transaction hex'),
       { key: 'Enter', shiftKey: true }
@@ -92,11 +90,14 @@ describe('ExplainBoxView', () => {
       />
     );
     const input = screen.getByLabelText('Lightning invoice or raw transaction hex');
+    const announcer = screen.getByTestId('explain-announcer');
     fireEvent.change(input, { target: { value: '0200' } });
     fireEvent.keyDown(input, { key: 'Enter' });
-    const first = screen.getByTestId('explain-announcer').firstChild;
+    const updates = new MutationObserver(() => undefined);
+    updates.observe(announcer, { childList: true, subtree: true, characterData: true });
     fireEvent.keyDown(input, { key: 'Enter' });
-    expect(screen.getByTestId('explain-announcer').firstChild).not.toBe(first);
+    expect(updates.takeRecords().length).toBeGreaterThan(0);
+    expect(announcer.textContent).toBe(RESULT.headline);
   });
 
   it('shows the error code, its help and the decoder’s own words', () => {
