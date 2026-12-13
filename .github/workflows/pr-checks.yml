@@ -34,7 +34,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: cteic/foundry/packages/stale-base@0b30645cb53ed146f125eb8c0784f2a7f1888e72 # dev, 2026-12-04
+      - uses: cteic/foundry/packages/stale-base@56d460c1f1a2fec1527f2dffcce86aeaf2854444 # dev, 2026-12-13
 
   fix-has-test:
     name: Fix has test
