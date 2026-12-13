@@ -110,9 +110,15 @@ describe('warnings from the text hygiene findings', () => {
       invoice: { ...COFFEE.invoice, description },
     });
 
-    expect(view.warnings.map((warning) => warning.id)).toEqual([
-      'description-letters',
-      'description-link',
+    expect(view.warnings.map(({ title, body }) => ({ title, body }))).toEqual([
+      {
+        title: 'The description uses letters that imitate ordinary ones',
+        body: expect.stringMatching(/another alphabet that looks Latin/),
+      },
+      {
+        title: 'The description contains a link',
+        body: expect.stringMatching(/Stackr does not open it/),
+      },
     ]);
   });
 });
