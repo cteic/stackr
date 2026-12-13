@@ -96,6 +96,19 @@ describe('revealHiddenCharacters', () => {
     expect(safe.plain).toBe('😀😀…');
   });
 
+  it.each([2.5, -1, Number.NaN, Number.POSITIVE_INFINITY])(
+    'refuses a limit of %s, so untrusted text is never left uncut',
+    (maxLength) => {
+      expect(() => revealHiddenCharacters('abcdef', { maxLength })).toThrow(RangeError);
+    }
+  );
+
+  it('accepts a limit of 0 and keeps no text', () => {
+    const safe = revealHiddenCharacters('abc', { maxLength: 0 });
+    expect(safe.truncated).toBe(true);
+    expect(safe.plain).toBe('…');
+  });
+
   it('is the implementation behind textSafety', () => {
     expect(textSafety.inspect('a\u202Eb').hiddenCount).toBe(1);
   });

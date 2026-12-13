@@ -23,7 +23,7 @@ const TYPES: Record<string, string> = {
   '.js': 'text/javascript',
 };
 
-const diskFetch: typeof fetch = (input) => {
+function diskFetch(input: RequestInfo | URL): Promise<Response> {
   const url = new URL(input instanceof Request ? input.url : String(input));
   const path = join(publicDir, url.pathname);
   if (!existsSync(path)) return Promise.resolve(new Response('', { status: 404 }));
@@ -31,7 +31,7 @@ const diskFetch: typeof fetch = (input) => {
   return Promise.resolve(
     new Response(readFileSync(path), { status: 200, headers: { 'Content-Type': type } })
   );
-};
+}
 
 function example(id: string): string {
   const found = examples.find((item) => item.id === id);

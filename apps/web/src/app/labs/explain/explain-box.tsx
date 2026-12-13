@@ -46,7 +46,7 @@ function DecoderStatus({ state }: { state: DecoderState }) {
   }
   if (state.status === 'unavailable') {
     return (
-      <Callout variant="info" data-testid="explain-unavailable">
+      <Callout variant="info" role="status" data-testid="explain-unavailable">
         <p className="font-semibold">The decoder is not available on this site yet.</p>
         <p className="mt-1 text-sm">
           Explain runs a WebAssembly decoder in your browser, and this build does not include it.
@@ -69,7 +69,7 @@ function DecoderStatus({ state }: { state: DecoderState }) {
 
 function ErrorDetails({ outcome }: { outcome: Extract<ExplainOutcome, { status: 'error' }> }) {
   return (
-    <Callout variant="error" data-testid="explain-error">
+    <Callout variant="error" role={undefined} data-testid="explain-error">
       <div className="flex flex-wrap items-center gap-2">
         <p className="font-semibold">{outcome.title}</p>
         <Badge variant="error" className="font-mono">
@@ -86,6 +86,120 @@ function ErrorDetails({ outcome }: { outcome: Extract<ExplainOutcome, { status: 
   );
 }
 
+export interface ExplainFormProps {
+  id: string;
+  input: string;
+  network: Network;
+  ready: boolean;
+  onInput: (value: string) => void;
+  onNetwork: (value: string) => void;
+  onExplain: () => void;
+}
+
+function ExplainForm({
+  id,
+  input,
+  network,
+  ready,
+  onInput,
+  onNetwork,
+  onExplain,
+}: ExplainFormProps) {
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    onExplain();
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      onExplain();
+    }
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="flex flex-col gap-3" aria-label="Explain">
+      <label htmlFor={`${id}-input`} className="text-sm font-medium text-muted-foreground">
+        Lightning invoice or raw transaction hex
+      </label>
+      <textarea
+        id={`${id}-input`}
+        value={input}
+        onChange={(event) => onInput(event.target.value)}
+        onKeyDown={onKeyDown}
+        aria-describedby={`${id}-hint`}
+        placeholder="lnbc... or 0200000001..."
+        spellCheck={false}
+        autoComplete="off"
+        autoCapitalize="off"
+        className={TEXTAREA_CLASS}
+      />
+      <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+        Enter explains, Shift+Enter adds a line. Decoded in your browser: nothing is sent, signed or
+        stored.
+      </p>
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="flex flex-col gap-1.5">
+          <span id={`${id}-network`} className="text-xs text-muted-foreground">
+            Address format for outputs
+          </span>
+          <Select value={network} onValueChange={onNetwork}>
+            <SelectTrigger className="h-10 w-40 gap-2 text-sm" aria-labelledby={`${id}-network`}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {networks.map((option) => (
+                <SelectItem key={option} value={option}>
+                  {option}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <Button type="submit" disabled={!ready} className="h-10">
+          Explain
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+export interface ExamplesProps {
+  id: string;
+  ready: boolean;
+  onPick: (value: string) => void;
+}
+
+function Examples({ id, ready, onPick }: ExamplesProps) {
+  return (
+    <section className="flex flex-col gap-2" aria-labelledby={`${id}-examples`}>
+      <h2 id={`${id}-examples`} className="text-xs uppercase tracking-widest text-muted-foreground">
+        Try a specification test vector
+      </h2>
+      <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        {examples.map((example) => (
+          <li key={example.id}>
+            <button
+              type="button"
+              disabled={!ready}
+              onClick={() => onPick(example.value)}
+              className="flex w-full flex-col items-start gap-0.5 border border-border bg-card p-3 text-left transition-colors hover:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <span className="flex items-center gap-2 text-sm text-foreground">
+                <Badge variant={example.kind === 'Invalid' ? 'error' : 'default'}>
+                  {example.kind}
+                </Badge>
+                {example.label}
+              </span>
+              <span className="text-xs text-muted-foreground">{example.source}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export interface ExplainBoxViewProps {
   decoder: DecoderState;
   owned: readonly OwnedAddress[];
@@ -97,6 +211,7 @@ export function ExplainBoxView({ decoder, owned, now }: ExplainBoxViewProps) {
   const [input, setInput] = useState('');
   const [network, setNetwork] = useState<Network>('mainnet');
   const [outcome, setOutcome] = useState<ExplainOutcome | undefined>(undefined);
+  const [runs, setRuns] = useState(0);
   const ready = decoder.status === 'ready';
 
   function explain(value: string, nextNetwork: Network) {
@@ -104,112 +219,38 @@ export function ExplainBoxView({ decoder, owned, now }: ExplainBoxViewProps) {
     setOutcome(
       runExplain(decoder.decoder, { input: value, network: nextNetwork, nowMs: now(), owned })
     );
+    setRuns((count) => count + 1);
   }
 
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    explain(input, network);
-  }
-
-  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.key === 'Enter' && !event.shiftKey) {
-      event.preventDefault();
-      explain(input, network);
-    }
-  }
-
-  function onNetworkChange(value: string) {
+  function onNetwork(value: string) {
     if (!isNetwork(value)) return;
     setNetwork(value);
     if (outcome !== undefined) explain(input, value);
   }
 
+  function onPick(value: string) {
+    setInput(value);
+    explain(value, network);
+  }
+
   return (
     <div className="flex min-w-0 flex-col gap-5">
       <DecoderStatus state={decoder} />
-
-      <form onSubmit={onSubmit} className="flex flex-col gap-3" aria-label="Explain">
-        <label htmlFor={`${id}-input`} className="text-sm font-medium text-muted-foreground">
-          Lightning invoice or raw transaction hex
-        </label>
-        <textarea
-          id={`${id}-input`}
-          value={input}
-          onChange={(event) => setInput(event.target.value)}
-          onKeyDown={onKeyDown}
-          aria-describedby={`${id}-hint`}
-          placeholder="lnbc... or 0200000001..."
-          spellCheck={false}
-          autoComplete="off"
-          autoCapitalize="off"
-          className={TEXTAREA_CLASS}
-        />
-        <p id={`${id}-hint`} className="text-xs text-muted-foreground">
-          Enter explains, Shift+Enter adds a line. Decoded in your browser: nothing is sent, signed
-          or stored.
-        </p>
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="flex flex-col gap-1.5">
-            <span id={`${id}-network`} className="text-xs text-muted-foreground">
-              Address format for outputs
-            </span>
-            <Select value={network} onValueChange={onNetworkChange}>
-              <SelectTrigger className="h-10 w-40 gap-2 text-sm" aria-labelledby={`${id}-network`}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {networks.map((option) => (
-                  <SelectItem key={option} value={option}>
-                    {option}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <Button type="submit" disabled={!ready} className="h-10">
-            Explain
-          </Button>
-        </div>
-      </form>
-
+      <ExplainForm
+        id={id}
+        input={input}
+        network={network}
+        ready={ready}
+        onInput={setInput}
+        onNetwork={onNetwork}
+        onExplain={() => explain(input, network)}
+      />
       <p role="status" aria-live="polite" className="sr-only" data-testid="explain-announcer">
-        {outcome === undefined ? '' : announceOutcome(outcome)}
+        <span key={runs}>{outcome === undefined ? '' : announceOutcome(outcome)}</span>
       </p>
-
       {outcome?.status === 'ok' && <ExplainResult view={outcome.view} />}
       {outcome?.status === 'error' && <ErrorDetails outcome={outcome} />}
-
-      <section className="flex flex-col gap-2" aria-labelledby={`${id}-examples`}>
-        <h2
-          id={`${id}-examples`}
-          className="text-xs uppercase tracking-widest text-muted-foreground"
-        >
-          Try a specification test vector
-        </h2>
-        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {examples.map((example) => (
-            <li key={example.id}>
-              <button
-                type="button"
-                disabled={!ready}
-                onClick={() => {
-                  setInput(example.value);
-                  explain(example.value, network);
-                }}
-                className="flex w-full flex-col items-start gap-0.5 border border-border bg-card p-3 text-left transition-colors hover:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <span className="flex items-center gap-2 text-sm text-foreground">
-                  <Badge variant={example.kind === 'Invalid' ? 'error' : 'default'}>
-                    {example.kind}
-                  </Badge>
-                  {example.label}
-                </span>
-                <span className="text-xs text-muted-foreground">{example.source}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <Examples id={id} ready={ready} onPick={onPick} />
     </div>
   );
 }
