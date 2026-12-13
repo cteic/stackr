@@ -3,13 +3,15 @@ import { describe, expect, it } from 'vitest';
 
 import { CONNECTED_LABEL, ownedBitcoinAddresses } from './owned-addresses';
 
-const wallet = (chain: Wallet['chain'], address: string, label: string): Wallet => ({
-  id: `${chain}:${address}`,
-  chain,
-  address,
-  label,
-  createdAt: '2026-12-08T00:00:00.000Z',
-});
+function wallet(chain: Wallet['chain'], address: string, label: string): Wallet {
+  return {
+    id: `${chain}:${address}`,
+    chain,
+    address,
+    label,
+    createdAt: '2026-12-08T00:00:00.000Z',
+  };
+}
 
 describe('ownedBitcoinAddresses', () => {
   it('reads watch-only Bitcoin wallets with their labels, then connected ones', () => {

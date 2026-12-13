@@ -123,6 +123,8 @@ describe('ordinary text is not flagged', () => {
       '\u{39A}\u{3B1}\u{3C6}\u{3AD}\u{3C2} \u{3B3}\u{3B9}\u{3B1} \u{3B4}\u{3CD}\u{3BF}',
     ],
     ['a measurement', '10 m\u{B2} of cable'],
+    ['an invoice number', 'Invoice 123'],
+    ['a number on its own', '2026'],
   ])('%s has no look-alike words', (_label, text) => {
     expect(inspectText(text)).toMatchObject({ hasMixedScript: false, hasLookAlikeWord: false });
   });
