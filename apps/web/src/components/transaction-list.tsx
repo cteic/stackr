@@ -58,6 +58,7 @@ export function TransactionList({ transactions, chain, isLoading }: TransactionL
           className="block p-3 rounded-md transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
           <ItemLayout
+            className="min-w-0 gap-2 max-sm:flex-col max-sm:[&>div]:max-w-full max-sm:[&>div]:items-start [overflow-wrap:anywhere]"
             titleLeft={
               <div className="flex items-center gap-2">
                 <span

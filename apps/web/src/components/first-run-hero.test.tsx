@@ -1,9 +1,10 @@
-import { removeWalletAtom, walletsAtom } from '@/lib/wallet-store';
+import { addWalletAtom, removeWalletAtom, walletsAtom } from '@/lib/wallet-store';
 import { validateAddress } from '@stackr/models';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { getDefaultStore } from 'jotai';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { DemoNotice } from './demo-notice';
 import { DEMO_WALLETS, FirstRunHero } from './first-run-hero';
 
 const store = getDefaultStore();
@@ -69,4 +70,23 @@ describe('FirstRunHero', () => {
       expect(validateAddress(w.chain, w.address).valid).toBe(true);
     });
   });
+});
+
+it('removes just the demo wallets and leaves a personal address intact', () => {
+  render(
+    <>
+      <FirstRunHero />
+      <DemoNotice />
+    </>
+  );
+  store.set(addWalletAtom, {
+    chain: 'btc',
+    address: '1BoatSLRHtKNngkdXEeobR76b53LETtpyT',
+    label: 'Personal',
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Load demo portfolio' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Remove demo wallets' }));
+  expect(store.get(walletsAtom).map((wallet) => wallet.label)).toEqual(['Personal']);
+  cleanup();
+  store.set(walletsAtom, []);
 });

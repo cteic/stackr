@@ -79,7 +79,7 @@ export default function HoldingsPage() {
   return (
     <>
       <Header />
-      <main className="flex w-full flex-1 flex-col mx-auto max-w-3xl px-4 py-6">
+      <main className="page-shell flex flex-1 flex-col">
         <div className="mb-6 flex items-center justify-between">
           <h1 className="text-2xl font-bold">Holdings</h1>
           <Button asChild>

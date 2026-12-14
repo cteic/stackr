@@ -1,6 +1,7 @@
 'use client';
 
 import { Collectibles } from '@/components/collectibles';
+import { DemoNotice } from '@/components/demo-notice';
 import { FirstRunHero } from '@/components/first-run-hero';
 import { Header } from '@/components/header';
 import { LiquidationHealth } from '@/components/liquidation-health';
@@ -72,12 +73,19 @@ export default function DashboardPage() {
   const uniqueChains = [
     ...new Set([...allWallets.map((w) => w.chain), ...cryptoHoldings.map((h) => h.chain)]),
   ] as Chain[];
-  const { data: prices, isError: pricesError } = usePrices(uniqueChains, currency);
+  const {
+    data: prices,
+    isError: pricesError,
+    isLoading: pricesLoading,
+    refetch: retryPrices,
+  } = usePrices(uniqueChains, currency);
 
   const primaryChain = uniqueChains[0];
-  const { data: priceHistory } = usePriceHistory(primaryChain ?? 'btc', 7, currency);
+  const { data: priceHistory } = usePriceHistory(primaryChain ?? 'btc', 7, currency, {
+    enabled: Boolean(primaryChain),
+  });
 
-  const priceMap = new Map(prices?.map((p) => [p.chain, p]) ?? []);
+  const priceMap = new Map(prices?.filter((p) => p.fiatPrice > 0).map((p) => [p.chain, p]) ?? []);
 
   // Wallet balances and manual holdings collapse to the same priced shape, so
   // a manual position is indistinguishable from a watched balance downstream.
@@ -124,13 +132,14 @@ export default function DashboardPage() {
 
   const totalFiat = cryptoTotal + cashTotal + stockTotal + goldTotal + assetTotal;
 
-  const allLoaded = balanceQueries.every((q) => !q.isLoading);
+  const allLoaded = !pricesLoading && balanceQueries.every((q) => !q.isLoading);
+  const missingPrices = uniqueChains.some((chain) => !priceMap.has(chain));
+  const incomplete = allLoaded && (missingPrices || balanceQueries.some((q) => !q.data));
 
   // Only flag the summary as failed when the total genuinely couldn't be
   // computed — a partial total (e.g. cash priced fine, one wallet's balance
   // read failed) is still a real, useful number, not a dash.
-  const summaryError =
-    allLoaded && totalFiat === 0 && (pricesError || balanceQueries.some((q) => q.isError));
+  const summaryError = incomplete && totalFiat === 0;
 
   const allocations = perChain.map(({ chain, fiatValue }) => ({
     chain,
@@ -144,8 +153,8 @@ export default function DashboardPage() {
   return (
     <>
       <Header />
-      <main className="w-full mx-auto max-w-6xl px-4 py-6 md:px-5 md:py-7">
-        <div className="mb-6 flex items-center justify-between">
+      <main className="page-shell">
+        <div className="mb-6 flex flex-wrap gap-3 items-center justify-between">
           <h1 className="text-2xl font-bold">Portfolio</h1>
           <div className="flex gap-2">
             <Button asChild variant="outline" size="sm">
@@ -161,11 +170,38 @@ export default function DashboardPage() {
           <FirstRunHero />
         ) : (
           <>
+            <DemoNotice />
+            {incomplete && (
+              <div
+                role="status"
+                className="mb-4 flex flex-wrap items-center justify-between gap-2 border border-warning/40 p-3 text-sm"
+              >
+                <span>Some balances or prices are unavailable. Totals exclude missing values.</span>
+                <button
+                  type="button"
+                  className="underline"
+                  onClick={() => {
+                    if (missingPrices) void retryPrices();
+                    balanceQueries.forEach((q) => {
+                      if (!q.data) void q.refetch();
+                    });
+                  }}
+                >
+                  Retry missing data
+                </button>
+              </div>
+            )}
             <PortfolioSummary
               totalFiat={totalFiat}
               currency={currency}
-              change24h={allLoaded ? weightedChange : undefined}
-              sparklineData={sparklineValues}
+              change24h={
+                allLoaded && !incomplete && cryptoTotal === totalFiat ? weightedChange : undefined
+              }
+              sparklineData={
+                uniqueChains.length === 1 && cryptoTotal === totalFiat && !incomplete
+                  ? sparklineValues
+                  : undefined
+              }
               isLoading={!allLoaded}
               isError={summaryError}
               hideBalance={hideBalance}
@@ -208,7 +244,16 @@ export default function DashboardPage() {
                   wallet={wallet}
                   balance={balanceQueries[i]?.data}
                   isLoading={balanceQueries[i]?.isLoading}
-                  isError={balanceQueries[i]?.isError || pricesError}
+                  isError={
+                    balanceQueries[i]?.isError ||
+                    pricesError ||
+                    (!pricesLoading && !priceMap.has(wallet.chain))
+                  }
+                  sparklineData={
+                    uniqueChains.length > 1 && wallet.chain === primaryChain
+                      ? sparklineValues
+                      : undefined
+                  }
                   price={priceMap.get(wallet.chain)}
                   currency={currency}
                   connected={isConnectedWallet(connectedKeys, wallet)}
