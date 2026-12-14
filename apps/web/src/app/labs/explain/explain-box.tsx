@@ -118,7 +118,11 @@ function ExplainForm({
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-3" aria-label="Explain">
+    <form
+      onSubmit={onSubmit}
+      className="flex flex-col gap-3 border border-border bg-card p-4 sm:p-6"
+      aria-label="Explain"
+    >
       <label htmlFor={`${id}-input`} className="text-sm font-medium text-muted-foreground">
         Lightning invoice or raw transaction hex
       </label>
@@ -156,7 +160,7 @@ function ExplainForm({
             </SelectContent>
           </Select>
         </div>
-        <Button type="submit" disabled={!ready} className="h-10">
+        <Button type="submit" disabled={!ready} className="h-10 ml-auto px-6">
           Explain
         </Button>
       </div>
@@ -174,7 +178,7 @@ function Examples({ id, ready, onPick }: ExamplesProps) {
   return (
     <section className="flex flex-col gap-2" aria-labelledby={`${id}-examples`}>
       <h2 id={`${id}-examples`} className="text-xs uppercase tracking-widest text-muted-foreground">
-        Try a specification test vector
+        Try an example
       </h2>
       <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {examples.map((example) => (
@@ -183,7 +187,7 @@ function Examples({ id, ready, onPick }: ExamplesProps) {
               type="button"
               disabled={!ready}
               onClick={() => onPick(example.value)}
-              className="flex w-full flex-col items-start gap-0.5 border border-border bg-card p-3 text-left transition-colors hover:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex w-full flex-col items-start gap-1.5 border border-border bg-card p-4 hover:bg-accent text-left transition-colors hover:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
             >
               <span className="flex items-center gap-2 text-sm text-foreground">
                 <Badge variant={example.kind === 'Invalid' ? 'error' : 'default'}>
@@ -241,7 +245,10 @@ export function ExplainBoxView({ decoder, owned, now }: ExplainBoxViewProps) {
         input={input}
         network={network}
         ready={ready}
-        onInput={setInput}
+        onInput={(value) => {
+          setInput(value);
+          setOutcome(undefined);
+        }}
         onNetwork={onNetwork}
         onExplain={() => explain(input, network)}
       />

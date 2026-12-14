@@ -11,12 +11,6 @@ import { runExplain } from './explain-call';
 
 const publicDir = join(import.meta.dirname, '..', '..', '..', 'public');
 const decoderDir = join(publicDir, 'wasm', 'btc-hrt');
-const present = existsSync(join(decoderDir, 'go-wasm.json'));
-
-if (!present) {
-  console.warn(`Skipping the real decoder test: ${decoderDir} is missing.`);
-}
-
 const TYPES: Record<string, string> = {
   '.json': 'application/json',
   '.wasm': 'application/wasm',
@@ -39,7 +33,7 @@ function example(id: string): string {
   return found.value;
 }
 
-describe.skipIf(!present)('the Explain decoder (real WebAssembly)', () => {
+describe('the Explain decoder (real WebAssembly)', () => {
   let decoder: Decoder;
   let loaded: LoadedDecoder;
   const nowMs = Date.UTC(2026, 11, 8);

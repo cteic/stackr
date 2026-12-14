@@ -82,13 +82,18 @@ function unpack(tarball) {
   return { packageDir, version: meta.version };
 }
 
+const bundled = join(ROOT, 'packages/btc-hrt/decoder.tgz');
+const pinned = '3c1ba8438d67971e35d56e7a253f3749ebb73c902c5ae9af191712366f07ace0';
+
 function main(argv) {
   const [tarballArg] = argv;
-  if (tarballArg === undefined) {
-    console.error('Usage: node scripts/fetch-explain-decoder.mjs <cteic-btc-hrt-x.y.z.tgz>');
-    process.exit(2);
+  const tarball = tarballArg === undefined ? bundled : resolve(tarballArg);
+  if (
+    tarball === bundled &&
+    createHash('sha256').update(readFileSync(bundled)).digest('hex') !== pinned
+  ) {
+    throw new Error('Bundled decoder checksum mismatch.');
   }
-  const tarball = resolve(tarballArg);
   if (!existsSync(tarball)) throw new Error(`${tarball} does not exist.`);
 
   const { packageDir, version } = unpack(tarball);
