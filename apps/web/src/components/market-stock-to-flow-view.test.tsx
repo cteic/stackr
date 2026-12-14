@@ -69,3 +69,33 @@ describe('MarketStockToFlowView', () => {
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
   });
 });
+
+it('compares all three USD prices against BTC and the model and restores full history', async () => {
+  const history = Array.from({ length: 400 }, (_, i) => ({
+    timestamp: Date.UTC(2025, 0, 1) + i * DAY_MS,
+    price: 65000 + i,
+  }));
+  const fetchMock = vi.fn((url: string) =>
+    Promise.resolve(
+      Response.json(
+        url.includes('btc-history')
+          ? history
+          : { prices: history.slice(-365).map((p) => [p.timestamp, p.price / 10000]) }
+      )
+    )
+  );
+  vi.stubGlobal('fetch', fetchMock);
+  const { container } = render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MarketStockToFlowView />
+    </QueryClientProvider>
+  );
+  await screen.findByRole('img', { name: /stock-to-flow model/ });
+  for (const name of ['STX', 'ETH', 'SOL']) fireEvent.click(screen.getByRole('button', { name }));
+  await vi.waitFor(() => expect(container.querySelectorAll('[data-series]')).toHaveLength(5));
+  expect(screen.getByRole('button', { name: '1Y' }).getAttribute('aria-pressed')).toBe('true');
+  fireEvent.click(screen.getByRole('button', { name: 'STX' }));
+  expect(container.querySelector('[data-series="stx"]')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'All' }));
+  expect(container.querySelectorAll('[data-series]')).toHaveLength(2);
+});

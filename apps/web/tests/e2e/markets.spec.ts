@@ -218,3 +218,18 @@ test('shows the stock-to-flow chart for bitcoin with its not-a-forecast note', a
   await expect(chart.locator('[data-series="model"]')).toBeVisible();
   await expect(chart.getByRole('note')).toContainText('It is not a forecast');
 });
+
+test('overlays three USD histories and keeps the model visible on mobile', async ({ page }) => {
+  await mockCoinGecko(page);
+  await page.route('**/api/btc-history', (route) =>
+    route.fulfill({ json: mockPrices.map(([timestamp, price]) => ({ timestamp, price })) })
+  );
+  await page.goto('/stock-to-flow');
+  await page.setViewportSize({ width: 375, height: 812 });
+  for (const name of ['STX', 'ETH', 'SOL'])
+    await page.getByRole('button', { name, exact: true }).click();
+  await expect(page.locator('[data-series]')).toHaveCount(5);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  await page.getByRole('button', { name: 'All', exact: true }).click();
+  await expect(page.locator('[data-series]')).toHaveCount(2);
+});
