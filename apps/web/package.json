@@ -20,6 +20,7 @@
     "build-storybook": "storybook build --quiet -o storybook-static"
   },
   "dependencies": {
+    "@cteic/btc-hrt": "workspace:@stackr/btc-hrt@*",
     "@cteic/charts": "^1.2.0",
     "@rainbow-me/rainbowkit": "^2.2.4",
     "@solana/wallet-adapter-base": "^0.9.28",

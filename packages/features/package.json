@@ -9,6 +9,14 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./safety": {
+      "types": "./dist/safety/index.d.ts",
+      "import": "./dist/safety/index.js"
+    },
+    "./explain": {
+      "types": "./dist/explain/index.d.ts",
+      "import": "./dist/explain/index.js"
     }
   },
   "files": [
@@ -22,6 +30,8 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
+    "@cteic/bitcoin-safety": "workspace:@stackr/bitcoin-safety@*",
+    "@cteic/btc-hrt": "workspace:@stackr/btc-hrt@*",
     "@stackr/models": "workspace:*",
     "@stackr/services": "workspace:*"
   },
