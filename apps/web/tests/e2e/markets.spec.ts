@@ -229,7 +229,11 @@ test('overlays three USD histories and keeps the model visible on mobile', async
   for (const name of ['STX', 'ETH', 'SOL'])
     await page.getByRole('button', { name, exact: true }).click();
   await expect(page.locator('[data-series]')).toHaveCount(5);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    )
+  ).toBe(0);
   await page.getByRole('button', { name: 'All', exact: true }).click();
   await expect(page.locator('[data-series]')).toHaveCount(2);
 });
