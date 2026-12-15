@@ -159,9 +159,11 @@ export default function BalanceScreen() {
               Settings
             </Button>
           </Link>
-          <Button variant="ghost" size="sm" onPress={() => void logout()}>
-            Out
-          </Button>
+          {logout === null ? null : (
+            <Button variant="ghost" size="sm" onPress={() => void logout()}>
+              Out
+            </Button>
+          )}
         </Row>
       </Row>
 
