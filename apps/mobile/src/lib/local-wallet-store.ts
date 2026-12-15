@@ -16,20 +16,30 @@ export interface LocalWalletStore {
   getState(): LocalWalletState;
   subscribe(listener: () => void): () => void;
   /**
-   * Silent seed bootstrap + first-account derivation for BTC/STX/SUI.
+   * Silent seed bootstrap + first-account derivation for BTC/STX/ETH/SOL/SUI.
    * Idempotent and race-safe: concurrent calls share one in-flight run, a
    * completed run is never repeated, and a failed run may be retried.
    */
   bootstrap(): Promise<void>;
   /**
    * Replace the local recovery phrase with a user-supplied BIP-39 mnemonic and
-   * re-derive BTC/STX/SUI accounts. Validates before wiping so an invalid
-   * phrase can never erase the existing wallet.
+   * re-derive accounts. Validates before wiping so an invalid phrase can never
+   * erase the existing wallet.
    */
   restore(mnemonic: string): Promise<void>;
+  /**
+   * Wipe the stored BIP-39 phrase from hardware-backed storage and reset state.
+   */
+  wipe(): Promise<void>;
 }
 
-const EMPTY_ADDRESSES: LocalAddresses = { btc: null, stx: null, sui: null };
+const EMPTY_ADDRESSES: LocalAddresses = {
+  btc: null,
+  stx: null,
+  sui: null,
+  eth: null,
+  sol: null,
+};
 
 export function createLocalWalletStore(deps: {
   signer: Signer;
@@ -47,12 +57,20 @@ export function createLocalWalletStore(deps: {
   }
 
   async function deriveAddresses(): Promise<LocalAddresses> {
-    const [btc, stx, sui] = await Promise.all([
+    const [btc, stx, sui, eth, sol] = await Promise.all([
       deps.signer.getAccount('btc', 0),
       deps.signer.getAccount('stx', 0),
       deps.signer.getAccount('sui', 0),
+      deps.signer.getAccount('eth', 0),
+      deps.signer.getAccount('sol', 0),
     ]);
-    return { btc: btc.address, stx: stx.address, sui: sui.address };
+    return {
+      btc: btc.address,
+      stx: stx.address,
+      sui: sui.address,
+      eth: eth.address,
+      sol: sol.address,
+    };
   }
 
   async function runBootstrap(): Promise<void> {
@@ -119,6 +137,13 @@ export function createLocalWalletStore(deps: {
       });
       inFlight = tracked;
       return run;
+    },
+    async wipe(): Promise<void> {
+      while (inFlight !== null) {
+        await inFlight.catch(() => {});
+      }
+      await deps.signer.wipe();
+      setState({ status: 'idle', seedResult: null, addresses: EMPTY_ADDRESSES });
     },
   };
 }

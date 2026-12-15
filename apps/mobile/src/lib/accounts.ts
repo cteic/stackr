@@ -2,11 +2,10 @@ import type { Chain, Wallet } from '@stackr/models';
 import { validateAddress } from '@stackr/models';
 
 /**
- * The wallet's account list, assembled from the two key sources described in
- * ADR 0020: Privy embedded wallets (Ethereum + Solana) and locally-derived
- * accounts via `@stackr/signer` (BTC / STX / SUI). Local chains surface as
- * `pending` rows only for the moment between login and the silent-seed
- * derivation finishing — visible in the UI, excluded from network reads.
+ * The wallet's account list. Under ADR 0024, all 5 chains (BTC, STX, ETH, SOL,
+ * SUI) can be derived from the single local BIP-39 phrase via `@stackr/signer`.
+ * When Privy embedded addresses are present they are still respected for
+ * backwards compatibility; otherwise local ETH/SOL addresses fill those slots.
  */
 export interface WalletAccount {
   wallet: Wallet;
@@ -22,6 +21,8 @@ export interface LocalAddresses {
   btc: string | null;
   stx: string | null;
   sui: string | null;
+  eth?: string | null;
+  sol?: string | null;
 }
 
 export interface AccountSources {
@@ -54,18 +55,48 @@ export function buildAccountsView(
 ): AccountsView {
   const accounts: WalletAccount[] = [];
 
+  const resolvedEth = sources.ethereumAddress ?? sources.localAddresses.eth ?? null;
+  const resolvedEthSource: WalletAccount['source'] =
+    sources.ethereumAddress !== null ? 'privy' : 'local';
+
+  const resolvedSol = sources.solanaAddress ?? sources.localAddresses.sol ?? null;
+  const resolvedSolSource: WalletAccount['source'] =
+    sources.solanaAddress !== null ? 'privy' : 'local';
+
+  // Preserve Privy-first order when Privy wallets are active (matches existing
+  // expectations); use BTC-first, STX-second order in pure local BIP-39 mode.
+  const isPureLocal = sources.ethereumAddress === null && sources.solanaAddress === null;
+
   const candidates: Array<{
     chain: Chain;
     address: string | null;
     label: string;
     source: WalletAccount['source'];
-  }> = [
-    { chain: 'eth', address: sources.ethereumAddress, label: 'Ethereum', source: 'privy' },
-    { chain: 'sol', address: sources.solanaAddress, label: 'Solana', source: 'privy' },
-    { chain: 'btc', address: sources.localAddresses.btc, label: 'Bitcoin', source: 'local' },
-    { chain: 'stx', address: sources.localAddresses.stx, label: 'Stacks', source: 'local' },
-    { chain: 'sui', address: sources.localAddresses.sui, label: 'Sui', source: 'local' },
-  ];
+  }> = isPureLocal
+    ? [
+        { chain: 'btc', address: sources.localAddresses.btc, label: 'Bitcoin', source: 'local' },
+        { chain: 'stx', address: sources.localAddresses.stx, label: 'Stacks', source: 'local' },
+        { chain: 'eth', address: resolvedEth, label: 'Ethereum', source: 'local' },
+        { chain: 'sol', address: resolvedSol, label: 'Solana', source: 'local' },
+        { chain: 'sui', address: sources.localAddresses.sui, label: 'Sui', source: 'local' },
+      ]
+    : [
+        {
+          chain: 'eth',
+          address: resolvedEth,
+          label: 'Ethereum',
+          source: resolvedEthSource,
+        },
+        {
+          chain: 'sol',
+          address: resolvedSol,
+          label: 'Solana',
+          source: resolvedSolSource,
+        },
+        { chain: 'btc', address: sources.localAddresses.btc, label: 'Bitcoin', source: 'local' },
+        { chain: 'stx', address: sources.localAddresses.stx, label: 'Stacks', source: 'local' },
+        { chain: 'sui', address: sources.localAddresses.sui, label: 'Sui', source: 'local' },
+      ];
 
   for (const candidate of candidates) {
     if (candidate.address === null) continue;

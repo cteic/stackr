@@ -1,0 +1,297 @@
+import { authenticateForReveal } from '@/lib/device-auth';
+import { getSigner } from '@/lib/local-wallet-singleton';
+import {
+  executeBtcSend,
+  executeStxSend,
+  validateSendInput,
+  type FeeTier,
+  type SendChain,
+  type SendTxOutcome,
+} from '@/lib/send-flow';
+import { chainMeta } from '@stackr/models';
+import {
+  ActionButton,
+  ActionButtonText,
+  Badge,
+  Button,
+  Card,
+  ChainBadge,
+  Col,
+  CopyButton,
+  createHoldToConfirm,
+  Field,
+  Label,
+  MonoValue,
+  Row,
+  terminalDark,
+  Value,
+} from '@stackr/wallet-ui';
+import * as Clipboard from 'expo-clipboard';
+import * as LocalAuthentication from 'expo-local-authentication';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Platform, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ScrollView } from 'tamagui';
+
+const FEE_TIERS: readonly FeeTier[] = ['slow', 'medium', 'fast'];
+
+function HoldToSend({
+  disabled,
+  busy,
+  symbol,
+  onConfirm,
+}: {
+  disabled: boolean;
+  busy: boolean;
+  symbol: string;
+  onConfirm: () => void;
+}) {
+  const [progress, setProgress] = useState(0);
+  const onConfirmRef = useRef(onConfirm);
+  onConfirmRef.current = onConfirm;
+
+  const hold = useMemo(
+    () =>
+      createHoldToConfirm({
+        holdMs: 1200,
+        onConfirm: () => onConfirmRef.current(),
+        onProgress: setProgress,
+      }),
+    []
+  );
+
+  useEffect(() => hold.dispose, [hold]);
+  useEffect(() => {
+    if (disabled) hold.cancel();
+  }, [disabled, hold]);
+
+  return (
+    <Col gap="$2">
+      <ActionButton
+        tone="primary"
+        disabled={disabled}
+        onPressIn={disabled ? undefined : hold.start}
+        onPressOut={disabled ? undefined : hold.cancel}
+      >
+        <ActionButtonText tone="primary">
+          {busy
+            ? `Broadcasting ${symbol}…`
+            : progress > 0 && progress < 1
+              ? 'Keep holding to send…'
+              : `Hold to sign & send ${symbol}`}
+        </ActionButtonText>
+      </ActionButton>
+      <View style={{ height: 2, backgroundColor: terminalDark.muted }}>
+        <View
+          style={{
+            height: 2,
+            width: `${Math.round(progress * 100)}%`,
+            backgroundColor: terminalDark.primary,
+          }}
+        />
+      </View>
+    </Col>
+  );
+}
+
+export default function SendScreen() {
+  const insets = useSafeAreaInsets();
+  const params = useLocalSearchParams<{ chain?: string }>();
+  const initialChain: SendChain = params.chain === 'stx' ? 'stx' : 'btc';
+
+  const [chain, setChain] = useState<SendChain>(initialChain);
+  const [recipient, setRecipient] = useState('');
+  const [amountText, setAmountText] = useState('');
+  const [memo, setMemo] = useState('');
+  const [feeTier, setFeeTier] = useState<FeeTier>('medium');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [outcome, setOutcome] = useState<SendTxOutcome | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  const meta = chainMeta[chain];
+  const validation = useMemo(
+    () => validateSendInput({ chain, recipient, amountText }),
+    [chain, recipient, amountText]
+  );
+
+  const copyTxid = useCallback(async (txid: string) => {
+    await Clipboard.setStringAsync(txid);
+  }, []);
+
+  const handleSend = useCallback(async (): Promise<void> => {
+    if (!validation.ok || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      // Re-authenticate with biometrics/passcode when enrolled on device.
+      const auth = await authenticateForReveal(LocalAuthentication, Platform.OS);
+      if (auth === 'failed') {
+        setError('Authentication cancelled. Nothing was signed or broadcast.');
+        setAttempt((n) => n + 1);
+        return;
+      }
+
+      const signer = getSigner();
+      const result =
+        chain === 'btc'
+          ? await executeBtcSend({
+              signer,
+              recipient: validation.recipient,
+              amountSats: validation.baseUnits,
+              feeTier,
+            })
+          : await executeStxSend({
+              signer,
+              recipient: validation.recipient,
+              amountMicroStx: validation.baseUnits,
+              memo: memo.trim() === '' ? undefined : memo.trim(),
+            });
+
+      setOutcome(result);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Transaction signing or broadcast failed.');
+      setAttempt((n) => n + 1);
+    } finally {
+      setBusy(false);
+    }
+  }, [validation, busy, chain, feeTier, memo]);
+
+  return (
+    <ScrollView
+      flex={1}
+      backgroundColor="$background"
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={{
+        padding: 16,
+        paddingTop: insets.top + 16,
+        paddingBottom: insets.bottom + 24,
+        gap: 16,
+      }}
+    >
+      <Row justifyContent="space-between" gap="$2">
+        <Value emphasis>Send</Value>
+        <ChainBadge chain={chain} />
+      </Row>
+
+      <Row gap="$2">
+        {(['btc', 'stx'] as const).map((option) => (
+          <Button
+            key={option}
+            size="sm"
+            flexGrow={1}
+            variant={chain === option ? 'primary' : 'secondary'}
+            onPress={() => {
+              setChain(option);
+              setError(null);
+              setOutcome(null);
+            }}
+          >
+            {option === 'btc' ? 'Bitcoin (BTC)' : 'Stacks (STX)'}
+          </Button>
+        ))}
+      </Row>
+
+      {outcome !== null ? (
+        <Card title="Transaction broadcast" borderColor="$success">
+          <Badge tone="success">Submitted to network</Badge>
+          <Col gap="$1">
+            <Label>Transaction ID</Label>
+            <MonoValue value={outcome.txid} head={12} tail={10} />
+          </Col>
+          <Col gap="$1">
+            <Label>Network fee</Label>
+            <Value fontSize="$3">{outcome.feeDisplay}</Value>
+          </Col>
+          <Row justifyContent="space-between" gap="$2">
+            <CopyButton value={outcome.txid} label="Copy txid" copy={copyTxid} />
+            <Button variant="primary" size="sm" onPress={() => router.back()}>
+              Done
+            </Button>
+          </Row>
+        </Card>
+      ) : (
+        <>
+          {error === null ? null : (
+            <Card borderColor="$destructive" gap="$1">
+              <Badge tone="danger">Send failed</Badge>
+              <Value tone="negative" fontSize="$2">
+                {error}
+              </Value>
+            </Card>
+          )}
+
+          <Card title={`Send ${meta.name}`}>
+            <Field
+              label="Recipient address"
+              value={recipient}
+              onChangeText={(value: string) => setRecipient(value)}
+              placeholder={chain === 'btc' ? 'bc1p… or bc1q…' : 'SP…'}
+              autoCapitalize="none"
+              autoCorrect={false}
+              required
+              disabled={busy}
+            />
+
+            <Field
+              label={`Amount (${meta.symbol})`}
+              value={amountText}
+              onChangeText={(value: string) => setAmountText(value)}
+              placeholder={chain === 'btc' ? '0.001' : '10'}
+              keyboardType="decimal-pad"
+              required
+              disabled={busy}
+            />
+
+            {chain === 'btc' ? (
+              <Col gap="$1">
+                <Label>Fee speed</Label>
+                <Row gap="$2">
+                  {FEE_TIERS.map((tier) => (
+                    <Button
+                      key={tier}
+                      size="sm"
+                      flexGrow={1}
+                      variant={feeTier === tier ? 'primary' : 'secondary'}
+                      onPress={() => setFeeTier(tier)}
+                    >
+                      {tier}
+                    </Button>
+                  ))}
+                </Row>
+              </Col>
+            ) : (
+              <Field
+                label="Memo (optional)"
+                value={memo}
+                onChangeText={(value: string) => setMemo(value)}
+                placeholder="Optional note (max 34 bytes)"
+                maxLength={34}
+                disabled={busy}
+              />
+            )}
+
+            {!validation.ok && (recipient.length > 0 || amountText.length > 0) ? (
+              <Value tone="muted" fontSize="$2">
+                {validation.error}
+              </Value>
+            ) : null}
+
+            <HoldToSend
+              key={attempt}
+              disabled={!validation.ok || busy}
+              busy={busy}
+              symbol={meta.symbol}
+              onConfirm={() => void handleSend()}
+            />
+          </Card>
+
+          <Button variant="ghost" disabled={busy} onPress={() => router.back()}>
+            Cancel
+          </Button>
+        </>
+      )}
+    </ScrollView>
+  );
+}

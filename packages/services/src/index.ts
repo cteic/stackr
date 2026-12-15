@@ -106,6 +106,24 @@ export {
   type HyperliquidApproveBuilderFeeTypedData,
   type HyperliquidExchangeResult,
 } from './hyperliquid-signing.js';
+export {
+  BTC_DUST_THRESHOLD_SATS,
+  fetchBtcUtxos,
+  fetchBtcFeeRates,
+  estimateTaprootVbytes,
+  selectBtcUtxos,
+  broadcastBtcTx,
+  type BtcUtxo,
+  type BtcFeeRates,
+  type SelectBtcUtxosParams,
+  type BtcUtxoSelection,
+} from './btc-send.js';
+export {
+  STX_MIN_TRANSFER_FEE_MICRO_STX,
+  fetchStxAccountNonce,
+  fetchStxTransferFeeRate,
+  broadcastStxTx,
+} from './stx-send.js';
 export { fetchGoldPrice, normalizeGoldPrice, type GoldPrice } from './gold.js';
 export { ETH_PROXY_PATH, ethPublicRpcUrl, resolveEthRpcUrl } from './eth-rpc.js';
 export {

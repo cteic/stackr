@@ -32,8 +32,17 @@ export function bootstrapLocalWallet(): Promise<void> {
   return store.bootstrap().catch(() => {});
 }
 
+/**
+ * Replace the local recovery phrase with a user-supplied BIP-39 mnemonic and
+ * re-derive accounts. Rejects on invalid input without wiping the current seed.
+ */
 export function restoreLocalWallet(mnemonic: string): Promise<void> {
   return store.restore(mnemonic);
+}
+
+/** Wipe the stored BIP-39 recovery phrase from secure storage. */
+export function wipeLocalWallet(): Promise<void> {
+  return store.wipe();
 }
 
 export function useLocalWallet(): LocalWalletState {

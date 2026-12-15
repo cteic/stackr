@@ -23,6 +23,8 @@ export interface BalanceCardProps {
   onCopyAddress?: CopyText;
   /** When provided with `address`, renders a `Receive` button alongside the copy action. */
   onReceive?: () => void;
+  /** When provided with `address`, renders a `Send` button alongside Receive. */
+  onSend?: () => void;
   /** Privacy mode: mask every amount. */
   hidden?: boolean;
 }
@@ -37,6 +39,7 @@ export function BalanceCard({
   address,
   onCopyAddress,
   onReceive,
+  onSend,
   hidden = false,
 }: BalanceCardProps) {
   const { name, symbol } = chainMeta[chain];
@@ -58,10 +61,15 @@ export function BalanceCard({
       </Col>
 
       {address !== undefined ? (
-        <Row justifyContent="space-between" gap="$2">
+        <Row justifyContent="space-between" gap="$2" flexWrap="wrap">
           <MonoValue value={address} head={8} tail={4} />
-          {onReceive !== undefined || onCopyAddress !== undefined ? (
+          {onSend !== undefined || onReceive !== undefined || onCopyAddress !== undefined ? (
             <Row gap="$2">
+              {onSend !== undefined ? (
+                <Button variant="primary" size="sm" onPress={onSend}>
+                  Send
+                </Button>
+              ) : null}
               {onReceive !== undefined ? (
                 <Button variant="secondary" size="sm" onPress={onReceive}>
                   Receive

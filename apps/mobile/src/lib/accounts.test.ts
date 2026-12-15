@@ -99,4 +99,30 @@ describe('buildAccountsView', () => {
     expect(view.pending).toEqual([{ chain: 'stx', reason: 'seed-not-ready' }]);
     expect(view.accounts.map((account) => account.wallet.chain)).toEqual(['btc', 'sui']);
   });
+
+  it('orders BTC first and STX second when running in pure local BIP-39 mode across all 5 chains', () => {
+    const view = buildAccountsView(
+      {
+        ethereumAddress: null,
+        solanaAddress: null,
+        localAddresses: {
+          btc: BTC_ADDRESS,
+          stx: STX_ADDRESS,
+          eth: ETH_ADDRESS,
+          sol: SOL_ADDRESS,
+          sui: SUI_ADDRESS,
+        },
+      },
+      identity
+    );
+
+    expect(view.pending).toEqual([]);
+    expect(view.accounts.map((account) => [account.wallet.chain, account.source])).toEqual([
+      ['btc', 'local'],
+      ['stx', 'local'],
+      ['eth', 'local'],
+      ['sol', 'local'],
+      ['sui', 'local'],
+    ]);
+  });
 });

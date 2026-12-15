@@ -1,8 +1,9 @@
+import { bootstrapLocalWallet } from '@/lib/local-wallet-singleton';
 import { readPrivyConfig } from '@/lib/privy-config';
 import { useWalletState } from '@/lib/use-wallet-state';
 import { useLoginWithEmail } from '@privy-io/expo';
 import { Badge, Button, Card, Col, Field, Value } from '@stackr/wallet-ui';
-import { Redirect } from 'expo-router';
+import { Link, Redirect } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Spinner, YStack } from 'tamagui';
@@ -24,15 +25,44 @@ function CenteredScreen({ children }: { children: React.ReactNode }) {
   );
 }
 
-function UnconfiguredNotice() {
+function LocalWelcome() {
+  const [creating, setCreating] = useState(false);
+
+  async function handleCreate() {
+    if (creating) return;
+    setCreating(true);
+    try {
+      await bootstrapLocalWallet();
+    } finally {
+      setCreating(false);
+    }
+  }
+
   return (
     <CenteredScreen>
-      <Card title="Stackr Wallet">
-        <Badge tone="warning">Setup required</Badge>
+      <Col gap="$2">
+        <Badge tone="success">Self-custody · Local BIP-39</Badge>
+        <Value emphasis>Stackr Wallet</Value>
         <Value tone="muted" fontSize="$3">
-          Privy is not configured for this build. Create an app in the Privy dashboard, then set
-          EXPO_PUBLIC_PRIVY_APP_ID and EXPO_PUBLIC_PRIVY_CLIENT_ID and rebuild.
+          One recovery phrase for Bitcoin, Stacks, Ethereum, Solana and Sui. Keys are generated on
+          your phone and never leave it.
         </Value>
+      </Col>
+
+      <Card title="Get started">
+        <Button
+          testID="local-create-wallet"
+          variant="primary"
+          disabled={creating}
+          onPress={() => void handleCreate()}
+        >
+          {creating ? 'Creating wallet…' : 'Create new wallet'}
+        </Button>
+        <Link href="/restore" asChild>
+          <Button testID="local-restore-wallet" variant="secondary" disabled={creating}>
+            Restore existing phrase
+          </Button>
+        </Link>
       </Card>
     </CenteredScreen>
   );
@@ -73,13 +103,24 @@ function EmailLogin() {
     }
   }
 
+  async function startLocalWallet() {
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      await bootstrapLocalWallet();
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   return (
     <CenteredScreen>
       <Col gap="$2">
         <Badge tone="info">Multi-chain signer</Badge>
         <Value emphasis>Stackr Wallet</Value>
         <Value tone="muted" fontSize="$3">
-          One signer for BTC, ETH, SOL, STX and SUI. Sign in to create your wallet.
+          One signer for BTC, STX, ETH, SOL and SUI. Start immediately with local keys or sign in
+          with email.
         </Value>
       </Col>
 
@@ -106,6 +147,19 @@ function EmailLogin() {
           >
             {submitting ? 'Sending code…' : 'Continue with email'}
           </Button>
+          <Button
+            testID="local-create-wallet"
+            variant="secondary"
+            disabled={submitting}
+            onPress={() => void startLocalWallet()}
+          >
+            Create local wallet (no email)
+          </Button>
+          <Link href="/restore" asChild>
+            <Button testID="local-restore-wallet" variant="ghost" disabled={submitting}>
+              Restore recovery phrase
+            </Button>
+          </Link>
         </Col>
       ) : (
         <Col gap="$3">
@@ -180,6 +234,7 @@ function PreparingWallets() {
 
 function Gate() {
   const { onboarding } = useWalletState();
+  const hasPrivy = readPrivyConfig() !== null;
 
   switch (onboarding.phase) {
     case 'booting':
@@ -189,19 +244,16 @@ function Gate() {
         </CenteredScreen>
       );
     case 'signed-out':
-      return <EmailLogin />;
+      return hasPrivy ? <EmailLogin /> : <LocalWelcome />;
     case 'preparing-wallets':
       return <PreparingWallets />;
     case 'ready':
       return <Redirect href="/(wallet)/balance" />;
     default:
-      return <UnconfiguredNotice />;
+      return <LocalWelcome />;
   }
 }
 
 export default function Index() {
-  // The Privy hooks in Gate require the provider, which mounts only when
-  // configured — so the unconfigured branch must render before touching them.
-  if (readPrivyConfig() === null) return <UnconfiguredNotice />;
   return <Gate />;
 }

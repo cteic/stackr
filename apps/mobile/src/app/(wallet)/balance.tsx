@@ -154,6 +154,11 @@ export default function BalanceScreen() {
               Link web
             </Button>
           </Link>
+          <Link href="/settings" asChild>
+            <Button variant="ghost" size="sm">
+              Settings
+            </Button>
+          </Link>
           <Button variant="ghost" size="sm" onPress={() => void logout()}>
             Out
           </Button>
@@ -192,6 +197,15 @@ export default function BalanceScreen() {
             changeDirection={row.changeDirection}
             address={row.address}
             onCopyAddress={copyAddress}
+            onSend={
+              row.chain === 'btc' || row.chain === 'stx'
+                ? () =>
+                    router.push({
+                      pathname: '/send',
+                      params: { chain: row.chain },
+                    })
+                : undefined
+            }
             onReceive={() =>
               router.push({
                 pathname: '/receive',
