@@ -4,6 +4,8 @@
  * lives in exactly one place, mirroring `eth-rpc.ts` for the JSON-RPC side.
  */
 
+import { isBrowserWithOrigin } from './runtime.js';
+
 /** Same-origin route that proxies Etherscan REST with a server-only key. */
 export const ETHERSCAN_PROXY_PATH = '/api/etherscan';
 
@@ -29,6 +31,6 @@ export const etherscanPublicBase = 'https://api.etherscan.io/api';
  * `inBrowser` is a parameter (not read inline) so the resolution is pure and
  * unit-testable for both cases.
  */
-export function resolveEtherscanBase(inBrowser: boolean = typeof window !== 'undefined'): string {
+export function resolveEtherscanBase(inBrowser: boolean = isBrowserWithOrigin()): string {
   return inBrowser ? ETHERSCAN_PROXY_PATH : etherscanPublicBase;
 }
