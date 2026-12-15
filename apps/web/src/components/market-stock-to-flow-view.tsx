@@ -1,6 +1,7 @@
 'use client';
 
 import { toDataPoints } from '@/lib/chart-assets';
+import { chartLabel, coins, colors, comparisons, priceWindow, type Coin } from '@/lib/price-window';
 import { useBtcLongHistory, usePriceHistory } from '@stackr/queries';
 import { Button, Callout, Skeleton } from '@stackr/ui';
 import { useMemo, useState } from 'react';
@@ -87,10 +88,7 @@ export function StockToFlowBody({
           series={[...series, ...overlays]}
           markers={BITCOIN_ERA_STARTS.slice(1).map((x) => ({ x, label: 'Halving' }))}
           scale="log"
-          ariaLabel={[
-            'Bitcoin price against the stock-to-flow model',
-            ...overlays.map((line) => line.label),
-          ].join(', ')}
+          ariaLabel={chartLabel(overlays)}
           height={CHART_HEIGHT}
           formatValue={formatPrice}
           formatTime={shortRange ? formatDay : formatYear}
@@ -127,13 +125,6 @@ export function StockToFlowPanel({
   );
 }
 
-const coins: Coin[] = ['stx', 'eth', 'sol'];
-type Coin = 'stx' | 'eth' | 'sol';
-const colors: Record<Coin, string> = {
-  stx: 'var(--color-chain-stx)',
-  eth: 'var(--color-chain-eth)',
-  sol: 'var(--color-success)',
-};
 const ranges = [
   { days: 90, label: '90D' },
   { days: 365, label: '1Y' },
@@ -149,26 +140,19 @@ export function MarketStockToFlowView() {
     eth: usePriceHistory('eth', 365, 'usd', { enabled: selected.includes('eth') }),
     sol: usePriceHistory('sol', 365, 'usd', { enabled: selected.includes('sol') }),
   };
-  const full = useMemo(
-    () => toDataPoints(query.data ?? []).filter((point) => point.y > 0),
-    [query.data]
+  const window = useMemo(
+    () => priceWindow(toDataPoints(query.data ?? []), days),
+    [query.data, days]
   );
-  const last = full.at(-1);
-  const end = last?.x ?? 0;
-  const start = days === 0 ? 0 : end - days * 86400000;
-  const prices = full.filter((point) => point.x >= start);
-  const ratio = last ? stockToFlow(last.x).ratio : null;
-  const overlays: ChartSeries[] = [];
-  const missing: Coin[] = [];
-  for (const coin of selected) {
-    const feed = feeds[coin];
-    const data = toDataPoints(feed.data ?? []).filter(
-      (point) => point.x >= start && point.x <= end && point.y > 0
-    );
-    if (data.length >= 2)
-      overlays.push({ key: coin, label: coin.toUpperCase(), data, color: colors[coin] });
-    else if (!feed.isLoading) missing.push(coin);
-  }
+  const { last, prices } = window;
+  const { overlays, missing } = comparisons(
+    window,
+    selected.map((coin) => ({
+      coin,
+      points: toDataPoints(feeds[coin].data ?? []),
+      loading: feeds[coin].isLoading,
+    }))
+  );
   function toggle(coin: Coin) {
     if (!selected.includes(coin) && days === 0) setDays(365);
     setSelected((current) =>
@@ -177,11 +161,67 @@ export function MarketStockToFlowView() {
   }
   return (
     <section aria-label="Bitcoin supply and market prices">
+      <ComparisonControls
+        last={last}
+        first={prices[0]}
+        days={days}
+        selected={selected}
+        missing={missing}
+        loading={selected.some((coin) => feeds[coin].isLoading)}
+        onToggle={toggle}
+        onRange={(range) => {
+          setDays(range);
+          if (range === 0) setSelected([]);
+        }}
+        onRetry={(coin) => {
+          void feeds[coin].refetch();
+        }}
+      />
+      <StockToFlowPanel
+        isLoading={query.isLoading}
+        isError={query.isError && !last}
+        onRetry={() => {
+          void query.refetch();
+        }}
+        prices={prices}
+        overlays={overlays}
+        shortRange={days !== 0}
+      />
+    </section>
+  );
+}
+const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
+interface ComparisonControlsProps {
+  last: DataPoint | undefined;
+  first: DataPoint | undefined;
+  days: number;
+  selected: Coin[];
+  missing: Coin[];
+  loading: boolean;
+  onToggle: (coin: Coin) => void;
+  onRange: (days: number) => void;
+  onRetry: (coin: Coin) => void;
+}
+function ComparisonControls({
+  last,
+  first,
+  days,
+  selected,
+  missing,
+  loading,
+  onToggle,
+  onRange,
+  onRetry,
+}: ComparisonControlsProps) {
+  return (
+    <>
+      {' '}
       {last && (
         <div className="mb-5 flex flex-wrap items-center justify-between gap-4 border-b pb-5">
           <div>
             <p className="text-xs text-muted-foreground">
-              BTC / USD · {formatDay(end)} {formatYear(end)}
+              BTC / USD · {formatDay(last.x)} {formatYear(last.x)}
             </p>
             <div className="mt-1 text-2xl font-semibold tabular-nums sm:text-3xl">
               {usd.format(last.y)}
@@ -189,7 +229,9 @@ export function MarketStockToFlowView() {
           </div>
           <div className="border-l-2 border-chain-btc pl-4">
             <p className="text-xs text-muted-foreground">Stock / annual issuance</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums">{ratio?.toFixed(1) ?? '—'}×</p>
+            <p className="mt-1 text-2xl font-semibold tabular-nums">
+              {stockToFlow(last.x).ratio?.toFixed(1) ?? '—'}×
+            </p>
           </div>
         </div>
       )}
@@ -206,7 +248,7 @@ export function MarketStockToFlowView() {
               size="sm"
               variant="outline"
               aria-pressed={selected.includes(coin)}
-              onClick={() => toggle(coin)}
+              onClick={() => onToggle(coin)}
               className="gap-2 aria-pressed:border-foreground aria-pressed:bg-muted"
             >
               <span
@@ -227,8 +269,7 @@ export function MarketStockToFlowView() {
               variant={days === range.days ? 'primary' : 'ghost'}
               aria-pressed={days === range.days}
               onClick={() => {
-                setDays(range.days);
-                if (range.days === 0) setSelected([]);
+                onRange(range.days);
               }}
             >
               {range.label}
@@ -237,19 +278,23 @@ export function MarketStockToFlowView() {
         </div>
       </div>
       <p className="text-xs text-muted-foreground">
+        {first && last && first.x < last.x && (
+          <span>
+            {formatDay(first.x)} {formatYear(first.x)} – {formatDay(last.x)} {formatYear(last.x)}{' '}
+            ·{' '}
+          </span>
+        )}
         USD · Log scale · Comparisons cover the last year. All shows Bitcoin’s full history.
       </p>
       <div role="status" className="text-xs text-muted-foreground">
-        {selected.some((coin) => feeds[coin].isLoading) && (
-          <p className="mt-2">Loading comparison prices…</p>
-        )}
+        {loading && <p className="mt-2">Loading comparison prices…</p>}
         {missing.map((coin) => (
           <p key={coin} className="mt-2">
             {coin.toUpperCase()} history unavailable.{' '}
             <button
               className="underline"
               onClick={() => {
-                void feeds[coin].refetch();
+                onRetry(coin);
               }}
             >
               Retry {coin.toUpperCase()}
@@ -257,17 +302,6 @@ export function MarketStockToFlowView() {
           </p>
         ))}
       </div>
-      <StockToFlowPanel
-        isLoading={query.isLoading}
-        isError={query.isError && !last}
-        onRetry={() => {
-          void query.refetch();
-        }}
-        prices={prices}
-        overlays={overlays}
-        shortRange={days !== 0}
-      />
-    </section>
+    </>
   );
 }
-const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });

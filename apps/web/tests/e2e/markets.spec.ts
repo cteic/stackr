@@ -220,15 +220,31 @@ test('shows the stock-to-flow chart for bitcoin with its not-a-forecast note', a
 });
 
 test('overlays three USD histories and keeps the model visible on mobile', async ({ page }) => {
-  await mockCoinGecko(page);
-  await page.route('**/api/btc-history', (route) =>
-    route.fulfill({ json: mockPrices.map(([timestamp, price]) => ({ timestamp, price })) })
-  );
+  const history = Array.from({ length: 400 }, (_, i) => ({
+    timestamp: Date.UTC(2025, 0, 1 + i),
+    price: 65_000 + i,
+  }));
+  await page.route('**/api.coingecko.com/**', (route) => {
+    const url = route.request().url();
+    let base = 2;
+    if (url.includes('ethereum')) base = 2500;
+    if (url.includes('solana')) base = 140;
+    return route.fulfill({
+      json: { prices: history.slice(-365).map(({ timestamp }, i) => [timestamp, base + i / 100]) },
+    });
+  });
+  await page.route('**/api/btc-history', (route) => route.fulfill({ json: history }));
   await page.goto('/stock-to-flow');
   await page.setViewportSize({ width: 375, height: 812 });
   for (const name of ['STX', 'ETH', 'SOL'])
     await page.getByRole('button', { name, exact: true }).click();
   await expect(page.locator('[data-series]')).toHaveCount(5);
+  const chart = page.getByRole('region', { name: 'Scroll price chart' });
+  for (const name of ['BTC', 'S/F', 'STX', 'ETH', 'SOL'])
+    await expect(chart.getByText(name, { exact: true })).toBeVisible();
+  await expect(page.getByText(/4 Feb 2025 – 4 Feb 2026/)).toBeVisible();
+  await page.getByRole('button', { name: '90D', exact: true }).click();
+  await expect(page.getByText(/6 Nov 2025 – 4 Feb 2026/)).toBeVisible();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth
@@ -236,4 +252,6 @@ test('overlays three USD histories and keeps the model visible on mobile', async
   ).toBe(0);
   await page.getByRole('button', { name: 'All', exact: true }).click();
   await expect(page.locator('[data-series]')).toHaveCount(2);
+  await expect(page.getByText(/1 Jan 2025 – 4 Feb 2026/)).toBeVisible();
+  await expect(chart.getByText('ETH', { exact: true })).toHaveCount(0);
 });
