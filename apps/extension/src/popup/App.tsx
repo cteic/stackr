@@ -1,5 +1,5 @@
-import { chainMeta, validateAddress } from '@stackr/models';
-import { fetchBalance } from '@stackr/services';
+import { chainMeta, validateAddress, type Transaction } from '@stackr/models';
+import { fetchBalance, fetchTransactions, getExplorerUrl } from '@stackr/services';
 import type { DerivedAccount, SignerChain } from '@stackr/signer';
 import encodeQR from 'qr';
 import { useCallback, useEffect, useState } from 'react';
@@ -110,7 +110,12 @@ const styles = {
 
 export function App() {
   const [snapshot, setSnapshot] = useState<PopupStateSnapshot | null>(null);
-  const [tab, setTab] = useState<'accounts' | 'send' | 'approvals' | 'backup'>('accounts');
+  const [tab, setTab] = useState<'accounts' | 'activity' | 'send' | 'approvals' | 'backup'>(
+    'accounts'
+  );
+  const [activity, setActivity] = useState<Transaction[]>([]);
+  const [activityLoading, setActivityLoading] = useState(false);
+  const [activityFilter, setActivityFilter] = useState<'all' | SignerChain>('all');
   const [setupMode, setSetupMode] = useState<'create' | 'import'>('create');
   const [password, setPassword] = useState('');
   const [mnemonicInput, setMnemonicInput] = useState('');
@@ -172,6 +177,30 @@ export function App() {
       cancelled = true;
     };
   }, [snapshot?.unlocked, snapshot?.accounts]);
+
+  const loadActivity = useCallback(async (accounts: Record<SignerChain, DerivedAccount>) => {
+    setActivityLoading(true);
+    try {
+      const results = await Promise.allSettled(
+        CHAIN_ORDER.map((chain) => fetchTransactions(chain, accounts[chain].address))
+      );
+      const merged: Transaction[] = [];
+      for (const res of results) {
+        if (res.status === 'fulfilled') {
+          merged.push(...res.value);
+        }
+      }
+      merged.sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp));
+      setActivity(merged.slice(0, 30));
+    } finally {
+      setActivityLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (tab !== 'activity' || !snapshot?.unlocked || snapshot.accounts === null) return;
+    void loadActivity(snapshot.accounts);
+  }, [tab, snapshot?.unlocked, snapshot?.accounts, loadActivity]);
 
   async function handleCreate() {
     setBusy(true);
@@ -453,6 +482,12 @@ export function App() {
               onClick={() => setTab('accounts')}
             >
               Accounts
+            </button>
+            <button
+              style={tab === 'activity' ? styles.primaryBtn : styles.secondaryBtn}
+              onClick={() => setTab('activity')}
+            >
+              Activity
             </button>
             <button
               style={tab === 'send' ? styles.primaryBtn : styles.secondaryBtn}
@@ -863,6 +898,124 @@ export function App() {
                   ))}
                 </div>
               ) : null}
+            </div>
+          ) : null}
+
+          {tab === 'activity' && snapshot.accounts !== null ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                  {(['all', ...CHAIN_ORDER] as const).map((choice) => (
+                    <button
+                      key={choice}
+                      style={{
+                        ...(activityFilter === choice ? styles.primaryBtn : styles.secondaryBtn),
+                        padding: '4px 7px',
+                        fontSize: 10,
+                      }}
+                      onClick={() => setActivityFilter(choice)}
+                    >
+                      {choice.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  style={{ ...styles.secondaryBtn, padding: '4px 8px', fontSize: 10 }}
+                  disabled={activityLoading}
+                  onClick={() => {
+                    if (snapshot.accounts !== null) {
+                      void loadActivity(snapshot.accounts);
+                    }
+                  }}
+                >
+                  {activityLoading ? '…' : 'Refresh'}
+                </button>
+              </div>
+
+              {activityLoading && activity.length === 0 ? (
+                <div style={{ ...styles.card, ...styles.muted }}>Loading recent activity…</div>
+              ) : (
+                (() => {
+                  const visible =
+                    activityFilter === 'all'
+                      ? activity
+                      : activity.filter((tx) => tx.chain === activityFilter);
+                  if (visible.length === 0) {
+                    return (
+                      <div style={{ ...styles.card, ...styles.muted }}>
+                        No recent transactions found for this filter.
+                      </div>
+                    );
+                  }
+                  return visible.map((tx) => {
+                    const meta = chainMeta[tx.chain];
+                    const dirColor =
+                      tx.type === 'receive'
+                        ? '#00d68f'
+                        : tx.type === 'send'
+                          ? '#ff5247'
+                          : 'rgba(255,255,255,0.6)';
+                    const dirPrefix = tx.type === 'receive' ? '+' : tx.type === 'send' ? '-' : '';
+                    const explorer = getExplorerUrl(tx.chain, 'tx', tx.hash);
+                    return (
+                      <div key={`${tx.chain}:${tx.hash}`} style={styles.card}>
+                        <div
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <span
+                              style={{
+                                width: 7,
+                                height: 7,
+                                background: CHAIN_COLORS[tx.chain],
+                                display: 'inline-block',
+                              }}
+                            />
+                            <span style={{ fontWeight: 600, fontSize: 12 }}>
+                              {tx.type.toUpperCase()} · {meta.symbol}
+                            </span>
+                          </div>
+                          <span style={{ color: dirColor, fontWeight: 600, fontSize: 12 }}>
+                            {tx.amount !== null ? `${dirPrefix}${tx.amount} ${meta.symbol}` : '—'}
+                          </span>
+                        </div>
+                        <div
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            ...styles.muted,
+                          }}
+                        >
+                          <span>
+                            {tx.confirmed ? 'Confirmed' : 'Pending'} ·{' '}
+                            {new Date(tx.timestamp).toLocaleDateString()}
+                          </span>
+                          <a
+                            href={explorer}
+                            target="_blank"
+                            rel="noreferrer"
+                            style={{ color: '#00d68f', textDecoration: 'underline' }}
+                          >
+                            {truncateMiddle(tx.hash)}
+                          </a>
+                        </div>
+                      </div>
+                    );
+                  });
+                })()
+              )}
             </div>
           ) : null}
 
