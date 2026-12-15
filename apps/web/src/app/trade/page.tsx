@@ -75,7 +75,7 @@ export default function TradePage() {
     message: string;
   } | null>(null);
   const [approvingBuilder, setApprovingBuilder] = useState<boolean>(false);
-  const [builderApproved, setBuilderApproved] = useState<boolean>(false);
+  const [builderApprovedFor, setBuilderApprovedFor] = useState<string | null>(null);
   const [accountAddressInput, setAccountAddressInput] = useState<string>('');
   const configuredBuilder = useMemo(() => resolveConfiguredHyperliquidBuilder(), []);
 
@@ -87,6 +87,9 @@ export default function TradePage() {
   const isValidEthAddress = /^0x[0-9a-fA-F]{40}$/.test(effectiveAccountAddress);
 
   const network = isTestnet ? 'testnet' : 'mainnet';
+  // An approval counts only for the network and account that signed it.
+  const builderApprovalKey = `${network}:${connectedSigner ?? ''}`;
+  const builderApproved = builderApprovedFor === builderApprovalKey;
 
   const marketsQuery = useQuery({
     queryKey: ['hyperliquid', network, 'markets'],
@@ -260,7 +263,7 @@ export default function TradePage() {
         isTestnet,
       });
       if (result.status === 'ok') {
-        setBuilderApproved(true);
+        setBuilderApprovedFor(builderApprovalKey);
         setOrderStatus({
           kind: 'ok',
           message: `Approved optional Stackr builder fee (max ${configuredBuilder.maxFeeRate}).`,
