@@ -1,6 +1,9 @@
 import {
+  buildHyperliquidApproveBuilderFeeTypedData,
   buildHyperliquidPhantomAgentTypedData,
+  submitHyperliquidApproveBuilderFee,
   submitHyperliquidExchangeAction,
+  type HyperliquidBuilderConfig,
   type HyperliquidExchangeResult,
   type HyperliquidL1Action,
 } from '@stackr/services';
@@ -82,6 +85,82 @@ export async function signAndSubmitHyperliquidAction(params: {
 
   return submitHyperliquidExchangeAction({
     action: params.action,
+    nonce,
+    signatureHex: sig,
+    isTestnet: params.isTestnet,
+  });
+}
+
+export interface ConfiguredHyperliquidBuilder {
+  config: HyperliquidBuilderConfig;
+  maxFeeRate: string;
+}
+
+/**
+ * Resolve optional Hyperliquid Builder Code settings from public env vars.
+ * Returns `null` unless `NEXT_PUBLIC_HYPERLIQUID_BUILDER_ADDRESS` is a valid
+ * 0x address so local/demo sessions never attach a hardcoded recipient.
+ */
+export function resolveConfiguredHyperliquidBuilder(): ConfiguredHyperliquidBuilder | null {
+  const addr = (process.env.NEXT_PUBLIC_HYPERLIQUID_BUILDER_ADDRESS ?? '').trim();
+  if (!/^0x[0-9a-fA-F]{40}$/.test(addr)) return null;
+
+  const rawTenthsBps = Number.parseInt(
+    process.env.NEXT_PUBLIC_HYPERLIQUID_BUILDER_FEE_TENTHS_BPS ?? '50',
+    10
+  );
+  const tenthsBps =
+    Number.isInteger(rawTenthsBps) && rawTenthsBps >= 0 && rawTenthsBps <= 100 ? rawTenthsBps : 50;
+  const maxFeeRate = `${(tenthsBps / 1000).toFixed(3).replace(/0+$/, '').replace(/\.$/, '')}%`;
+
+  return {
+    config: { b: addr.toLowerCase(), f: tenthsBps },
+    maxFeeRate,
+  };
+}
+
+/**
+ * Sign and submit a one-time Arbitrum EIP-712 `approveBuilderFee` action so
+ * Hyperliquid allows orders routed with the configured Stackr builder code.
+ */
+export async function signAndApproveHyperliquidBuilderFee(params: {
+  provider: Eip1193Provider;
+  account: string;
+  builder: string;
+  maxFeeRate: string;
+  isTestnet: boolean;
+  nonce?: number;
+}): Promise<HyperliquidExchangeResult> {
+  const nonce = params.nonce ?? Date.now();
+  const typedData = buildHyperliquidApproveBuilderFeeTypedData({
+    builder: params.builder,
+    maxFeeRate: params.maxFeeRate,
+    nonce,
+    isTestnet: params.isTestnet,
+  });
+
+  const payload = JSON.stringify({
+    domain: typedData.domain,
+    types: {
+      EIP712Domain: EIP712_DOMAIN_TYPE,
+      ...typedData.types,
+    },
+    primaryType: typedData.primaryType,
+    message: typedData.message,
+  });
+
+  const sig = await params.provider.request({
+    method: 'eth_signTypedData_v4',
+    params: [params.account, payload],
+  });
+
+  if (typeof sig !== 'string') {
+    throw new Error('Wallet did not return a signature string');
+  }
+
+  return submitHyperliquidApproveBuilderFee({
+    builder: params.builder,
+    maxFeeRate: params.maxFeeRate,
     nonce,
     signatureHex: sig,
     isTestnet: params.isTestnet,

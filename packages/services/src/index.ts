@@ -5,6 +5,7 @@ import { ethBalanceAdapter } from './eth.js';
 import { aaveHealthAdapter } from './health/aave.js';
 import { arkadikoHealthAdapter } from './health/arkadiko.js';
 import { graniteHealthAdapter } from './health/granite.js';
+import { hyperliquidHealthAdapter } from './health/hyperliquid.js';
 import { kaminoHealthAdapter } from './health/kamino.js';
 import { zestHealthAdapter } from './health/zest.js';
 import { stacksNftAdapter } from './nft/stacks.js';
@@ -91,6 +92,7 @@ export {
   type HyperliquidAccountState,
   type HyperliquidOpenOrder,
   type HyperliquidLimitOrderInput,
+  type HyperliquidBuilderConfig,
   type HyperliquidLimitOrderAction,
   type HyperliquidCancelAction,
 } from './hyperliquid.js';
@@ -102,6 +104,7 @@ export {
   buildHyperliquidApproveBuilderFeeTypedData,
   splitEvmSignature,
   submitHyperliquidExchangeAction,
+  submitHyperliquidApproveBuilderFee,
   type HyperliquidL1Action,
   type HyperliquidSplitSignature,
   type HyperliquidAgentTypedData,
@@ -230,6 +233,11 @@ export {
   graniteHealthAdapter,
   type GranitePositionInputs,
 } from './health/granite.js';
+export {
+  fetchHyperliquidPosition,
+  normalizeHyperliquidAccount,
+  hyperliquidHealthAdapter,
+} from './health/hyperliquid.js';
 
 export { toIpfsGatewayUrl, DEFAULT_IPFS_GATEWAY } from './nft/ipfs-url.js';
 export {
@@ -267,6 +275,7 @@ export const nftAdapters: readonly NftAdapter[] = [stacksNftAdapter];
  */
 export const healthAdapters: readonly HealthAdapter[] = [
   aaveHealthAdapter,
+  hyperliquidHealthAdapter,
   kaminoHealthAdapter,
   zestHealthAdapter,
   graniteHealthAdapter,

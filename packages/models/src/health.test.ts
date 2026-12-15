@@ -39,7 +39,14 @@ describe('HealthPositionSchema', () => {
     expect(() => HealthPositionSchema.parse({ ...validPosition, protocol: 'compound' })).toThrow();
   });
 
-  it('pins the first-slice protocol union', () => {
-    expect(ProtocolSchema.options).toEqual(['aave-v3', 'kamino', 'zest', 'granite', 'arkadiko']);
+  it('pins the supported protocol union', () => {
+    expect(ProtocolSchema.options).toEqual([
+      'aave-v3',
+      'kamino',
+      'zest',
+      'granite',
+      'arkadiko',
+      'hyperliquid',
+    ]);
   });
 });

@@ -4,7 +4,9 @@ import { Header } from '@/components/header';
 import { CandleChartBody } from '@/components/market-candle-view';
 import {
   connectInjectedEvmAccount,
+  resolveConfiguredHyperliquidBuilder,
   resolveInjectedEvmProvider,
+  signAndApproveHyperliquidBuilderFee,
   signAndSubmitHyperliquidAction,
 } from '@/lib/hyperliquid-wallet';
 import { walletsAtom } from '@/lib/wallet-store';
@@ -72,7 +74,10 @@ export default function TradePage() {
     kind: 'ok' | 'err';
     message: string;
   } | null>(null);
+  const [approvingBuilder, setApprovingBuilder] = useState<boolean>(false);
+  const [builderApproved, setBuilderApproved] = useState<boolean>(false);
   const [accountAddressInput, setAccountAddressInput] = useState<string>('');
+  const configuredBuilder = useMemo(() => resolveConfiguredHyperliquidBuilder(), []);
 
   const effectiveAccountAddress = (
     accountAddressInput.trim() ||
@@ -158,11 +163,23 @@ export default function TradePage() {
         size: resolvedSize,
         reduceOnly,
         tif,
+        ...(configuredBuilder !== null && builderApproved
+          ? { builder: configuredBuilder.config }
+          : {}),
       });
     } catch {
       return null;
     }
-  }, [activeMarket, resolvedPrice, resolvedSize, side, reduceOnly, tif]);
+  }, [
+    activeMarket,
+    resolvedPrice,
+    resolvedSize,
+    side,
+    reduceOnly,
+    tif,
+    configuredBuilder,
+    builderApproved,
+  ]);
 
   const notionalUsd = resolvedPrice * resolvedSize;
 
@@ -221,6 +238,45 @@ export default function TradePage() {
       });
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleApproveBuilderFee() {
+    if (configuredBuilder === null || connectedSigner === null || approvingBuilder) return;
+    const provider = resolveInjectedEvmProvider();
+    if (provider === null) {
+      setOrderStatus({ kind: 'err', message: 'Browser wallet provider is no longer available.' });
+      return;
+    }
+    setApprovingBuilder(true);
+    setOrderStatus(null);
+    try {
+      const result = await signAndApproveHyperliquidBuilderFee({
+        provider,
+        account: connectedSigner,
+        builder: configuredBuilder.config.b,
+        maxFeeRate: configuredBuilder.maxFeeRate,
+        isTestnet,
+      });
+      if (result.status === 'ok') {
+        setBuilderApproved(true);
+        setOrderStatus({
+          kind: 'ok',
+          message: `Approved optional Stackr builder fee (max ${configuredBuilder.maxFeeRate}).`,
+        });
+      } else {
+        setOrderStatus({
+          kind: 'err',
+          message: `Builder approval rejected: ${JSON.stringify(result.response)}`,
+        });
+      }
+    } catch (err) {
+      setOrderStatus({
+        kind: 'err',
+        message: err instanceof Error ? err.message : 'Builder approval failed.',
+      });
+    } finally {
+      setApprovingBuilder(false);
     }
   }
 
@@ -553,6 +609,20 @@ export default function TradePage() {
                       : `Sign & Submit ${side === 'buy' ? 'Long' : 'Short'} (${isTestnet ? 'Testnet' : 'Mainnet'})`}
                   </Button>
                 )}
+
+                {connectedSigner !== null && configuredBuilder !== null && !builderApproved ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="w-full font-mono text-xs"
+                    disabled={approvingBuilder}
+                    onClick={() => void handleApproveBuilderFee()}
+                  >
+                    {approvingBuilder
+                      ? 'Approving builder fee…'
+                      : `Approve Optional Builder Fee (${configuredBuilder.maxFeeRate})`}
+                  </Button>
+                ) : null}
 
                 {orderStatus !== null ? (
                   <Callout variant={orderStatus.kind === 'ok' ? 'info' : 'error'}>

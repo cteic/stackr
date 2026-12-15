@@ -7,6 +7,7 @@ import {
   encodeMsgpack,
   HYPERLIQUID_TESTNET_EXCHANGE_URL,
   splitEvmSignature,
+  submitHyperliquidApproveBuilderFee,
   submitHyperliquidExchangeAction,
 } from './hyperliquid-signing.js';
 import { buildHyperliquidLimitOrderAction, HYPERLIQUID_EXCHANGE_URL } from './hyperliquid.js';
@@ -131,6 +132,43 @@ describe('hyperliquid-signing', () => {
     });
     expect(fetchMock).toHaveBeenLastCalledWith(
       HYPERLIQUID_EXCHANGE_URL,
+      expect.objectContaining({ method: 'POST' })
+    );
+  });
+
+  it('attaches validated builder fees on limit orders and submits approveBuilderFee', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
+      Promise.resolve(
+        new Response(JSON.stringify({ status: 'ok', response: { type: 'default' } }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        })
+      )
+    );
+
+    const action = buildHyperliquidLimitOrderAction({
+      assetIndex: 0,
+      isBuy: true,
+      limitPx: 45000,
+      size: 0.1,
+      builder: { b: '0xABCDEF1234567890abcdef1234567890ABCDEF12', f: 50 },
+    });
+    expect(action.builder).toEqual({
+      b: '0xabcdef1234567890abcdef1234567890abcdef12',
+      f: 50,
+    });
+
+    const sig = `0x${'aa'.repeat(32)}${'bb'.repeat(32)}1b`;
+    const res = await submitHyperliquidApproveBuilderFee({
+      builder: '0xABCDEF1234567890abcdef1234567890ABCDEF12',
+      maxFeeRate: '0.05%',
+      nonce: 1_700_000_000_005,
+      signatureHex: sig,
+      isTestnet: true,
+    });
+    expect(res.status).toBe('ok');
+    expect(fetchMock).toHaveBeenCalledWith(
+      HYPERLIQUID_TESTNET_EXCHANGE_URL,
       expect.objectContaining({ method: 'POST' })
     );
   });

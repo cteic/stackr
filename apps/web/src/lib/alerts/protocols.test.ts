@@ -4,7 +4,7 @@ import { alertableChains, protocolsForChain } from './protocols';
 
 describe('protocolsForChain', () => {
   it('maps each chain to the protocols the health adapters actually serve', () => {
-    expect(protocolsForChain('eth')).toEqual(['aave-v3']);
+    expect(protocolsForChain('eth')).toEqual(['aave-v3', 'hyperliquid']);
     expect(protocolsForChain('sol')).toEqual(['kamino']);
     expect(protocolsForChain('stx')).toEqual(['zest', 'granite', 'arkadiko']);
   });

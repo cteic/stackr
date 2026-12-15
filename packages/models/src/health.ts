@@ -12,7 +12,14 @@ import { ChainSchema } from './chain.js';
  * cadence — the first slice ships `aave-v3`; later stages add `kamino` (SOL),
  * then `zest`, `granite` and `arkadiko` (STX).
  */
-export const ProtocolSchema = z.enum(['aave-v3', 'kamino', 'zest', 'granite', 'arkadiko']);
+export const ProtocolSchema = z.enum([
+  'aave-v3',
+  'kamino',
+  'zest',
+  'granite',
+  'arkadiko',
+  'hyperliquid',
+]);
 
 export type Protocol = z.infer<typeof ProtocolSchema>;
 

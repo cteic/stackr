@@ -344,3 +344,45 @@ export async function submitHyperliquidExchangeAction(params: {
 
   return parseOrThrow(ExchangeResponseSchema, await res.json(), 'hyperliquid.exchange(ingress)');
 }
+
+/**
+ * Submit a user-signed `approveBuilderFee` action to Hyperliquid's `/exchange`
+ * endpoint using the signature produced over
+ * `buildHyperliquidApproveBuilderFeeTypedData`.
+ */
+export async function submitHyperliquidApproveBuilderFee(params: {
+  builder: string;
+  maxFeeRate: string;
+  nonce: number;
+  signatureHex: string;
+  isTestnet?: boolean;
+}): Promise<HyperliquidExchangeResult> {
+  const builder = params.builder.trim();
+  if (!EVM_ADDRESS_RE.test(builder)) {
+    throw new Error('Builder address must be a valid 0x EVM address');
+  }
+  const signature = splitEvmSignature(params.signatureHex);
+  const isTestnet = params.isTestnet === true;
+  const endpoint = isTestnet ? HYPERLIQUID_TESTNET_EXCHANGE_URL : HYPERLIQUID_EXCHANGE_URL;
+
+  const body = {
+    action: {
+      type: 'approveBuilderFee',
+      hyperliquidChain: isTestnet ? 'Testnet' : 'Mainnet',
+      signatureChainId: isTestnet ? '0x66eee' : '0xa4b1',
+      maxFeeRate: params.maxFeeRate.trim(),
+      builder: builder.toLowerCase(),
+      nonce: params.nonce,
+    },
+    nonce: params.nonce,
+    signature,
+  };
+
+  const res = await safeFetch(endpoint, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+  return parseOrThrow(ExchangeResponseSchema, await res.json(), 'hyperliquid.exchange(ingress)');
+}
