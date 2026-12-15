@@ -20,6 +20,7 @@ import {
 } from '@stackr/models';
 import type { AssetCategory, Chain, Currency, GoldUnit } from '@stackr/models';
 import { useStockSearch } from '@stackr/queries';
+import { KRAKEN_TOKENIZED_ASSETS, searchKrakenTokenizedAssets } from '@stackr/services';
 import {
   Button,
   Card,
@@ -80,7 +81,16 @@ export default function AddHoldingPage() {
   const [assetCurrency, setAssetCurrency] = useState<Currency>('usd');
   const [assetNotes, setAssetNotes] = useState('');
 
-  const { data: searchResults } = useStockSearch(stockQuery);
+  const { data: alphaVantageResults } = useStockSearch(stockQuery);
+  const tokenizedMatches = searchKrakenTokenizedAssets(stockQuery);
+  const searchResults = [
+    ...tokenizedMatches,
+    ...(alphaVantageResults ?? []).filter(
+      (r) => !tokenizedMatches.some((t) => t.symbol.toLowerCase() === r.symbol.toLowerCase())
+    ),
+  ];
+
+  const quickPickFunds = KRAKEN_TOKENIZED_ASSETS.slice(0, 8);
 
   const handleCashSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -154,7 +164,7 @@ export default function AddHoldingPage() {
             Cash
           </TabsTrigger>
           <TabsTrigger value="stock" className="flex-1">
-            Stock
+            ETFs &amp; Stocks
           </TabsTrigger>
           <TabsTrigger value="crypto" className="flex-1">
             Crypto
@@ -230,17 +240,49 @@ export default function AddHoldingPage() {
         <TabsContent value="stock">
           <Card className="p-4 mt-4">
             <form onSubmit={handleStockSubmit} className="flex flex-col gap-4">
+              <div className="space-y-2">
+                <p className="text-xs uppercase tracking-widest text-muted-foreground">
+                  Popular Kraken tokenized ETFs &amp; stocks (live, keyless)
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {quickPickFunds.map((asset) => {
+                    const active = selectedStock?.symbol === asset.symbol;
+                    return (
+                      <button
+                        key={asset.symbol}
+                        type="button"
+                        onClick={() => {
+                          setSelectedStock({ symbol: asset.symbol, name: asset.name });
+                          setStockQuery(asset.symbol);
+                        }}
+                        className={`cursor-pointer rounded-sm border px-2 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                          active
+                            ? 'border-primary bg-primary/15 text-primary'
+                            : 'border-border bg-secondary text-muted-foreground hover:border-ring hover:text-foreground'
+                        }`}
+                      >
+                        <span className="font-mono font-semibold">{asset.symbol}</span>
+                        <span className="ml-1.5 hidden sm:inline">
+                          {asset.shortLabel.replace(/\s*\([^)]+\)$/, '')}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
               <div className="space-y-1.5">
-                <label className="text-sm font-medium text-muted-foreground">Search Stock</label>
+                <label className="text-sm font-medium text-muted-foreground">
+                  Search ETF or Stock
+                </label>
                 <Input
                   value={stockQuery}
                   onChange={(e) => {
                     setStockQuery(e.target.value);
                     setSelectedStock(null);
                   }}
-                  placeholder="Search by symbol or name..."
+                  placeholder="Try Vanguard All-World, VTx, VWCE, QQQx, AAPL..."
                 />
-                {searchResults && searchResults.length > 0 && !selectedStock && (
+                {searchResults.length > 0 && !selectedStock && (
                   <div className="border rounded-md max-h-48 overflow-auto">
                     {searchResults.map((r) => (
                       <button

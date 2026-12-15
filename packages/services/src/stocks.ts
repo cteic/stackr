@@ -2,6 +2,11 @@ import type { PriceHistoryPoint, StockQuote, StockSearchResult } from '@stackr/m
 import { StockQuoteSchema, StockSearchResultSchema } from '@stackr/models';
 import { z } from 'zod';
 
+import {
+  fetchKrakenTokenizedPriceHistory,
+  fetchKrakenTokenizedQuotes,
+  isKrakenTokenizedSymbol,
+} from './kraken-xstocks.js';
 import type { StockAdapter } from './ports.js';
 import { resolveStocksBase } from './stocks-config.js';
 import { parseOrThrow } from './validate.js';
@@ -49,6 +54,14 @@ const AlphaVantageQuoteSchema = z.object({
 });
 
 export async function fetchStockQuote(symbol: string): Promise<StockQuote> {
+  if (isKrakenTokenizedSymbol(symbol)) {
+    const [quote] = await fetchKrakenTokenizedQuotes([symbol]);
+    if (!quote) {
+      throw new Error(`Kraken returned no quote for ${symbol}`);
+    }
+    return quote;
+  }
+
   const url = `${resolveStocksBase()}?function=GLOBAL_QUOTE&symbol=${encodeURIComponent(symbol)}`;
   const res = await fetch(url);
 
@@ -79,11 +92,21 @@ export async function fetchStockQuote(symbol: string): Promise<StockQuote> {
 }
 
 export async function fetchStockQuotes(symbols: string[]): Promise<StockQuote[]> {
-  const results = await Promise.allSettled(symbols.map((s) => fetchStockQuote(s)));
+  const tokenized = symbols.filter(isKrakenTokenizedSymbol);
+  const traditional = symbols.filter((s) => !isKrakenTokenizedSymbol(s));
 
-  return results
+  const [tokenizedResult, traditionalResults] = await Promise.all([
+    tokenized.length > 0
+      ? fetchKrakenTokenizedQuotes(tokenized).catch(() => [] as StockQuote[])
+      : Promise.resolve([] as StockQuote[]),
+    Promise.allSettled(traditional.map((s) => fetchStockQuote(s))),
+  ]);
+
+  const traditionalQuotes = traditionalResults
     .filter((r): r is PromiseFulfilledResult<StockQuote> => r.status === 'fulfilled')
     .map((r) => r.value);
+
+  return [...tokenizedResult, ...traditionalQuotes];
 }
 
 /** One day of the Alpha Vantage TIME_SERIES_DAILY payload: `{ "4. close": "1.23", ... }`. */
@@ -119,6 +142,10 @@ export async function fetchStockPriceHistory(
   symbol: string,
   days: number
 ): Promise<PriceHistoryPoint[]> {
+  if (isKrakenTokenizedSymbol(symbol)) {
+    return fetchKrakenTokenizedPriceHistory(symbol, days);
+  }
+
   const outputsize = days > 100 ? 'full' : 'compact';
   const url = `${resolveStocksBase()}?function=TIME_SERIES_DAILY&symbol=${encodeURIComponent(symbol)}&outputsize=${outputsize}`;
   const res = await fetch(url);

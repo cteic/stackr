@@ -12,6 +12,13 @@ import {
 
 const btc: ChartAsset = { kind: 'crypto', chain: 'btc', label: 'Bitcoin (BTC)' };
 const eth: ChartAsset = { kind: 'crypto', chain: 'eth', label: 'Ethereum (ETH)' };
+const vtx: ChartAsset = {
+  kind: 'tokenized',
+  symbol: 'VTx',
+  label: 'Vanguard All-World (VTx)',
+  wsPair: 'VTx/USD',
+  midPrice: 147,
+};
 const stock: ChartAsset = { kind: 'stock', symbol: 'AAPL', label: 'AAPL' };
 
 function ids(asset: ChartAsset | undefined): string[] {
@@ -23,8 +30,9 @@ describe('availableChartViews', () => {
     expect(ids(btc)).toEqual(['price', 'candles', 'stock-to-flow']);
   });
 
-  it('offers price and candles for other crypto assets', () => {
+  it('offers price and candles for other crypto assets and Kraken tokenized ETFs', () => {
     expect(ids(eth)).toEqual(['price', 'candles']);
+    expect(ids(vtx)).toEqual(['price', 'candles']);
   });
 
   it('offers only the price line for stocks and for no asset', () => {
@@ -52,11 +60,11 @@ describe('formatCrosshairTime', () => {
 });
 
 describe('candleAxisDays', () => {
-  it('labels intraday candles by day and longer candles by month', () => {
+  it('labels intraday and daily candles by day and weekly candles by month', () => {
     expect(candleAxisDays('15m')).toBe(30);
     expect(candleAxisDays('1h')).toBe(30);
     expect(candleAxisDays('4h')).toBe(30);
-    expect(candleAxisDays('1d')).toBe(365);
+    expect(candleAxisDays('1d')).toBe(30);
     expect(candleAxisDays('1w')).toBe(365);
   });
 });

@@ -53,6 +53,25 @@ feature('chart asset options', () => {
       expect(options.map(assetId)).toEqual(['crypto:btc', 'stock:AAPL', 'stock:TSLA'])
     );
   });
+
+  scenario('classifies Kraken tokenized ETFs and optionally includes featured funds', () => {
+    const options = buildAssetOptions({
+      walletChains: ['btc'],
+      connectedChains: [],
+      stockSymbols: ['VTx', 'AAPL'],
+      includeFeaturedFunds: true,
+    });
+    then('featured funds and held xStocks resolve as tokenized assets with Kraken pairs', () => {
+      const vt = findAsset(options, 'tokenized:VTx');
+      expect(vt).toMatchObject({
+        kind: 'tokenized',
+        symbol: 'VTx',
+        wsPair: 'VTx/USD',
+      });
+      expect(options.filter((o) => o.kind === 'tokenized').map((o) => o.symbol)).toContain('VTx');
+      expect(findAsset(options, 'stock:AAPL')?.kind).toBe('stock');
+    });
+  });
 });
 
 feature('asset id round-trip', () => {
