@@ -209,7 +209,9 @@ const CURATED_BY_LOWER = new Map(
 const XSTOCK_SYMBOL_REGEX = /^[A-Z]{1,6}x$/;
 
 export function getKrakenTokenizedAsset(symbol: string): KrakenTokenizedAsset | undefined {
-  return CURATED_BY_LOWER.get(symbol.trim().toLowerCase());
+  const trimmed = symbol.trim();
+  // SPYX is an ordinary listed fund, not a spelling of the SPYx token.
+  return trimmed.endsWith('X') ? undefined : CURATED_BY_LOWER.get(trimmed.toLowerCase());
 }
 
 /**
@@ -218,7 +220,7 @@ export function getKrakenTokenizedAsset(symbol: string): KrakenTokenizedAsset | 
  */
 export function isKrakenTokenizedSymbol(symbol: string): boolean {
   const trimmed = symbol.trim();
-  return CURATED_BY_LOWER.has(trimmed.toLowerCase()) || XSTOCK_SYMBOL_REGEX.test(trimmed);
+  return getKrakenTokenizedAsset(trimmed) !== undefined || XSTOCK_SYMBOL_REGEX.test(trimmed);
 }
 
 export function resolveKrakenTokenizedAsset(symbol: string): KrakenTokenizedAsset | undefined {
@@ -296,15 +298,16 @@ export function parseKrakenTokenizedTickers(
     payload,
     'krakenXStocks.fetchQuotes(ingress)'
   );
+  const result = data.result ?? {};
   const [firstError] = data.error;
-  if (firstError !== undefined) {
+  // Kraken reports one unknown pair as an error beside the quotes it did find.
+  if (firstError !== undefined && Object.keys(result).length === 0) {
     if (/rate limit|too many requests/i.test(firstError)) {
       throw new ServiceException({ kind: 'rate-limited', message: firstError });
     }
     throw new ServiceException({ kind: 'upstream', status: 200, message: firstError });
   }
 
-  const result = data.result ?? {};
   const quotes: StockQuote[] = [];
 
   for (const symbol of symbols) {

@@ -6,7 +6,6 @@ import type {
   CreateWallet,
   Currency,
   HealthPosition,
-  Holding,
   Price,
   PriceHistoryPoint,
   Transaction,
@@ -71,12 +70,6 @@ export function isDemoAddress(chain: Chain, address: string): boolean {
 
 export function isDemoWallet(wallet: Pick<Wallet, 'chain' | 'address'>): boolean {
   return isDemoAddress(wallet.chain, wallet.address);
-}
-
-export function isDemoHolding(holding: Holding): boolean {
-  if (holding.type === 'cash') return holding.label === DEMO_CASH_HOLDING.label;
-  if (holding.type === 'gold') return holding.label === DEMO_GOLD_HOLDING.label;
-  return false;
 }
 
 const SNAPSHOT_ISO = '2026-12-15T08:00:00.000Z';
