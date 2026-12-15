@@ -1,7 +1,9 @@
+import type { WalletAccount } from '@/lib/accounts';
 import { usePrivacySettings } from '@/lib/privacy-store';
 import { useActivity } from '@/lib/queries';
 import { useWalletState } from '@/lib/use-wallet-state';
 import { toActivityItems } from '@/lib/wallet-ui-adapters';
+import { useWatchedWallets } from '@/lib/watch-singleton';
 import { ActivityList, Badge, Button, Card, Row, terminalDark, Value } from '@stackr/wallet-ui';
 import { useMemo } from 'react';
 import { RefreshControl } from 'react-native';
@@ -11,8 +13,16 @@ import { ScrollView } from 'tamagui';
 export default function ActivityScreen() {
   const insets = useSafeAreaInsets();
   const { accountsView } = useWalletState();
+  const { watchedWallets } = useWatchedWallets();
   const { hideBalances, toggleHideBalances } = usePrivacySettings();
-  const activity = useActivity(accountsView.accounts);
+  const allAccounts: WalletAccount[] = useMemo(
+    () => [
+      ...accountsView.accounts,
+      ...watchedWallets.map((wallet) => ({ wallet, source: 'local' as const })),
+    ],
+    [accountsView.accounts, watchedWallets]
+  );
+  const activity = useActivity(allAccounts);
 
   const items = useMemo(() => toActivityItems(activity.data ?? []), [activity.data]);
   const now = useMemo(
