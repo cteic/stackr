@@ -21,11 +21,10 @@ import {
   getDemoPrices,
   getDemoSparkline,
   isDemoAddress,
-  isDemoHolding,
   isDemoWallet,
 } from '@/lib/demo-portfolio';
 import { useGoldPrice } from '@/lib/gold-price-queries';
-import { holdingsAtom } from '@/lib/holdings-store';
+import { holdingsAtom, onlyDemoGoldAtom } from '@/lib/holdings-store';
 import { maskFiat } from '@/lib/mask-fiat';
 import {
   aggregateCryptoPositions,
@@ -174,7 +173,7 @@ export default function DashboardPage() {
   const assetHoldings = holdings.filter(
     (h): h is Extract<typeof h, { type: 'asset' }> => h.type === 'asset'
   );
-  const isPureDemoGold = goldHoldings.length > 0 && goldHoldings.every(isDemoHolding);
+  const isPureDemoGold = useAtomValue(onlyDemoGoldAtom);
   const {
     data: liveGoldPrice,
     isLoading: liveGoldLoading,

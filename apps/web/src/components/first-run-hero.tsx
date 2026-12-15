@@ -1,17 +1,12 @@
 'use client';
 
 import { ChainCoin } from '@/components/chain-coin';
-import {
-  DEMO_CASH_HOLDING,
-  DEMO_GOLD_HOLDING,
-  DEMO_WALLETS,
-  isDemoHolding,
-} from '@/lib/demo-portfolio';
-import { addCashHoldingAtom, addGoldHoldingAtom, holdingsAtom } from '@/lib/holdings-store';
-import { addWalletAtom, walletsAtom } from '@/lib/wallet-store';
+import { DEMO_CASH_HOLDING, DEMO_GOLD_HOLDING, DEMO_WALLETS } from '@/lib/demo-portfolio';
+import { loadDemoHoldingsAtom } from '@/lib/holdings-store';
+import { loadDemoWalletsAtom } from '@/lib/wallet-store';
 import type { Chain } from '@stackr/models';
 import { Button } from '@stackr/ui';
-import { useAtomValue, useSetAtom } from 'jotai';
+import { useSetAtom } from 'jotai';
 import Link from 'next/link';
 
 export { DEMO_WALLETS };
@@ -31,23 +26,12 @@ const CHAINS: { chain: Chain; name: string }[] = [
  * the synthetic demo portfolio.
  */
 export function FirstRunHero() {
-  const wallets = useAtomValue(walletsAtom);
-  const holdings = useAtomValue(holdingsAtom);
-  const addWallet = useSetAtom(addWalletAtom);
-  const addCashHolding = useSetAtom(addCashHoldingAtom);
-  const addGoldHolding = useSetAtom(addGoldHoldingAtom);
+  const loadWallets = useSetAtom(loadDemoWalletsAtom);
+  const loadHoldings = useSetAtom(loadDemoHoldingsAtom);
 
   function loadDemoPortfolio() {
-    const existing = new Set(wallets.map((w) => `${w.chain}:${w.address.toLowerCase()}`));
-    DEMO_WALLETS.filter((w) => !existing.has(`${w.chain}:${w.address.toLowerCase()}`)).forEach(
-      addWallet
-    );
-
-    const hasDemoCash = holdings.some((h) => h.type === 'cash' && isDemoHolding(h));
-    if (!hasDemoCash) addCashHolding(DEMO_CASH_HOLDING);
-
-    const hasDemoGold = holdings.some((h) => h.type === 'gold' && isDemoHolding(h));
-    if (!hasDemoGold) addGoldHolding(DEMO_GOLD_HOLDING);
+    loadWallets(DEMO_WALLETS);
+    loadHoldings(DEMO_CASH_HOLDING, DEMO_GOLD_HOLDING);
   }
 
   return (
