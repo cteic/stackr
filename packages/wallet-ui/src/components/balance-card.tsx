@@ -3,6 +3,7 @@ import { chainMeta, type Chain } from '@stackr/models';
 import { HIDDEN_VALUE } from '../format';
 import { Col, Panel, Row, Value } from '../primitives';
 import { Badge } from './badge';
+import { Button } from './button';
 import { ChainBadge } from './chain-badge';
 import { CopyButton, type CopyText } from './copy-button';
 import { MonoValue } from './mono-value';
@@ -20,6 +21,8 @@ export interface BalanceCardProps {
   address?: string;
   /** When provided with `address`, renders a `CopyButton` for receiving funds. */
   onCopyAddress?: CopyText;
+  /** When provided with `address`, renders a `Receive` button alongside the copy action. */
+  onReceive?: () => void;
   /** Privacy mode: mask every amount. */
   hidden?: boolean;
 }
@@ -33,6 +36,7 @@ export function BalanceCard({
   changeDirection,
   address,
   onCopyAddress,
+  onReceive,
   hidden = false,
 }: BalanceCardProps) {
   const { name, symbol } = chainMeta[chain];
@@ -56,13 +60,22 @@ export function BalanceCard({
       {address !== undefined ? (
         <Row justifyContent="space-between" gap="$2">
           <MonoValue value={address} head={8} tail={4} />
-          {onCopyAddress !== undefined ? (
-            <CopyButton
-              value={address}
-              label="Copy"
-              context={`${name} address`}
-              copy={onCopyAddress}
-            />
+          {onReceive !== undefined || onCopyAddress !== undefined ? (
+            <Row gap="$2">
+              {onReceive !== undefined ? (
+                <Button variant="secondary" size="sm" onPress={onReceive}>
+                  Receive
+                </Button>
+              ) : null}
+              {onCopyAddress !== undefined ? (
+                <CopyButton
+                  value={address}
+                  label="Copy"
+                  context={`${name} address`}
+                  copy={onCopyAddress}
+                />
+              ) : null}
+            </Row>
           ) : null}
         </Row>
       ) : null}
