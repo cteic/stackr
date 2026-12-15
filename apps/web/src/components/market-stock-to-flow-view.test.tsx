@@ -36,6 +36,14 @@ describe('StockToFlowBody', () => {
     expect(screen.getByRole('img', { name: /stock-to-flow model/ })).toBeTruthy();
   });
 
+  it('names the compared coin and keeps the model and both USD series in the legend', () => {
+    const prices = toDataPoints(history);
+    const overlays = [{ key: 'eth', label: 'ETH', data: prices.slice(-30), color: '#123456' }];
+    render(<StockToFlowBody {...idle} prices={prices} overlays={overlays} shortRange />);
+    expect(screen.getByRole('img', { name: /stock-to-flow model, ETH/ })).toBeTruthy();
+    for (const name of ['BTC', 'S/F', 'ETH']) expect(screen.getByText(name)).toBeTruthy();
+  });
+
   it('says so when there is no history', () => {
     render(<StockToFlowBody {...idle} prices={[]} />);
     expect(screen.getByText('No price history available.')).toBeTruthy();
