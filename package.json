@@ -18,7 +18,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "turbo run typecheck",
-    "test:unit": "node scripts/fetch-explain-decoder.mjs && vitest run",
+    "test:unit": "vitest run",
     "test:unit:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "turbo run test:e2e --filter=@stackr/web",
