@@ -316,6 +316,23 @@ export interface HyperliquidExchangeResult {
   response: unknown;
 }
 
+const ActionErrorsSchema = z.object({
+  data: z.object({ statuses: z.array(z.unknown()) }),
+});
+const ActionErrorSchema = z.object({ error: z.string() });
+
+/**
+ * Hyperliquid answers `status: 'ok'` for any request it could read, and reports
+ * a refused order or cancel inside `response.data.statuses`. Surface that as an
+ * error, so a refused order is never reported as accepted.
+ */
+function withActionErrors(result: HyperliquidExchangeResult): HyperliquidExchangeResult {
+  const parsed = ActionErrorsSchema.safeParse(result.response);
+  if (result.status === 'err' || !parsed.success) return result;
+  const refused = parsed.data.data.statuses.some((s) => ActionErrorSchema.safeParse(s).success);
+  return refused ? { status: 'err', response: result.response } : result;
+}
+
 export async function submitHyperliquidExchangeAction(params: {
   action: HyperliquidL1Action;
   nonce: number;
@@ -342,5 +359,7 @@ export async function submitHyperliquidExchangeAction(params: {
     body: JSON.stringify(body),
   });
 
-  return parseOrThrow(ExchangeResponseSchema, await res.json(), 'hyperliquid.exchange(ingress)');
+  return withActionErrors(
+    parseOrThrow(ExchangeResponseSchema, await res.json(), 'hyperliquid.exchange(ingress)')
+  );
 }

@@ -48,6 +48,8 @@ const chainDataConnect = [
   // sharing the server-only Helius key with the wallet-adapter connection.
   'https://api.coingecko.com', // spot prices + market charts (services/prices)
   'https://fullnode.mainnet.sui.io', // SUI balances + transactions (services/sui)
+  'https://api.hyperliquid.xyz', // perp markets, accounts and orders (services/hyperliquid)
+  'https://api.hyperliquid-testnet.xyz', // the same, when /trade is set to Testnet
   'https://api.kamino.finance', // Kamino liquidation-health reads (services/health/kamino)
   'wss://ws.kraken.com', // live ticker + order book (services/ticker, orderbook)
   'https://api.kraken.com', // USD OHLC candles (services/ohlc)

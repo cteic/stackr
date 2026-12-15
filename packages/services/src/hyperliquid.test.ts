@@ -9,6 +9,7 @@ import {
   fetchHyperliquidOrderBook,
   formatHyperliquidDecimal,
   HYPERLIQUID_INFO_URL,
+  HYPERLIQUID_TESTNET_INFO_URL,
 } from './hyperliquid.js';
 
 function mockJsonResponse(data: unknown, status = 200): Response {
@@ -218,5 +219,21 @@ describe('hyperliquid services', () => {
       cancels: [{ a: 0, o: 123456 }],
     });
     expect(() => buildHyperliquidCancelAction({ assetIndex: -1, orderId: 1 })).toThrow();
+  });
+
+  it('reads every market input from Testnet when asked to', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(() => Promise.resolve(mockJsonResponse({})));
+    const options = { isTestnet: true };
+    await Promise.allSettled([
+      fetchHyperliquidMarkets(options),
+      fetchHyperliquidCandles('BTC', '1h', undefined, options),
+      fetchHyperliquidOrderBook('BTC', options),
+      fetchHyperliquidAccount('0x1111111111111111111111111111111111111111', options),
+    ]);
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(
+      Array.from({ length: 4 }, () => HYPERLIQUID_TESTNET_INFO_URL)
+    );
   });
 });
