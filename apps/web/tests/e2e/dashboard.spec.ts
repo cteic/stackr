@@ -54,9 +54,11 @@ for (const width of [375, 768, 1440]) {
       reference ??= bounds;
       expect(bounds, path).toEqual(reference);
       expect(
-        await page.evaluate(() => document.documentElement.scrollWidth),
+        await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+        ),
         path
-      ).toBeLessThanOrEqual(width);
+      ).toBe(0);
     }
   });
 }

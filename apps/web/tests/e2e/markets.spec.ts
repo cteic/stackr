@@ -72,7 +72,11 @@ test('toggles price indicators on a narrow screen without overflowing', async ({
     await button.click();
     await expect(indicator).toBeVisible();
   }
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    )
+  ).toBe(0);
 
   await controls.getByRole('button', { name: 'Bollinger Bands' }).click();
   await expect(chart.getByRole('img', { name: 'Bollinger Bands' })).toHaveCount(0);
