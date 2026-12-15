@@ -14,9 +14,7 @@ async function mockCoinGecko(page: Page) {
 
 /** How far the page is wider than the window. 0 means no sideways scroll. */
 async function horizontalOverflow(page: Page): Promise<number> {
-  return page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth
-  );
+  return page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 }
 
 // Widths either side of each header breakpoint. The header used to switch to
