@@ -21,11 +21,10 @@ import {
   getDemoPrices,
   getDemoSparkline,
   isDemoAddress,
-  isDemoHolding,
   isDemoWallet,
 } from '@/lib/demo-portfolio';
 import { useGoldPrice } from '@/lib/gold-price-queries';
-import { holdingsAtom } from '@/lib/holdings-store';
+import { holdingsAtom, onlyDemoGoldAtom } from '@/lib/holdings-store';
 import { maskFiat } from '@/lib/mask-fiat';
 import {
   aggregateCryptoPositions,
@@ -104,7 +103,11 @@ export default function DashboardPage() {
     enabled: !isPureDemoCrypto && Boolean(primaryChain),
   });
 
-  const priceMap = new Map(prices?.filter((p) => p.fiatPrice > 0).map((p) => [p.chain, p]) ?? []);
+  const priceMap = new Map(
+    prices
+      ?.filter((p) => p.fiatPrice > 0 && Number.isFinite(p.fiatPrice))
+      .map((p) => [p.chain, p]) ?? []
+  );
 
   const resolvedBalances = allWallets.map(
     (
@@ -144,7 +147,7 @@ export default function DashboardPage() {
 
   const { cryptoTotal, perChain, weightedChange } = aggregateCryptoPositions(
     [...walletPositions, ...manualPositions],
-    prices ?? []
+    [...priceMap.values()]
   );
 
   // Cash total
@@ -161,7 +164,10 @@ export default function DashboardPage() {
     isLoading: stockQuotesLoading,
     refetch: retryStockQuotes,
   } = useStockQuotes(stockSymbols);
-  const quoteMap = new Map(stockQuotes?.map((q) => [q.symbol, q]) ?? []);
+  const quoteMap = new Map(
+    stockQuotes?.filter((q) => Number.isFinite(q.price) && q.price > 0).map((q) => [q.symbol, q]) ??
+      []
+  );
   const stockTotal = stockHoldings.reduce((sum, h) => {
     const quote = quoteMap.get(h.symbol);
     return sum + (quote ? quote.price * h.shares : 0);
@@ -174,7 +180,7 @@ export default function DashboardPage() {
   const assetHoldings = holdings.filter(
     (h): h is Extract<typeof h, { type: 'asset' }> => h.type === 'asset'
   );
-  const isPureDemoGold = goldHoldings.length > 0 && goldHoldings.every(isDemoHolding);
+  const isPureDemoGold = useAtomValue(onlyDemoGoldAtom);
   const {
     data: liveGoldPrice,
     isLoading: liveGoldLoading,
@@ -183,7 +189,9 @@ export default function DashboardPage() {
 
   const goldPrice = isPureDemoGold ? getDemoGoldPrice(currency) : liveGoldPrice;
   const goldLoading = isPureDemoGold ? false : goldHoldings.length > 0 && liveGoldLoading;
-  const goldTotal = sumGoldValue(goldHoldings, goldPrice?.fiatPerOunce);
+  const ounce = goldPrice?.fiatPerOunce;
+  const validGold = ounce !== undefined && Number.isFinite(ounce) && ounce > 0;
+  const goldTotal = sumGoldValue(goldHoldings, validGold ? ounce : undefined);
   const assetTotal = sumAssetValue(assetHoldings);
 
   const totalFiat = cryptoTotal + cashTotal + stockTotal + goldTotal + assetTotal;
@@ -197,7 +205,7 @@ export default function DashboardPage() {
   const missingPrices = uniqueChains.some((chain) => !priceMap.has(chain));
   const missingBalances = liveBalanceQueries.some((q) => !q.data);
   const missingStocks = stockHoldings.some((h) => !quoteMap.has(h.symbol));
-  const missingGold = goldHoldings.length > 0 && !(goldPrice && goldPrice.fiatPerOunce > 0);
+  const missingGold = goldHoldings.length > 0 && !validGold;
   const incomplete =
     allLoaded && (missingPrices || missingBalances || missingStocks || missingGold);
 

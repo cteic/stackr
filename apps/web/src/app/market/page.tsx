@@ -61,6 +61,8 @@ export default function MarketsPage() {
   const [selectedId, setSelectedId] = useState('');
   const [rangeDays, setRangeDays] = useState(7);
   const [mode, setMode] = useState<'mock' | 'live'>('live');
+  // Invented prices are only ever shown on request, never by the book fallback.
+  const [syntheticPrices, setSyntheticPrices] = useState(false);
   const [requestedView, setRequestedView] = useState<ChartView>('price');
   const [selection, setSelection] = useState<PriceStudySelection>({
     bollinger: false,
@@ -110,20 +112,26 @@ export default function MarketsPage() {
   const ticks = useLiveTicks(pair, liveEnabled && canAppendLiveTicks(quoteCurrency));
 
   // Live by default, but never a dead screen: an empty live book past the
-  // fallback delay drops the page to mock (the toggle stays for retrying).
+  // fallback delay drops the book to mock (the toggle stays for retrying).
   const fallBackToMock = useCallback(() => setMode('mock'), []);
+
+  function showSynthetic(synthetic: boolean) {
+    setMode(synthetic ? 'mock' : 'live');
+    setSyntheticPrices(synthetic);
+  }
+
   useLiveOrderbookFallback(liveEnabled, orderbook !== null, fallBackToMock);
 
   const cryptoQuery = usePriceHistory(cryptoChain ?? 'btc', rangeDays, currency, {
-    enabled: isCrypto && mode === 'live',
+    enabled: isCrypto && !syntheticPrices,
   });
   const stockQuery = useStockPriceHistory(
-    isTokenized && mode === 'mock' ? '' : (stockSymbol ?? ''),
+    isTokenized && syntheticPrices ? '' : (stockSymbol ?? ''),
     rangeDays
   );
 
   const syntheticHistory = useMemo(() => {
-    if (mode !== 'mock') return undefined;
+    if (!syntheticPrices) return undefined;
     if (isCrypto) return generateSyntheticPriceHistory(cryptoChain, rangeDays, currency);
     if (isTokenized) {
       return generateSyntheticHistoryForPrice(
@@ -133,7 +141,7 @@ export default function MarketsPage() {
       );
     }
     return undefined;
-  }, [mode, isCrypto, cryptoChain, isTokenized, tokenizedAsset, rangeDays, currency]);
+  }, [syntheticPrices, isCrypto, cryptoChain, isTokenized, tokenizedAsset, rangeDays, currency]);
 
   const activeQuery = isCrypto ? cryptoQuery : stockQuery;
   const rawHistory = syntheticHistory ?? activeQuery.data;
@@ -200,7 +208,7 @@ export default function MarketsPage() {
             </Select>
             {hasKrakenFeed && (
               <button
-                onClick={() => setMode((m) => (m === 'mock' ? 'live' : 'mock'))}
+                onClick={() => showSynthetic(mode === 'live')}
                 className={`cursor-pointer rounded-md border px-3 py-2 text-xs transition-colors ${
                   mode === 'live'
                     ? 'border-success/30 bg-success/15 text-success'
@@ -268,7 +276,8 @@ export default function MarketsPage() {
             onRetry: () => {
               void activeQuery.refetch();
             },
-            onUseSynthetic: hasKrakenFeed && mode === 'live' ? fallBackToMock : undefined,
+            onUseSynthetic:
+              hasKrakenFeed && !syntheticPrices ? () => showSynthetic(true) : undefined,
             points,
             studies,
             currency: quoteCurrency,

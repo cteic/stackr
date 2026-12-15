@@ -16,6 +16,7 @@ const NAV_LINKS = [
   { href: '/holdings', label: 'Holdings' },
   { href: '/market', label: 'Markets' },
   { href: '/trade', label: 'Trade' },
+  { href: '/stock-to-flow', label: 'Stock-to-flow' },
   { href: '/collectibles', label: 'Collectibles' },
   { href: '/account', label: 'Account' },
   { href: '/settings', label: 'Settings' },
@@ -27,15 +28,15 @@ export function Header() {
   const pathname = usePathname();
 
   return (
-    <header className="flex items-center justify-between border-b px-4 py-3 md:px-5">
+    <header className="flex items-center flex-wrap gap-y-2 justify-between border-b px-2 py-3 sm:px-4 md:px-5">
       <Link
         href="/"
-        className="flex shrink-0 items-center text-lg font-bold tracking-tight text-foreground"
+        className="flex shrink-0 items-center text-sm sm:text-lg font-bold tracking-tight text-foreground"
       >
         STACKR<span className="font-medium text-primary">{'////'}</span>
       </Link>
-      <nav className="flex min-w-0 items-center gap-3 lg:gap-5">
-        <div className="hidden items-center gap-5 whitespace-nowrap lg:flex">
+      <nav className="flex min-w-0 items-center gap-0 sm:gap-3 lg:gap-5">
+        <div className="hidden items-center gap-5 whitespace-nowrap xl:flex">
           <Button
             asChild
             variant="outline"
@@ -63,10 +64,10 @@ export function Header() {
             );
           })}
         </div>
-        <div className="lg:hidden">
+        <div className="xl:hidden">
           <MobileNav />
         </div>
-        <div className="hidden sm:flex lg:hidden xl:flex">
+        <div className="hidden sm:flex xl:hidden 2xl:flex">
           <ChainStatusIndicators />
         </div>
         <WalletConnectButton />

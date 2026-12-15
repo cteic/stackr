@@ -16,6 +16,7 @@ const PERSIST_VERSION = 1;
  */
 interface PersistedWallets {
   wallets: Wallet[];
+  demoIds?: string[];
 }
 
 function migrateWallets(persisted: unknown): PersistedWallets {
@@ -28,7 +29,14 @@ function migrateWallets(persisted: unknown): PersistedWallets {
     const parsed = WalletSchema.safeParse(item);
     return parsed.success ? [parsed.data] : [];
   });
-  return { wallets };
+  const recorded =
+    persisted && typeof persisted === 'object' && 'demoIds' in persisted
+      ? persisted.demoIds
+      : undefined;
+  const demoIds = Array.isArray(recorded)
+    ? wallets.filter(({ id }) => recorded.includes(id)).map(({ id }) => id)
+    : [];
+  return demoIds.length ? { wallets, demoIds } : { wallets };
 }
 
 const { valueAtom: persistedWalletsAtom, rehydrate: rehydrateWallets } =
@@ -47,10 +55,40 @@ export { rehydrateWallets };
  */
 export const walletsAtom = atom(
   (get) => get(persistedWalletsAtom).wallets,
-  (_get, set, wallets: Wallet[]) => {
-    set(persistedWalletsAtom, { wallets });
+  (get, set, wallets: Wallet[]) => {
+    const ids = new Set(wallets.map(({ id }) => id));
+    const demoIds = get(persistedWalletsAtom).demoIds?.filter((id) => ids.has(id));
+    set(persistedWalletsAtom, demoIds?.length ? { wallets, demoIds } : { wallets });
   }
 );
+
+export const hasDemoWalletsAtom = atom((get) => Boolean(get(persistedWalletsAtom).demoIds?.length));
+
+export const loadDemoWalletsAtom = atom(null, (get, set, samples: CreateWallet[]) => {
+  const { wallets, demoIds = [] } = get(persistedWalletsAtom);
+  const additions = samples
+    .filter(
+      (sample) =>
+        !wallets.some(
+          (wallet) =>
+            wallet.chain === sample.chain &&
+            wallet.address.toLowerCase() === sample.address.toLowerCase()
+        )
+    )
+    .map((sample) => ({ ...sample, id: crypto.randomUUID(), createdAt: new Date().toISOString() }));
+  if (!additions.length) return;
+  set(persistedWalletsAtom, {
+    wallets: [...wallets, ...additions],
+    demoIds: [...demoIds, ...additions.map(({ id }) => id)],
+  });
+});
+
+export const removeDemoWalletsAtom = atom(null, (get, set) => {
+  const { wallets, demoIds } = get(persistedWalletsAtom);
+  if (!demoIds?.length) return;
+  const ids = new Set(demoIds);
+  set(persistedWalletsAtom, { wallets: wallets.filter((wallet) => !ids.has(wallet.id)) });
+});
 
 type ConnectedAddresses = Partial<Record<Chain, string[]>>;
 
