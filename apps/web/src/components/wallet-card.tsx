@@ -49,9 +49,10 @@ export function WalletCard({
       href={walletHref(wallet.chain, wallet.address)}
       className="block rounded-lg border bg-card p-4 transition-colors hover:border-ring"
     >
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2 sm:gap-3">
         <ChainCoin chain={wallet.chain} size={32} label={`${wallet.chain.toUpperCase()} icon`} />
         <ItemLayout
+          className="min-w-0 gap-2 max-sm:flex-col max-sm:[&>div]:max-w-full max-sm:[&>div]:items-start [overflow-wrap:anywhere]"
           titleLeft={
             <div className="flex items-center gap-1.5">
               <span className="text-sm font-semibold text-foreground">{view.title}</span>
@@ -70,7 +71,9 @@ export function WalletCard({
             ) : view.symbolText !== null ? (
               <div className="flex items-center gap-2">
                 {sparklineData && sparklineData.length >= 2 && (
-                  <Sparkline data={sparklineData} width={60} height={20} strokeWidth={1} />
+                  <span className="hidden sm:block" title="Asset price · 7 days">
+                    <Sparkline data={sparklineData} width={60} height={20} strokeWidth={1} />
+                  </span>
                 )}
                 <span className="font-mono text-sm text-foreground">{view.symbolText}</span>
               </div>

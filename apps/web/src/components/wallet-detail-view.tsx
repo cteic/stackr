@@ -4,6 +4,7 @@ import { Header } from '@/components/header';
 import { TokenPositions } from '@/components/token-positions';
 import { TransactionList } from '@/components/transaction-list';
 import { useActivityState, useTrackWallet } from '@/lib/controllers/activity-controller-provider';
+import { maskFiat } from '@/lib/mask-fiat';
 import { currencyAtom, hideBalanceAtom } from '@/lib/settings-store';
 import { removeWalletAtom, updateLabelAtom, walletsAtom } from '@/lib/wallet-store';
 import { track } from '@stackr/analytics';
@@ -88,7 +89,7 @@ export function WalletDetailView({
     return (
       <>
         <Header />
-        <main className="mx-auto max-w-3xl px-4 py-6 text-center">
+        <main className="page-shell text-center">
           <p className="text-destructive">Invalid chain: {chainParam}</p>
         </main>
       </>
@@ -99,7 +100,7 @@ export function WalletDetailView({
     return (
       <>
         <Header />
-        <main className="mx-auto max-w-3xl px-4 py-6 text-center">
+        <main className="page-shell text-center">
           <p className="text-destructive">Invalid address: {addressResult.error}</p>
         </main>
       </>
@@ -109,7 +110,7 @@ export function WalletDetailView({
   return (
     <>
       <Header />
-      <main className="mx-auto max-w-3xl px-4 py-6">
+      <main className="page-shell">
         <Link
           href="/"
           className="rounded-sm text-sm font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
@@ -117,10 +118,10 @@ export function WalletDetailView({
           &larr; Back to Portfolio
         </Link>
 
-        <div className="mt-6 flex items-center gap-3">
+        <div className="mt-6 flex flex-wrap items-center gap-3">
           <div>
-            <h1 className="text-2xl font-bold">{wallet?.label ?? 'Wallet'}</h1>
-            <div className="mt-1 flex items-center gap-2">
+            <h1 className="break-all text-2xl font-bold">{wallet?.label ?? 'Wallet'}</h1>
+            <div className="mt-1 flex flex-wrap items-center gap-2">
               <span className="text-sm text-muted-foreground">{meta.name}</span>
               <AddressDisplayer address={address} className="text-xs text-muted-foreground" />
               <CopyButton text={address} />
@@ -176,12 +177,12 @@ export function WalletDetailView({
             <div className="text-base text-destructive">Failed to load balance</div>
           ) : balance ? (
             <>
-              <div className="text-2xl font-mono font-bold">
-                {balance.balance} {meta.symbol}
+              <div className="break-all text-2xl font-mono font-bold">
+                {maskFiat(balance.balance, hideBalance)} {meta.symbol}
               </div>
               {fiatValue !== undefined && (
                 <div className="text-sm text-muted-foreground mt-1">
-                  {formatFiat(fiatValue, currency)}
+                  {maskFiat(formatFiat(fiatValue, currency), hideBalance)}
                 </div>
               )}
             </>
