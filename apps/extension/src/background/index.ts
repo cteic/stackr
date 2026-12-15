@@ -15,9 +15,9 @@ import {
   encryptVault,
   type EncryptedVault,
 } from '../vault/crypto.js';
+import { saveNewVault, VAULT_LOCAL_KEY } from '../vault/storage.js';
 import { createRpcRouter, type PendingApproval } from './rpc-router.js';
 
-const VAULT_LOCAL_KEY = 'stackr.vault.v1';
 const SESSION_MNEMONIC_KEY = 'stackr.session.mnemonic';
 const LOCK_ALARM_NAME = 'stackr-auto-lock';
 const AUTO_LOCK_MINUTES = 15;
@@ -71,6 +71,14 @@ chromeApi.alarms.onAlarm.addListener((alarm) => {
 const rpcRouter = createRpcRouter({
   signer,
   isUnlocked: () => unlocked,
+  onApprovalQueued: () => {
+    void chromeApi.windows?.create({
+      url: chromeApi.runtime.getURL('popup.html'),
+      type: 'popup',
+      width: 390,
+      height: 620,
+    });
+  },
 });
 
 async function loadVault(): Promise<EncryptedVault | null> {
@@ -126,21 +134,11 @@ chromeApi.runtime.onMessage.addListener((rawMessage, sender, sendResponse) => {
 
     void syncUnlockedState()
       .then(async () => {
-        const resultPromise = rpcRouter.handleRpc({
+        const result = await rpcRouter.handleRpc({
           origin,
           method,
           params: msg.params,
         });
-        if (rpcRouter.listPendingApprovals().length > 0 && chromeApi.windows !== undefined) {
-          void chromeApi.windows.create({
-            url: chromeApi.runtime.getURL('popup.html'),
-            type: 'popup',
-            width: 390,
-            height: 620,
-          });
-        }
-        const result = await resultPromise;
-        resetAutoLockAlarm();
         sendResponse({ ok: true, result });
       })
       .catch((err: unknown) => {
@@ -164,7 +162,7 @@ chromeApi.runtime.onMessage.addListener((rawMessage, sender, sendResponse) => {
           const password = typeof msg.password === 'string' ? msg.password : '';
           const mnemonic = generateMnemonic();
           const vault = await encryptVault(mnemonic, password);
-          await chromeApi.storage.local.set({ [VAULT_LOCAL_KEY]: vault });
+          await saveNewVault(chromeApi.storage.local, vault);
           await sessionStorageAdapter.set(MNEMONIC_STORAGE_KEY, mnemonic);
           unlocked = true;
           resetAutoLockAlarm();
@@ -178,7 +176,7 @@ chromeApi.runtime.onMessage.addListener((rawMessage, sender, sendResponse) => {
             throw new Error('Invalid BIP-39 recovery phrase');
           }
           const vault = await encryptVault(phrase, password);
-          await chromeApi.storage.local.set({ [VAULT_LOCAL_KEY]: vault });
+          await saveNewVault(chromeApi.storage.local, vault);
           await sessionStorageAdapter.set(MNEMONIC_STORAGE_KEY, phrase);
           unlocked = true;
           resetAutoLockAlarm();
@@ -208,6 +206,7 @@ chromeApi.runtime.onMessage.addListener((rawMessage, sender, sendResponse) => {
           const id = typeof msg.id === 'string' ? msg.id : '';
           const approved = msg.approved === true;
           await rpcRouter.resolveApproval(id, approved);
+          resetAutoLockAlarm();
           return { state: await buildPopupState() };
         }
         case 'revokeOrigin': {
