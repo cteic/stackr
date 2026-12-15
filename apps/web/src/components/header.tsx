@@ -15,6 +15,7 @@ import { usePathname } from 'next/navigation';
 const NAV_LINKS = [
   { href: '/holdings', label: 'Holdings' },
   { href: '/market', label: 'Markets' },
+  { href: '/trade', label: 'Trade' },
   { href: '/collectibles', label: 'Collectibles' },
   { href: '/account', label: 'Account' },
   { href: '/settings', label: 'Settings' },
