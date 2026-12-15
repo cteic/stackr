@@ -213,9 +213,11 @@ export default function BalanceScreen() {
               Settings
             </Button>
           </Link>
-          <Button variant="ghost" size="sm" onPress={() => void logout()}>
-            Out
-          </Button>
+          {logout === null ? null : (
+            <Button variant="ghost" size="sm" onPress={() => void logout()}>
+              Out
+            </Button>
+          )}
         </Row>
       </Row>
 
@@ -264,7 +266,7 @@ export default function BalanceScreen() {
             onReceive={() =>
               router.push({
                 pathname: '/receive',
-                params: { chain: row.chain, address: row.address },
+                params: { chain: row.chain },
               })
             }
             hidden={hideBalances}
@@ -299,7 +301,7 @@ export default function BalanceScreen() {
                 onReceive={() =>
                   router.push({
                     pathname: '/receive',
-                    params: { chain: row.chain, address: row.address },
+                    params: { chain: row.chain, watched: row.id },
                   })
                 }
                 hidden={hideBalances}

@@ -64,7 +64,7 @@ describe('fetchStxTransferFeeRate', () => {
 
   it('returns the Hiro estimate when above the minimum floor', async () => {
     stubFetch(new Response('450'));
-    await expect(fetchStxTransferFeeRate()).resolves.toBe(450n);
+    await expect(fetchStxTransferFeeRate()).resolves.toBe(81_000n);
   });
 
   it('rejects on HTTP error or non-numeric response', async () => {

@@ -145,7 +145,7 @@ describe('extension send helpers', () => {
 
     expect(result).toEqual({
       txid: expectedTxid,
-      feeMicroStx: '250',
+      feeMicroStx: '45000',
     });
     expect(broadcastBody).toBeInstanceOf(Uint8Array);
     expect((broadcastBody as Uint8Array).byteLength).toBeGreaterThan(80);

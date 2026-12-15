@@ -35,6 +35,7 @@ export {
   type SuiTransactionPayload,
 } from './payloads.js';
 export { isSignerError, SignerError, signerErrorCodes, type SignerErrorCode } from './errors.js';
+export { describeBtcPsbt, describeStxTransaction } from './describe-transaction.js';
 export {
   buildUnsignedBtcPsbt,
   buildUnsignedStxTransfer,

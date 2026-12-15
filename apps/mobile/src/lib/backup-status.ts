@@ -20,7 +20,12 @@ export async function readBackupVerified(storage: SecureStorage): Promise<boolea
   return readFlag(storage, BACKUP_VERIFIED_KEY);
 }
 
-/** Set once the confirm-two-words quiz passes; never unset by the app. */
+/** Forget both flags: they describe one phrase and must not outlive it. */
+export async function clearBackupStatus(storage: SecureStorage): Promise<void> {
+  await Promise.all([storage.delete(BACKUP_VERIFIED_KEY), storage.delete(INTERSTITIAL_SHOWN_KEY)]);
+}
+
+/** Set once the confirm-two-words quiz passes; cleared only with the phrase. */
 export async function markBackupVerified(storage: SecureStorage): Promise<void> {
   await storage.set(BACKUP_VERIFIED_KEY, FLAG_VALUE);
 }

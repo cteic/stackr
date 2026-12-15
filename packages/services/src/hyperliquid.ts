@@ -11,6 +11,7 @@ import { parseOrThrow } from './validate.js';
  * EIP-712 order signing.
  */
 export const HYPERLIQUID_INFO_URL = 'https://api.hyperliquid.xyz/info';
+export const HYPERLIQUID_TESTNET_INFO_URL = 'https://api.hyperliquid-testnet.xyz/info';
 export const HYPERLIQUID_EXCHANGE_URL = 'https://api.hyperliquid.xyz/exchange';
 export const HYPERLIQUID_WS_URL = 'wss://api.hyperliquid.xyz/ws';
 
@@ -210,8 +211,20 @@ const DEFAULT_LOOKBACK_MS: Record<HyperliquidCandleInterval, number> = {
 
 const HOURS_PER_YEAR = 24 * 365;
 
-async function postHyperliquidInfo(body: Record<string, unknown>): Promise<unknown> {
-  const res = await safeFetch(HYPERLIQUID_INFO_URL, {
+/**
+ * Asset indexes differ between networks (BTC is 0 on Mainnet, 3 on Testnet), so
+ * an order must be built from data read on the network that will execute it.
+ */
+export interface HyperliquidReadOptions {
+  isTestnet?: boolean;
+}
+
+async function postHyperliquidInfo(
+  body: Record<string, unknown>,
+  options?: HyperliquidReadOptions
+): Promise<unknown> {
+  const url = options?.isTestnet === true ? HYPERLIQUID_TESTNET_INFO_URL : HYPERLIQUID_INFO_URL;
+  const res = await safeFetch(url, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
@@ -219,8 +232,10 @@ async function postHyperliquidInfo(body: Record<string, unknown>): Promise<unkno
   return res.json();
 }
 
-export async function fetchHyperliquidMarkets(): Promise<HyperliquidMarket[]> {
-  const payload = await postHyperliquidInfo({ type: 'metaAndAssetCtxs' });
+export async function fetchHyperliquidMarkets(
+  options?: HyperliquidReadOptions
+): Promise<HyperliquidMarket[]> {
+  const payload = await postHyperliquidInfo({ type: 'metaAndAssetCtxs' }, options);
   const [meta, ctxs] = parseOrThrow(
     MetaAndAssetCtxsResponseSchema,
     payload,
@@ -267,14 +282,18 @@ export async function fetchHyperliquidMarkets(): Promise<HyperliquidMarket[]> {
 export async function fetchHyperliquidCandles(
   coin: string,
   interval: HyperliquidCandleInterval,
-  lookbackMs: number = DEFAULT_LOOKBACK_MS[interval]
+  lookbackMs: number = DEFAULT_LOOKBACK_MS[interval],
+  options?: HyperliquidReadOptions
 ): Promise<Candle[]> {
   const endTime = Date.now();
   const startTime = Math.max(0, endTime - lookbackMs);
-  const payload = await postHyperliquidInfo({
-    type: 'candleSnapshot',
-    req: { coin: coin.trim().toUpperCase(), interval, startTime, endTime },
-  });
+  const payload = await postHyperliquidInfo(
+    {
+      type: 'candleSnapshot',
+      req: { coin: coin.trim().toUpperCase(), interval, startTime, endTime },
+    },
+    options
+  );
 
   const rows = parseOrThrow(
     CandleSnapshotResponseSchema,
@@ -296,11 +315,17 @@ export async function fetchHyperliquidCandles(
   return parseOrThrow(z.array(CandleSchema), candles, 'hyperliquid.candleSnapshot(egress)');
 }
 
-export async function fetchHyperliquidOrderBook(coin: string): Promise<HyperliquidOrderBook> {
-  const payload = await postHyperliquidInfo({
-    type: 'l2Book',
-    coin: coin.trim().toUpperCase(),
-  });
+export async function fetchHyperliquidOrderBook(
+  coin: string,
+  options?: HyperliquidReadOptions
+): Promise<HyperliquidOrderBook> {
+  const payload = await postHyperliquidInfo(
+    {
+      type: 'l2Book',
+      coin: coin.trim().toUpperCase(),
+    },
+    options
+  );
 
   const parsed = parseOrThrow(L2BookResponseSchema, payload, 'hyperliquid.l2Book(ingress)');
   const bids = parsed.levels[0].map((level) => ({
@@ -331,16 +356,22 @@ export async function fetchHyperliquidOrderBook(coin: string): Promise<Hyperliqu
   };
 }
 
-export async function fetchHyperliquidAccount(address: string): Promise<HyperliquidAccountState> {
+export async function fetchHyperliquidAccount(
+  address: string,
+  options?: HyperliquidReadOptions
+): Promise<HyperliquidAccountState> {
   const trimmed = address.trim();
   if (!EVM_ADDRESS_RE.test(trimmed)) {
     throw new Error('Hyperliquid account lookup requires a valid 0x EVM address');
   }
 
-  const payload = await postHyperliquidInfo({
-    type: 'clearinghouseState',
-    user: trimmed,
-  });
+  const payload = await postHyperliquidInfo(
+    {
+      type: 'clearinghouseState',
+      user: trimmed,
+    },
+    options
+  );
 
   const parsed = parseOrThrow(
     ClearinghouseStateSchema,
@@ -383,16 +414,22 @@ export async function fetchHyperliquidAccount(address: string): Promise<Hyperliq
   };
 }
 
-export async function fetchHyperliquidOpenOrders(address: string): Promise<HyperliquidOpenOrder[]> {
+export async function fetchHyperliquidOpenOrders(
+  address: string,
+  options?: HyperliquidReadOptions
+): Promise<HyperliquidOpenOrder[]> {
   const trimmed = address.trim();
   if (!EVM_ADDRESS_RE.test(trimmed)) {
     throw new Error('Hyperliquid open orders lookup requires a valid 0x EVM address');
   }
 
-  const payload = await postHyperliquidInfo({
-    type: 'openOrders',
-    user: trimmed,
-  });
+  const payload = await postHyperliquidInfo(
+    {
+      type: 'openOrders',
+      user: trimmed,
+    },
+    options
+  );
 
   const rows = parseOrThrow(OpenOrdersResponseSchema, payload, 'hyperliquid.openOrders(ingress)');
 

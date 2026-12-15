@@ -14,6 +14,7 @@ function fakeSigner(overrides: Partial<Signer> = {}): Signer {
   }
   const base: Signer = {
     initialize: unused,
+    replace: unused,
     isInitialized: () => Promise.resolve(true),
     revealMnemonic: unused,
     getAccount: unused,

@@ -1,6 +1,7 @@
 import * as SecureStore from 'expo-secure-store';
 import { useSyncExternalStore } from 'react';
 
+import { clearBackupStatus } from './backup-status';
 import {
   createSigner,
   generateMnemonic,
@@ -40,9 +41,10 @@ export function restoreLocalWallet(mnemonic: string): Promise<void> {
   return store.restore(mnemonic);
 }
 
-/** Wipe the stored BIP-39 recovery phrase from secure storage. */
-export function wipeLocalWallet(): Promise<void> {
-  return store.wipe();
+/** Wipe the stored BIP-39 recovery phrase, and its backup flags, from secure storage. */
+export async function wipeLocalWallet(): Promise<void> {
+  await clearBackupStatus(storage);
+  await store.wipe();
 }
 
 export function useLocalWallet(): LocalWalletState {

@@ -1,4 +1,6 @@
 import {
+  describeBtcPsbt,
+  describeStxTransaction,
   EthTypedDataPayloadSchema,
   type DerivedAccount,
   type SignerChain,
@@ -88,13 +90,29 @@ function toHexDecodeUtf8(maybeHex: string): string {
   for (let i = 0; i < bytes.length; i += 1) {
     bytes[i] = Number.parseInt(hexBody.slice(i * 2, i * 2 + 2), 16);
   }
-  return new TextDecoder().decode(bytes);
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    // Decoding these bytes would change them, and the signature would not match.
+    throw new Error('Stackr Wallet can only sign readable text messages');
+  }
+}
+
+function hexToBase64(value: string): string {
+  if (!/^(?:[0-9a-fA-F]{2})+$/.test(value)) return '';
+  let binary = '';
+  for (let i = 0; i < value.length; i += 2) {
+    binary += String.fromCharCode(Number.parseInt(value.slice(i, i + 2), 16));
+  }
+  return btoa(binary);
 }
 
 export function createRpcRouter(deps: {
   signer: StackrSigner;
   isUnlocked: () => boolean;
   makeId?: () => string;
+  /** Called once per queued request, so the caller can open the prompt. */
+  onApprovalQueued?: () => void;
 }): RpcRouter {
   const approvedOrigins = new Set<string>();
   const pending = new Map<string, QueuedEntry>();
@@ -113,6 +131,14 @@ export function createRpcRouter(deps: {
     }
   }
 
+  async function requireOwnEthAccount(requested: unknown): Promise<string> {
+    const { address } = await deps.signer.getAccount('eth', 0);
+    if (typeof requested !== 'string' || requested.toLowerCase() !== address.toLowerCase()) {
+      throw new Error('The requested account does not belong to this wallet');
+    }
+    return address;
+  }
+
   function enqueue(
     approval: Omit<PendingApproval, 'id' | 'createdAt'>,
     execute: () => Promise<unknown>
@@ -125,6 +151,7 @@ export function createRpcRouter(deps: {
     };
     return new Promise((resolve, reject) => {
       pending.set(id, { approval: fullApproval, execute, resolve, reject });
+      deps.onApprovalQueued?.();
     });
   }
 
@@ -300,16 +327,17 @@ export function createRpcRouter(deps: {
             typeof rec.psbtBase64 === 'string'
               ? rec.psbtBase64
               : typeof rec.hex === 'string'
-                ? rec.hex
+                ? hexToBase64(rec.hex)
                 : '';
           if (psbtBase64 === '') throw new Error('signPsbt requires psbtBase64');
+          const { publicKey } = await deps.signer.getAccount('btc', 0);
           return enqueue(
             {
               origin,
               chain: 'btc',
               method,
               summary: 'Sign Bitcoin PSBT transaction',
-              payloadDisplay: `PSBT (${psbtBase64.length} chars)`,
+              payloadDisplay: describeBtcPsbt(psbtBase64, publicKey),
             },
             () => deps.signer.signTransaction('btc', 0, { psbtBase64 })
           );
@@ -343,7 +371,7 @@ export function createRpcRouter(deps: {
               chain: 'stx',
               method,
               summary: 'Sign Stacks transaction',
-              payloadDisplay: `Stacks tx (${transactionHex.length} hex chars)`,
+              payloadDisplay: describeStxTransaction(transactionHex),
             },
             () => deps.signer.signTransaction('stx', 0, { transactionHex })
           );
@@ -354,6 +382,7 @@ export function createRpcRouter(deps: {
           const rawMsg = typeof arr[0] === 'string' ? arr[0] : '';
           if (rawMsg === '') throw new Error('personal_sign requires a message');
           const decoded = toHexDecodeUtf8(rawMsg);
+          await requireOwnEthAccount(arr[1]);
           return enqueue(
             {
               origin,
@@ -372,13 +401,18 @@ export function createRpcRouter(deps: {
           const parsedJson: unknown =
             typeof rawData === 'string' ? (JSON.parse(rawData) as unknown) : rawData;
           const typedData = EthTypedDataPayloadSchema.parse(parsedJson);
+          const account = await requireOwnEthAccount(arr[0]);
           return enqueue(
             {
               origin,
               chain: 'eth',
               method,
               summary: `Sign typed data (${typedData.primaryType})`,
-              payloadDisplay: JSON.stringify(typedData.message, null, 2),
+              payloadDisplay: JSON.stringify(
+                { account, domain: typedData.domain, message: typedData.message },
+                null,
+                2
+              ),
             },
             async () => (await deps.signer.signTypedData('eth', 0, typedData)).signature
           );
