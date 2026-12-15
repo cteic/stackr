@@ -32,6 +32,10 @@ export function bootstrapLocalWallet(): Promise<void> {
   return store.bootstrap().catch(() => {});
 }
 
+export function restoreLocalWallet(mnemonic: string): Promise<void> {
+  return store.restore(mnemonic);
+}
+
 export function useLocalWallet(): LocalWalletState {
   return useSyncExternalStore(store.subscribe, store.getState, store.getState);
 }

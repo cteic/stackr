@@ -26,7 +26,7 @@ import {
 } from '@stackr/wallet-ui';
 import * as Clipboard from 'expo-clipboard';
 import * as LocalAuthentication from 'expo-local-authentication';
-import { useFocusEffect } from 'expo-router';
+import { Link, useFocusEffect } from 'expo-router';
 import * as ScreenCapture from 'expo-screen-capture';
 import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
 import { Platform, Share, View } from 'react-native';
@@ -202,6 +202,16 @@ export default function BackupScreen() {
             <Button variant="primary" onPress={() => void begin()}>
               Show recovery phrase
             </Button>
+          </Card>
+
+          <Card title="Import / restore recovery phrase">
+            <Value tone="muted" fontSize="$2">
+              Already have a 12- or 24-word recovery phrase? Restore it onto this device to replace
+              your current Bitcoin, Stacks and Sui keys.
+            </Value>
+            <Link href="/restore" asChild>
+              <Button variant="secondary">Import / restore recovery phrase</Button>
+            </Link>
           </Card>
 
           <Card title="Ethereum & Solana keys">
