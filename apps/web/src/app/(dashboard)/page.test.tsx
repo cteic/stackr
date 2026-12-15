@@ -27,6 +27,7 @@ afterEach(() => {
   cleanup();
   store.set(holdingsAtom, []);
   feeds.gold.data.fiatPerOunce = 400;
+  feeds.stocks.data = [{ symbol: 'ONE', price: 120 }];
   feeds.stocks.isLoading = false;
   vi.clearAllMocks();
 });
@@ -46,12 +47,8 @@ it('waits for pending stock quotes, retries an omitted symbol and clears the war
   expect(feeds.gold.refetch).not.toHaveBeenCalled();
   expect(feeds.crypto.refetch).not.toHaveBeenCalled();
   feeds.stocks.data.push({ symbol: 'TWO', price: 36 });
-  try {
-    rerender(<DashboardPage />);
-    expect(screen.queryByRole('button', { name: 'Retry missing data' })).toBeNull();
-  } finally {
-    feeds.stocks.data.pop();
-  }
+  rerender(<DashboardPage />);
+  expect(screen.queryByRole('button', { name: 'Retry missing data' })).toBeNull();
 });
 
 it('treats a zero gold price as missing and retries only the gold feed', () => {

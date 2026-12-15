@@ -73,12 +73,7 @@ export default function DashboardPage() {
   const uniqueChains = [
     ...new Set([...allWallets.map((w) => w.chain), ...cryptoHoldings.map((h) => h.chain)]),
   ] as Chain[];
-  const {
-    data: prices,
-    isError: pricesError,
-    isLoading: pricesLoading,
-    refetch: retryPrices,
-  } = usePrices(uniqueChains, currency);
+  const prices = usePrices(uniqueChains, currency);
 
   const primaryChain = uniqueChains[0];
   const { data: priceHistory } = usePriceHistory(primaryChain ?? 'btc', 7, currency, {
@@ -86,7 +81,7 @@ export default function DashboardPage() {
   });
 
   const priceMap = new Map(
-    prices
+    prices.data
       ?.filter((p) => p.fiatPrice > 0 && Number.isFinite(p.fiatPrice))
       .map((p) => [p.chain, p]) ?? []
   );
@@ -116,13 +111,9 @@ export default function DashboardPage() {
     (h): h is Extract<typeof h, { type: 'stock' }> => h.type === 'stock'
   );
   const stockSymbols = stockHoldings.map((h) => h.symbol);
-  const {
-    data: stockQuotes,
-    isLoading: stocksLoading,
-    refetch: retryStocks,
-  } = useStockQuotes(stockSymbols);
+  const stocks = useStockQuotes(stockSymbols);
   const quoteMap = new Map(
-    stockQuotes?.filter((q) => Number.isFinite(q.price) && q.price > 0).map((q) => [q.symbol, q]) ??
+    stocks.data?.filter((q) => Number.isFinite(q.price) && q.price > 0).map((q) => [q.symbol, q]) ??
       []
   );
   const stockTotal = stockHoldings.reduce((sum, h) => {
@@ -137,12 +128,8 @@ export default function DashboardPage() {
   const assetHoldings = holdings.filter(
     (h): h is Extract<typeof h, { type: 'asset' }> => h.type === 'asset'
   );
-  const {
-    data: goldPrice,
-    isLoading: goldLoading,
-    refetch: retryGold,
-  } = useGoldPrice(currency, goldHoldings.length > 0);
-  const ounce = goldPrice?.fiatPerOunce;
+  const gold = useGoldPrice(currency, goldHoldings.length > 0);
+  const ounce = gold.data?.fiatPerOunce;
   const validGold = ounce !== undefined && Number.isFinite(ounce) && ounce > 0;
   const goldTotal = sumGoldValue(goldHoldings, validGold ? ounce : undefined);
   const assetTotal = sumAssetValue(assetHoldings);
@@ -150,9 +137,9 @@ export default function DashboardPage() {
   const totalFiat = cryptoTotal + cashTotal + stockTotal + goldTotal + assetTotal;
 
   const waitingForQuotes =
-    (stockSymbols.length > 0 && stocksLoading) || (goldHoldings.length > 0 && goldLoading);
+    (stockSymbols.length > 0 && stocks.isLoading) || (goldHoldings.length > 0 && gold.isLoading);
   const allLoaded =
-    !pricesLoading && !waitingForQuotes && balanceQueries.every((q) => !q.isLoading);
+    !prices.isLoading && !waitingForQuotes && balanceQueries.every((q) => !q.isLoading);
   const missingStocks = stockSymbols.some((symbol) => !quoteMap.has(symbol));
   const missingGold = goldHoldings.length > 0 && !validGold;
   const missingPrices = uniqueChains.some((chain) => !priceMap.has(chain));
@@ -205,9 +192,9 @@ export default function DashboardPage() {
                   type="button"
                   className="underline"
                   onClick={() => {
-                    if (missingPrices) void retryPrices();
-                    if (missingStocks) void retryStocks();
-                    if (missingGold) void retryGold();
+                    if (missingPrices) void prices.refetch();
+                    if (missingStocks) void stocks.refetch();
+                    if (missingGold) void gold.refetch();
                     balanceQueries.forEach((q) => {
                       if (!q.data) void q.refetch();
                     });
@@ -272,8 +259,8 @@ export default function DashboardPage() {
                   isLoading={balanceQueries[i]?.isLoading}
                   isError={
                     balanceQueries[i]?.isError ||
-                    pricesError ||
-                    (!pricesLoading && !priceMap.has(wallet.chain))
+                    prices.isError ||
+                    (!prices.isLoading && !priceMap.has(wallet.chain))
                   }
                   sparklineData={
                     uniqueChains.length > 1 && wallet.chain === primaryChain
