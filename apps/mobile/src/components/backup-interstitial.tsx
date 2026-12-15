@@ -1,4 +1,6 @@
-import { Button, Text, YStack } from 'tamagui';
+import { Badge, Button, Col, Value } from '@stackr/wallet-ui';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { YStack } from 'tamagui';
 
 interface BackupInterstitialProps {
   onBackupNow: () => void;
@@ -11,6 +13,8 @@ interface BackupInterstitialProps {
  * purely presentational). Returning users never see it.
  */
 export function BackupInterstitial({ onBackupNow, onLater }: BackupInterstitialProps) {
+  const insets = useSafeAreaInsets();
+
   return (
     <YStack
       position="absolute"
@@ -21,33 +25,30 @@ export function BackupInterstitial({ onBackupNow, onLater }: BackupInterstitialP
       backgroundColor="$background"
       justifyContent="center"
       padding="$6"
+      paddingTop={insets.top + 24}
+      paddingBottom={insets.bottom + 24}
       gap="$4"
       zIndex={100}
     >
-      <Text color="$text" fontSize="$7" fontWeight="700">
-        Your wallet is ready
-      </Text>
-      <YStack gap="$3">
-        <Text color="$text" fontSize="$3">
+      <Badge tone="success">Wallet ready</Badge>
+      <Value emphasis>Your wallet is ready</Value>
+      <Col gap="$3">
+        <Value fontSize="$3">
           One thing to know: the keys for Bitcoin, Stacks and Sui live only on this device until you
           back them up. If this phone is lost, they cannot be recovered.
-        </Text>
-        <Text color="$textMuted" fontSize="$3">
+        </Value>
+        <Value tone="muted" fontSize="$3">
           Ethereum and Solana are different — those recover through your email sign-in.
-        </Text>
-      </YStack>
-      <YStack gap="$2">
-        <Button testID="interstitial-backup-now" backgroundColor="$accent" onPress={onBackupNow}>
-          <Text color="$accentText" fontSize="$4" fontWeight="700">
-            Back up now
-          </Text>
+        </Value>
+      </Col>
+      <Col gap="$2">
+        <Button testID="interstitial-backup-now" variant="primary" onPress={onBackupNow}>
+          Back up now
         </Button>
-        <Button testID="interstitial-later" chromeless onPress={onLater}>
-          <Text color="$textMuted" fontSize="$3">
-            Later
-          </Text>
+        <Button testID="interstitial-later" variant="ghost" onPress={onLater}>
+          Later
         </Button>
-      </YStack>
+      </Col>
     </YStack>
   );
 }

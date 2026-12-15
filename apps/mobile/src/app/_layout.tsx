@@ -5,13 +5,13 @@ import '@ethersproject/shims';
 
 import { Buffer } from 'buffer';
 import { readPrivyConfig } from '@/lib/privy-config';
-import { config } from '@/tamagui.config';
 import { PrivyProvider } from '@privy-io/expo';
+import { terminalDark, WalletUiProvider } from '@stackr/wallet-ui';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
-import { TamaguiProvider } from 'tamagui';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 global.Buffer = Buffer;
 
@@ -20,7 +20,7 @@ function AppShell() {
     <Stack
       screenOptions={{
         headerShown: false,
-        contentStyle: { backgroundColor: '#0b0d10' },
+        contentStyle: { backgroundColor: terminalDark.background },
       }}
     />
   );
@@ -38,19 +38,21 @@ export default function RootLayout() {
   const privyConfig = readPrivyConfig();
 
   return (
-    <TamaguiProvider config={config} defaultTheme="dark">
-      <QueryClientProvider client={queryClient}>
-        <StatusBar style="light" />
-        {privyConfig === null ? (
-          // Unconfigured builds still render (index shows the setup notice) —
-          // the PrivyProvider requires real ids, so it mounts only with them.
-          <AppShell />
-        ) : (
-          <PrivyProvider appId={privyConfig.appId} clientId={privyConfig.clientId}>
+    <SafeAreaProvider>
+      <WalletUiProvider defaultTheme="dark">
+        <QueryClientProvider client={queryClient}>
+          <StatusBar style="light" />
+          {privyConfig === null ? (
+            // Unconfigured builds still render (index shows the setup notice) —
+            // the PrivyProvider requires real ids, so it mounts only with them.
             <AppShell />
-          </PrivyProvider>
-        )}
-      </QueryClientProvider>
-    </TamaguiProvider>
+          ) : (
+            <PrivyProvider appId={privyConfig.appId} clientId={privyConfig.clientId}>
+              <AppShell />
+            </PrivyProvider>
+          )}
+        </QueryClientProvider>
+      </WalletUiProvider>
+    </SafeAreaProvider>
   );
 }

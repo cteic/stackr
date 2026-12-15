@@ -1,6 +1,6 @@
 import type { BackupBanner as BannerVariant } from '@/lib/backup-status';
+import { Badge, Button, Card, Row, Value } from '@stackr/wallet-ui';
 import { Link } from 'expo-router';
-import { Button, Text, XStack, YStack } from 'tamagui';
 
 interface BackupBannerProps {
   variant: BannerVariant;
@@ -17,38 +17,27 @@ export function BackupBanner({ variant, onDismiss }: BackupBannerProps) {
   const urgent = variant === 'urgent';
 
   return (
-    <YStack
-      backgroundColor="$surface"
-      borderColor={urgent ? '$negative' : '$border'}
-      borderWidth={1}
-      borderRadius="$2"
-      padding="$3"
-      gap="$2"
-    >
-      <Text color={urgent ? '$negative' : '$text'} fontSize="$3" fontWeight="700">
-        {urgent ? 'Back up your wallet — you have funds at risk' : 'Back up your wallet'}
-      </Text>
-      <Text color="$textMuted" fontSize="$2">
+    <Card borderColor={urgent ? '$destructive' : '$border'} gap="$2">
+      <Badge tone={urgent ? 'danger' : 'warning'}>
+        {urgent ? 'Funds at risk — back up now' : 'Backup recommended'}
+      </Badge>
+      <Value tone="muted" fontSize="$2">
         {urgent
           ? 'Your Bitcoin, Stacks and Sui keys exist only on this phone. If it is lost before you back up, those funds are gone.'
           : 'Your Bitcoin, Stacks and Sui keys live only on this device until you save the recovery phrase.'}
-      </Text>
-      <XStack gap="$2">
+      </Value>
+      <Row gap="$2">
         <Link href="/(wallet)/backup" asChild>
-          <Button size="$3" backgroundColor="$accent" flexGrow={1}>
-            <Text color="$accentText" fontSize="$3" fontWeight="700">
-              Back up now
-            </Text>
+          <Button variant="primary" size="sm" flexGrow={1}>
+            Back up now
           </Button>
         </Link>
         {urgent ? null : (
-          <Button size="$3" chromeless onPress={onDismiss}>
-            <Text color="$textMuted" fontSize="$3">
-              Later
-            </Text>
+          <Button variant="ghost" size="sm" onPress={onDismiss}>
+            Later
           </Button>
         )}
-      </XStack>
-    </YStack>
+      </Row>
+    </Card>
   );
 }

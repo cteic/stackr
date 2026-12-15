@@ -1,10 +1,13 @@
-import { SignRequestSheet } from '@/components/sign-request-sheet';
 import { useSignQueue } from '@/lib/sign-queue-singleton';
+import { toSignRequestSheetData } from '@/lib/wallet-ui-adapters';
+import { Button, Col, SignRequestSheet, Value } from '@stackr/wallet-ui';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Button, Text, YStack } from 'tamagui';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { YStack } from 'tamagui';
 
 export default function SignScreen() {
+  const insets = useSafeAreaInsets();
   const { queue, resolve, enqueue } = useSignQueue();
   const [busy, setBusy] = useState(false);
   const head = queue[0];
@@ -20,16 +23,27 @@ export default function SignScreen() {
     }
   }
 
+  const sheetData = head === undefined ? null : toSignRequestSheetData(head);
+
   return (
-    <YStack flex={1} backgroundColor="$background" justifyContent="flex-end" padding="$5" gap="$4">
-      {head === undefined ? (
-        <YStack flex={1} justifyContent="center" alignItems="center" gap="$4">
-          <Text color="$textMuted" fontSize="$3">
+    <YStack
+      flex={1}
+      backgroundColor="$background"
+      justifyContent="flex-end"
+      padding="$4"
+      paddingTop={insets.top + 16}
+      paddingBottom={insets.bottom + 16}
+      gap="$4"
+    >
+      {head === undefined || sheetData === null ? (
+        <Col flex={1} justifyContent="center" alignItems="center" gap="$4">
+          <Value tone="muted" fontSize="$3">
             Nothing waiting for your signature.
-          </Text>
+          </Value>
           {__DEV__ ? (
             <Button
-              chromeless
+              variant="secondary"
+              size="sm"
               onPress={() =>
                 enqueue({
                   id: `demo-${Date.now()}`,
@@ -43,22 +57,24 @@ export default function SignScreen() {
                 })
               }
             >
-              <Text color="$accent" fontSize="$3">
-                Enqueue a sample request (dev)
-              </Text>
+              Enqueue sample request (dev)
             </Button>
           ) : null}
-          <Button chromeless onPress={() => router.back()}>
-            <Text color="$textMuted" fontSize="$3">
-              Back
-            </Text>
+          <Button variant="ghost" onPress={() => router.back()}>
+            Back
           </Button>
-        </YStack>
+        </Col>
       ) : (
         <SignRequestSheet
           key={head.id}
-          request={head}
-          queueLength={queue.length}
+          origin={sheetData.origin}
+          originVerified={sheetData.originVerified}
+          queueCount={queue.length}
+          chain={sheetData.chain}
+          title={sheetData.title}
+          summary={sheetData.summary}
+          fields={sheetData.fields}
+          warning={sheetData.warning}
           busy={busy}
           onApprove={() => void decide(true)}
           onReject={() => void decide(false)}

@@ -6,12 +6,12 @@
     "orientation": "portrait",
     "scheme": "stackr",
     "userInterfaceStyle": "dark",
-    "backgroundColor": "#0b0d10",
+    "backgroundColor": "#000000",
     "icon": "./assets/icon.png",
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#0b0d10"
+      "backgroundColor": "#000000"
     },
     "assetBundlePatterns": ["**/*"],
     "ios": {
@@ -27,7 +27,7 @@
       "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#0b0d10"
+        "backgroundColor": "#000000"
       }
     },
     "web": {
