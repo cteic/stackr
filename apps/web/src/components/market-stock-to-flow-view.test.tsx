@@ -1,6 +1,6 @@
 import { toDataPoints } from '@/lib/chart-assets';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { MarketStockToFlowView, StockToFlowBody } from './market-stock-to-flow-view';
@@ -36,6 +36,14 @@ describe('StockToFlowBody', () => {
     expect(screen.getByRole('img', { name: /stock-to-flow model/ })).toBeTruthy();
   });
 
+  it('names the compared coin and keeps the model and both USD series in the legend', () => {
+    const prices = toDataPoints(history);
+    const overlays = [{ key: 'eth', label: 'ETH', data: prices.slice(-30), color: '#123456' }];
+    render(<StockToFlowBody {...idle} prices={prices} overlays={overlays} shortRange />);
+    expect(screen.getByRole('img', { name: /stock-to-flow model, ETH/ })).toBeTruthy();
+    for (const name of ['BTC', 'S/F', 'ETH']) expect(screen.getByText(name)).toBeTruthy();
+  });
+
   it('says so when there is no history', () => {
     render(<StockToFlowBody {...idle} prices={[]} />);
     expect(screen.getByText('No price history available.')).toBeTruthy();
@@ -43,6 +51,30 @@ describe('StockToFlowBody', () => {
 });
 
 describe('MarketStockToFlowView', () => {
+  it('only offers to retry Bitcoin when a healthy comparison has no Bitcoin window', async () => {
+    const prices = [
+      [Date.UTC(2025, 0, 1), 23],
+      [Date.UTC(2025, 0, 2), 24],
+    ];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url.includes('btc-history')) return new Response('unavailable', { status: 429 });
+        return Response.json({ prices });
+      })
+    );
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MarketStockToFlowView />
+      </QueryClientProvider>
+    );
+    await screen.findByRole('button', { name: 'Retry' });
+    fireEvent.click(screen.getByRole('button', { name: 'ETH' }));
+    await vi.waitFor(() => expect(screen.queryByText(/Loading comparison prices/)).toBeNull());
+    expect(screen.queryByRole('button', { name: 'Retry ETH' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+  });
+
   it('shows the chart after Retry recovers from a failed read', async () => {
     const history = Array.from({ length: 200 }, (_, i) => ({
       timestamp: Date.UTC(2015, 0, 1) + i * 7 * DAY_MS,
@@ -68,4 +100,50 @@ describe('MarketStockToFlowView', () => {
     });
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
   });
+});
+
+it('compares all three USD prices against BTC and the model and restores full history', async () => {
+  const history = Array.from({ length: 400 }, (_, i) => ({
+    timestamp: Date.UTC(2025, 0, 1) + i * DAY_MS,
+    price: 65000 + i,
+  }));
+  function divisor(url: string) {
+    if (url.includes('ethereum')) return 20;
+    if (url.includes('solana')) return 400;
+    return 10000;
+  }
+  const fetchMock = vi.fn((url: string) =>
+    Promise.resolve(
+      Response.json(
+        url.includes('btc-history')
+          ? history
+          : { prices: history.slice(-365).map((p) => [p.timestamp, p.price / divisor(url)]) }
+      )
+    )
+  );
+  vi.stubGlobal('fetch', fetchMock);
+  const { container } = render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MarketStockToFlowView />
+    </QueryClientProvider>
+  );
+  await screen.findByRole('img', { name: /stock-to-flow model/ });
+  for (const name of ['STX', 'ETH', 'SOL']) fireEvent.click(screen.getByRole('button', { name }));
+  await vi.waitFor(() => expect(container.querySelectorAll('[data-series]')).toHaveLength(5));
+  const chart = within(screen.getByRole('region', { name: 'Scroll price chart' }));
+  for (const label of ['BTC', 'S/F', 'STX', 'ETH', 'SOL'])
+    expect(chart.getByText(label)).toBeTruthy();
+  const graph = chart.getByRole('img');
+  fireEvent.mouseMove(graph, { clientX: 10000 });
+  for (const reading of ['STX $6.54', 'ETH $3.27K', 'SOL $163'])
+    expect(chart.getByText(reading)).toBeTruthy();
+  fireEvent.mouseLeave(graph);
+  expect(screen.getByText(/4 Feb 2025 – 4 Feb 2026/)).toBeTruthy();
+  expect(screen.getByRole('button', { name: '1Y' }).getAttribute('aria-pressed')).toBe('true');
+  fireEvent.click(screen.getByRole('button', { name: 'STX' }));
+  expect(container.querySelector('[data-series="stx"]')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'All' }));
+  expect(container.querySelectorAll('[data-series]')).toHaveLength(2);
+  expect(screen.getByText(/1 Jan 2025 – 4 Feb 2026/)).toBeTruthy();
+  expect(chart.queryByText('ETH')).toBeNull();
 });

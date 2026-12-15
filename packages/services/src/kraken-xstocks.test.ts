@@ -22,6 +22,7 @@ describe('kraken-xstocks catalog and search', () => {
     expect(isKrakenTokenizedSymbol('vtx')).toBe(true);
     expect(isKrakenTokenizedSymbol('MSTRx')).toBe(true);
     expect(isKrakenTokenizedSymbol('AAPL')).toBe(false);
+    expect(isKrakenTokenizedSymbol('SPYX')).toBe(false);
     expect(isKrakenTokenizedSymbol('VWCE.DE')).toBe(false);
     expect(resolveKrakenTokenizedAsset('MSTRx')?.wsPair).toBe('MSTRx/USD');
   });
@@ -77,5 +78,15 @@ describe('parseKrakenTokenizedTickers', () => {
     );
 
     expect(quotes[0]?.price).toBeCloseTo(146.2, 4);
+  });
+
+  it('keeps the quotes Kraken found when one pair in the batch is unknown', () => {
+    const error = ['EQuery:Unknown asset pair'];
+    const quotes = parseKrakenTokenizedTickers(
+      { error, result: { SPYxUSD: { c: ['691.30', '0.13'], o: '700.49' } } },
+      ['SPYx', 'NOPEx']
+    );
+    expect(quotes.map(({ symbol, price }) => [symbol, price])).toEqual([['SPYx', 691.3]]);
+    expect(() => parseKrakenTokenizedTickers({ error }, ['NOPEx'])).toThrow('Unknown asset pair');
   });
 });

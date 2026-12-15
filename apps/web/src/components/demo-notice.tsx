@@ -1,8 +1,7 @@
 'use client';
 
-import { isDemoHolding, isDemoWallet } from '@/lib/demo-portfolio';
-import { holdingsAtom, removeHoldingAtom } from '@/lib/holdings-store';
-import { removeWalletAtom, walletsAtom } from '@/lib/wallet-store';
+import { hasDemoHoldingsAtom, removeDemoHoldingsAtom } from '@/lib/holdings-store';
+import { hasDemoWalletsAtom, removeDemoWalletsAtom } from '@/lib/wallet-store';
 import { useAtomValue, useSetAtom } from 'jotai';
 
 /**
@@ -11,19 +10,15 @@ import { useAtomValue, useSetAtom } from 'jotai';
  * disturbing any personal addresses or holdings they added alongside them.
  */
 export function DemoNotice() {
-  const wallets = useAtomValue(walletsAtom);
-  const holdings = useAtomValue(holdingsAtom);
-  const removeWallet = useSetAtom(removeWalletAtom);
-  const removeHolding = useSetAtom(removeHoldingAtom);
-
-  const demoWallets = wallets.filter(isDemoWallet);
-  const demoHoldings = holdings.filter(isDemoHolding);
-
-  if (demoWallets.length === 0 && demoHoldings.length === 0) return null;
+  const hasWallets = useAtomValue(hasDemoWalletsAtom);
+  const hasHoldings = useAtomValue(hasDemoHoldingsAtom);
+  const removeWallets = useSetAtom(removeDemoWalletsAtom);
+  const removeHoldings = useSetAtom(removeDemoHoldingsAtom);
+  if (!hasWallets && !hasHoldings) return null;
 
   function removeDemo() {
-    demoWallets.forEach((wallet) => removeWallet(wallet.id));
-    demoHoldings.forEach((holding) => removeHolding(holding.id));
+    removeWallets();
+    removeHoldings();
   }
 
   return (

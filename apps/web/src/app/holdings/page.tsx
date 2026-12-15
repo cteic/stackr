@@ -2,10 +2,15 @@
 
 import { ChainCoin } from '@/components/chain-coin';
 import { Header } from '@/components/header';
-import { getDemoGoldPrice, isDemoHolding } from '@/lib/demo-portfolio';
+import { getDemoGoldPrice } from '@/lib/demo-portfolio';
 import { toTroyOunces } from '@/lib/gold';
 import { useGoldPrice } from '@/lib/gold-price-queries';
-import { holdingsAtom, removeHoldingAtom, updateHoldingAtom } from '@/lib/holdings-store';
+import {
+  holdingsAtom,
+  onlyDemoGoldAtom,
+  removeHoldingAtom,
+  updateHoldingAtom,
+} from '@/lib/holdings-store';
 import { maskFiat } from '@/lib/mask-fiat';
 import { currencyAtom, hideBalanceAtom } from '@/lib/settings-store';
 import { assetCategoryMeta, chainMeta, currencyMeta, goldUnitMeta } from '@stackr/models';
@@ -55,7 +60,7 @@ export default function HoldingsPage() {
     (h): h is Extract<typeof h, { type: 'asset' }> => h.type === 'asset'
   );
 
-  const isPureDemoGold = goldHoldings.length > 0 && goldHoldings.every(isDemoHolding);
+  const isPureDemoGold = useAtomValue(onlyDemoGoldAtom);
   const { data: liveGoldPrice } = useGoldPrice(
     currency,
     goldHoldings.length > 0 && !isPureDemoGold
