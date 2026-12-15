@@ -20,3 +20,5 @@ apps/web/storybook-static
 
 # Written by release-please, which uses its own bullet style
 CHANGELOG.md
+
+apps/web/public/wasm/btc-hrt/
