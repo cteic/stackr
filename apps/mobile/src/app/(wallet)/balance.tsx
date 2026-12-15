@@ -151,7 +151,7 @@ export default function BalanceScreen() {
           </Button>
           <Link href="/link" asChild>
             <Button variant="ghost" size="sm">
-              Link
+              Link web
             </Button>
           </Link>
           <Button variant="ghost" size="sm" onPress={() => void logout()}>

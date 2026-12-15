@@ -52,7 +52,7 @@ function HoldToReveal({ onReveal }: { onReveal: () => void }) {
       <Value fontSize="$3">Make sure nobody can see your screen.</Value>
       <ActionButton tone="primary" onPressIn={hold.start} onPressOut={hold.cancel}>
         <ActionButtonText tone="primary">
-          {progress > 0 && progress < 1 ? 'keep holding…' : 'hold to reveal'}
+          {progress > 0 && progress < 1 ? 'Keep holding…' : 'Hold to reveal'}
         </ActionButtonText>
       </ActionButton>
       <View style={{ height: 2, backgroundColor: terminalDark.muted }}>
