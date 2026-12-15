@@ -72,10 +72,10 @@ export function createLocalWalletStore(deps: {
   }
 
   async function runRestore(phrase: string): Promise<void> {
-    setState({ ...state, status: 'preparing' });
+    // Drop the old addresses first: none may stay on screen once its key could be gone.
+    setState({ status: 'preparing', seedResult: null, addresses: EMPTY_ADDRESSES });
     try {
-      await deps.signer.wipe();
-      await deps.signer.initialize(phrase);
+      await deps.signer.replace(phrase);
       const addresses = await deriveAddresses();
       setState({
         status: 'ready',
@@ -118,7 +118,7 @@ export function createLocalWalletStore(deps: {
         if (inFlight === tracked) inFlight = null;
       });
       inFlight = tracked;
-      return run;
+      return tracked;
     },
   };
 }

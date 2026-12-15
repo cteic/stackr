@@ -195,7 +195,7 @@ export default function BalanceScreen() {
             onReceive={() =>
               router.push({
                 pathname: '/receive',
-                params: { chain: row.chain, address: row.address },
+                params: { chain: row.chain },
               })
             }
             hidden={hideBalances}

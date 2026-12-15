@@ -40,6 +40,12 @@ export const MNEMONIC_STORAGE_KEY = 'stackr.signer.mnemonic.v1';
 
 export interface StackrSigner {
   initialize(mnemonic: string): Promise<void>;
+  /**
+   * Swap the stored phrase for another one in a single storage write. The old
+   * phrase stays in place until that write succeeds, so a failure never leaves
+   * the device without a seed.
+   */
+  replace(mnemonic: string): Promise<void>;
   isInitialized(): Promise<boolean>;
   /**
    * Return the stored recovery phrase for a user-facing backup ceremony.
@@ -122,17 +128,24 @@ export function createSigner(storage: SecureStorage): StackrSigner {
     await storage.set(MNEMONIC_STORAGE_KEY, mnemonic.normalize('NFKD').trim());
   }
 
+  function enqueueWrite(mnemonic: string, write: () => Promise<void>): Promise<void> {
+    if (!validateMnemonic(mnemonic)) {
+      throw new SignerError(signerErrorCodes.invalidMnemonic, 'Mnemonic failed BIP-39 validation');
+    }
+    const run = initializeQueue.then(write);
+    initializeQueue = run.catch(() => undefined);
+    return run;
+  }
+
   return {
     async initialize(mnemonic: string): Promise<void> {
-      if (!validateMnemonic(mnemonic)) {
-        throw new SignerError(
-          signerErrorCodes.invalidMnemonic,
-          'Mnemonic failed BIP-39 validation'
-        );
-      }
-      const run = initializeQueue.then(() => initializeOnce(mnemonic));
-      initializeQueue = run.catch(() => undefined);
-      return run;
+      return enqueueWrite(mnemonic, () => initializeOnce(mnemonic));
+    },
+
+    async replace(mnemonic: string): Promise<void> {
+      return enqueueWrite(mnemonic, () =>
+        storage.set(MNEMONIC_STORAGE_KEY, mnemonic.normalize('NFKD').trim())
+      );
     },
 
     async isInitialized(): Promise<boolean> {
