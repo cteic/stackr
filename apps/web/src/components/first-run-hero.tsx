@@ -71,7 +71,21 @@ export function FirstRunHero() {
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <Link
+          href="/stock-to-flow"
+          className="group border bg-card rounded-lg p-6 transition-colors hover:border-chain-btc"
+        >
+          <p className="mb-2 font-mono text-xs uppercase tracking-[0.2em] text-chain-btc">
+            Compare · Past year
+          </p>
+          <span className="text-lg font-semibold text-foreground">
+            Bitcoin stock-to-flow &rarr;
+          </span>
+          <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
+            Compare BTC with STX, ETH and SOL across the past year.
+          </p>
+        </Link>
         <Link
           href="/market"
           className="group border bg-card rounded-lg p-6 transition-colors hover:border-chain-btc"
