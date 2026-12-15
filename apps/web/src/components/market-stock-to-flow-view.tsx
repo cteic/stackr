@@ -1,13 +1,20 @@
 'use client';
 
 import { toDataPoints } from '@/lib/chart-assets';
-import { chartLabel, priceWindow } from '@/lib/price-window';
+import {
+  bitcoinSeries,
+  chartLabel,
+  formatDay,
+  formatYear,
+  halvings,
+  priceWindow,
+} from '@/lib/price-window';
 import { useBtcLongHistory } from '@stackr/queries';
 import { Button, Callout, Skeleton } from '@stackr/ui';
 import { useMemo } from 'react';
 
-import { BITCOIN_ERA_STARTS, PLANB_2019_MODEL, type DataPoint } from '@cteic/charts/core';
-import { SeriesChart, stockToFlowSeries, type ChartSeries } from '@cteic/charts/react';
+import type { DataPoint } from '@cteic/charts/core';
+import { SeriesChart, type ChartSeries } from '@cteic/charts/react';
 
 const CHART_HEIGHT = 460;
 
@@ -17,19 +24,8 @@ const compactUsd = new Intl.NumberFormat('en-US', {
   notation: 'compact',
   maximumSignificantDigits: 3,
 });
-const year = new Intl.DateTimeFormat('en-US', { year: 'numeric', timeZone: 'UTC' });
-
 function formatPrice(value: number): string {
   return compactUsd.format(value);
-}
-
-const day = new Intl.DateTimeFormat('en-GB', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-function formatDay(ms: number) {
-  return day.format(ms);
-}
-
-function formatYear(ms: number): string {
-  return year.format(ms);
 }
 
 interface StockToFlowBodyProps {
@@ -71,17 +67,13 @@ export function StockToFlowBody({
       </div>
     );
   }
-  const series = stockToFlowSeries(prices, {
-    model: PLANB_2019_MODEL,
-    priceColor: 'var(--color-chain-btc)',
-    modelColor: 'var(--color-foreground)',
-  }).map((line) => ({ ...line, label: line.key === 'price' ? 'BTC' : 'S/F' }));
+  const series = bitcoinSeries(prices);
   return (
     <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Scroll price chart">
       <div className="min-w-[365px]">
         <SeriesChart
           series={[...series, ...overlays]}
-          markers={BITCOIN_ERA_STARTS.slice(1).map((x) => ({ x, label: 'Halving' }))}
+          markers={halvings}
           scale="log"
           ariaLabel={chartLabel(overlays)}
           height={CHART_HEIGHT}
