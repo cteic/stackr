@@ -54,13 +54,52 @@ describe('normalizeHyperliquidAccount', () => {
     expect(pos?.oracle).toBe('hyperliquid-oracle');
   });
 
-  it('falls back to half initial margin when crossMaintenanceMarginUsedUsd is omitted', () => {
+  it('derives maintenance margin from the leverage cap when the exchange omits it', () => {
+    const [position] = makeAccount().positions;
     const pos = normalizeHyperliquidAccount(
       ADDR,
-      makeAccount({ crossMaintenanceMarginUsedUsd: undefined })
+      makeAccount({
+        crossMaintenanceMarginUsedUsd: undefined,
+        positions: position === undefined ? [] : [{ ...position, maxLeverage: 40 }],
+      })
     );
-    expect(pos?.liquidationRisk).toBeCloseTo(0.2, 6);
-    expect(pos?.native.healthFactor).toBeCloseTo(5, 6);
+    // 20,000 / (2 * 40) = 250 of maintenance against 10,000 of equity.
+    expect(pos?.liquidationRisk).toBeCloseTo(0.025, 6);
+  });
+
+  it.each([
+    ['long', 9_990, 125 / (10 + 0.0125 * 9_990)],
+    ['short', 10_010, 125 / (10 + 0.0125 * 10_010)],
+  ] as const)(
+    'reports an isolated %s near liquidation even when the account is healthy',
+    (side, liquidationPx, expected) => {
+      const [position] = makeAccount().positions;
+      const account = makeAccount({
+        crossMaintenanceMarginUsedUsd: 0,
+        positions:
+          position === undefined
+            ? []
+            : [
+                {
+                  ...position,
+                  side,
+                  size: 1,
+                  positionValueUsd: 10_000,
+                  liquidationPx,
+                  leverageType: 'isolated',
+                  maxLeverage: 40,
+                },
+              ],
+      });
+      const pos = normalizeHyperliquidAccount(ADDR, account);
+      expect(pos?.liquidationRisk).toBeCloseTo(expected, 6);
+      expect(pos?.liquidationRisk).toBeGreaterThan(0.9);
+    }
+  );
+
+  it('measures cross risk against cross equity, not the whole account', () => {
+    const pos = normalizeHyperliquidAccount(ADDR, makeAccount({ crossAccountValueUsd: 5_000 }));
+    expect(pos?.liquidationRisk).toBeCloseTo(0.5, 6);
   });
 
   it('reports liquidationRisk >= 1 when equity is depleted', () => {

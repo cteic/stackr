@@ -2,18 +2,58 @@ import type { HealthPosition, HealthPositionNative } from '@stackr/models';
 import { HealthPositionSchema } from '@stackr/models';
 
 import { assertValidAddress } from '../address-guard.js';
-import { fetchHyperliquidAccount, type HyperliquidAccountState } from '../hyperliquid.js';
+import {
+  fetchHyperliquidAccount,
+  type HyperliquidAccountState,
+  type HyperliquidPosition,
+} from '../hyperliquid.js';
 import type { HealthAdapter } from '../ports.js';
 import { parseOrThrow } from '../validate.js';
+
+/** Maintenance margin is half the initial margin at the asset's leverage cap. */
+function maintenanceRate(position: HyperliquidPosition): number {
+  return 1 / (2 * (position.maxLeverage ?? position.leverageValue));
+}
+
+function marginRisk(maintenanceUsd: number, equityUsd: number): number {
+  if (maintenanceUsd <= 0) return 0;
+  return equityUsd <= 0 ? 1 : maintenanceUsd / equityUsd;
+}
+
+/**
+ * Cross positions share one pool of equity, which excludes any margin set aside
+ * for isolated positions.
+ */
+function crossRisk(account: HyperliquidAccountState): number {
+  const cross = account.positions.filter(({ leverageType }) => leverageType === 'cross');
+  if (cross.length === 0) return 0;
+  const maintenanceUsd =
+    account.crossMaintenanceMarginUsedUsd ??
+    cross.reduce((sum, position) => sum + position.positionValueUsd * maintenanceRate(position), 0);
+  return marginRisk(maintenanceUsd, account.crossAccountValueUsd ?? account.accountValueUsd);
+}
+
+/**
+ * An isolated position is liquidated on its own margin, however healthy the rest
+ * of the account is. Its equity follows from the liquidation price: what is left
+ * at that price is the maintenance margin, plus the distance still to fall.
+ */
+function isolatedRisk(position: HyperliquidPosition): number {
+  if (position.liquidationPx === null || position.size <= 0) return 0;
+  const rate = maintenanceRate(position);
+  const markPx = position.positionValueUsd / position.size;
+  const equityUsd =
+    position.size * (Math.abs(markPx - position.liquidationPx) + rate * position.liquidationPx);
+  return marginRisk(position.positionValueUsd * rate, equityUsd);
+}
 
 /**
  * Pure normalization from Hyperliquid's clearinghouse state to Stackr's
  * normalized `HealthPosition`. Returns `null` when the account holds no open
  * perpetual positions so empty addresses do not clutter the liquidation card.
  *
- * Liquidation on Hyperliquid occurs when `accountValueUsd` falls to or below
- * `maintenanceMarginUsd`, so `liquidationRisk = maintenanceMarginUsd / accountValueUsd`
- * (0 = safe, >= 1 = liquidatable), directly comparable to Aave's `1 / healthFactor`.
+ * `liquidationRisk` is the worst margin pool in the account: the shared cross
+ * pool or any single isolated position (0 = safe, >= 1 = liquidatable).
  */
 export function normalizeHyperliquidAccount(
   address: string,
@@ -23,22 +63,17 @@ export function normalizeHyperliquidAccount(
     return null;
   }
 
-  const maintenanceMarginUsd =
-    account.crossMaintenanceMarginUsedUsd !== undefined && account.crossMaintenanceMarginUsedUsd > 0
-      ? account.crossMaintenanceMarginUsedUsd
-      : account.totalMarginUsedUsd * 0.5;
-
   const accountValueUsd = Math.max(0, account.accountValueUsd);
-  const liquidationRisk =
-    maintenanceMarginUsd <= 0
-      ? 0
-      : accountValueUsd <= 0
-        ? 1
-        : Math.max(0, maintenanceMarginUsd / accountValueUsd);
+  const liquidationRisk = Math.max(
+    crossRisk(account),
+    ...account.positions
+      .filter(({ leverageType }) => leverageType === 'isolated')
+      .map((position) => isolatedRisk(position))
+  );
 
   const native: HealthPositionNative = {};
-  if (maintenanceMarginUsd > 0 && accountValueUsd > 0) {
-    native.healthFactor = accountValueUsd / maintenanceMarginUsd;
+  if (liquidationRisk > 0) {
+    native.healthFactor = 1 / liquidationRisk;
   }
   if (accountValueUsd > 0) {
     native.ltv = account.totalMarginUsedUsd / accountValueUsd;

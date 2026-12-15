@@ -82,6 +82,7 @@ const AssetPositionSchema = z.object({
     liquidationPx: DecimalStringSchema.nullable().optional(),
     marginUsed: DecimalStringSchema,
     leverage: LeverageSchema,
+    maxLeverage: z.number().positive().optional(),
   }),
 });
 
@@ -91,6 +92,7 @@ const ClearinghouseStateSchema = z.object({
     totalNtlPos: DecimalStringSchema,
     totalMarginUsed: DecimalStringSchema,
   }),
+  crossMarginSummary: z.object({ accountValue: DecimalStringSchema }).optional(),
   crossMaintenanceMarginUsed: DecimalStringSchema.optional(),
   withdrawable: DecimalStringSchema,
   assetPositions: z.array(AssetPositionSchema),
@@ -152,6 +154,8 @@ export interface HyperliquidPosition {
   liquidationPx: number | null;
   leverageValue: number;
   leverageType: 'cross' | 'isolated';
+  /** The asset's leverage cap, which sets its maintenance margin. */
+  maxLeverage?: number;
   marginUsedUsd: number;
 }
 
@@ -161,6 +165,8 @@ export interface HyperliquidAccountState {
   totalMarginUsedUsd: number;
   totalNtlPosUsd: number;
   withdrawableUsd: number;
+  /** Equity backing the cross positions only, without isolated margin. */
+  crossAccountValueUsd?: number;
   crossMaintenanceMarginUsedUsd?: number;
   positions: HyperliquidPosition[];
 }
@@ -411,6 +417,7 @@ export async function fetchHyperliquidAccount(
           : null,
       leverageValue: pos.leverage.value,
       leverageType: pos.leverage.type,
+      ...(pos.maxLeverage !== undefined ? { maxLeverage: pos.maxLeverage } : {}),
       marginUsedUsd: Number.parseFloat(pos.marginUsed),
     });
   }
@@ -421,6 +428,9 @@ export async function fetchHyperliquidAccount(
     totalMarginUsedUsd: Number.parseFloat(parsed.marginSummary.totalMarginUsed),
     totalNtlPosUsd: Number.parseFloat(parsed.marginSummary.totalNtlPos),
     withdrawableUsd: Number.parseFloat(parsed.withdrawable),
+    ...(parsed.crossMarginSummary !== undefined
+      ? { crossAccountValueUsd: Number.parseFloat(parsed.crossMarginSummary.accountValue) }
+      : {}),
     ...(parsed.crossMaintenanceMarginUsed !== undefined
       ? { crossMaintenanceMarginUsedUsd: Number.parseFloat(parsed.crossMaintenanceMarginUsed) }
       : {}),
