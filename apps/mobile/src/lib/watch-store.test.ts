@@ -67,4 +67,27 @@ describe('createWatchStore', () => {
       })
     ).rejects.toThrow('already in your watch list');
   });
+
+  it('does not overwrite a saved list it failed to read', async () => {
+    const storage = memoryStorage();
+    const seeded = createWatchStore({ storage, makeId: () => 'watch-1' });
+    await seeded.load();
+    await seeded.add({ chain: 'btc', address: 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4' });
+
+    let fail = true;
+    const store = createWatchStore({
+      storage: {
+        ...storage,
+        get: (key) => (fail ? Promise.reject(new Error('keystore busy')) : storage.get(key)),
+      },
+      makeId: () => 'watch-2',
+    });
+    await store.load();
+    const next = { chain: 'stx', address: 'SP2J6ZY48GV1EZ5V2V5RB9MP66SW86PYKKNRV9EJ7' } as const;
+    await expect(store.add(next)).rejects.toThrow('keystore busy');
+
+    fail = false;
+    await store.add(next);
+    expect(store.getState().wallets.map(({ id }) => id)).toEqual(['watch-1', 'watch-2']);
+  });
 });

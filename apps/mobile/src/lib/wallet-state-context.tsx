@@ -3,9 +3,10 @@ import * as Crypto from 'expo-crypto';
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react';
 
 import { buildAccountsView, type AccountsView } from './accounts';
-import { bootstrapLocalWallet, useLocalWallet, wipeLocalWallet } from './local-wallet-singleton';
+import { bootstrapLocalWallet, useLocalWallet } from './local-wallet-singleton';
 import type { LocalWalletState } from './local-wallet-store';
 import { deriveOnboarding, type OnboardingView } from './onboarding';
+import { resolveSignOut, type SignOut } from './sign-out';
 
 /**
  * Unified wallet state surface (ADR 0024).
@@ -22,7 +23,8 @@ export interface WalletState {
   localWallet: LocalWalletState;
   createEthereumWallet: () => Promise<void>;
   createSolanaWallet: () => Promise<void>;
-  logout: () => Promise<void>;
+  /** Null when there is no session to end: a local wallet has only its phrase. */
+  logout: SignOut | null;
 }
 
 const WalletStateContext = createContext<WalletState | null>(null);
@@ -64,9 +66,7 @@ export function LocalWalletStateProvider({ children }: { children: ReactNode }) 
       localWallet,
       createEthereumWallet: async () => {},
       createSolanaWallet: async () => {},
-      logout: async () => {
-        await wipeLocalWallet();
-      },
+      logout: resolveSignOut(false, async () => {}),
     }),
     [onboarding, accountsView, localWallet]
   );
@@ -122,13 +122,7 @@ export function PrivyWalletStateProvider({ children }: { children: ReactNode }) 
     createSolanaWallet: async () => {
       await solana.create?.();
     },
-    logout: async () => {
-      if (authenticated) {
-        await logout();
-      } else {
-        await wipeLocalWallet();
-      }
-    },
+    logout: resolveSignOut(authenticated, logout),
   };
 
   return <WalletStateContext.Provider value={value}>{children}</WalletStateContext.Provider>;

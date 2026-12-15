@@ -1,5 +1,10 @@
-import { createSigner, type SecureStorage } from '@stackr/signer';
-import { describe, expect, it } from 'vitest';
+import {
+  buildUnsignedBtcPsbt,
+  buildUnsignedStxTransfer,
+  createSigner,
+  type SecureStorage,
+} from '@stackr/signer';
+import { describe, expect, it, vi } from 'vitest';
 
 import { createRpcRouter } from './rpc-router.js';
 
@@ -99,14 +104,17 @@ describe('extension RPC router', () => {
       },
     };
 
+    const { address } = await signer.getAccount('eth', 0);
     const sigPromise = router.handleRpc({
       origin: 'https://stackr.ie',
       method: 'eth_signTypedData_v4',
-      params: ['0x0000000000000000000000000000000000000000', JSON.stringify(typedData)],
+      params: [address, JSON.stringify(typedData)],
     });
-    const [req] = router.listPendingApprovals();
-    expect(req?.summary).toContain('Agent');
-    await router.resolveApproval(req!.id, true);
+    const req = await vi.waitUntil(() => router.listPendingApprovals()[0]);
+    expect(req.summary).toContain('Agent');
+    expect(req.payloadDisplay).toContain('"chainId": 1337');
+    expect(req.payloadDisplay).toContain(address);
+    await router.resolveApproval(req.id, true);
 
     const sig = await sigPromise;
     expect(sig).toMatch(/^0x[0-9a-fA-F]{130}$/);
@@ -130,5 +138,74 @@ describe('extension RPC router', () => {
     const [req] = router.listPendingApprovals();
     await router.resolveApproval(req!.id, false);
     await expect(promise).rejects.toThrow('User rejected');
+  });
+
+  it('shows what a Bitcoin or Stacks transaction does before it can be approved', async () => {
+    const signer = createSigner(createMemoryStorage());
+    await signer.initialize(TEST_MNEMONIC);
+    const onApprovalQueued = vi.fn();
+    const router = createRpcRouter({ signer, isUnlocked: () => true, onApprovalQueued });
+    router.approveOrigin('https://stackr.ie');
+    const btc = await signer.getAccount('btc', 0);
+    const stx = await signer.getAccount('stx', 0);
+    const btcRecipient = 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4';
+    const stxRecipient = 'SP2J6ZY48GV1EZ5V2V5RB9MP66SW86PYKKNRV9EJ7';
+
+    const { psbtBase64 } = buildUnsignedBtcPsbt({
+      inputs: [{ txid: '11'.repeat(32), vout: 0, valueSats: 500_000_000n }],
+      senderXOnlyPublicKeyHex: btc.publicKey,
+      recipientAddress: btcRecipient,
+      amountSats: 499_990_000n,
+      changeAddress: btc.address,
+      changeSats: 0n,
+    });
+    const psbt = router.handleRpc({
+      origin: 'https://stackr.ie',
+      method: 'signPsbt',
+      params: { psbtBase64 },
+    });
+    const btcRequest = await vi.waitUntil(() => router.listPendingApprovals()[0]);
+    expect(btcRequest.payloadDisplay).toContain(`4.9999 BTC to ${btcRecipient}`);
+    expect(onApprovalQueued).toHaveBeenCalledTimes(1);
+    await router.resolveApproval(btcRequest.id, false);
+    await expect(psbt).rejects.toThrow('User rejected');
+
+    const { transactionHex } = await buildUnsignedStxTransfer({
+      senderPublicKeyHex: stx.publicKey,
+      recipientAddress: stxRecipient,
+      amountMicroStx: 2_000_000n,
+      feeMicroStx: 180n,
+      nonce: 0n,
+    });
+    const transfer = router.handleRpc({
+      origin: 'https://stackr.ie',
+      method: 'stx_signTransaction',
+      params: { transactionHex },
+    });
+    const stxRequest = await vi.waitUntil(() => router.listPendingApprovals()[0]);
+    expect(stxRequest.payloadDisplay).toContain(`Send 2 STX to ${stxRecipient}`);
+    await router.resolveApproval(stxRequest.id, false);
+    await expect(transfer).rejects.toThrow('User rejected');
+  });
+
+  it('never queues a request it cannot describe or that names another account', async () => {
+    const signer = createSigner(createMemoryStorage());
+    await signer.initialize(TEST_MNEMONIC);
+    const router = createRpcRouter({ signer, isUnlocked: () => true });
+    router.approveOrigin('https://stackr.ie');
+    const { address } = await signer.getAccount('eth', 0);
+    const stranger = `0x${'9'.repeat(40)}`;
+    const request = (method: string, params: unknown) =>
+      router.handleRpc({ origin: 'https://stackr.ie', method, params });
+
+    await expect(request('signPsbt', { psbtBase64: 'AAAA' })).rejects.toThrow('cannot be shown');
+    await expect(request('stx_signTransaction', { transactionHex: '00ff' })).rejects.toThrow(
+      'cannot be shown'
+    );
+    await expect(request('personal_sign', ['hello', stranger])).rejects.toThrow('does not belong');
+    await expect(request('personal_sign', [`0x${'f1'.repeat(32)}`, address])).rejects.toThrow(
+      'readable text'
+    );
+    expect(router.listPendingApprovals()).toEqual([]);
   });
 });

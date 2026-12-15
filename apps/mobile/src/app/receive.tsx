@@ -1,4 +1,7 @@
-import { chainMeta, ChainSchema, validateAddress } from '@stackr/models';
+import { resolveReceiveRequest } from '@/lib/receive-request';
+import { useWalletState } from '@/lib/use-wallet-state';
+import { useWatchedWallets } from '@/lib/watch-singleton';
+import { chainMeta } from '@stackr/models';
 import {
   Badge,
   Button,
@@ -31,21 +34,15 @@ const QRCodeStyled: ComponentType<QRCodeStyledProps> = RawQRCodeStyled;
 
 export default function ReceiveScreen() {
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ chain?: string; address?: string }>();
-
-  const rawChain = Array.isArray(params.chain) ? params.chain[0] : params.chain;
-  const rawAddress = Array.isArray(params.address) ? params.address[0] : params.address;
-
-  const parsedChain = ChainSchema.safeParse(rawChain);
-  const validChain = parsedChain.success ? parsedChain.data : null;
-  const validation =
-    validChain !== null && typeof rawAddress === 'string'
-      ? validateAddress(validChain, rawAddress)
-      : null;
-  const validAddress =
-    validChain !== null && typeof rawAddress === 'string' && validation !== null && validation.valid
-      ? rawAddress
-      : null;
+  const params = useLocalSearchParams<{ chain?: string; watched?: string }>();
+  const { accountsView } = useWalletState();
+  const { watchedWallets } = useWatchedWallets();
+  const request = resolveReceiveRequest(params.chain, accountsView.accounts, {
+    id: params.watched,
+    wallets: watchedWallets,
+  });
+  const validChain = request.ok ? request.chain : null;
+  const validAddress = request.ok ? request.address : null;
 
   const copyAddress = useCallback(async (value: string) => {
     await Clipboard.setStringAsync(value);
@@ -63,14 +60,7 @@ export default function ReceiveScreen() {
     }
   }, [validAddress, validChain]);
 
-  if (validChain === null || validAddress === null) {
-    const errorDetail =
-      validChain === null
-        ? 'The requested chain is missing or unsupported.'
-        : typeof rawAddress !== 'string' || rawAddress.trim() === ''
-          ? 'No receive address was provided.'
-          : (validation?.error ?? 'The provided address is not valid for this network.');
-
+  if (!request.ok) {
     return (
       <ScrollView
         flex={1}
@@ -86,7 +76,7 @@ export default function ReceiveScreen() {
         <Card title="Invalid receive request" borderColor="$destructive">
           <Badge tone="danger">Cannot display QR</Badge>
           <Value tone="muted" fontSize="$3">
-            {errorDetail}
+            {request.error}
           </Value>
         </Card>
         <Button variant="ghost" onPress={() => router.back()}>
@@ -96,7 +86,8 @@ export default function ReceiveScreen() {
     );
   }
 
-  const meta = chainMeta[validChain];
+  const { chain, address } = request;
+  const meta = chainMeta[chain];
 
   return (
     <ScrollView
@@ -111,7 +102,7 @@ export default function ReceiveScreen() {
     >
       <Row justifyContent="space-between" gap="$2">
         <Value emphasis>Receive</Value>
-        <ChainBadge chain={validChain} />
+        <ChainBadge chain={chain} />
       </Row>
 
       <Card borderColor="$warning" gap="$2">
@@ -121,19 +112,19 @@ export default function ReceiveScreen() {
 
       <Card alignItems="center" gap="$4">
         <View backgroundColor="#ffffff" padding={16}>
-          <QRCodeStyled data={validAddress} pieceSize={6} color="#000000" />
+          <QRCodeStyled data={address} pieceSize={6} color="#000000" />
         </View>
 
         <Col width="100%" gap="$1">
           <Label>{`${meta.name} address`}</Label>
           <Value selectable fontSize="$2">
-            {validAddress}
+            {address}
           </Value>
         </Col>
 
         <Row width="100%" justifyContent="space-between" gap="$2" flexWrap="wrap">
           <CopyButton
-            value={validAddress}
+            value={address}
             label="Copy"
             context={`${meta.name} address`}
             copy={copyAddress}

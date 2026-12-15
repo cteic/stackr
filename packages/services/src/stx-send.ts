@@ -10,6 +10,9 @@ const STX_TXID_REGEX = /^(?:0x)?[0-9a-fA-F]{64}$/;
 /** Minimum microSTX fee floor for a standard STX token transfer. */
 export const STX_MIN_TRANSFER_FEE_MICRO_STX = 180n;
 
+/** Serialized size of a single-signature STX transfer; the memo is fixed-width. */
+const STX_TRANSFER_BYTES = 180n;
+
 const HiroNonceSchema = z.object({
   possible_next_nonce: z.union([
     z.number().int().nonnegative(),
@@ -54,7 +57,8 @@ export async function fetchStxTransferFeeRate(): Promise<bigint> {
 
   const rawText = (await res.text()).trim();
   const digits = parseOrThrow(HiroTransferFeeSchema, rawText, 'stx.fetchTransferFeeRate(ingress)');
-  const fee = BigInt(digits);
+  // `/v2/fees/transfer` returns microSTX per byte, not the fee for a transfer.
+  const fee = BigInt(digits) * STX_TRANSFER_BYTES;
 
   return fee < STX_MIN_TRANSFER_FEE_MICRO_STX ? STX_MIN_TRANSFER_FEE_MICRO_STX : fee;
 }

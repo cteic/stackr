@@ -36,6 +36,18 @@ function normalizeAddressKey(chain: Chain, address: string): string {
     : `${chain}:${address}`;
 }
 
+function parseStoredWallets(raw: string | null): Wallet[] {
+  if (raw === null || raw.trim() === '') return [];
+  try {
+    const parsed = StoredWalletListSchema.safeParse(JSON.parse(raw));
+    return parsed.success
+      ? parsed.data.filter((w) => validateAddress(w.chain, w.address).valid)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
 export function createWatchStore(deps: {
   storage: SecureStorage;
   makeId: () => string;
@@ -50,6 +62,16 @@ export function createWatchStore(deps: {
     for (const listener of listeners) listener();
   }
 
+  // False until the saved list has been read. Writing before then would replace
+  // a list we never saw with whatever is in memory.
+  let synced = false;
+
+  async function read(): Promise<void> {
+    const raw = await deps.storage.get(WATCHED_WALLETS_KEY);
+    synced = true;
+    emit({ wallets: parseStoredWallets(raw), loaded: true });
+  }
+
   async function persist(wallets: Wallet[]): Promise<void> {
     await deps.storage.set(WATCHED_WALLETS_KEY, JSON.stringify(wallets));
   }
@@ -62,28 +84,15 @@ export function createWatchStore(deps: {
         listeners.delete(listener);
       };
     },
-    async load(): Promise<void> {
-      try {
-        const raw = await deps.storage.get(WATCHED_WALLETS_KEY);
-        if (raw === null || raw.trim() === '') {
-          emit({ wallets: [], loaded: true });
-          return;
-        }
-        const parsed = StoredWalletListSchema.safeParse(JSON.parse(raw) as unknown);
-        const validWallets = parsed.success
-          ? parsed.data.filter((w) => validateAddress(w.chain, w.address).valid)
-          : [];
-        emit({ wallets: validWallets, loaded: true });
-      } catch {
-        emit({ wallets: [], loaded: true });
-      }
-    },
+    load: () => read().catch(() => emit({ wallets: [], loaded: true })),
     async add(input): Promise<Wallet> {
       const address = input.address.trim();
       const check = validateAddress(input.chain, address);
       if (!check.valid) {
         throw new Error(check.error ?? `Invalid ${input.chain.toUpperCase()} address`);
       }
+
+      if (!synced) await read();
 
       const key = normalizeAddressKey(input.chain, address);
       const existing = state.wallets.find((w) => normalizeAddressKey(w.chain, w.address) === key);
@@ -110,6 +119,7 @@ export function createWatchStore(deps: {
       return wallet;
     },
     async remove(id: string): Promise<void> {
+      if (!synced) await read();
       const next = state.wallets.filter((w) => w.id !== id);
       if (next.length === state.wallets.length) return;
       await persist(next);

@@ -172,4 +172,23 @@ describe('hyperliquid-signing', () => {
       expect.objectContaining({ method: 'POST' })
     );
   });
+
+  it('reports a refused order as an error even though the envelope says ok', async () => {
+    const response = {
+      type: 'order',
+      data: { statuses: [{ error: 'Order must have minimum value of $10.' }] },
+    };
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify({ status: 'ok', response }), {
+        headers: { 'content-type': 'application/json' },
+      })
+    );
+    await expect(
+      submitHyperliquidExchangeAction({
+        action: { type: 'cancel', cancels: [{ a: 0, o: 1 }] },
+        nonce: 1_700_000_000_000,
+        signatureHex: `0x${'aa'.repeat(32)}${'bb'.repeat(32)}1c`,
+      })
+    ).resolves.toEqual({ status: 'err', response });
+  });
 });

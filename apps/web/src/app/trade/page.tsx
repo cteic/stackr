@@ -86,9 +86,11 @@ export default function TradePage() {
   ).trim();
   const isValidEthAddress = /^0x[0-9a-fA-F]{40}$/.test(effectiveAccountAddress);
 
+  const network = isTestnet ? 'testnet' : 'mainnet';
+
   const marketsQuery = useQuery({
-    queryKey: ['hyperliquid', 'markets'],
-    queryFn: fetchHyperliquidMarkets,
+    queryKey: ['hyperliquid', network, 'markets'],
+    queryFn: () => fetchHyperliquidMarkets({ isTestnet }),
     staleTime: 15_000,
     refetchInterval: 30_000,
   });
@@ -109,34 +111,33 @@ export default function TradePage() {
   }, [marketsQuery.data, marketsByCoin]);
 
   const activeMarket = useMemo(
-    () =>
-      (marketsQuery.data ?? []).find((m) => m.coin === selectedCoin) ?? featuredMarkets[0] ?? null,
-    [marketsQuery.data, selectedCoin, featuredMarkets]
+    () => (marketsQuery.data ?? []).find((m) => m.coin === selectedCoin) ?? null,
+    [marketsQuery.data, selectedCoin]
   );
 
   const candlesQuery = useQuery({
-    queryKey: ['hyperliquid', 'candles', selectedCoin, interval],
-    queryFn: () => fetchHyperliquidCandles(selectedCoin, interval),
+    queryKey: ['hyperliquid', network, 'candles', selectedCoin, interval],
+    queryFn: () => fetchHyperliquidCandles(selectedCoin, interval, undefined, { isTestnet }),
     staleTime: 30_000,
   });
 
   const bookQuery = useQuery({
-    queryKey: ['hyperliquid', 'l2Book', selectedCoin],
-    queryFn: () => fetchHyperliquidOrderBook(selectedCoin),
+    queryKey: ['hyperliquid', network, 'l2Book', selectedCoin],
+    queryFn: () => fetchHyperliquidOrderBook(selectedCoin, { isTestnet }),
     staleTime: 5_000,
     refetchInterval: 10_000,
   });
 
   const accountQuery = useQuery({
-    queryKey: ['hyperliquid', 'account', effectiveAccountAddress],
-    queryFn: () => fetchHyperliquidAccount(effectiveAccountAddress),
+    queryKey: ['hyperliquid', network, 'account', effectiveAccountAddress],
+    queryFn: () => fetchHyperliquidAccount(effectiveAccountAddress, { isTestnet }),
     enabled: isValidEthAddress,
     staleTime: 15_000,
   });
 
   const openOrdersQuery = useQuery({
-    queryKey: ['hyperliquid', 'openOrders', effectiveAccountAddress],
-    queryFn: () => fetchHyperliquidOpenOrders(effectiveAccountAddress),
+    queryKey: ['hyperliquid', network, 'openOrders', effectiveAccountAddress],
+    queryFn: () => fetchHyperliquidOpenOrders(effectiveAccountAddress, { isTestnet }),
     enabled: isValidEthAddress,
     staleTime: 15_000,
     refetchInterval: 20_000,

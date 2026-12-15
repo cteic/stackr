@@ -168,4 +168,33 @@ describe('createLocalWalletStore', () => {
     expect(generate).not.toHaveBeenCalled();
     expect(await signer.revealMnemonic()).toBe(restoredMnemonic);
   });
+
+  it('keeps the old seed, and hides its addresses, when the replacement write fails', async () => {
+    const originalMnemonic =
+      'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
+    const storage = memoryStorage();
+    let fail = false;
+    const signer = createSigner({
+      ...storage,
+      set: (key, value) =>
+        fail ? Promise.reject(new Error('keystore busy')) : storage.set(key, value),
+    });
+    const generate = vi.fn(() => originalMnemonic);
+    const store = createLocalWalletStore({ signer, generate });
+    await store.bootstrap();
+    const before = store.getState().addresses;
+
+    fail = true;
+    await expect(
+      store.restore('legal winner thank year wave sausage worth useful legal winner thank yellow')
+    ).rejects.toThrow('keystore busy');
+    expect(await signer.revealMnemonic()).toBe(originalMnemonic);
+    expect(store.getState().status).toBe('error');
+    expect(store.getState().addresses.btc).toBeNull();
+
+    fail = false;
+    await store.bootstrap();
+    expect(store.getState().addresses).toEqual(before);
+    expect(generate).toHaveBeenCalledTimes(1);
+  });
 });
