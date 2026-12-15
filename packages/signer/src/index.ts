@@ -35,3 +35,12 @@ export {
   type SuiTransactionPayload,
 } from './payloads.js';
 export { isSignerError, SignerError, signerErrorCodes, type SignerErrorCode } from './errors.js';
+export {
+  buildUnsignedBtcPsbt,
+  buildUnsignedStxTransfer,
+  type BuildUnsignedBtcPsbtParams,
+  type BuildUnsignedStxTransferParams,
+  type UnsignedBtcPsbtInput,
+  type UnsignedBtcPsbtResult,
+  type UnsignedStxTransferResult,
+} from './tx-builders.js';

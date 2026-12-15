@@ -1,0 +1,221 @@
+import { z } from 'zod';
+
+import { assertValidAddress } from './address-guard.js';
+import { parseOrThrow } from './validate.js';
+
+const BLOCKSTREAM_API = 'https://blockstream.info/api';
+
+const HEX_TXID_REGEX = /^[0-9a-fA-F]{64}$/;
+const EVEN_HEX_REGEX = /^(?:[0-9a-fA-F]{2})+$/;
+
+/** Minimum economical Taproot/standard change output in satoshis. */
+export const BTC_DUST_THRESHOLD_SATS = 546n;
+
+export interface BtcUtxo {
+  txid: string;
+  vout: number;
+  valueSats: bigint;
+  confirmed: boolean;
+}
+
+export interface BtcFeeRates {
+  fast: number;
+  medium: number;
+  slow: number;
+}
+
+export interface SelectBtcUtxosParams {
+  utxos: readonly BtcUtxo[];
+  amountSats: bigint;
+  feeRateSatPerVbyte: number;
+}
+
+export interface BtcUtxoSelection {
+  inputs: BtcUtxo[];
+  totalInputSats: bigint;
+  feeSats: bigint;
+  changeSats: bigint;
+}
+
+const BlockstreamUtxoSchema = z.object({
+  txid: z.string().regex(HEX_TXID_REGEX, 'expected 64-character hex txid'),
+  vout: z.number().int().nonnegative(),
+  value: z.number().int().nonnegative(),
+  status: z.object({
+    confirmed: z.boolean(),
+  }),
+});
+
+const BlockstreamUtxoListSchema = z.array(BlockstreamUtxoSchema);
+
+const BlockstreamFeeEstimatesSchema = z.record(z.string(), z.number().finite().nonnegative());
+
+const BtcBroadcastTxidSchema = z.string().regex(HEX_TXID_REGEX, 'expected 64-character hex txid');
+
+const DEFAULT_FEE_RATES: BtcFeeRates = {
+  fast: 10,
+  medium: 5,
+  slow: 2,
+};
+
+function pickFeeRate(
+  estimates: Record<string, number>,
+  preferredKeys: readonly string[],
+  fallback: number
+): number {
+  for (const key of preferredKeys) {
+    const value = estimates[key];
+    if (value !== undefined) {
+      return Math.max(1, Math.ceil(value));
+    }
+  }
+  return Math.max(1, Math.ceil(fallback));
+}
+
+export async function fetchBtcUtxos(address: string): Promise<BtcUtxo[]> {
+  assertValidAddress('btc', address);
+  const res = await fetch(`${BLOCKSTREAM_API}/address/${encodeURIComponent(address)}/utxo`);
+
+  if (!res.ok) {
+    throw new Error(`Failed to fetch BTC UTXOs: ${res.status} ${res.statusText}`);
+  }
+
+  const data = parseOrThrow(BlockstreamUtxoListSchema, await res.json(), 'btc.fetchUtxos(ingress)');
+
+  return data.map((utxo) => ({
+    txid: utxo.txid.toLowerCase(),
+    vout: utxo.vout,
+    valueSats: BigInt(utxo.value),
+    confirmed: utxo.status.confirmed,
+  }));
+}
+
+export async function fetchBtcFeeRates(): Promise<BtcFeeRates> {
+  const res = await fetch(`${BLOCKSTREAM_API}/fee-estimates`);
+
+  if (!res.ok) {
+    throw new Error(`Failed to fetch BTC fee rates: ${res.status} ${res.statusText}`);
+  }
+
+  const data = parseOrThrow(
+    BlockstreamFeeEstimatesSchema,
+    await res.json(),
+    'btc.fetchFeeRates(ingress)'
+  );
+
+  return {
+    fast: pickFeeRate(data, ['2', '1', '3', '6'], DEFAULT_FEE_RATES.fast),
+    medium: pickFeeRate(data, ['6', '3', '10', '2'], DEFAULT_FEE_RATES.medium),
+    slow: pickFeeRate(data, ['24', '144', '12', '6'], DEFAULT_FEE_RATES.slow),
+  };
+}
+
+/**
+ * Estimate virtual size (vbytes) for a BIP-86 P2TR key-path transaction.
+ */
+export function estimateTaprootVbytes(inputCount: number, outputCount: number): number {
+  return Math.ceil(10.5 + inputCount * 57.5 + outputCount * 43);
+}
+
+function estimateFeeSats(
+  inputCount: number,
+  outputCount: number,
+  feeRateSatPerVbyte: number
+): bigint {
+  const vbytes = estimateTaprootVbytes(inputCount, outputCount);
+  return BigInt(Math.ceil(vbytes * feeRateSatPerVbyte));
+}
+
+/**
+ * Select UTXOs for a BTC send: prefers confirmed UTXOs first, then largest-first
+ * greedy selection. Computes fee for 2 outputs (recipient + change), drops dust
+ * change (< 546 sats) into the fee, and supports 1-output max spends when no
+ * change output is produced.
+ */
+export function selectBtcUtxos(params: SelectBtcUtxosParams): BtcUtxoSelection {
+  const { utxos, amountSats, feeRateSatPerVbyte } = params;
+
+  if (amountSats <= 0n) {
+    throw new Error('BTC send amount must be positive');
+  }
+  if (!Number.isFinite(feeRateSatPerVbyte) || feeRateSatPerVbyte <= 0) {
+    throw new Error('BTC fee rate must be a positive number');
+  }
+
+  const ordered = utxos
+    .filter((utxo) => utxo.valueSats > 0n)
+    .slice()
+    .sort((a, b) => {
+      if (a.confirmed !== b.confirmed) {
+        return a.confirmed ? -1 : 1;
+      }
+      if (b.valueSats > a.valueSats) return 1;
+      if (b.valueSats < a.valueSats) return -1;
+      return 0;
+    });
+
+  const selected: BtcUtxo[] = [];
+  let totalInputSats = 0n;
+
+  for (const utxo of ordered) {
+    selected.push(utxo);
+    totalInputSats += utxo.valueSats;
+
+    const feeWithChange = estimateFeeSats(selected.length, 2, feeRateSatPerVbyte);
+    if (totalInputSats >= amountSats + feeWithChange) {
+      const rawChange = totalInputSats - amountSats - feeWithChange;
+      if (rawChange >= BTC_DUST_THRESHOLD_SATS) {
+        return {
+          inputs: selected,
+          totalInputSats,
+          feeSats: feeWithChange,
+          changeSats: rawChange,
+        };
+      }
+      // Drop dust change into the miner fee cleanly (1 output, fee >= 2-output fee).
+      return {
+        inputs: selected,
+        totalInputSats,
+        feeSats: totalInputSats - amountSats,
+        changeSats: 0n,
+      };
+    }
+
+    const feeWithoutChange = estimateFeeSats(selected.length, 1, feeRateSatPerVbyte);
+    if (totalInputSats >= amountSats + feeWithoutChange) {
+      return {
+        inputs: selected,
+        totalInputSats,
+        feeSats: totalInputSats - amountSats,
+        changeSats: 0n,
+      };
+    }
+  }
+
+  throw new Error('Insufficient BTC balance');
+}
+
+export async function broadcastBtcTx(rawTxHex: string): Promise<{ txid: string }> {
+  const normalizedHex = rawTxHex.trim();
+  if (!EVEN_HEX_REGEX.test(normalizedHex)) {
+    throw new Error('Invalid raw BTC transaction hex');
+  }
+
+  const res = await fetch(`${BLOCKSTREAM_API}/tx`, {
+    method: 'POST',
+    headers: { 'content-type': 'text/plain' },
+    body: normalizedHex,
+  });
+
+  if (!res.ok) {
+    const detail = (await res.text().catch(() => '')).trim();
+    throw new Error(
+      `Failed to broadcast BTC transaction: ${res.status} ${res.statusText}${detail ? ` — ${detail}` : ''}`
+    );
+  }
+
+  const rawTxid = (await res.text()).trim();
+  const txid = parseOrThrow(BtcBroadcastTxidSchema, rawTxid, 'btc.broadcastTx(ingress)');
+
+  return { txid: txid.toLowerCase() };
+}
