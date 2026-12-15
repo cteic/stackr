@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "Stackr Wallet",
+  "version": "0.1.0",
+  "description": "Self-custody multi-chain wallet for Bitcoin, Stacks, Ethereum, Solana, Sui, and Hyperliquid.",
+  "permissions": ["storage", "alarms", "activeTab"],
+  "action": {
+    "default_title": "Stackr Wallet",
+    "default_popup": "popup.html"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://*/*", "http://localhost/*"],
+      "js": ["content.js"],
+      "run_at": "document_start"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["inpage.js"],
+      "matches": ["https://*/*", "http://localhost/*"]
+    }
+  ]
+}
