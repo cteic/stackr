@@ -70,6 +70,28 @@ export {
   type KrakenTokenizedAsset,
   type KrakenTokenizedCategory,
 } from './kraken-xstocks.js';
+export {
+  HYPERLIQUID_INFO_URL,
+  HYPERLIQUID_EXCHANGE_URL,
+  HYPERLIQUID_WS_URL,
+  fetchHyperliquidMarkets,
+  fetchHyperliquidCandles,
+  fetchHyperliquidOrderBook,
+  fetchHyperliquidAccount,
+  formatHyperliquidDecimal,
+  buildHyperliquidLimitOrderAction,
+  buildHyperliquidCancelAction,
+  type HyperliquidCandleInterval,
+  type HyperliquidTimeInForce,
+  type HyperliquidMarket,
+  type HyperliquidOrderBookLevel,
+  type HyperliquidOrderBook,
+  type HyperliquidPosition,
+  type HyperliquidAccountState,
+  type HyperliquidLimitOrderInput,
+  type HyperliquidLimitOrderAction,
+  type HyperliquidCancelAction,
+} from './hyperliquid.js';
 export { fetchGoldPrice, normalizeGoldPrice, type GoldPrice } from './gold.js';
 export { ETH_PROXY_PATH, ethPublicRpcUrl, resolveEthRpcUrl } from './eth-rpc.js';
 export {
