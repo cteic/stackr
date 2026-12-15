@@ -2,6 +2,11 @@
 
 import { Header } from '@/components/header';
 import { CandleChartBody } from '@/components/market-candle-view';
+import {
+  connectInjectedEvmAccount,
+  resolveInjectedEvmProvider,
+  signAndSubmitHyperliquidAction,
+} from '@/lib/hyperliquid-wallet';
 import { walletsAtom } from '@/lib/wallet-store';
 import {
   buildHyperliquidLimitOrderAction,
@@ -52,9 +57,20 @@ export default function TradePage() {
   const [sizeInput, setSizeInput] = useState<string>('0.01');
   const [tif, setTif] = useState<HyperliquidTimeInForce>('Gtc');
   const [reduceOnly, setReduceOnly] = useState<boolean>(false);
+  const [isTestnet, setIsTestnet] = useState<boolean>(true);
+  const [connectedSigner, setConnectedSigner] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState<boolean>(false);
+  const [orderStatus, setOrderStatus] = useState<{
+    kind: 'ok' | 'err';
+    message: string;
+  } | null>(null);
   const [accountAddressInput, setAccountAddressInput] = useState<string>('');
 
-  const effectiveAccountAddress = (accountAddressInput.trim() || firstEthAddress).trim();
+  const effectiveAccountAddress = (
+    accountAddressInput.trim() ||
+    connectedSigner ||
+    firstEthAddress
+  ).trim();
   const isValidEthAddress = /^0x[0-9a-fA-F]{40}$/.test(effectiveAccountAddress);
 
   const marketsQuery = useQuery({
@@ -129,6 +145,60 @@ export default function TradePage() {
   }, [activeMarket, resolvedPrice, resolvedSize, side, reduceOnly, tif]);
 
   const notionalUsd = resolvedPrice * resolvedSize;
+
+  async function handleConnectSigner() {
+    setOrderStatus(null);
+    const provider = resolveInjectedEvmProvider();
+    if (provider === null) {
+      setOrderStatus({
+        kind: 'err',
+        message: 'No EVM browser wallet detected. Install Stackr Extension or MetaMask to sign.',
+      });
+      return;
+    }
+    try {
+      const account = await connectInjectedEvmAccount(provider);
+      setConnectedSigner(account);
+    } catch (err) {
+      setOrderStatus({
+        kind: 'err',
+        message: err instanceof Error ? err.message : 'Wallet connection was rejected.',
+      });
+    }
+  }
+
+  async function handleSignAndSubmit() {
+    if (orderPreview === null || connectedSigner === null || submitting) return;
+    const provider = resolveInjectedEvmProvider();
+    if (provider === null) {
+      setOrderStatus({ kind: 'err', message: 'Browser wallet provider is no longer available.' });
+      return;
+    }
+    setSubmitting(true);
+    setOrderStatus(null);
+    try {
+      const result = await signAndSubmitHyperliquidAction({
+        provider,
+        account: connectedSigner,
+        action: orderPreview,
+        isTestnet,
+      });
+      setOrderStatus({
+        kind: result.status,
+        message:
+          result.status === 'ok'
+            ? `Order accepted on Hyperliquid ${isTestnet ? 'Testnet' : 'Mainnet'}.`
+            : `Exchange rejected order: ${JSON.stringify(result.response)}`,
+      });
+    } catch (err) {
+      setOrderStatus({
+        kind: 'err',
+        message: err instanceof Error ? err.message : 'Signing or submission failed.',
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -362,6 +432,57 @@ export default function TradePage() {
                   </span>
                 </div>
 
+                <div className="flex items-center justify-between gap-2 border-t pt-2">
+                  <span className="text-xs text-muted-foreground">Execution Network</span>
+                  <div className="flex gap-1">
+                    <Button
+                      size="sm"
+                      variant={isTestnet ? 'primary' : 'ghost'}
+                      className="h-7 px-2 font-mono text-xs"
+                      onClick={() => setIsTestnet(true)}
+                    >
+                      Testnet
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant={!isTestnet ? 'danger' : 'ghost'}
+                      className="h-7 px-2 font-mono text-xs"
+                      onClick={() => setIsTestnet(false)}
+                    >
+                      Mainnet
+                    </Button>
+                  </div>
+                </div>
+
+                {connectedSigner === null ? (
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    className="w-full font-mono text-xs uppercase"
+                    onClick={() => void handleConnectSigner()}
+                  >
+                    Connect EVM Wallet to Sign
+                  </Button>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant={side === 'buy' ? 'primary' : 'danger'}
+                    className="w-full font-mono text-xs uppercase"
+                    disabled={orderPreview === null || submitting}
+                    onClick={() => void handleSignAndSubmit()}
+                  >
+                    {submitting
+                      ? 'Waiting for EIP-712 signature…'
+                      : `Sign & Submit ${side === 'buy' ? 'Long' : 'Short'} (${isTestnet ? 'Testnet' : 'Mainnet'})`}
+                  </Button>
+                )}
+
+                {orderStatus !== null ? (
+                  <Callout variant={orderStatus.kind === 'ok' ? 'info' : 'error'}>
+                    {orderStatus.message}
+                  </Callout>
+                ) : null}
+
                 {orderPreview !== null ? (
                   <div className="rounded border bg-muted/40 p-2.5">
                     <div className="text-[11px] font-mono uppercase text-muted-foreground mb-1">
@@ -374,8 +495,9 @@ export default function TradePage() {
                 ) : null}
 
                 <p className="text-[11px] text-muted-foreground">
-                  Orders are built locally for EIP-712 signing via Stackr Extension or a connected
-                  EVM wallet. Live order submission unlocks once wallet EIP-712 broadcast is wired.
+                  Signs locally via EIP-712 (`eth_signTypedData_v4`) with Stackr Extension or any
+                  injected EVM wallet and submits directly to Hyperliquid. Private keys never leave
+                  your wallet.
                 </p>
               </CardContent>
             </Card>

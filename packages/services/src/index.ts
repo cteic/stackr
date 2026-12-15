@@ -92,6 +92,20 @@ export {
   type HyperliquidLimitOrderAction,
   type HyperliquidCancelAction,
 } from './hyperliquid.js';
+export {
+  HYPERLIQUID_TESTNET_EXCHANGE_URL,
+  encodeMsgpack,
+  computeHyperliquidActionHash,
+  buildHyperliquidPhantomAgentTypedData,
+  buildHyperliquidApproveBuilderFeeTypedData,
+  splitEvmSignature,
+  submitHyperliquidExchangeAction,
+  type HyperliquidL1Action,
+  type HyperliquidSplitSignature,
+  type HyperliquidAgentTypedData,
+  type HyperliquidApproveBuilderFeeTypedData,
+  type HyperliquidExchangeResult,
+} from './hyperliquid-signing.js';
 export { fetchGoldPrice, normalizeGoldPrice, type GoldPrice } from './gold.js';
 export { ETH_PROXY_PATH, ethPublicRpcUrl, resolveEthRpcUrl } from './eth-rpc.js';
 export {
