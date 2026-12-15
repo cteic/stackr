@@ -1,12 +1,13 @@
 'use client';
 
 import { toDataPoints } from '@/lib/chart-assets';
+import { chartLabel, priceWindow } from '@/lib/price-window';
 import { useBtcLongHistory } from '@stackr/queries';
 import { Button, Callout, Skeleton } from '@stackr/ui';
 import { useMemo } from 'react';
 
-import type { DataPoint } from '@cteic/charts/core';
-import { StockToFlowChart } from '@cteic/charts/react';
+import { BITCOIN_ERA_STARTS, PLANB_2019_MODEL, type DataPoint } from '@cteic/charts/core';
+import { SeriesChart, stockToFlowSeries, type ChartSeries } from '@cteic/charts/react';
 
 const CHART_HEIGHT = 460;
 
@@ -22,6 +23,11 @@ function formatPrice(value: number): string {
   return compactUsd.format(value);
 }
 
+const day = new Intl.DateTimeFormat('en-GB', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+function formatDay(ms: number) {
+  return day.format(ms);
+}
+
 function formatYear(ms: number): string {
   return year.format(ms);
 }
@@ -31,9 +37,18 @@ interface StockToFlowBodyProps {
   isError: boolean;
   onRetry: () => void;
   prices: DataPoint[];
+  overlays?: ChartSeries[];
+  shortRange?: boolean;
 }
 
-export function StockToFlowBody({ isLoading, isError, onRetry, prices }: StockToFlowBodyProps) {
+export function StockToFlowBody({
+  isLoading,
+  isError,
+  onRetry,
+  prices,
+  overlays = [],
+  shortRange = false,
+}: StockToFlowBodyProps) {
   if (isLoading) {
     return <Skeleton width="100%" height={CHART_HEIGHT} />;
   }
@@ -56,13 +71,25 @@ export function StockToFlowBody({ isLoading, isError, onRetry, prices }: StockTo
       </div>
     );
   }
+  const series = stockToFlowSeries(prices, {
+    model: PLANB_2019_MODEL,
+    priceColor: 'var(--color-chain-btc)',
+    modelColor: 'var(--color-foreground)',
+  }).map((line) => ({ ...line, label: line.key === 'price' ? 'BTC' : 'S/F' }));
   return (
-    <StockToFlowChart
-      prices={prices}
-      height={CHART_HEIGHT}
-      formatValue={formatPrice}
-      formatTime={formatYear}
-    />
+    <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Scroll price chart">
+      <div className="min-w-[365px]">
+        <SeriesChart
+          series={[...series, ...overlays]}
+          markers={BITCOIN_ERA_STARTS.slice(1).map((x) => ({ x, label: 'Halving' }))}
+          scale="log"
+          ariaLabel={chartLabel(overlays)}
+          height={CHART_HEIGHT}
+          formatValue={formatPrice}
+          formatTime={shortRange ? formatDay : formatYear}
+        />
+      </div>
+    </div>
   );
 }
 
@@ -73,10 +100,17 @@ export function StockToFlowBody({ isLoading, isError, onRetry, prices }: StockTo
  */
 type StockToFlowPanelProps = StockToFlowBodyProps;
 
-export function StockToFlowPanel({ isLoading, isError, onRetry, prices }: StockToFlowPanelProps) {
+export function StockToFlowPanel({
+  isLoading,
+  isError,
+  onRetry,
+  prices,
+  overlays = [],
+  shortRange = false,
+}: StockToFlowPanelProps) {
   return (
-    <div data-testid="stock-to-flow-chart" className="w-full">
-      <StockToFlowBody {...{ isLoading, isError, onRetry, prices }} />
+    <div data-testid="stock-to-flow-chart" className="w-full min-w-0">
+      <StockToFlowBody {...{ isLoading, isError, onRetry, prices, overlays, shortRange }} />
       <p role="note" className="mt-3 text-xs text-muted-foreground">
         Stock-to-flow is supply divided by one year of new coins. The dashed line is a curve fitted
         to past prices in 2019. It is not a forecast, and price has spent long periods far from it.
@@ -88,7 +122,7 @@ export function StockToFlowPanel({ isLoading, isError, onRetry, prices }: StockT
 
 export function MarketStockToFlowView() {
   const query = useBtcLongHistory();
-  const prices = useMemo(() => toDataPoints(query.data ?? []), [query.data]);
+  const prices = useMemo(() => priceWindow(toDataPoints(query.data ?? []), 0).prices, [query.data]);
 
   return (
     <StockToFlowPanel
