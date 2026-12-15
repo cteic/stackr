@@ -12,7 +12,7 @@ import {
   serializeTransaction,
 } from '@stacks/transactions';
 import { verifyMessage } from 'viem';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { stxMessageHash } from './chains/stx.js';
 import { isSignerError } from './errors.js';
@@ -126,6 +126,19 @@ describe('createSigner — lifecycle', () => {
     await signer.wipe();
     expect(await signer.isInitialized()).toBe(false);
     await expect(signer.getAccount('eth', 0)).rejects.toMatchObject({ code: 'not_initialized' });
+  });
+
+  it('replace() swaps the phrase without ever deleting the stored one', async () => {
+    const { signer, storage } = await initializedSigner();
+    const next = 'legal winner thank year wave sausage worth useful legal winner thank yellow';
+    const remove = vi.spyOn(storage, 'delete');
+    await signer.replace(next);
+    expect(await signer.revealMnemonic()).toBe(next);
+    await expect(signer.replace('not a phrase')).rejects.toMatchObject({
+      code: 'invalid_mnemonic',
+    });
+    expect(await signer.revealMnemonic()).toBe(next);
+    expect(remove).not.toHaveBeenCalled();
   });
 
   it('getAccount matches the pure derivation contract', async () => {
