@@ -1,0 +1,20 @@
+# Local self-custody onboarding -> Receive QR -> Watch-only portfolio -> Settings.
+appId: ie.stackr.wallet
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: 'local-create-wallet'
+- tapOn:
+    id: 'interstitial-later'
+    optional: true
+- assertVisible: 'Self-custody accounts'
+- assertVisible: 'Bitcoin'
+- tapOn: '+ Watch'
+- assertVisible: 'Watch-only portfolio'
+- assertVisible: 'Track an external address'
+- tapOn: 'Done'
+- assertVisible: 'Self-custody accounts'
+- tapOn: 'Settings'
+- assertVisible: 'Settings'
+- tapOn: 'Done'
