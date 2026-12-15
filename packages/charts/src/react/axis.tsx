@@ -1,4 +1,4 @@
-import { computeAxisTicks, type TickData } from '../core/axis.js';
+import { computeAxisTicks } from '../core/axis.js';
 import { chartColors } from '../utils/color.js';
 
 export interface AxisProps {
@@ -19,7 +19,7 @@ export function Axis({
   position,
   tickCount = 5,
   formatTick,
-  length,
+  length: _length,
   color = chartColors.text,
 }: AxisProps) {
   const ticks = computeAxisTicks(domain, scale, tickCount, formatTick);

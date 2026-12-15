@@ -1,9 +1,11 @@
-import { removeWalletAtom, walletsAtom } from '@/lib/wallet-store';
+import { addCashHoldingAtom, holdingsAtom } from '@/lib/holdings-store';
+import { addWalletAtom, removeWalletAtom, walletsAtom } from '@/lib/wallet-store';
 import { validateAddress } from '@stackr/models';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { getDefaultStore } from 'jotai';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { DemoNotice } from './demo-notice';
 import { DEMO_WALLETS, FirstRunHero } from './first-run-hero';
 
 const store = getDefaultStore();
@@ -20,6 +22,7 @@ describe('FirstRunHero', () => {
     const wallets = store.get(walletsAtom);
     const removeWallet = (id: string) => store.set(removeWalletAtom, id);
     wallets.forEach((w) => removeWallet(w.id));
+    store.set(holdingsAtom, []);
   });
 
   it('links the primary CTAs to the add-wallet and add-holding flows', () => {
@@ -68,5 +71,36 @@ describe('FirstRunHero', () => {
     DEMO_WALLETS.forEach((w) => {
       expect(validateAddress(w.chain, w.address).valid).toBe(true);
     });
+  });
+
+  it('removes only synthetic demo wallets and holdings, leaving personal entries intact', () => {
+    render(
+      <>
+        <FirstRunHero />
+        <DemoNotice />
+      </>
+    );
+
+    store.set(addWalletAtom, {
+      chain: 'btc',
+      address: '1BoatSLRHtKNngkdXEeobR76b53LETtpyT',
+      label: 'Personal Vault',
+    });
+    store.set(addCashHoldingAtom, {
+      label: 'Personal Savings',
+      amount: 5000,
+      currency: 'eur',
+      interestRate: 2,
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Load demo portfolio' }));
+    expect(store.get(walletsAtom)).toHaveLength(DEMO_WALLETS.length + 1);
+    expect(store.get(holdingsAtom)).toHaveLength(3);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove demo portfolio' }));
+    expect(store.get(walletsAtom).map((w) => w.label)).toEqual(['Personal Vault']);
+    expect(store.get(holdingsAtom).map((h) => (h.type === 'cash' ? h.label : ''))).toEqual([
+      'Personal Savings',
+    ]);
   });
 });

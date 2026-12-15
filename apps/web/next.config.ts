@@ -1,4 +1,3 @@
-import path from 'node:path';
 import type { NextConfig } from 'next';
 
 // Modules swapped out for watch-only stubs in the mobile build. Mobile is

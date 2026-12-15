@@ -28,7 +28,7 @@ export function NarrowPage({
     <div className="flex flex-1 flex-col">
       <Header />
       <main
-        className={`mx-auto flex w-full max-w-lg flex-1 flex-col px-4 py-6 ${align === 'center' ? 'justify-center' : ''}`}
+        className={`flex flex-1 flex-col ${align === 'center' ? 'mx-auto w-full max-w-lg justify-center px-4 py-6' : 'page-shell'}`}
       >
         {children}
       </main>

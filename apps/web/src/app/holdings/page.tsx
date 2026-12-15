@@ -2,6 +2,7 @@
 
 import { ChainCoin } from '@/components/chain-coin';
 import { Header } from '@/components/header';
+import { getDemoGoldPrice, isDemoHolding } from '@/lib/demo-portfolio';
 import { toTroyOunces } from '@/lib/gold';
 import { useGoldPrice } from '@/lib/gold-price-queries';
 import { holdingsAtom, removeHoldingAtom, updateHoldingAtom } from '@/lib/holdings-store';
@@ -54,7 +55,12 @@ export default function HoldingsPage() {
     (h): h is Extract<typeof h, { type: 'asset' }> => h.type === 'asset'
   );
 
-  const { data: goldPrice } = useGoldPrice(currency, goldHoldings.length > 0);
+  const isPureDemoGold = goldHoldings.length > 0 && goldHoldings.every(isDemoHolding);
+  const { data: liveGoldPrice } = useGoldPrice(
+    currency,
+    goldHoldings.length > 0 && !isPureDemoGold
+  );
+  const goldPrice = isPureDemoGold ? getDemoGoldPrice(currency) : liveGoldPrice;
 
   const cryptoChains = [...new Set(cryptoHoldings.map((h) => h.chain))];
   const { data: prices } = usePrices(cryptoChains, currency);
@@ -79,7 +85,7 @@ export default function HoldingsPage() {
   return (
     <>
       <Header />
-      <main className="flex w-full flex-1 flex-col mx-auto max-w-3xl px-4 py-6">
+      <main className="page-shell flex flex-1 flex-col">
         <div className="mb-6 flex items-center justify-between">
           <h1 className="text-2xl font-bold">Holdings</h1>
           <Button asChild>

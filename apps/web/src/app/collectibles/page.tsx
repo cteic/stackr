@@ -2,6 +2,7 @@
 
 import { Collectibles } from '@/components/collectibles';
 import { Header } from '@/components/header';
+import { isDemoAddress } from '@/lib/demo-portfolio';
 import { hideBalanceAtom } from '@/lib/settings-store';
 import { connectedAddressesAtom, walletsAtom } from '@/lib/wallet-store';
 import type { Chain } from '@stackr/models';
@@ -24,7 +25,9 @@ export default function CollectiblesPage() {
   // and the dashboard section read the same holdings.
   const addressesByChain: NftAddressesByChain = {};
   for (const chain of NFT_CHAINS) {
-    const watched = wallets.filter((w) => w.chain === chain).map((w) => w.address);
+    const watched = wallets
+      .filter((w) => w.chain === chain && !isDemoAddress(chain, w.address))
+      .map((w) => w.address);
     const connected = connectedAddresses[chain] ?? [];
     const unique = [...new Set([...watched, ...connected])];
     if (unique.length > 0) {
@@ -37,7 +40,7 @@ export default function CollectiblesPage() {
   return (
     <>
       <Header />
-      <main className="flex w-full flex-1 flex-col mx-auto max-w-5xl px-4 py-6">
+      <main className="page-shell flex flex-1 flex-col">
         <div className="mb-6 flex items-center justify-between">
           <h1 className="text-2xl font-bold">Collectibles</h1>
         </div>

@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -9,13 +10,9 @@ import type { Decoder, LoadedDecoder } from '@cteic/btc-hrt';
 import { createExplainDecoder } from './decoder';
 import { runExplain } from './explain-call';
 
+const repoRoot = join(import.meta.dirname, '..', '..', '..', '..', '..');
 const publicDir = join(import.meta.dirname, '..', '..', '..', 'public');
 const decoderDir = join(publicDir, 'wasm', 'btc-hrt');
-const present = existsSync(join(decoderDir, 'go-wasm.json'));
-
-if (!present) {
-  console.warn(`Skipping the real decoder test: ${decoderDir} is missing.`);
-}
 
 const TYPES: Record<string, string> = {
   '.json': 'application/json',
@@ -39,12 +36,22 @@ function example(id: string): string {
   return found.value;
 }
 
-describe.skipIf(!present)('the Explain decoder (real WebAssembly)', () => {
+describe('the Explain decoder (real WebAssembly)', () => {
   let decoder: Decoder;
   let loaded: LoadedDecoder;
   const nowMs = Date.UTC(2026, 11, 8);
 
   beforeAll(async () => {
+    if (!existsSync(join(decoderDir, 'go-wasm.json'))) {
+      const result = spawnSync(
+        process.execPath,
+        [join(repoRoot, 'scripts', 'fetch-explain-decoder.mjs')],
+        { stdio: 'inherit' }
+      );
+      if (result.status !== 0) {
+        throw new Error('Failed to install bundled Explain decoder assets.');
+      }
+    }
     await import(/* @vite-ignore */ pathToFileURL(join(decoderDir, 'wasm_exec.js')).href);
     decoder = createExplainDecoder(diskFetch);
     loaded = await decoder.load();
