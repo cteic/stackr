@@ -85,7 +85,11 @@ export default function DashboardPage() {
     enabled: Boolean(primaryChain),
   });
 
-  const priceMap = new Map(prices?.filter((p) => p.fiatPrice > 0).map((p) => [p.chain, p]) ?? []);
+  const priceMap = new Map(
+    prices
+      ?.filter((p) => p.fiatPrice > 0 && Number.isFinite(p.fiatPrice))
+      .map((p) => [p.chain, p]) ?? []
+  );
 
   // Wallet balances and manual holdings collapse to the same priced shape, so
   // a manual position is indistinguishable from a watched balance downstream.
@@ -100,7 +104,7 @@ export default function DashboardPage() {
 
   const { cryptoTotal, perChain, weightedChange } = aggregateCryptoPositions(
     [...walletPositions, ...manualPositions],
-    prices ?? []
+    [...priceMap.values()]
   );
 
   // Cash total
@@ -112,8 +116,15 @@ export default function DashboardPage() {
     (h): h is Extract<typeof h, { type: 'stock' }> => h.type === 'stock'
   );
   const stockSymbols = stockHoldings.map((h) => h.symbol);
-  const { data: stockQuotes } = useStockQuotes(stockSymbols);
-  const quoteMap = new Map(stockQuotes?.map((q) => [q.symbol, q]) ?? []);
+  const {
+    data: stockQuotes,
+    isLoading: stocksLoading,
+    refetch: retryStocks,
+  } = useStockQuotes(stockSymbols);
+  const quoteMap = new Map(
+    stockQuotes?.filter((q) => Number.isFinite(q.price) && q.price > 0).map((q) => [q.symbol, q]) ??
+      []
+  );
   const stockTotal = stockHoldings.reduce((sum, h) => {
     const quote = quoteMap.get(h.symbol);
     return sum + (quote ? quote.price * h.shares : 0);
@@ -126,15 +137,28 @@ export default function DashboardPage() {
   const assetHoldings = holdings.filter(
     (h): h is Extract<typeof h, { type: 'asset' }> => h.type === 'asset'
   );
-  const { data: goldPrice } = useGoldPrice(currency, goldHoldings.length > 0);
-  const goldTotal = sumGoldValue(goldHoldings, goldPrice?.fiatPerOunce);
+  const {
+    data: goldPrice,
+    isLoading: goldLoading,
+    refetch: retryGold,
+  } = useGoldPrice(currency, goldHoldings.length > 0);
+  const ounce = goldPrice?.fiatPerOunce;
+  const validGold = ounce !== undefined && Number.isFinite(ounce) && ounce > 0;
+  const goldTotal = sumGoldValue(goldHoldings, validGold ? ounce : undefined);
   const assetTotal = sumAssetValue(assetHoldings);
 
   const totalFiat = cryptoTotal + cashTotal + stockTotal + goldTotal + assetTotal;
 
-  const allLoaded = !pricesLoading && balanceQueries.every((q) => !q.isLoading);
+  const waitingForQuotes =
+    (stockSymbols.length > 0 && stocksLoading) || (goldHoldings.length > 0 && goldLoading);
+  const allLoaded =
+    !pricesLoading && !waitingForQuotes && balanceQueries.every((q) => !q.isLoading);
+  const missingStocks = stockSymbols.some((symbol) => !quoteMap.has(symbol));
+  const missingGold = goldHoldings.length > 0 && !validGold;
   const missingPrices = uniqueChains.some((chain) => !priceMap.has(chain));
-  const incomplete = allLoaded && (missingPrices || balanceQueries.some((q) => !q.data));
+  const incomplete =
+    allLoaded &&
+    (missingPrices || missingStocks || missingGold || balanceQueries.some((q) => !q.data));
 
   // Only flag the summary as failed when the total genuinely couldn't be
   // computed — a partial total (e.g. cash priced fine, one wallet's balance
@@ -182,6 +206,8 @@ export default function DashboardPage() {
                   className="underline"
                   onClick={() => {
                     if (missingPrices) void retryPrices();
+                    if (missingStocks) void retryStocks();
+                    if (missingGold) void retryGold();
                     balanceQueries.forEach((q) => {
                       if (!q.data) void q.refetch();
                     });
