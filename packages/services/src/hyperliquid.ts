@@ -94,6 +94,18 @@ const ClearinghouseStateSchema = z.object({
   assetPositions: z.array(AssetPositionSchema),
 });
 
+const OpenOrderRowSchema = z.object({
+  coin: z.string().min(1),
+  side: z.enum(['B', 'A']),
+  limitPx: DecimalStringSchema,
+  sz: DecimalStringSchema,
+  oid: z.number().int().positive(),
+  timestamp: z.number().int().nonnegative(),
+  origSz: DecimalStringSchema.optional(),
+});
+
+const OpenOrdersResponseSchema = z.array(OpenOrderRowSchema);
+
 export interface HyperliquidMarket {
   assetIndex: number;
   coin: string;
@@ -148,6 +160,16 @@ export interface HyperliquidAccountState {
   totalNtlPosUsd: number;
   withdrawableUsd: number;
   positions: HyperliquidPosition[];
+}
+
+export interface HyperliquidOpenOrder {
+  oid: number;
+  coin: string;
+  side: 'buy' | 'sell';
+  limitPx: number;
+  size: number;
+  origSize: number;
+  timestamp: number;
 }
 
 export interface HyperliquidLimitOrderInput {
@@ -359,6 +381,33 @@ export async function fetchHyperliquidAccount(address: string): Promise<Hyperliq
     withdrawableUsd: Number.parseFloat(parsed.withdrawable),
     positions,
   };
+}
+
+export async function fetchHyperliquidOpenOrders(address: string): Promise<HyperliquidOpenOrder[]> {
+  const trimmed = address.trim();
+  if (!EVM_ADDRESS_RE.test(trimmed)) {
+    throw new Error('Hyperliquid open orders lookup requires a valid 0x EVM address');
+  }
+
+  const payload = await postHyperliquidInfo({
+    type: 'openOrders',
+    user: trimmed,
+  });
+
+  const rows = parseOrThrow(OpenOrdersResponseSchema, payload, 'hyperliquid.openOrders(ingress)');
+
+  return rows.map((row) => {
+    const size = Number.parseFloat(row.sz);
+    return {
+      oid: row.oid,
+      coin: row.coin,
+      side: row.side === 'B' ? 'buy' : 'sell',
+      limitPx: Number.parseFloat(row.limitPx),
+      size,
+      origSize: row.origSz !== undefined ? Number.parseFloat(row.origSz) : size,
+      timestamp: row.timestamp,
+    };
+  });
 }
 
 /**
