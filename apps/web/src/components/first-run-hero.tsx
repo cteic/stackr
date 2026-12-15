@@ -1,10 +1,10 @@
 'use client';
 
 import { ChainCoin } from '@/components/chain-coin';
-import { addWalletAtom, walletsAtom } from '@/lib/wallet-store';
+import { loadDemoWalletsAtom } from '@/lib/wallet-store';
 import type { Chain, CreateWallet } from '@stackr/models';
 import { Button } from '@stackr/ui';
-import { useAtomValue, useSetAtom } from 'jotai';
+import { useSetAtom } from 'jotai';
 import Link from 'next/link';
 
 /**
@@ -42,12 +42,10 @@ const CHAINS: { chain: Chain; name: string }[] = [
  * the demo portfolio.
  */
 export function FirstRunHero() {
-  const wallets = useAtomValue(walletsAtom);
-  const addWallet = useSetAtom(addWalletAtom);
+  const loadSamples = useSetAtom(loadDemoWalletsAtom);
 
   function loadDemoPortfolio() {
-    const existing = new Set(wallets.map((w) => w.address.toLowerCase()));
-    DEMO_WALLETS.filter((w) => !existing.has(w.address.toLowerCase())).forEach(addWallet);
+    loadSamples(DEMO_WALLETS);
   }
 
   return (

@@ -26,6 +26,15 @@
     },
     "clean": {
       "cache": false
+    },
+    "@stackr/web#build": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/fetch-explain-decoder.mjs",
+        "$TURBO_ROOT$/packages/btc-hrt/decoder.tgz"
+      ],
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**", "public/wasm/btc-hrt/**"]
     }
   }
 }

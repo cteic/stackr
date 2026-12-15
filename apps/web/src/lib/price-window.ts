@@ -1,5 +1,5 @@
-import type { DataPoint } from '@cteic/charts/core';
-import type { ChartSeries } from '@cteic/charts/react';
+import { BITCOIN_ERA_STARTS, PLANB_2019_MODEL, type DataPoint } from '@cteic/charts/core';
+import { stockToFlowSeries, type ChartSeries } from '@cteic/charts/react';
 
 export const coins: Coin[] = ['stx', 'eth', 'sol'];
 export type Coin = 'stx' | 'eth' | 'sol';
@@ -47,4 +47,25 @@ export function chartLabel(overlays: ChartSeries[]) {
     'Bitcoin price against the stock-to-flow model',
     ...overlays.map((line) => line.label),
   ].join(', ');
+}
+
+const year = new Intl.DateTimeFormat('en-US', { year: 'numeric', timeZone: 'UTC' });
+
+const day = new Intl.DateTimeFormat('en-GB', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+export function formatDay(ms: number) {
+  return day.format(ms);
+}
+
+export function formatYear(ms: number): string {
+  return year.format(ms);
+}
+
+export const halvings = BITCOIN_ERA_STARTS.slice(1).map((x) => ({ x, label: 'Halving' }));
+
+export function bitcoinSeries(prices: DataPoint[]) {
+  return stockToFlowSeries(prices, {
+    model: PLANB_2019_MODEL,
+    priceColor: 'var(--color-chain-btc)',
+    modelColor: 'var(--color-foreground)',
+  }).map((line) => ({ ...line, label: line.key === 'price' ? 'BTC' : 'S/F' }));
 }

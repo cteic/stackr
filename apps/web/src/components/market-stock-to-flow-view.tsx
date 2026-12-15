@@ -1,18 +1,24 @@
 'use client';
 
 import { toDataPoints } from '@/lib/chart-assets';
-import { chartLabel, coins, colors, comparisons, priceWindow, type Coin } from '@/lib/price-window';
+import {
+  bitcoinSeries,
+  chartLabel,
+  coins,
+  colors,
+  comparisons,
+  formatDay,
+  formatYear,
+  halvings,
+  priceWindow,
+  type Coin,
+} from '@/lib/price-window';
 import { useBtcLongHistory, usePriceHistory } from '@stackr/queries';
 import { Button, Callout, Skeleton } from '@stackr/ui';
 import { useMemo, useState } from 'react';
 
-import {
-  BITCOIN_ERA_STARTS,
-  PLANB_2019_MODEL,
-  stockToFlow,
-  type DataPoint,
-} from '@cteic/charts/core';
-import { SeriesChart, stockToFlowSeries, type ChartSeries } from '@cteic/charts/react';
+import { stockToFlow, type DataPoint } from '@cteic/charts/core';
+import { SeriesChart, type ChartSeries } from '@cteic/charts/react';
 
 const CHART_HEIGHT = 460;
 
@@ -22,19 +28,8 @@ const compactUsd = new Intl.NumberFormat('en-US', {
   notation: 'compact',
   maximumSignificantDigits: 3,
 });
-const year = new Intl.DateTimeFormat('en-US', { year: 'numeric', timeZone: 'UTC' });
-
 function formatPrice(value: number): string {
   return compactUsd.format(value);
-}
-
-const day = new Intl.DateTimeFormat('en-GB', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-function formatDay(ms: number) {
-  return day.format(ms);
-}
-
-function formatYear(ms: number): string {
-  return year.format(ms);
 }
 
 interface StockToFlowBodyProps {
@@ -76,17 +71,13 @@ export function StockToFlowBody({
       </div>
     );
   }
-  const series = stockToFlowSeries(prices, {
-    model: PLANB_2019_MODEL,
-    priceColor: 'var(--color-chain-btc)',
-    modelColor: 'var(--color-foreground)',
-  }).map((line) => ({ ...line, label: line.key === 'price' ? 'BTC' : 'S/F' }));
+  const series = bitcoinSeries(prices);
   return (
     <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Scroll price chart">
       <div className="min-w-[365px]">
         <SeriesChart
           series={[...series, ...overlays]}
-          markers={BITCOIN_ERA_STARTS.slice(1).map((x) => ({ x, label: 'Halving' }))}
+          markers={halvings}
           scale="log"
           ariaLabel={chartLabel(overlays)}
           height={CHART_HEIGHT}
@@ -161,18 +152,22 @@ export function MarketStockToFlowView() {
   }
   return (
     <section aria-label="Bitcoin supply and market prices">
-      <ComparisonControls
-        last={last}
+      {last && <PriceSummary last={last} />}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <CoinButtons selected={selected} onToggle={toggle} />
+        <RangeButtons
+          days={days}
+          onRange={(range) => {
+            setDays(range);
+            if (range === 0) setSelected([]);
+          }}
+        />
+      </div>
+      <ComparisonStatus
         first={prices[0]}
-        days={days}
-        selected={selected}
+        last={last}
         missing={missing}
         loading={selected.some((coin) => feeds[coin].isLoading)}
-        onToggle={toggle}
-        onRange={(range) => {
-          setDays(range);
-          if (range === 0) setSelected([]);
-        }}
         onRetry={(coin) => {
           void feeds[coin].refetch();
         }}
@@ -192,91 +187,92 @@ export function MarketStockToFlowView() {
 }
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 
-interface ComparisonControlsProps {
-  last: DataPoint | undefined;
-  first: DataPoint | undefined;
-  days: number;
-  selected: Coin[];
-  missing: Coin[];
-  loading: boolean;
-  onToggle: (coin: Coin) => void;
-  onRange: (days: number) => void;
-  onRetry: (coin: Coin) => void;
+interface PriceSummaryProps {
+  last: DataPoint;
 }
-function ComparisonControls({
-  last,
-  first,
-  days,
-  selected,
-  missing,
-  loading,
-  onToggle,
-  onRange,
-  onRetry,
-}: ComparisonControlsProps) {
+function PriceSummary({ last }: PriceSummaryProps) {
   return (
-    <>
-      {' '}
-      {last && (
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-4 border-b pb-5">
-          <div>
-            <p className="text-xs text-muted-foreground">
-              BTC / USD · {formatDay(last.x)} {formatYear(last.x)}
-            </p>
-            <div className="mt-1 text-2xl font-semibold tabular-nums sm:text-3xl">
-              {usd.format(last.y)}
-            </div>
-          </div>
-          <div className="border-l-2 border-chain-btc pl-4">
-            <p className="text-xs text-muted-foreground">Stock / annual issuance</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums">
-              {stockToFlow(last.x).ratio?.toFixed(1) ?? '—'}×
-            </p>
-          </div>
-        </div>
-      )}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div
-          role="group"
-          aria-label="Compare USD prices"
-          className="flex flex-wrap items-center gap-2"
-        >
-          <span className="text-xs text-muted-foreground">Compare</span>
-          {coins.map((coin) => (
-            <Button
-              key={coin}
-              size="sm"
-              variant="outline"
-              aria-pressed={selected.includes(coin)}
-              onClick={() => onToggle(coin)}
-              className="gap-2 aria-pressed:border-foreground aria-pressed:bg-muted"
-            >
-              <span
-                aria-hidden
-                className="size-2 rounded-full"
-                style={{ backgroundColor: colors[coin] }}
-              />
-              {coin.toUpperCase()}
-              {selected.includes(coin) && <span aria-hidden>✓</span>}
-            </Button>
-          ))}
-        </div>
-        <div role="group" aria-label="Time range" className="flex gap-1">
-          {ranges.map((range) => (
-            <Button
-              key={range.label}
-              size="sm"
-              variant={days === range.days ? 'primary' : 'ghost'}
-              aria-pressed={days === range.days}
-              onClick={() => {
-                onRange(range.days);
-              }}
-            >
-              {range.label}
-            </Button>
-          ))}
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-4 border-b pb-5">
+      <div>
+        <p className="text-xs text-muted-foreground">
+          BTC / USD · {formatDay(last.x)} {formatYear(last.x)}
+        </p>
+        <div className="mt-1 text-2xl font-semibold tabular-nums sm:text-3xl">
+          {usd.format(last.y)}
         </div>
       </div>
+      <div className="border-l-2 border-chain-btc pl-4">
+        <p className="text-xs text-muted-foreground">Stock / annual issuance</p>
+        <p className="mt-1 text-2xl font-semibold tabular-nums">
+          {stockToFlow(last.x).ratio?.toFixed(1) ?? '—'}×
+        </p>
+      </div>
+    </div>
+  );
+}
+
+interface CoinButtonsProps {
+  selected: Coin[];
+  onToggle: (coin: Coin) => void;
+}
+function CoinButtons({ selected, onToggle }: CoinButtonsProps) {
+  return (
+    <div role="group" aria-label="Compare USD prices" className="flex flex-wrap items-center gap-2">
+      <span className="text-xs text-muted-foreground">Compare</span>
+      {coins.map((coin) => (
+        <Button
+          key={coin}
+          size="sm"
+          variant="outline"
+          aria-pressed={selected.includes(coin)}
+          onClick={() => onToggle(coin)}
+          className="gap-2 aria-pressed:border-foreground aria-pressed:bg-muted"
+        >
+          <span
+            aria-hidden
+            className="size-2 rounded-full"
+            style={{ backgroundColor: colors[coin] }}
+          />
+          {coin.toUpperCase()}
+          {selected.includes(coin) && <span aria-hidden>✓</span>}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+interface RangeButtonsProps {
+  days: number;
+  onRange: (days: number) => void;
+}
+function RangeButtons({ days, onRange }: RangeButtonsProps) {
+  return (
+    <div role="group" aria-label="Time range" className="flex gap-1">
+      {ranges.map((range) => (
+        <Button
+          key={range.label}
+          size="sm"
+          variant={days === range.days ? 'primary' : 'ghost'}
+          aria-pressed={days === range.days}
+          onClick={() => onRange(range.days)}
+        >
+          {range.label}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+interface ComparisonStatusProps {
+  last: DataPoint | undefined;
+  first: DataPoint | undefined;
+  missing: Coin[];
+  loading: boolean;
+  onRetry: (coin: Coin) => void;
+}
+function ComparisonStatus({ last, first, missing, loading, onRetry }: ComparisonStatusProps) {
+  return (
+    <>
       <p className="text-xs text-muted-foreground">
         {first && last && first.x < last.x && (
           <span>
@@ -291,12 +287,7 @@ function ComparisonControls({
         {missing.map((coin) => (
           <p key={coin} className="mt-2">
             {coin.toUpperCase()} history unavailable.{' '}
-            <button
-              className="underline"
-              onClick={() => {
-                onRetry(coin);
-              }}
-            >
+            <button className="underline" onClick={() => onRetry(coin)}>
               Retry {coin.toUpperCase()}
             </button>
           </p>

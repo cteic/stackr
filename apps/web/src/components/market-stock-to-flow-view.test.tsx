@@ -36,6 +36,14 @@ describe('StockToFlowBody', () => {
     expect(screen.getByRole('img', { name: /stock-to-flow model/ })).toBeTruthy();
   });
 
+  it('names the compared coin and keeps the model and both USD series in the legend', () => {
+    const prices = toDataPoints(history);
+    const overlays = [{ key: 'eth', label: 'ETH', data: prices.slice(-30), color: '#123456' }];
+    render(<StockToFlowBody {...idle} prices={prices} overlays={overlays} shortRange />);
+    expect(screen.getByRole('img', { name: /stock-to-flow model, ETH/ })).toBeTruthy();
+    for (const name of ['BTC', 'S/F', 'ETH']) expect(screen.getByText(name)).toBeTruthy();
+  });
+
   it('says so when there is no history', () => {
     render(<StockToFlowBody {...idle} prices={[]} />);
     expect(screen.getByText('No price history available.')).toBeTruthy();
@@ -125,6 +133,11 @@ it('compares all three USD prices against BTC and the model and restores full hi
   const chart = within(screen.getByRole('region', { name: 'Scroll price chart' }));
   for (const label of ['BTC', 'S/F', 'STX', 'ETH', 'SOL'])
     expect(chart.getByText(label)).toBeTruthy();
+  const graph = chart.getByRole('img');
+  fireEvent.mouseMove(graph, { clientX: 10000 });
+  for (const reading of ['STX $6.54', 'ETH $3.27K', 'SOL $163'])
+    expect(chart.getByText(reading)).toBeTruthy();
+  fireEvent.mouseLeave(graph);
   expect(screen.getByText(/4 Feb 2025 – 4 Feb 2026/)).toBeTruthy();
   expect(screen.getByRole('button', { name: '1Y' }).getAttribute('aria-pressed')).toBe('true');
   fireEvent.click(screen.getByRole('button', { name: 'STX' }));

@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 export default function LightningReceiptsPage() {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-5 py-7">
+    <main className="page-shell flex flex-col gap-5">
       <Link href="/labs" className="w-fit rounded-sm text-sm text-muted-foreground underline">
         Back to Stackr Labs
       </Link>

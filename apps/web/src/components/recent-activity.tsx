@@ -20,7 +20,7 @@ function formatRelativeTime(isoDate: string): string {
 }
 
 const ROW_CLASS =
-  'flex items-center justify-between gap-3 rounded-md p-3 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
+  'flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-md p-3 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
 
 /**
  * A thin mirror of the ActivityController's merged feed. The controller owns the
@@ -62,7 +62,7 @@ export function RecentActivity({ wallets }: { wallets: Wallet[] }) {
               return (
                 <li key={`${chain}:${activity.hash}`}>
                   <TxRowLink chain={chain} hash={activity.hash} className={ROW_CLASS}>
-                    <span className="flex min-w-0 items-center gap-2">
+                    <span className="flex min-w-0 flex-wrap items-center gap-2">
                       <ChainCoin chain={chain} size={24} label={`${chain.toUpperCase()} icon`} />
                       <span
                         className={`text-sm font-medium ${unknown ? 'text-muted-foreground' : received ? 'text-success' : 'text-destructive'}`}
@@ -75,9 +75,9 @@ export function RecentActivity({ wallets }: { wallets: Wallet[] }) {
                         </span>
                       )}
                     </span>
-                    <span className="flex shrink-0 items-center gap-3">
+                    <span className="flex min-w-0 flex-wrap items-center justify-between gap-2 sm:gap-3">
                       <span
-                        className={`font-mono text-xs ${received ? 'text-success' : 'text-foreground'}`}
+                        className={`break-all font-mono text-xs ${received ? 'text-success' : 'text-foreground'}`}
                       >
                         {activity.amount === null
                           ? 'Amount unavailable'

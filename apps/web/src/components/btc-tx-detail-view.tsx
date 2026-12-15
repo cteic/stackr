@@ -132,7 +132,7 @@ export function BtcTxDetailView({ txid, validTxid, children }: BtcTxDetailViewPr
   return (
     <>
       <Header />
-      <main className="mx-auto max-w-3xl px-4 py-6">
+      <main className="page-shell">
         <Link href="/" className="text-sm font-semibold text-primary">
           &larr; Back to Portfolio
         </Link>

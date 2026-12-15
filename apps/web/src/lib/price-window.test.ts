@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { chartLabel, comparisons, priceWindow } from './price-window';
+import {
+  bitcoinSeries,
+  chartLabel,
+  comparisons,
+  formatDay,
+  formatYear,
+  halvings,
+  priceWindow,
+} from './price-window';
 
 const day = 86_400_000;
 const full = [1, 21, 22, 111].map((x) => ({ x: x * day, y: x }));
@@ -32,4 +40,24 @@ describe('price comparison windows', () => {
       ])
     ).toEqual({ overlays: [], missing: [] });
   });
+});
+
+it('labels price and model separately and starts markers at the first halving', () => {
+  const prices = [1, 2].map((date) => ({ x: Date.UTC(2025, 0, date), y: date * 50000 }));
+  const series = bitcoinSeries(prices);
+  expect(series.find((line) => line.key === 'price')).toMatchObject({ label: 'BTC', data: prices });
+  expect(series.find((line) => line.key === 'model')?.label).toBe('S/F');
+  expect(halvings[0]).toMatchObject({ label: 'Halving' });
+  expect(halvings.map(({ x }) => formatYear(x)).slice(0, 4)).toEqual([
+    '2012',
+    '2016',
+    '2020',
+    '2024',
+  ]);
+});
+
+it('formats both parts of the date in UTC across the year boundary', () => {
+  const instant = Date.parse('2026-01-01T00:15:00+01:00');
+  expect(formatDay(instant)).toBe('31 Dec');
+  expect(formatYear(instant)).toBe('2025');
 });

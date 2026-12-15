@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { examples } from '@stackr/features/explain';
@@ -6,17 +6,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { Decoder, LoadedDecoder } from '@cteic/btc-hrt';
 
+import { installDecoder } from '../../../../../scripts/fetch-explain-decoder.mjs';
 import { createExplainDecoder } from './decoder';
 import { runExplain } from './explain-call';
 
-const publicDir = join(import.meta.dirname, '..', '..', '..', 'public');
-const decoderDir = join(publicDir, 'wasm', 'btc-hrt');
-const present = existsSync(join(decoderDir, 'go-wasm.json'));
-
-if (!present) {
-  console.warn(`Skipping the real decoder test: ${decoderDir} is missing.`);
-}
-
+let publicDir: string;
 const TYPES: Record<string, string> = {
   '.json': 'application/json',
   '.wasm': 'application/wasm',
@@ -39,19 +33,28 @@ function example(id: string): string {
   return found.value;
 }
 
-describe.skipIf(!present)('the Explain decoder (real WebAssembly)', () => {
-  let decoder: Decoder;
+describe('the Explain decoder (real WebAssembly)', () => {
+  let decoder: Decoder | undefined;
   let loaded: LoadedDecoder;
   const nowMs = Date.UTC(2026, 11, 8);
 
   beforeAll(async () => {
+    const fixtures = join(import.meta.dirname, '../../..', '.turbo', 'fixtures');
+    mkdirSync(fixtures, { recursive: true });
+    publicDir = mkdtempSync(join(fixtures, 'explain-test-'));
+    const decoderDir = join(publicDir, 'wasm', 'btc-hrt');
+    installDecoder(decoderDir);
     await import(/* @vite-ignore */ pathToFileURL(join(decoderDir, 'wasm_exec.js')).href);
     decoder = createExplainDecoder(diskFetch);
     loaded = await decoder.load();
   }, 120_000);
 
   afterAll(async () => {
-    await decoder.close();
+    try {
+      await decoder?.close();
+    } finally {
+      if (publicDir) rmSync(publicDir, { recursive: true, force: true });
+    }
   });
 
   it('decodes the BOLT 11 coffee invoice into its headline', () => {
