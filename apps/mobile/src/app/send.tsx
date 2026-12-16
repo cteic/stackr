@@ -1,6 +1,7 @@
 import { authenticateForReveal } from '@/lib/device-auth';
 import { getSigner } from '@/lib/local-wallet-singleton';
 import {
+  BroadcastUncertainError,
   executeBtcSend,
   executeStxSend,
   validateSendInput,
@@ -107,6 +108,7 @@ export default function SendScreen() {
   const [feeTier, setFeeTier] = useState<FeeTier>('medium');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [broadcastUncertain, setBroadcastUncertain] = useState(false);
   const [outcome, setOutcome] = useState<SendTxOutcome | null>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -121,7 +123,7 @@ export default function SendScreen() {
   }, []);
 
   const handleSend = useCallback(async (): Promise<void> => {
-    if (!validation.ok || busy) return;
+    if (!validation.ok || busy || broadcastUncertain) return;
     setBusy(true);
     setError(null);
     try {
@@ -151,12 +153,15 @@ export default function SendScreen() {
 
       setOutcome(result);
     } catch (err) {
+      if (err instanceof BroadcastUncertainError) {
+        setBroadcastUncertain(true);
+      }
       setError(err instanceof Error ? err.message : 'Transaction signing or broadcast failed.');
       setAttempt((n) => n + 1);
     } finally {
       setBusy(false);
     }
-  }, [validation, busy, chain, feeTier, memo]);
+  }, [validation, busy, broadcastUncertain, chain, feeTier, memo]);
 
   return (
     <ScrollView
@@ -182,6 +187,7 @@ export default function SendScreen() {
             size="sm"
             flexGrow={1}
             variant={chain === option ? 'primary' : 'secondary'}
+            disabled={busy || broadcastUncertain}
             onPress={() => {
               setChain(option);
               setError(null);
@@ -214,11 +220,30 @@ export default function SendScreen() {
       ) : (
         <>
           {error === null ? null : (
-            <Card borderColor="$destructive" gap="$1">
-              <Badge tone="danger">Send failed</Badge>
-              <Value tone="negative" fontSize="$2">
+            <Card borderColor={broadcastUncertain ? '$warning' : '$destructive'} gap="$2">
+              <Badge tone={broadcastUncertain ? 'warning' : 'danger'}>
+                {broadcastUncertain ? 'Check activity before retrying' : 'Send failed'}
+              </Badge>
+              <Value tone={broadcastUncertain ? 'warning' : 'negative'} fontSize="$2">
                 {error}
               </Value>
+              {broadcastUncertain ? (
+                <Row gap="$2">
+                  <Button variant="primary" size="sm" onPress={() => router.back()}>
+                    Check activity
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onPress={() => {
+                      setBroadcastUncertain(false);
+                      setError(null);
+                    }}
+                  >
+                    Unlock retry
+                  </Button>
+                </Row>
+              ) : null}
             </Card>
           )}
 
@@ -280,7 +305,7 @@ export default function SendScreen() {
 
             <HoldToSend
               key={attempt}
-              disabled={!validation.ok || busy}
+              disabled={!validation.ok || busy || broadcastUncertain}
               busy={busy}
               symbol={meta.symbol}
               onConfirm={() => void handleSend()}

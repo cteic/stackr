@@ -33,6 +33,11 @@ export function bootstrapLocalWallet(): Promise<void> {
   return store.bootstrap().catch(() => {});
 }
 
+/** Hydrate an existing local seed on startup without generating a new one. */
+export function hydrateLocalWallet(): Promise<boolean> {
+  return store.hydrate().catch(() => false);
+}
+
 /**
  * Replace the local recovery phrase with a user-supplied BIP-39 mnemonic and
  * re-derive accounts. Rejects on invalid input without wiping the current seed.

@@ -90,4 +90,33 @@ describe('createWatchStore', () => {
     await store.add(next);
     expect(store.getState().wallets.map(({ id }) => id)).toEqual(['watch-1', 'watch-2']);
   });
+
+  it('keeps both entries when two watch-list mutations run at the same time', async () => {
+    const base = memoryStorage();
+    const delayed: SecureStorage = {
+      get: (key) => base.get(key),
+      set: async (key, value) => {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        await base.set(key, value);
+      },
+      delete: (key) => base.delete(key),
+    };
+
+    let seq = 0;
+    const store = createWatchStore({
+      storage: delayed,
+      makeId: () => `watch-${(seq += 1)}`,
+    });
+    await store.load();
+
+    await Promise.all([
+      store.add({ chain: 'btc', address: 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4' }),
+      store.add({ chain: 'stx', address: 'SP2J6ZY48GV1EZ5V2V5RB9MP66SW86PYKKNRV9EJ7' }),
+    ]);
+
+    expect(store.getState().wallets.map((w) => w.chain)).toEqual(['btc', 'stx']);
+    const persisted = await base.get(WATCHED_WALLETS_KEY);
+    expect(persisted).not.toBeNull();
+    expect(JSON.parse(persisted ?? '[]')).toHaveLength(2);
+  });
 });

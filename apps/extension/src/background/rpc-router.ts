@@ -410,7 +410,7 @@ export function createRpcRouter(deps: {
               summary: `Sign typed data (${typedData.primaryType})`,
               payloadDisplay: JSON.stringify(
                 { account, domain: typedData.domain, message: typedData.message },
-                null,
+                (_key, value: unknown) => (typeof value === 'bigint' ? value.toString() : value),
                 2
               ),
             },
