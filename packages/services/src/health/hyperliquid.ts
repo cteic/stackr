@@ -35,16 +35,20 @@ function crossRisk(account: HyperliquidAccountState): number {
 
 /**
  * An isolated position is liquidated on its own margin, however healthy the rest
- * of the account is. Its equity follows from the liquidation price: what is left
- * at that price is the maintenance margin, plus the distance still to fall.
+ * of the account is. The exchange reports that margin marked to market, so what
+ * would be left of it at the liquidation price is the maintenance requirement,
+ * whatever margin tier the position falls in.
  */
 function isolatedRisk(position: HyperliquidPosition): number {
-  if (position.liquidationPx === null || position.size <= 0) return 0;
-  const rate = maintenanceRate(position);
-  const markPx = position.positionValueUsd / position.size;
-  const equityUsd =
-    position.size * (Math.abs(markPx - position.liquidationPx) + rate * position.liquidationPx);
-  return marginRisk(position.positionValueUsd * rate, equityUsd);
+  const { liquidationPx, marginUsedUsd, positionValueUsd, side, size } = position;
+  if (liquidationPx === null || liquidationPx <= 0 || size <= 0) return 0;
+  const liquidationValueUsd = size * liquidationPx;
+  const lossUsd =
+    side === 'long'
+      ? positionValueUsd - liquidationValueUsd
+      : liquidationValueUsd - positionValueUsd;
+  const rate = (marginUsedUsd - lossUsd) / liquidationValueUsd;
+  return marginRisk(positionValueUsd * rate, marginUsedUsd);
 }
 
 /**

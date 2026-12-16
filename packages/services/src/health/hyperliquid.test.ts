@@ -68,32 +68,27 @@ describe('normalizeHyperliquidAccount', () => {
   });
 
   it.each([
-    ['long', 9_990, 125 / (10 + 0.0125 * 9_990)],
-    ['short', 10_010, 125 / (10 + 0.0125 * 10_010)],
+    ['long', 9_990, 134.875, 125 / 134.875],
+    ['short', 10_010, 135.125, 125 / 135.125],
+    ['long', 10_100, 26.25, 125 / 26.25],
   ] as const)(
-    'reports an isolated %s near liquidation even when the account is healthy',
-    (side, liquidationPx, expected) => {
+    'reports an isolated %s with liquidation at %d however healthy the account is',
+    (side, liquidationPx, marginUsedUsd, expected) => {
       const [position] = makeAccount().positions;
+      const isolated = {
+        side,
+        size: 1,
+        positionValueUsd: 10_000,
+        liquidationPx,
+        marginUsedUsd,
+        leverageType: 'isolated',
+      } as const;
       const account = makeAccount({
         crossMaintenanceMarginUsedUsd: 0,
-        positions:
-          position === undefined
-            ? []
-            : [
-                {
-                  ...position,
-                  side,
-                  size: 1,
-                  positionValueUsd: 10_000,
-                  liquidationPx,
-                  leverageType: 'isolated',
-                  maxLeverage: 40,
-                },
-              ],
+        positions: position === undefined ? [] : [{ ...position, ...isolated }],
       });
       const pos = normalizeHyperliquidAccount(ADDR, account);
       expect(pos?.liquidationRisk).toBeCloseTo(expected, 6);
-      expect(pos?.liquidationRisk).toBeGreaterThan(0.9);
     }
   );
 
