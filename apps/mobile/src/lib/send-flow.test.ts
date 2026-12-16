@@ -100,7 +100,7 @@ describe('broadcast uncertainty protection', () => {
       status: 'verified',
       provider: 'ord',
       coversUnconfirmed: false,
-      byOutpoint: new Map(),
+      byOutpoint: new Map([[formatOutpoint('a'.repeat(64), 0), []]]),
     }),
   };
 

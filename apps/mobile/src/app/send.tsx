@@ -136,6 +136,7 @@ export default function SendScreen() {
           setBtcCoins({
             verificationStatus: 'failed',
             verificationReason: 'Could not read UTXOs or verify Ordinals/Runes status.',
+            cardinal: [],
             spendable: [],
             protected: [],
           });
@@ -164,10 +165,14 @@ export default function SendScreen() {
     setBusy(true);
     setError(null);
     try {
-      // Re-authenticate with biometrics/passcode when enrolled on device.
+      // Re-authenticate with biometrics/passcode; fail closed if unavailable.
       const auth = await authenticateForReveal(LocalAuthentication, Platform.OS);
-      if (auth === 'failed') {
-        setError('Authentication cancelled. Nothing was signed or broadcast.');
+      if (auth !== 'passed') {
+        setError(
+          auth === 'unavailable'
+            ? 'Device passcode or biometric lock is required to sign transactions.'
+            : 'Authentication cancelled. Nothing was signed or broadcast.'
+        );
         setAttempt((n) => n + 1);
         return;
       }
@@ -212,8 +217,12 @@ export default function SendScreen() {
     setError(null);
     try {
       const auth = await authenticateForReveal(LocalAuthentication, Platform.OS);
-      if (auth === 'failed') {
-        setError('Authentication cancelled. Nothing was signed or broadcast.');
+      if (auth !== 'passed') {
+        setError(
+          auth === 'unavailable'
+            ? 'Device passcode or biometric lock is required to sign transactions.'
+            : 'Authentication cancelled. Nothing was signed or broadcast.'
+        );
         return;
       }
       const result = await executeProtectedCoinTransfer({
@@ -406,8 +415,9 @@ export default function SendScreen() {
                 </Col>
               ) : btcCoins.protected.length === 0 ? (
                 <Value tone="muted" fontSize="$2">
-                  All {btcCoins.spendable.length} confirmed coin(s) verified clean of Ordinals and
-                  Runes.
+                  {btcCoins.spendable.length > btcCoins.cardinal.length
+                    ? `${btcCoins.cardinal.length} clean coin(s) and ${btcCoins.spendable.length - btcCoins.cardinal.length} explicitly unprotected asset coin(s) spendable.`
+                    : `All ${btcCoins.cardinal.length} confirmed coin(s) verified clean of Ordinals and Runes.`}
                 </Value>
               ) : (
                 <Col gap="$2">
@@ -444,7 +454,15 @@ export default function SendScreen() {
                               size="sm"
                               variant="ghost"
                               disabled={busy}
-                              onPress={() => void unprotectAssets([asset.id])}
+                              onPress={() => {
+                                void unprotectAssets([asset.id]).catch((err) => {
+                                  setError(
+                                    err instanceof Error
+                                      ? err.message
+                                      : 'Could not save unprotect choice.'
+                                  );
+                                });
+                              }}
                             >
                               {`Unprotect ${asset.label}`}
                             </Button>

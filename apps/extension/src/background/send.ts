@@ -185,7 +185,7 @@ export async function executeExtensionProtectedCoinTransfer(
 
   const plan = selectProtectedCoinTransferUtxos({
     protectedCoin: params.protectedCoin,
-    cardinalUtxos: classified.spendable,
+    cardinalUtxos: classified.cardinal,
     feeRateSatPerVbyte: feeRates[params.feeTier],
   });
 

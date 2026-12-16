@@ -59,7 +59,7 @@ vi.mock('@/lib/sign-queue-singleton', () => ({
   }),
 }));
 
-const { default: SignScreen } = await import('./sign');
+const { default: SignScreen } = await import('../app/sign');
 
 function hasElementType(node: unknown, target: unknown): boolean {
   if (node === null || node === undefined || typeof node !== 'object') return false;
