@@ -66,6 +66,9 @@ export interface ProtectedBtcCoin {
 export interface ClassifiedBtcUtxos {
   verificationStatus: 'verified' | 'unconfigured' | 'failed';
   verificationReason: string | null;
+  /** Verified confirmed coins confirmed to carry zero inscriptions or runes. */
+  cardinal: BtcUtxo[];
+  /** Spendable coins for plain BTC sends (cardinal coins + coins whose every asset was explicitly unprotected). */
   spendable: BtcUtxo[];
   protected: ProtectedBtcCoin[];
 }
@@ -128,21 +131,33 @@ const XverseInscriptionSchema = z.object({
   contentType: z.string().optional(),
 });
 
-const XverseRuneSchema = z.object({
-  runeId: z.string().min(1).optional(),
-  id: z.string().min(1).optional(),
-  runeName: z.string().min(1).optional(),
-  spacedRune: z.string().min(1).optional(),
-  name: z.string().min(1).optional(),
-  amount: z.union([z.string(), z.number()]).optional(),
-  symbol: z.string().optional(),
-});
+const XverseRuneSchema = z
+  .object({
+    runeId: z.string().min(1).optional(),
+    id: z.string().min(1).optional(),
+    runeName: z.string().min(1).optional(),
+    spacedRune: z.string().min(1).optional(),
+    name: z.string().min(1).optional(),
+    amount: z.union([z.string(), z.number()]).optional(),
+    symbol: z.string().optional(),
+  })
+  .refine(
+    (rune) =>
+      Boolean(
+        rune.runeId?.trim() ||
+        rune.id?.trim() ||
+        rune.spacedRune?.trim() ||
+        rune.runeName?.trim() ||
+        rune.name?.trim()
+      ),
+    { message: 'Rune entry must include a distinct rune identifier or name' }
+  );
 
 const XverseUtxoItemSchema = z.object({
   txid: z.string().regex(HEX_TXID_RE),
   vout: z.number().int().nonnegative(),
-  inscriptions: z.array(XverseInscriptionSchema).optional(),
-  runes: z.array(XverseRuneSchema).optional(),
+  inscriptions: z.array(XverseInscriptionSchema),
+  runes: z.array(XverseRuneSchema),
 });
 
 const XverseUtxoPageSchema = z.object({
@@ -158,14 +173,22 @@ function extractXverseAssets(
 ): BtcCoinAsset[] {
   const assets: BtcCoinAsset[] = [];
 
-  for (const ins of item.inscriptions ?? []) {
+  for (const ins of item.inscriptions) {
     const label = ins.number !== undefined ? `Inscription #${ins.number}` : `Inscription ${ins.id}`;
     assets.push({ kind: 'inscription', id: ins.id, label });
   }
 
-  for (const rune of item.runes ?? []) {
-    const name = rune.spacedRune ?? rune.runeName ?? rune.name ?? rune.runeId ?? rune.id ?? 'Rune';
-    const rawId = rune.runeId ?? rune.id ?? name;
+  for (const rune of item.runes) {
+    const rawId =
+      rune.runeId?.trim() ||
+      rune.id?.trim() ||
+      rune.spacedRune?.trim() ||
+      rune.runeName?.trim() ||
+      rune.name?.trim();
+    if (!rawId) {
+      throw new Error(`Missing rune identifier on ${outpoint}`);
+    }
+    const name = rune.spacedRune?.trim() || rune.runeName?.trim() || rune.name?.trim() || rawId;
     const amount = rune.amount !== undefined ? String(rune.amount) : undefined;
     const suffix =
       amount !== undefined ? ` (${amount}${rune.symbol ? ` ${rune.symbol}` : ''})` : '';
@@ -243,21 +266,41 @@ export function createXverseUtxoAssetIndexer(options: {
 
         for (const item of parsed.items) {
           const outpoint = formatOutpoint(item.txid, item.vout);
-          const assets = extractXverseAssets(item, outpoint);
-          const existing = byOutpoint.get(outpoint);
-          byOutpoint.set(outpoint, existing ? [...existing, ...assets] : assets);
+          if (byOutpoint.has(outpoint)) {
+            return {
+              status: 'failed',
+              reason: `Duplicate outpoint ${outpoint} in Xverse UTXO response`,
+            };
+          }
+          byOutpoint.set(outpoint, extractXverseAssets(item, outpoint));
         }
 
         offset += parsed.items.length;
-        const reachedEnd =
-          parsed.items.length < pageSize || (parsed.total !== undefined && offset >= parsed.total);
-        if (reachedEnd) {
-          return {
-            status: 'verified',
-            provider: 'xverse',
-            coversUnconfirmed: false,
-            byOutpoint,
-          };
+        if (parsed.total !== undefined) {
+          if (offset >= parsed.total) {
+            return {
+              status: 'verified',
+              provider: 'xverse',
+              coversUnconfirmed: false,
+              byOutpoint,
+            };
+          }
+          if (parsed.items.length === 0) {
+            return {
+              status: 'failed',
+              reason: 'Xverse pagination ended before covering reported total UTXOs',
+            };
+          }
+        } else {
+          const effectiveLimit = parsed.limit ?? pageSize;
+          if (parsed.items.length < effectiveLimit) {
+            return {
+              status: 'verified',
+              provider: 'xverse',
+              coversUnconfirmed: false,
+              byOutpoint,
+            };
+          }
         }
       }
 
@@ -281,9 +324,9 @@ const OrdRuneEntrySchema = z.object({
 
 const OrdOutputItemSchema = z.object({
   outpoint: z.string().regex(OUTPOINT_RE),
-  indexed: z.boolean().optional(),
-  inscriptions: z.array(z.string().min(1)).nullable().optional(),
-  runes: z.record(z.string(), OrdRuneEntrySchema).nullable().optional(),
+  indexed: z.boolean(),
+  inscriptions: z.array(z.string().min(1)),
+  runes: z.record(z.string().min(1), OrdRuneEntrySchema),
 });
 
 const OrdOutputsResponseSchema = z.array(OrdOutputItemSchema);
@@ -349,13 +392,19 @@ export function createOrdUtxoAssetIndexer(options: {
         }
 
         const outpoint = row.outpoint.toLowerCase();
+        if (byOutpoint.has(outpoint)) {
+          return {
+            status: 'failed',
+            reason: `Duplicate outpoint ${outpoint} in ord /outputs response`,
+          };
+        }
         const assets: BtcCoinAsset[] = [];
 
-        for (const id of row.inscriptions ?? []) {
+        for (const id of row.inscriptions) {
           assets.push({ kind: 'inscription', id, label: `Inscription ${id}` });
         }
 
-        for (const [runeName, info] of Object.entries(row.runes ?? {})) {
+        for (const [runeName, info] of Object.entries(row.runes)) {
           const amount = String(info.amount);
           const symbolSuffix = info.symbol ? ` ${info.symbol}` : '';
           assets.push({
@@ -466,7 +515,14 @@ export function createProxyUtxoAssetIndexer(options?: {
 
       const byOutpoint = new Map<string, readonly BtcCoinAsset[]>();
       for (const item of parsed.items) {
-        byOutpoint.set(item.outpoint.toLowerCase(), item.assets);
+        const key = item.outpoint.toLowerCase();
+        if (byOutpoint.has(key)) {
+          return {
+            status: 'failed',
+            reason: `Duplicate outpoint ${key} in asset indexer response`,
+          };
+        }
+        byOutpoint.set(key, item.assets);
       }
 
       return {
@@ -506,6 +562,7 @@ export function classifyBtcUtxos(params: {
     return {
       verificationStatus: params.indexResult.status,
       verificationReason: reason,
+      cardinal: [],
       spendable: [],
       protected: params.utxos.map((utxo) => ({
         utxo,
@@ -518,6 +575,7 @@ export function classifyBtcUtxos(params: {
     };
   }
 
+  const cardinal: BtcUtxo[] = [];
   const spendable: BtcUtxo[] = [];
   const protectedCoins: ProtectedBtcCoin[] = [];
 
@@ -538,8 +596,23 @@ export function classifyBtcUtxos(params: {
       continue;
     }
 
-    const assets = params.indexResult.byOutpoint.get(outpoint) ?? [];
+    const assets = params.indexResult.byOutpoint.get(outpoint);
+    if (assets === undefined) {
+      protectedCoins.push({
+        utxo,
+        outpoint,
+        assets: [],
+        remainingProtectedAssets: [],
+        reasons: [
+          'Output not yet reported by the asset indexer: wait for indexer sync before spending',
+        ],
+        canMoveSafely: false,
+      });
+      continue;
+    }
+
     if (assets.length === 0) {
+      cardinal.push(utxo);
       spendable.push(utxo);
       continue;
     }
@@ -563,6 +636,7 @@ export function classifyBtcUtxos(params: {
   return {
     verificationStatus: 'verified',
     verificationReason: null,
+    cardinal,
     spendable,
     protected: protectedCoins,
   };

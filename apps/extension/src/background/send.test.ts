@@ -94,7 +94,7 @@ describe('extension send helpers', () => {
         status: 'verified',
         provider: 'ord',
         coversUnconfirmed: false,
-        byOutpoint: new Map(),
+        byOutpoint: new Map([[formatOutpoint('1'.repeat(64), 0), []]]),
       }),
     };
 

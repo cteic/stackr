@@ -105,9 +105,216 @@ describe('BtcUtxoAssetIndexer adapters', () => {
       baseUrl: 'http://microserver.local:8080',
       fetchImpl: vi
         .fn<typeof fetch>()
-        .mockResolvedValue(Response.json([{ outpoint: `${TX_A}:0`, indexed: false }])),
+        .mockResolvedValue(
+          Response.json([{ outpoint: `${TX_A}:0`, indexed: false, inscriptions: [], runes: {} }])
+        ),
     });
     expect((await syncingIndexer.fetchAddressUtxoAssets(ADDR)).status).toBe('failed');
+  });
+
+  it('rejects incomplete Xverse rows, nameless runes, short pages before total, and duplicates', async () => {
+    // Missing runes field -> fail closed instead of treating unknown as empty.
+    const missingRunes = createXverseUtxoAssetIndexer({
+      apiKey: 'k',
+      fetchImpl: vi.fn<typeof fetch>().mockResolvedValue(
+        Response.json({
+          items: [{ txid: TX_A, vout: 0, inscriptions: [] }],
+          total: 1,
+        })
+      ),
+    });
+    expect((await missingRunes.fetchAddressUtxoAssets(ADDR)).status).toBe('failed');
+
+    // Nameless rune row -> fail closed so approval keys cannot collide.
+    const namelessRune = createXverseUtxoAssetIndexer({
+      apiKey: 'k',
+      fetchImpl: vi.fn<typeof fetch>().mockResolvedValue(
+        Response.json({
+          items: [{ txid: TX_A, vout: 0, inscriptions: [], runes: [{ amount: '10' }] }],
+          total: 1,
+        })
+      ),
+    });
+    expect((await namelessRune.fetchAddressUtxoAssets(ADDR)).status).toBe('failed');
+
+    // Short page with higher total must keep fetching until total is covered.
+    const shortPageFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        Response.json({
+          items: [{ txid: TX_A, vout: 0, inscriptions: [], runes: [] }],
+          total: 2,
+          limit: 1,
+          offset: 0,
+        })
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          items: [{ txid: TX_B, vout: 0, inscriptions: [{ id: `${TX_B}i0` }], runes: [] }],
+          total: 2,
+          limit: 1,
+          offset: 1,
+        })
+      );
+    const shortPageIndexer = createXverseUtxoAssetIndexer({
+      apiKey: 'k',
+      pageSize: 50,
+      fetchImpl: shortPageFetch,
+    });
+    const shortPageResult = await shortPageIndexer.fetchAddressUtxoAssets(ADDR);
+    expect(shortPageFetch).toHaveBeenCalledTimes(2);
+    expect(shortPageResult.status).toBe('verified');
+    if (shortPageResult.status !== 'verified') throw new Error('expected verified');
+    expect(shortPageResult.byOutpoint.get(`${TX_B}:0`)).toHaveLength(1);
+
+    // Pagination ending early with empty page before total -> fail closed.
+    const prematureEnd = createXverseUtxoAssetIndexer({
+      apiKey: 'k',
+      fetchImpl: vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(Response.json({ items: [], total: 2, limit: 25, offset: 0 })),
+    });
+    expect((await prematureEnd.fetchAddressUtxoAssets(ADDR)).status).toBe('failed');
+
+    // Duplicate outpoint across rows -> fail closed.
+    const duplicateXverse = createXverseUtxoAssetIndexer({
+      apiKey: 'k',
+      fetchImpl: vi.fn<typeof fetch>().mockResolvedValue(
+        Response.json({
+          items: [
+            { txid: TX_A, vout: 0, inscriptions: [{ id: `${TX_A}i0` }], runes: [] },
+            { txid: TX_A, vout: 0, inscriptions: [], runes: [] },
+          ],
+          total: 2,
+        })
+      ),
+    });
+    expect((await duplicateXverse.fetchAddressUtxoAssets(ADDR)).status).toBe('failed');
+
+    // Network throw and missing total stop condition.
+    const networkFail = createXverseUtxoAssetIndexer({
+      apiKey: 'k',
+      fetchImpl: vi.fn<typeof fetch>().mockRejectedValue(new Error('dns down')),
+    });
+    expect((await networkFail.fetchAddressUtxoAssets(ADDR)).status).toBe('failed');
+
+    const noTotalIndexer = createXverseUtxoAssetIndexer({
+      apiKey: 'k',
+      fetchImpl: vi.fn<typeof fetch>().mockResolvedValue(
+        Response.json({
+          items: [
+            {
+              txid: TX_A,
+              vout: 0,
+              inscriptions: [],
+              runes: [{ runeName: 'SATOSHI', amount: 42 }],
+            },
+          ],
+        })
+      ),
+    });
+    const noTotalRes = await noTotalIndexer.fetchAddressUtxoAssets(ADDR);
+    expect(noTotalRes.status).toBe('verified');
+  });
+
+  it('rejects ord outputs missing rune/inscription indexes, duplicates, and network/HTTP errors', async () => {
+    expect(
+      (await createOrdUtxoAssetIndexer({ baseUrl: '' }).fetchAddressUtxoAssets(ADDR)).status
+    ).toBe('unconfigured');
+
+    // Missing runes (ord started without --index-runes) -> fail closed.
+    const noRuneIndex = createOrdUtxoAssetIndexer({
+      baseUrl: 'http://microserver.local:8080',
+      fetchImpl: vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(
+          Response.json([{ outpoint: `${TX_A}:0`, indexed: true, inscriptions: [], runes: null }])
+        ),
+    });
+    expect((await noRuneIndex.fetchAddressUtxoAssets(ADDR)).status).toBe('failed');
+
+    // Duplicate outpoint in ord response -> fail closed.
+    const dupOrd = createOrdUtxoAssetIndexer({
+      baseUrl: 'http://microserver.local:8080',
+      fetchImpl: vi.fn<typeof fetch>().mockResolvedValue(
+        Response.json([
+          { outpoint: `${TX_A}:0`, indexed: true, inscriptions: [`${TX_A}i0`], runes: {} },
+          { outpoint: `${TX_A}:0`, indexed: true, inscriptions: [], runes: {} },
+        ])
+      ),
+    });
+    expect((await dupOrd.fetchAddressUtxoAssets(ADDR)).status).toBe('failed');
+
+    // Network failure and HTTP 500.
+    expect(
+      (
+        await createOrdUtxoAssetIndexer({
+          baseUrl: 'http://microserver.local:8080',
+          fetchImpl: vi.fn<typeof fetch>().mockRejectedValue(new Error('offline')),
+        }).fetchAddressUtxoAssets(ADDR)
+      ).status
+    ).toBe('failed');
+    expect(
+      (
+        await createOrdUtxoAssetIndexer({
+          baseUrl: 'http://microserver.local:8080',
+          fetchImpl: vi.fn<typeof fetch>().mockResolvedValue(new Response('err', { status: 500 })),
+        }).fetchAddressUtxoAssets(ADDR)
+      ).status
+    ).toBe('failed');
+  });
+
+  it('handles proxy errors, malformed payloads, and duplicate outpoints fail-closed', async () => {
+    expect(
+      (
+        await createProxyUtxoAssetIndexer({
+          fetchImpl: vi.fn<typeof fetch>().mockRejectedValue(new Error('network down')),
+        }).fetchAddressUtxoAssets(ADDR)
+      ).status
+    ).toBe('failed');
+
+    expect(
+      (
+        await createProxyUtxoAssetIndexer({
+          fetchImpl: vi
+            .fn<typeof fetch>()
+            .mockResolvedValue(Response.json({ error: 'upstream 503' }, { status: 503 })),
+        }).fetchAddressUtxoAssets(ADDR)
+      ).status
+    ).toBe('failed');
+
+    expect(
+      (
+        await createProxyUtxoAssetIndexer({
+          fetchImpl: vi.fn<typeof fetch>().mockResolvedValue(new Response('err', { status: 502 })),
+        }).fetchAddressUtxoAssets(ADDR)
+      ).status
+    ).toBe('failed');
+
+    expect(
+      (
+        await createProxyUtxoAssetIndexer({
+          fetchImpl: vi.fn<typeof fetch>().mockResolvedValue(Response.json({ invalid: true })),
+        }).fetchAddressUtxoAssets(ADDR)
+      ).status
+    ).toBe('failed');
+
+    const dupProxy = createProxyUtxoAssetIndexer({
+      fetchImpl: vi.fn<typeof fetch>().mockResolvedValue(
+        Response.json({
+          provider: 'ord',
+          coversUnconfirmed: false,
+          items: [
+            {
+              outpoint: `${TX_A}:0`,
+              assets: [{ kind: 'inscription', id: 'i1', label: 'Ins #1' }],
+            },
+            { outpoint: `${TX_A}:0`, assets: [] },
+          ],
+        })
+      ),
+    });
+    expect((await dupProxy.fetchAddressUtxoAssets(ADDR)).status).toBe('failed');
   });
 
   it('maps proxy 503 configured=false to unconfigured and 200 to verified', async () => {
@@ -202,14 +409,34 @@ describe('classifyBtcUtxos and per-asset unprotect rule', () => {
     expect(partial.protected).toHaveLength(1);
     expect(partial.protected[0]?.remainingProtectedAssets).toEqual([rune1]);
 
-    // Both assets unprotected -> coin becomes spendable!
+    // Both assets unprotected -> coin becomes spendable for plain BTC, but NOT cardinal for protected transfers!
     const full = classifyBtcUtxos({
       utxos: [coin],
       indexResult,
       unprotectedAssetIds: new Set(['ins-1', rune1.id]),
     });
     expect(full.spendable).toEqual([coin]);
+    expect(full.cardinal).toEqual([]);
     expect(full.protected).toEqual([]);
+  });
+
+  it('holds back confirmed outputs missing from the asset index until the indexer catches up', () => {
+    const indexedClean = utxo(TX_A, 0, 100_000n, true);
+    const laggingConfirmed = utxo(TX_B, 0, 200_000n, true);
+    const indexResult: UtxoIndexResult = {
+      status: 'verified',
+      provider: 'ord',
+      coversUnconfirmed: false,
+      byOutpoint: new Map([[formatOutpoint(TX_A, 0), []]]),
+    };
+
+    const classified = classifyBtcUtxos({ utxos: [indexedClean, laggingConfirmed], indexResult });
+    expect(classified.cardinal).toEqual([indexedClean]);
+    expect(classified.spendable).toEqual([indexedClean]);
+    expect(classified.protected).toHaveLength(1);
+    expect(classified.protected[0]?.outpoint).toBe(formatOutpoint(TX_B, 0));
+    expect(classified.protected[0]?.canMoveSafely).toBe(false);
+    expect(classified.protected[0]?.reasons[0]).toMatch(/not yet reported/i);
   });
 });
 
@@ -287,5 +514,98 @@ describe('selectVerifiedBtcUtxos and selectProtectedCoinTransferUtxos', () => {
         feeRateSatPerVbyte: 10,
       })
     ).toThrow(/Insufficient verified cardinal BTC/);
+  });
+
+  it('validates amount, fee rate, dust change folding, and exact no-change paths', () => {
+    const cleanA = utxo(TX_A, 0, 5_000n);
+    const cleanB = utxo(TX_B, 0, 10_000n);
+    const indexResult: UtxoIndexResult = {
+      status: 'verified',
+      provider: 'ord',
+      coversUnconfirmed: false,
+      byOutpoint: new Map([
+        [formatOutpoint(TX_A, 0), []],
+        [formatOutpoint(TX_B, 0), []],
+      ]),
+    };
+
+    expect(() =>
+      selectVerifiedBtcUtxos({
+        utxos: [cleanA],
+        indexResult,
+        amountSats: 0n,
+        feeRateSatPerVbyte: 5,
+      })
+    ).toThrow(/positive/);
+    expect(() =>
+      selectVerifiedBtcUtxos({
+        utxos: [cleanA],
+        indexResult,
+        amountSats: 1_000n,
+        feeRateSatPerVbyte: 0,
+      })
+    ).toThrow(/fee rate/);
+
+    // Sub-dust change folded into fee on 2-output check.
+    const folded = selectVerifiedBtcUtxos({
+      utxos: [cleanA, cleanB],
+      indexResult,
+      amountSats: 8_800n,
+      feeRateSatPerVbyte: 5,
+    });
+    expect(folded.changeSats).toBe(0n);
+
+    // Exact 1-output fit when 2-output fee would exceed input.
+    const exactNoChange = selectVerifiedBtcUtxos({
+      utxos: [cleanA],
+      indexResult,
+      amountSats: 4_400n,
+      feeRateSatPerVbyte: 5,
+    });
+    expect(exactNoChange.changeSats).toBe(0n);
+
+    // Insufficient balance with zero protected coins.
+    expect(() =>
+      selectVerifiedBtcUtxos({
+        utxos: [cleanA],
+        indexResult,
+        amountSats: 50_000n,
+        feeRateSatPerVbyte: 5,
+      })
+    ).toThrow('Insufficient BTC balance');
+
+    // Protected coin validation & exact fee folding.
+    expect(() =>
+      selectProtectedCoinTransferUtxos({
+        protectedCoin: utxo(TX_A, 0, 100n),
+        cardinalUtxos: [cleanB],
+        feeRateSatPerVbyte: 5,
+      })
+    ).toThrow(/dust/);
+    expect(() =>
+      selectProtectedCoinTransferUtxos({
+        protectedCoin: utxo(TX_A, 0, 1_000n),
+        cardinalUtxos: [cleanB],
+        feeRateSatPerVbyte: -1,
+      })
+    ).toThrow(/fee rate/);
+
+    // Fee coin with dust change folded into fee.
+    const dustFeePlan = selectProtectedCoinTransferUtxos({
+      protectedCoin: utxo(TX_C, 0, 546n),
+      cardinalUtxos: [utxo(TX_A, 0, 1_200n)],
+      feeRateSatPerVbyte: 5,
+    });
+    expect(dustFeePlan.changeSats).toBe(0n);
+    expect(dustFeePlan.feeSats).toBe(1_200n);
+
+    // Fee coin that fits 1-output transfer only.
+    const tightFeePlan = selectProtectedCoinTransferUtxos({
+      protectedCoin: utxo(TX_C, 0, 546n),
+      cardinalUtxos: [utxo(TX_A, 0, 900n)],
+      feeRateSatPerVbyte: 5,
+    });
+    expect(tightFeePlan.changeSats).toBe(0n);
+    expect(tightFeePlan.feeSats).toBe(900n);
   });
 });

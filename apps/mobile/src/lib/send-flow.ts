@@ -224,7 +224,7 @@ export async function executeProtectedCoinTransfer(params: {
   const feeRateSatPerVbyte = rates[params.feeTier];
   const plan = selectProtectedCoinTransferUtxos({
     protectedCoin: params.protectedCoin,
-    cardinalUtxos: classified.spendable,
+    cardinalUtxos: classified.cardinal,
     feeRateSatPerVbyte,
   });
 
