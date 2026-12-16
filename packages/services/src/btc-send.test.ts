@@ -126,7 +126,7 @@ describe('selectBtcUtxos', () => {
   });
 
   it('falls back to unconfirmed UTXOs when confirmed funds are insufficient', () => {
-    const utxos = [makeUtxo(TXID_1, 10_000n, true), makeUtxo(TXID_2, 50_000n, false)];
+    const utxos = [makeUtxo(TXID_1, 11_000n, true), makeUtxo(TXID_2, 50_000n, false)];
 
     const result = selectBtcUtxos({
       utxos,
@@ -134,45 +134,45 @@ describe('selectBtcUtxos', () => {
       feeRateSatPerVbyte: 10,
     });
 
-    // 2 inputs (10,000 + 50,000 = 60,000), 2 outputs = 212 vB * 10 = 2,120 fee, change = 17,880
+    // 2 inputs (11,000 + 50,000 = 61,000), 2 outputs = 212 vB * 10 = 2,120 fee, change = 18,880
     expect(result.inputs.map((u) => u.txid)).toEqual([TXID_1, TXID_2]);
-    expect(result.totalInputSats).toBe(60_000n);
+    expect(result.totalInputSats).toBe(61_000n);
     expect(result.feeSats).toBe(2_120n);
-    expect(result.changeSats).toBe(17_880n);
+    expect(result.changeSats).toBe(18_880n);
   });
 
   it('drops dust change (< 546 sats) into the fee cleanly', () => {
-    // 1 input = 10,000; feeRate = 10 -> 2-output fee = 1,540; amount = 8,000 -> rawChange = 460 < 546
+    // 1 input = 20,000; feeRate = 10 -> 2-output fee = 1,540; amount = 18,000 -> rawChange = 460 < 546
     const result = selectBtcUtxos({
-      utxos: [makeUtxo(TXID_1, 10_000n, true)],
-      amountSats: 8_000n,
+      utxos: [makeUtxo(TXID_1, 20_000n, true)],
+      amountSats: 18_000n,
       feeRateSatPerVbyte: 10,
     });
 
     expect(BTC_DUST_THRESHOLD_SATS).toBe(546n);
     expect(result.changeSats).toBe(0n);
     expect(result.feeSats).toBe(2_000n);
-    expect(result.totalInputSats).toBe(10_000n);
+    expect(result.totalInputSats).toBe(20_000n);
   });
 
   it('allows exact 1-output max spend when change is zero', () => {
-    // 1 input = 10,000; 1-output fee = 111 * 10 = 1,110; amount = 8,890 -> exact max spend
+    // 1 input = 20,000; 1-output fee = 111 * 10 = 1,110; amount = 18,890 -> exact max spend
     const result = selectBtcUtxos({
-      utxos: [makeUtxo(TXID_1, 10_000n, true)],
-      amountSats: 8_890n,
+      utxos: [makeUtxo(TXID_1, 20_000n, true)],
+      amountSats: 18_890n,
       feeRateSatPerVbyte: 10,
     });
 
     expect(result.changeSats).toBe(0n);
     expect(result.feeSats).toBe(1_110n);
-    expect(result.totalInputSats).toBe(10_000n);
+    expect(result.totalInputSats).toBe(20_000n);
   });
 
   it('throws Insufficient BTC balance when funds cannot cover amount + fee', () => {
     expect(() =>
       selectBtcUtxos({
-        utxos: [makeUtxo(TXID_1, 10_000n, true)],
-        amountSats: 9_500n,
+        utxos: [makeUtxo(TXID_1, 20_000n, true)],
+        amountSats: 19_500n,
         feeRateSatPerVbyte: 10,
       })
     ).toThrow('Insufficient BTC balance');
@@ -184,6 +184,32 @@ describe('selectBtcUtxos', () => {
         feeRateSatPerVbyte: 10,
       })
     ).toThrow('Insufficient BTC balance');
+  });
+
+  it('never spends a small coin that may carry an Ordinal or Rune', () => {
+    const result = selectBtcUtxos({
+      utxos: [
+        makeUtxo(TXID_1, 10_000n, true),
+        makeUtxo(TXID_2, 10_001n, true),
+        makeUtxo(TXID_3, 50_000n, false),
+      ],
+      amountSats: 40_000n,
+      feeRateSatPerVbyte: 1,
+    });
+
+    expect(result.inputs.map((u) => u.txid)).toEqual([TXID_2, TXID_3]);
+  });
+
+  it('says how much is held back when only small coins could cover the send', () => {
+    expect(() =>
+      selectBtcUtxos({
+        utxos: [makeUtxo(TXID_1, 10_000n, true), makeUtxo(TXID_2, 546n, true)],
+        amountSats: 5_000n,
+        feeRateSatPerVbyte: 1,
+      })
+    ).toThrow(
+      'Insufficient BTC balance. 10,546 sats are held back in small coins that may carry Ordinals or Runes.'
+    );
   });
 });
 
