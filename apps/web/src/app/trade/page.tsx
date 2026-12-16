@@ -4,8 +4,11 @@ import { Header } from '@/components/header';
 import { CandleChartBody } from '@/components/market-candle-view';
 import {
   connectInjectedEvmAccount,
+  parsePositiveDecimalInput,
   resolveInjectedEvmProvider,
+  resolveLimitPriceInput,
   signAndSubmitHyperliquidAction,
+  subscribeEvmAccountChanges,
 } from '@/lib/hyperliquid-wallet';
 import { walletsAtom } from '@/lib/wallet-store';
 import {
@@ -31,7 +34,7 @@ import {
 } from '@stackr/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useAtomValue } from 'jotai';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 const FEATURED_COINS = ['BTC', 'ETH', 'SOL', 'STX', 'SUI', 'HYPE'] as const;
 const INTERVALS: readonly HyperliquidCandleInterval[] = ['15m', '1h', '4h', '1d'];
@@ -118,19 +121,39 @@ export default function TradePage() {
     staleTime: 15_000,
   });
 
-  const resolvedPrice = useMemo(() => {
-    const parsed = Number.parseFloat(limitPriceInput);
-    if (Number.isFinite(parsed) && parsed > 0) return parsed;
-    return activeMarket?.markPx ?? 0;
-  }, [limitPriceInput, activeMarket?.markPx]);
+  useEffect(() => {
+    if (connectedSigner === null) return;
+    const provider = resolveInjectedEvmProvider();
+    if (provider === null) return;
+    return subscribeEvmAccountChanges(provider, (nextAccount) => {
+      setConnectedSigner(nextAccount);
+    });
+  }, [connectedSigner]);
 
-  const resolvedSize = useMemo(() => {
-    const parsed = Number.parseFloat(sizeInput);
-    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
-  }, [sizeInput]);
+  const limitPriceState = useMemo(
+    () => resolveLimitPriceInput(limitPriceInput, activeMarket?.markPx),
+    [limitPriceInput, activeMarket?.markPx]
+  );
+
+  const resolvedPrice = limitPriceState.price ?? 0;
+
+  const resolvedSize = useMemo(() => parsePositiveDecimalInput(sizeInput) ?? 0, [sizeInput]);
+
+  const sizeError = useMemo(
+    () =>
+      sizeInput.trim() !== '' && resolvedSize <= 0 ? 'Enter a valid positive order size.' : null,
+    [sizeInput, resolvedSize]
+  );
 
   const orderPreview = useMemo(() => {
-    if (activeMarket === null || resolvedPrice <= 0 || resolvedSize <= 0) return null;
+    if (
+      activeMarket === null ||
+      !limitPriceState.valid ||
+      resolvedPrice <= 0 ||
+      resolvedSize <= 0
+    ) {
+      return null;
+    }
     try {
       return buildHyperliquidLimitOrderAction({
         assetIndex: activeMarket.assetIndex,
@@ -143,7 +166,7 @@ export default function TradePage() {
     } catch {
       return null;
     }
-  }, [activeMarket, resolvedPrice, resolvedSize, side, reduceOnly, tif]);
+  }, [activeMarket, limitPriceState.valid, resolvedPrice, resolvedSize, side, reduceOnly, tif]);
 
   const notionalUsd = resolvedPrice * resolvedSize;
 
@@ -386,6 +409,9 @@ export default function TradePage() {
                     onChange={(e) => setLimitPriceInput(e.target.value)}
                     className="font-mono"
                   />
+                  {limitPriceState.error !== null ? (
+                    <p className="text-[11px] text-rose-400">{limitPriceState.error}</p>
+                  ) : null}
                 </div>
 
                 <div className="space-y-1">
@@ -400,6 +426,9 @@ export default function TradePage() {
                     onChange={(e) => setSizeInput(e.target.value)}
                     className="font-mono"
                   />
+                  {sizeError !== null ? (
+                    <p className="text-[11px] text-rose-400">{sizeError}</p>
+                  ) : null}
                 </div>
 
                 <div className="flex items-center justify-between gap-2">

@@ -1,6 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { formatBaseUnitsShort, parseDecimalToBaseUnits, validateSendInput } from './send-flow';
+import { createSigner } from './contracts/signer';
+import {
+  BroadcastUncertainError,
+  executeBtcSend,
+  executeStxSend,
+  formatBaseUnitsShort,
+  parseDecimalToBaseUnits,
+  validateSendInput,
+} from './send-flow';
 
 describe('send-flow helpers', () => {
   it('parses decimal amounts to exact BigInt satoshis and microSTX without float drift', () => {
@@ -53,5 +61,106 @@ describe('send-flow helpers', () => {
         amountText: '0',
       }).ok
     ).toBe(false);
+  });
+});
+
+describe('broadcast uncertainty protection', () => {
+  const TEST_MNEMONIC =
+    'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
+
+  async function makeInitializedSigner() {
+    const map = new Map<string, string>();
+    const signer = createSigner({
+      get: async (k) => map.get(k) ?? null,
+      set: async (k, v) => {
+        map.set(k, v);
+      },
+      delete: async (k) => {
+        map.delete(k);
+      },
+    });
+    await signer.initialize(TEST_MNEMONIC);
+    return signer;
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('throws BroadcastUncertainError when BTC broadcast fails after signing', async () => {
+    const signer = await makeInitializedSigner();
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (url.endsWith('/utxo')) {
+        return Response.json([
+          {
+            txid: 'a'.repeat(64),
+            vout: 0,
+            value: 200_000,
+            status: { confirmed: true },
+          },
+        ]);
+      }
+      if (url.endsWith('/fee-estimates')) {
+        return Response.json({ '6': 5 });
+      }
+      if (url.endsWith('/tx')) {
+        throw new Error('connection reset while waiting for response');
+      }
+      throw new Error(`unexpected url ${url}`);
+    });
+
+    await expect(
+      executeBtcSend({
+        signer,
+        recipient: 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4',
+        amountSats: 50_000n,
+        feeTier: 'medium',
+      })
+    ).rejects.toBeInstanceOf(BroadcastUncertainError);
+  });
+
+  it('throws BroadcastUncertainError when STX broadcast fails after signing', async () => {
+    const signer = await makeInitializedSigner();
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (url.endsWith('/nonces')) {
+        return Response.json({ possible_next_nonce: 0 });
+      }
+      if (url.endsWith('/v2/fees/transfer')) {
+        return new Response('2', { status: 200 });
+      }
+      if (url.endsWith('/v2/transactions')) {
+        return new Response('gateway timeout', { status: 504 });
+      }
+      throw new Error(`unexpected url ${url}`);
+    });
+
+    await expect(
+      executeStxSend({
+        signer,
+        recipient: 'SP2J6ZY48GV1EZ5V2V5RB9MP66SW86PYKKNRV9EJ7',
+        amountMicroStx: 1_000_000n,
+      })
+    ).rejects.toBeInstanceOf(BroadcastUncertainError);
+  });
+
+  it('does not flag pre-broadcast UTXO errors as BroadcastUncertainError', async () => {
+    const signer = await makeInitializedSigner();
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
+
+    let caught: unknown;
+    try {
+      await executeBtcSend({
+        signer,
+        recipient: 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4',
+        amountSats: 50_000n,
+        feeTier: 'medium',
+      });
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBeInstanceOf(Error);
+    expect(caught).not.toBeInstanceOf(BroadcastUncertainError);
   });
 });

@@ -103,11 +103,13 @@ function EmailLogin() {
     }
   }
 
+  const { enterLocalMode } = useWalletState();
+
   async function startLocalWallet() {
     if (submitting) return;
     setSubmitting(true);
     try {
-      await bootstrapLocalWallet();
+      await enterLocalMode();
     } finally {
       setSubmitting(false);
     }

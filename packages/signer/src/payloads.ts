@@ -11,9 +11,22 @@ const hexData = z.string().regex(/^0x(?:[0-9a-fA-F]{2})*$/, 'expected 0x-prefixe
 const ethAddress = z.string().regex(/^0x[0-9a-fA-F]{40}$/, 'expected a 20-byte 0x address');
 const bytes32Hex = z.string().regex(/^0x[0-9a-fA-F]{64}$/, 'expected a 32-byte 0x hex string');
 const MAX_UINT256 = (1n << 256n) - 1n;
+const MAX_SAFE_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
+const chainIdString = z
+  .string()
+  .regex(/^(?:\d+|0x[0-9a-fA-F]+)$/, 'expected a decimal or 0x-hex chainId string')
+  .transform((value, ctx) => {
+    const parsed = BigInt(value);
+    if (parsed < 0n || parsed > MAX_UINT256) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'chainId exceeds uint256 range' });
+      return z.NEVER;
+    }
+    return parsed <= MAX_SAFE_BIGINT ? Number(parsed) : parsed;
+  });
 const typedDataChainId = z.union([
   z.number().int().nonnegative().refine(Number.isSafeInteger, 'expected a safe integer'),
   z.bigint().min(0n).max(MAX_UINT256),
+  chainIdString,
 ]);
 const base64String = z
   .string()
