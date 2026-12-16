@@ -103,14 +103,25 @@ export function SignRequestSheet({
 
       {fields.length === 0 ? null : (
         <Col gap="$3">
-          {fields.map((field) => (
-            <Row key={field.label} justifyContent="space-between" gap="$3">
-              <Label>{field.label}</Label>
-              <Value flexShrink={1} textAlign="right">
-                {field.value}
-              </Value>
-            </Row>
-          ))}
+          {fields.map((field, index) => {
+            const stackVertically = field.value.includes('\n') || field.value.length > 40;
+            if (stackVertically) {
+              return (
+                <Col key={`${field.label}-${index}`} gap="$1">
+                  <Label>{field.label}</Label>
+                  <Value fontSize="$2">{field.value}</Value>
+                </Col>
+              );
+            }
+            return (
+              <Row key={`${field.label}-${index}`} justifyContent="space-between" gap="$3">
+                <Label>{field.label}</Label>
+                <Value flexShrink={1} textAlign="right">
+                  {field.value}
+                </Value>
+              </Row>
+            );
+          })}
         </Col>
       )}
 
