@@ -21,10 +21,12 @@
 # they are never inlined into the client bundle. When a key is absent the
 # matching proxy falls back to a public (keyless) upstream and the app still
 # works, just at the upstream's lower unauthenticated rate limit.
-# XVERSE_API_KEY is the exception: without it, Ordinals can't be read at all.
+# XVERSE_API_KEY or ORD_API_URL powers Ordinals; when neither is set the route
+# returns an empty unconfigured fallback instead of failing the collectibles page.
 HELIUS_API_KEY=your-helius-key-here
 ALCHEMY_API_KEY=your-alchemy-key-here
 ETHERSCAN_API_KEY=your-etherscan-key-here
 ALPHAVANTAGE_API_KEY=your-alphavantage-key-here
 HIRO_API_KEY=your-hiro-key-here
+ORD_API_URL=
 XVERSE_API_KEY=your-xverse-key-here

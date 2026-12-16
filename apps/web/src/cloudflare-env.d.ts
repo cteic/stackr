@@ -11,6 +11,7 @@ declare global {
     ALPHAVANTAGE_API_KEY?: string;
     HIRO_API_KEY?: string;
     XVERSE_API_KEY?: string;
+    ORD_API_URL?: string;
     /**
      * Workers Rate Limiting binding (wrangler.jsonc `unsafe.bindings`), the
      * fleet-wide layer of the /api/* proxy rate limiting. Optional: absent

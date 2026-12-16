@@ -23,6 +23,7 @@ function get(address: string, headers: Record<string, string> = {}): Promise<Res
 
 describe('/api/ordinals/[address]', () => {
   beforeEach(() => {
+    vi.stubEnv('ORD_API_URL', '');
     vi.stubEnv('XVERSE_API_KEY', 'secret-key');
     vi.stubGlobal(
       'fetch',
@@ -47,6 +48,40 @@ describe('/api/ordinals/[address]', () => {
     expect([...res.headers.values()].join()).not.toContain('secret-key');
   });
 
+  it('prefers self-hosted ORD_API_URL when configured', async () => {
+    vi.stubEnv('ORD_API_URL', 'https://ord.example.com');
+    const inscriptionId = `${'a'.repeat(64)}i0`;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string | URL | Request) => {
+        const href = String(url);
+        if (href.endsWith(`/address/${ADDRESS}`)) {
+          return Response.json({ inscriptions: [inscriptionId] });
+        }
+        return Response.json({
+          id: inscriptionId,
+          number: 42,
+          content_type: 'image/png',
+        });
+      })
+    );
+
+    const res = await get(ADDRESS);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      configured: true,
+      provider: 'ord',
+      items: [
+        {
+          id: inscriptionId,
+          number: 42,
+          contentType: 'image/png',
+          contentUrl: `https://ord.example.com/content/${inscriptionId}`,
+        },
+      ],
+    });
+  });
+
   it.each(['../../v1/runes', 'not-an-address', ''])('refuses %j as an address', async (value) => {
     expect((await get(value)).status).toBe(400);
     expect(fetch).not.toHaveBeenCalled();
@@ -58,9 +93,12 @@ describe('/api/ordinals/[address]', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('reports a missing key rather than an empty list', async () => {
+  it('returns a graceful empty unconfigured fallback when neither ORD_API_URL nor XVERSE_API_KEY is set', async () => {
     vi.stubEnv('XVERSE_API_KEY', '');
-    expect((await get(ADDRESS)).status).toBe(503);
+    const res = await get(ADDRESS);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ items: [], configured: false });
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it('hides upstream error details', async () => {
