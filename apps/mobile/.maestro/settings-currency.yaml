@@ -1,0 +1,16 @@
+# Local onboarding -> Settings -> currency switch & privacy toggle.
+appId: ie.stackr.wallet
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: 'local-create-wallet'
+- tapOn:
+    id: 'interstitial-later'
+    optional: true
+- tapOn: 'Settings'
+- assertVisible: 'Settings'
+- tapOn: 'EUR'
+- tapOn: 'USD'
+- tapOn: 'Done'
+- assertVisible: 'Self-custody accounts'

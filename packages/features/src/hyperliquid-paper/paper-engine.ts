@@ -1,0 +1,653 @@
+/**
+ * Platform-independent headless Hyperliquid paper trading engine.
+ *
+ * Uses synthetic USDC equity (default $100,000) priced against live Hyperliquid
+ * mark prices. Zero real funds, zero wallet keys, 100% deterministic and
+ * serializable so Web, Mobile, and Extension can all run identical paper demos.
+ */
+
+export const PAPER_DEFAULT_STARTING_EQUITY_USD = 100_000;
+export const PAPER_TAKER_FEE_RATE = 0.00035; // 3.5 bps
+export const PAPER_MAKER_FEE_RATE = 0.0001; // 1.0 bp
+export const PAPER_MAINTENANCE_MARGIN_RATE = 0.005; // 0.5%
+
+export interface PaperPosition {
+  coin: string;
+  side: 'long' | 'short';
+  size: number;
+  entryPx: number;
+  leverage: number;
+  marginUsd: number;
+}
+
+export interface PaperOpenOrder {
+  oid: number;
+  coin: string;
+  side: 'buy' | 'sell';
+  limitPx: number;
+  size: number;
+  leverage: number;
+  reduceOnly: boolean;
+  createdAt: string;
+}
+
+export interface PaperFill {
+  id: string;
+  coin: string;
+  side: 'buy' | 'sell';
+  kind: 'market' | 'limit' | 'close' | 'liquidation';
+  price: number;
+  size: number;
+  feeUsd: number;
+  realizedPnlUsd: number;
+  timestamp: string;
+}
+
+export interface PaperAccountState {
+  version: 1;
+  startingEquityUsd: number;
+  cashBalanceUsd: number;
+  realizedPnlUsd: number;
+  nextOid: number;
+  positions: PaperPosition[];
+  openOrders: PaperOpenOrder[];
+  fills: PaperFill[];
+}
+
+function isObjectRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isPositiveFinite(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0;
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function parsePosition(value: unknown): PaperPosition | null {
+  if (!isObjectRecord(value)) return null;
+  const { coin, side, size, entryPx, leverage, marginUsd } = value;
+  if (
+    typeof coin !== 'string' ||
+    coin === '' ||
+    (side !== 'long' && side !== 'short') ||
+    !isPositiveFinite(size) ||
+    !isPositiveFinite(entryPx) ||
+    !isPositiveFinite(leverage) ||
+    !isFiniteNumber(marginUsd) ||
+    marginUsd < 0
+  ) {
+    return null;
+  }
+  return { coin, side, size, entryPx, leverage, marginUsd };
+}
+
+function parseOpenOrder(value: unknown): PaperOpenOrder | null {
+  if (!isObjectRecord(value)) return null;
+  const { oid, coin, side, limitPx, size, leverage, reduceOnly, createdAt } = value;
+  if (
+    !isPositiveFinite(oid) ||
+    !Number.isInteger(oid) ||
+    typeof coin !== 'string' ||
+    coin === '' ||
+    (side !== 'buy' && side !== 'sell') ||
+    !isPositiveFinite(limitPx) ||
+    !isPositiveFinite(size) ||
+    !isPositiveFinite(leverage) ||
+    typeof reduceOnly !== 'boolean' ||
+    typeof createdAt !== 'string'
+  ) {
+    return null;
+  }
+  return { oid, coin, side, limitPx, size, leverage, reduceOnly, createdAt };
+}
+
+function parseFill(value: unknown): PaperFill | null {
+  if (!isObjectRecord(value)) return null;
+  const { id, coin, side, kind, price, size, feeUsd, realizedPnlUsd, timestamp } = value;
+  if (
+    typeof id !== 'string' ||
+    id === '' ||
+    typeof coin !== 'string' ||
+    coin === '' ||
+    (side !== 'buy' && side !== 'sell') ||
+    (kind !== 'market' && kind !== 'limit' && kind !== 'close' && kind !== 'liquidation') ||
+    !isPositiveFinite(price) ||
+    !isPositiveFinite(size) ||
+    !isFiniteNumber(feeUsd) ||
+    feeUsd < 0 ||
+    !isFiniteNumber(realizedPnlUsd) ||
+    typeof timestamp !== 'string'
+  ) {
+    return null;
+  }
+  return { id, coin, side, kind, price, size, feeUsd, realizedPnlUsd, timestamp };
+}
+
+export interface PaperOrderRequest {
+  coin: string;
+  side: 'buy' | 'sell';
+  orderType: 'market' | 'limit';
+  size: number;
+  limitPx?: number;
+  leverage: number;
+  maxLeverage?: number;
+  reduceOnly?: boolean;
+}
+
+export interface PaperPositionView {
+  coin: string;
+  side: 'long' | 'short';
+  size: number;
+  entryPx: number;
+  markPx: number;
+  notionalUsd: number;
+  marginUsd: number;
+  leverage: number;
+  unrealizedPnlUsd: number;
+  roePct: number;
+  liquidationPx: number | null;
+}
+
+export interface PaperAccountSummary {
+  accountValueUsd: number;
+  cashBalanceUsd: number;
+  availableMarginUsd: number;
+  totalMarginUsedUsd: number;
+  totalNotionalUsd: number;
+  totalUnrealizedPnlUsd: number;
+  totalRealizedPnlUsd: number;
+  positions: PaperPositionView[];
+}
+
+export type PaperOrderOutcome =
+  | { ok: true; status: 'filled'; state: PaperAccountState; fill: PaperFill }
+  | { ok: true; status: 'resting'; state: PaperAccountState; order: PaperOpenOrder }
+  | { ok: false; error: string };
+
+export function createInitialPaperAccount(
+  startingEquityUsd: number = PAPER_DEFAULT_STARTING_EQUITY_USD
+): PaperAccountState {
+  const safeStart =
+    Number.isFinite(startingEquityUsd) && startingEquityUsd > 0
+      ? startingEquityUsd
+      : PAPER_DEFAULT_STARTING_EQUITY_USD;
+  return {
+    version: 1,
+    startingEquityUsd: safeStart,
+    cashBalanceUsd: safeStart,
+    realizedPnlUsd: 0,
+    nextOid: 1,
+    positions: [],
+    openOrders: [],
+    fills: [],
+  };
+}
+
+export function parsePaperAccountState(raw: string | null): PaperAccountState {
+  if (raw === null || raw.trim() === '') {
+    return createInitialPaperAccount();
+  }
+  try {
+    const data: unknown = JSON.parse(raw);
+    if (!isObjectRecord(data)) return createInitialPaperAccount();
+    const {
+      version,
+      startingEquityUsd,
+      cashBalanceUsd,
+      realizedPnlUsd,
+      nextOid,
+      positions,
+      openOrders,
+      fills,
+    } = data;
+    if (
+      version !== 1 ||
+      !isPositiveFinite(startingEquityUsd) ||
+      !isFiniteNumber(cashBalanceUsd) ||
+      !isFiniteNumber(realizedPnlUsd) ||
+      !isPositiveFinite(nextOid) ||
+      !Number.isInteger(nextOid) ||
+      !Array.isArray(positions) ||
+      !Array.isArray(openOrders) ||
+      !Array.isArray(fills)
+    ) {
+      return createInitialPaperAccount();
+    }
+
+    const parsedPositions: PaperPosition[] = [];
+    for (const item of positions) {
+      const p = parsePosition(item);
+      if (p === null) return createInitialPaperAccount();
+      parsedPositions.push(p);
+    }
+
+    const parsedOrders: PaperOpenOrder[] = [];
+    for (const item of openOrders) {
+      const o = parseOpenOrder(item);
+      if (o === null) return createInitialPaperAccount();
+      parsedOrders.push(o);
+    }
+
+    const parsedFills: PaperFill[] = [];
+    for (const item of fills) {
+      const f = parseFill(item);
+      if (f === null) return createInitialPaperAccount();
+      parsedFills.push(f);
+    }
+
+    return {
+      version: 1,
+      startingEquityUsd,
+      cashBalanceUsd,
+      realizedPnlUsd,
+      nextOid,
+      positions: parsedPositions,
+      openOrders: parsedOrders,
+      fills: parsedFills,
+    };
+  } catch {
+    return createInitialPaperAccount();
+  }
+}
+
+export function computePositionUnrealizedPnl(position: PaperPosition, markPx: number): number {
+  const delta = position.side === 'long' ? markPx - position.entryPx : position.entryPx - markPx;
+  return delta * position.size;
+}
+
+export function computePositionLiquidationPx(position: PaperPosition): number | null {
+  if (position.size <= 0 || position.entryPx <= 0) return null;
+  const maintenanceMarginUsd = position.entryPx * position.size * PAPER_MAINTENANCE_MARGIN_RATE;
+  const bufferUsd = Math.max(0, position.marginUsd - maintenanceMarginUsd);
+  const priceMove = bufferUsd / position.size;
+  const liq =
+    position.side === 'long' ? position.entryPx - priceMove : position.entryPx + priceMove;
+  return liq > 0 ? liq : null;
+}
+
+export function derivePaperAccountSummary(
+  state: PaperAccountState,
+  markPricesByCoin: ReadonlyMap<string, number>
+): PaperAccountSummary {
+  let totalMarginUsedUsd = 0;
+  let totalNotionalUsd = 0;
+  let totalUnrealizedPnlUsd = 0;
+
+  const positions: PaperPositionView[] = state.positions.map((pos) => {
+    const markPx = markPricesByCoin.get(pos.coin) ?? pos.entryPx;
+    const notionalUsd = pos.size * markPx;
+    const unrealizedPnlUsd = computePositionUnrealizedPnl(pos, markPx);
+    const roePct = pos.marginUsd > 0 ? (unrealizedPnlUsd / pos.marginUsd) * 100 : 0;
+
+    totalMarginUsedUsd += pos.marginUsd;
+    totalNotionalUsd += notionalUsd;
+    totalUnrealizedPnlUsd += unrealizedPnlUsd;
+
+    return {
+      coin: pos.coin,
+      side: pos.side,
+      size: pos.size,
+      entryPx: pos.entryPx,
+      markPx,
+      notionalUsd,
+      marginUsd: pos.marginUsd,
+      leverage: pos.leverage,
+      unrealizedPnlUsd,
+      roePct,
+      liquidationPx: computePositionLiquidationPx(pos),
+    };
+  });
+
+  const accountValueUsd = state.cashBalanceUsd + totalMarginUsedUsd + totalUnrealizedPnlUsd;
+  const availableMarginUsd = Math.max(0, state.cashBalanceUsd + Math.min(0, totalUnrealizedPnlUsd));
+
+  return {
+    accountValueUsd,
+    cashBalanceUsd: state.cashBalanceUsd,
+    availableMarginUsd,
+    totalMarginUsedUsd,
+    totalNotionalUsd,
+    totalUnrealizedPnlUsd,
+    totalRealizedPnlUsd: state.realizedPnlUsd,
+    positions,
+  };
+}
+
+function executeFill(params: {
+  state: PaperAccountState;
+  coin: string;
+  side: 'buy' | 'sell';
+  size: number;
+  fillPx: number;
+  leverage: number;
+  kind: PaperFill['kind'];
+  feeRate: number;
+  reduceOnly: boolean;
+  nowIso: string;
+}): { ok: true; state: PaperAccountState; fill: PaperFill } | { ok: false; error: string } {
+  const { state, coin, side, size, fillPx, leverage, kind, feeRate, reduceOnly, nowIso } = params;
+  const incomingDirection: 'long' | 'short' = side === 'buy' ? 'long' : 'short';
+  const existingIndex = state.positions.findIndex((p) => p.coin === coin);
+  const existing = existingIndex >= 0 ? state.positions[existingIndex] : undefined;
+
+  if (reduceOnly) {
+    if (existing === undefined || existing.side === incomingDirection) {
+      return {
+        ok: false,
+        error: `Reduce-only ${side} order rejected: no opposing ${coin} position to reduce.`,
+      };
+    }
+  }
+
+  const effectiveSize = reduceOnly && existing !== undefined ? Math.min(size, existing.size) : size;
+  const notionalUsd = effectiveSize * fillPx;
+  const feeUsd = notionalUsd * feeRate;
+
+  const nextPositions = [...state.positions];
+  let cashBalanceUsd = state.cashBalanceUsd;
+  let realizedPnlUsd = state.realizedPnlUsd;
+  let fillRealizedPnl = 0;
+
+  if (existing === undefined) {
+    const requiredMargin = notionalUsd / leverage;
+    if (requiredMargin + feeUsd > cashBalanceUsd) {
+      return {
+        ok: false,
+        error: `Insufficient paper margin (need $${(requiredMargin + feeUsd).toFixed(2)}, available $${cashBalanceUsd.toFixed(2)}).`,
+      };
+    }
+    cashBalanceUsd -= requiredMargin + feeUsd;
+    nextPositions.push({
+      coin,
+      side: incomingDirection,
+      size: effectiveSize,
+      entryPx: fillPx,
+      leverage,
+      marginUsd: requiredMargin,
+    });
+  } else if (existing.side === incomingDirection) {
+    const addedMargin = notionalUsd / leverage;
+    if (addedMargin + feeUsd > cashBalanceUsd) {
+      return {
+        ok: false,
+        error: `Insufficient paper margin (need $${(addedMargin + feeUsd).toFixed(2)}, available $${cashBalanceUsd.toFixed(2)}).`,
+      };
+    }
+    cashBalanceUsd -= addedMargin + feeUsd;
+    const combinedSize = existing.size + effectiveSize;
+    const weightedEntry =
+      (existing.entryPx * existing.size + fillPx * effectiveSize) / combinedSize;
+    nextPositions[existingIndex] = {
+      coin,
+      side: existing.side,
+      size: combinedSize,
+      entryPx: weightedEntry,
+      leverage,
+      marginUsd: existing.marginUsd + addedMargin,
+    };
+  } else {
+    // Closing or flipping opposing position
+    const closedSize = Math.min(existing.size, effectiveSize);
+    const closedFraction = closedSize / existing.size;
+    const releasedMargin = existing.marginUsd * closedFraction;
+    const priceDiff =
+      existing.side === 'long' ? fillPx - existing.entryPx : existing.entryPx - fillPx;
+    fillRealizedPnl = priceDiff * closedSize - feeUsd;
+    realizedPnlUsd += fillRealizedPnl;
+    cashBalanceUsd += Math.max(0, releasedMargin + priceDiff * closedSize) - feeUsd;
+
+    const remainingExisting = existing.size - closedSize;
+    const overflowSize = effectiveSize - closedSize;
+
+    if (remainingExisting > 1e-10) {
+      nextPositions[existingIndex] = {
+        ...existing,
+        size: remainingExisting,
+        marginUsd: existing.marginUsd - releasedMargin,
+      };
+    } else if (overflowSize > 1e-10) {
+      const flipMargin = (overflowSize * fillPx) / leverage;
+      if (flipMargin > cashBalanceUsd) {
+        return {
+          ok: false,
+          error: `Insufficient paper margin to flip position (need $${flipMargin.toFixed(2)}).`,
+        };
+      }
+      cashBalanceUsd -= flipMargin;
+      nextPositions[existingIndex] = {
+        coin,
+        side: incomingDirection,
+        size: overflowSize,
+        entryPx: fillPx,
+        leverage,
+        marginUsd: flipMargin,
+      };
+    } else {
+      nextPositions.splice(existingIndex, 1);
+    }
+  }
+
+  const fill: PaperFill = {
+    id: `paper-fill-${state.nextOid}`,
+    coin,
+    side,
+    kind,
+    price: fillPx,
+    size: effectiveSize,
+    feeUsd,
+    realizedPnlUsd: fillRealizedPnl,
+    timestamp: nowIso,
+  };
+
+  const nextState: PaperAccountState = {
+    ...state,
+    cashBalanceUsd,
+    realizedPnlUsd,
+    nextOid: state.nextOid + 1,
+    positions: nextPositions,
+    fills: [fill, ...state.fills].slice(0, 50),
+  };
+
+  return { ok: true, state: nextState, fill };
+}
+
+export function placePaperOrder(
+  state: PaperAccountState,
+  req: PaperOrderRequest,
+  markPx: number,
+  nowIso: string = new Date().toISOString()
+): PaperOrderOutcome {
+  if (!Number.isFinite(markPx) || markPx <= 0) {
+    return { ok: false, error: 'Live mark price is unavailable for this market.' };
+  }
+  if (!Number.isFinite(req.size) || req.size <= 0) {
+    return { ok: false, error: 'Order size must be a positive number.' };
+  }
+  const maxLev = req.maxLeverage ?? 50;
+  if (!Number.isFinite(req.leverage) || req.leverage < 1 || req.leverage > maxLev) {
+    return { ok: false, error: `Leverage must be between 1x and ${maxLev}x.` };
+  }
+
+  const reduceOnly = req.reduceOnly === true;
+
+  if (req.orderType === 'market') {
+    const filled = executeFill({
+      state,
+      coin: req.coin,
+      side: req.side,
+      size: req.size,
+      fillPx: markPx,
+      leverage: req.leverage,
+      kind: 'market',
+      feeRate: PAPER_TAKER_FEE_RATE,
+      reduceOnly,
+      nowIso,
+    });
+    if (!filled.ok) return filled;
+    return { ok: true, status: 'filled', state: filled.state, fill: filled.fill };
+  }
+
+  const limitPx = req.limitPx;
+  if (limitPx === undefined || !Number.isFinite(limitPx) || limitPx <= 0) {
+    return { ok: false, error: 'Limit orders require a valid positive limit price.' };
+  }
+
+  // Crosses the book immediately? Fill as taker at markPx.
+  const isMarketable = req.side === 'buy' ? limitPx >= markPx : limitPx <= markPx;
+  if (isMarketable) {
+    const filled = executeFill({
+      state,
+      coin: req.coin,
+      side: req.side,
+      size: req.size,
+      fillPx: markPx,
+      leverage: req.leverage,
+      kind: 'limit',
+      feeRate: PAPER_TAKER_FEE_RATE,
+      reduceOnly,
+      nowIso,
+    });
+    if (!filled.ok) return filled;
+    return { ok: true, status: 'filled', state: filled.state, fill: filled.fill };
+  }
+
+  // Validate margin headroom before resting a non-reduce-only limit order.
+  if (!reduceOnly) {
+    const requiredMargin = (req.size * limitPx) / req.leverage;
+    if (requiredMargin > state.cashBalanceUsd) {
+      return {
+        ok: false,
+        error: `Insufficient paper margin for resting order (need $${requiredMargin.toFixed(2)}, available $${state.cashBalanceUsd.toFixed(2)}).`,
+      };
+    }
+  }
+
+  const order: PaperOpenOrder = {
+    oid: state.nextOid,
+    coin: req.coin,
+    side: req.side,
+    limitPx,
+    size: req.size,
+    leverage: req.leverage,
+    reduceOnly,
+    createdAt: nowIso,
+  };
+
+  return {
+    ok: true,
+    status: 'resting',
+    order,
+    state: {
+      ...state,
+      nextOid: state.nextOid + 1,
+      openOrders: [order, ...state.openOrders],
+    },
+  };
+}
+
+export function cancelPaperOrder(state: PaperAccountState, oid: number): PaperAccountState {
+  return {
+    ...state,
+    openOrders: state.openOrders.filter((order) => order.oid !== oid),
+  };
+}
+
+export function closePaperPosition(
+  state: PaperAccountState,
+  coin: string,
+  markPx: number,
+  nowIso: string = new Date().toISOString()
+): { ok: true; state: PaperAccountState; fill: PaperFill } | { ok: false; error: string } {
+  const existing = state.positions.find((p) => p.coin === coin);
+  if (existing === undefined) {
+    return { ok: false, error: `No open paper position for ${coin}.` };
+  }
+  return executeFill({
+    state,
+    coin,
+    side: existing.side === 'long' ? 'sell' : 'buy',
+    size: existing.size,
+    fillPx: markPx,
+    leverage: existing.leverage,
+    kind: 'close',
+    feeRate: PAPER_TAKER_FEE_RATE,
+    reduceOnly: true,
+    nowIso,
+  });
+}
+
+/**
+ * Advance resting paper orders and check liquidation thresholds against live
+ * mark prices. Pure function safe to run on every market poll tick.
+ */
+export function tickPaperAccount(
+  state: PaperAccountState,
+  markPricesByCoin: ReadonlyMap<string, number>,
+  nowIso: string = new Date().toISOString()
+): PaperAccountState {
+  let current = state;
+
+  // 1. Check liquidations first.
+  for (const pos of [...current.positions]) {
+    const markPx = markPricesByCoin.get(pos.coin);
+    if (markPx === undefined || !Number.isFinite(markPx) || markPx <= 0) continue;
+    const liqPx = computePositionLiquidationPx(pos);
+    if (liqPx === null) continue;
+    const liquidated = pos.side === 'long' ? markPx <= liqPx : markPx >= liqPx;
+    if (liquidated) {
+      const closed = executeFill({
+        state: current,
+        coin: pos.coin,
+        side: pos.side === 'long' ? 'sell' : 'buy',
+        size: pos.size,
+        fillPx: markPx,
+        leverage: pos.leverage,
+        kind: 'liquidation',
+        feeRate: PAPER_TAKER_FEE_RATE,
+        reduceOnly: true,
+        nowIso,
+      });
+      if (closed.ok) {
+        current = closed.state;
+      }
+    }
+  }
+
+  // 2. Match resting limit orders whose limit price is crossed by markPx.
+  const remainingOrders: PaperOpenOrder[] = [];
+  for (const order of current.openOrders) {
+    const markPx = markPricesByCoin.get(order.coin);
+    if (markPx === undefined || !Number.isFinite(markPx) || markPx <= 0) {
+      remainingOrders.push(order);
+      continue;
+    }
+    const triggered = order.side === 'buy' ? markPx <= order.limitPx : markPx >= order.limitPx;
+    if (!triggered) {
+      remainingOrders.push(order);
+      continue;
+    }
+    const filled = executeFill({
+      state: { ...current, openOrders: remainingOrders },
+      coin: order.coin,
+      side: order.side,
+      size: order.size,
+      fillPx: order.limitPx,
+      leverage: order.leverage,
+      kind: 'limit',
+      feeRate: PAPER_MAKER_FEE_RATE,
+      reduceOnly: order.reduceOnly,
+      nowIso,
+    });
+    if (filled.ok) {
+      current = filled.state;
+    }
+  }
+
+  return {
+    ...current,
+    openOrders: remainingOrders,
+  };
+}
