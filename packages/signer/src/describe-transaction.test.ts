@@ -1,3 +1,5 @@
+import { base64, hex } from '@scure/base';
+import * as btc from '@scure/btc-signer';
 import { makeUnsignedContractCall, serializeTransaction, uintCV } from '@stacks/transactions';
 import { describe, expect, it } from 'vitest';
 
@@ -27,6 +29,21 @@ describe('describeBtcPsbt', () => {
       `0.9999 BTC to ${btcAccount.address} (you)`,
       'Network fee: 0.0001 BTC',
     ]);
+  });
+
+  it('shows the script of an output that has no address', () => {
+    const transaction = new btc.Transaction({ allowUnknownOutputs: true });
+    const own = btc.p2tr(hex.decode(btcAccount.publicKey));
+    transaction.addInput({
+      txid: '11'.repeat(32),
+      index: 0,
+      witnessUtxo: { script: own.script, amount: 100_000n },
+    });
+    transaction.addOutputAddress(stranger, 90_000n);
+    transaction.addOutput({ script: hex.decode('6a026869'), amount: 0n });
+    const text = describeBtcPsbt(base64.encode(transaction.toPSBT()), btcAccount.publicKey);
+    expect(text).toContain(`0.0009 BTC to ${stranger}`);
+    expect(text).toContain('0 BTC to script 6a026869');
   });
 
   it('refuses a PSBT it cannot read', () => {

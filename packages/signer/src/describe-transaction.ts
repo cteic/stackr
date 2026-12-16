@@ -32,6 +32,16 @@ function inputPrevout(
   return input.nonWitnessUtxo.outputs[input.index];
 }
 
+/** Outputs such as OP_RETURN have no address, so the raw script is shown instead. */
+function outputLabel(transaction: btc.Transaction, index: number, script: Uint8Array): string {
+  const fallback = `script ${hex.encode(script)}`;
+  try {
+    return transaction.getOutputAddress(index) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export function describeBtcPsbt(psbtBase64: string, ownXOnlyPublicKeyHex: string): string {
   try {
     const transaction = btc.Transaction.fromPSBT(base64.decode(psbtBase64), {
@@ -57,7 +67,7 @@ export function describeBtcPsbt(psbtBase64: string, ownXOnlyPublicKeyHex: string
       totalOut += amount;
       const isOwn = hex.encode(script) === ownScript;
       if (isOwn) ownOut += amount;
-      const address = transaction.getOutputAddress(index) ?? `script ${hex.encode(script)}`;
+      const address = outputLabel(transaction, index, script);
       outputs.push(`${formatUnits(amount, 8, 'BTC')} to ${address}${isOwn ? ' (you)' : ''}`);
     }
     if (outputs.length === 0 || totalIn < totalOut) throw new Error('outputs exceed inputs');

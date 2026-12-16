@@ -143,8 +143,14 @@ describe('extension RPC router', () => {
   it('shows what a Bitcoin or Stacks transaction does before it can be approved', async () => {
     const signer = createSigner(createMemoryStorage());
     await signer.initialize(TEST_MNEMONIC);
-    const onApprovalQueued = vi.fn();
-    const router = createRpcRouter({ signer, isUnlocked: () => true, onApprovalQueued });
+    const shown: string[] = [];
+    const router = createRpcRouter({
+      signer,
+      isUnlocked: () => true,
+      onApprovalQueued: () => {
+        shown.push(...router.listPendingApprovals().map((request) => request.payloadDisplay));
+      },
+    });
     router.approveOrigin('https://stackr.ie');
     const btc = await signer.getAccount('btc', 0);
     const stx = await signer.getAccount('stx', 0);
@@ -166,7 +172,7 @@ describe('extension RPC router', () => {
     });
     const btcRequest = await vi.waitUntil(() => router.listPendingApprovals()[0]);
     expect(btcRequest.payloadDisplay).toContain(`4.9999 BTC to ${btcRecipient}`);
-    expect(onApprovalQueued).toHaveBeenCalledTimes(1);
+    expect(shown).toEqual([btcRequest.payloadDisplay]);
     await router.resolveApproval(btcRequest.id, false);
     await expect(psbt).rejects.toThrow('User rejected');
 

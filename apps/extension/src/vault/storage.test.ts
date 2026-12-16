@@ -33,4 +33,16 @@ describe('saveNewVault', () => {
     await expect(saveNewVault(area, vault)).rejects.toThrow('already exists');
     expect(data[VAULT_LOCAL_KEY]).toEqual({ version: 99 });
   });
+
+  it('keeps the first of two overlapping saves', async () => {
+    const { area, data } = memoryArea();
+    const first = await encryptVault('first phrase', 'password-1', 1);
+    const second = await encryptVault('second phrase', 'password-2', 1);
+    const results = await Promise.allSettled([
+      saveNewVault(area, first),
+      saveNewVault(area, second),
+    ]);
+    expect(results.map(({ status }) => status)).toEqual(['fulfilled', 'rejected']);
+    expect(data[VAULT_LOCAL_KEY]).toEqual(first);
+  });
 });
