@@ -11,6 +11,13 @@ const EVEN_HEX_REGEX = /^(?:[0-9a-fA-F]{2})+$/;
 /** Minimum economical Taproot/standard change output in satoshis. */
 export const BTC_DUST_THRESHOLD_SATS = 546n;
 
+/**
+ * Coins this small are never spent, because they may carry an Ordinal or Rune
+ * and spending one as plain Bitcoin gives the asset away. This is a size rule
+ * only: it cannot see an asset sitting on a larger coin.
+ */
+export const BTC_HELD_BACK_MAX_SATS = 10_000n;
+
 export interface BtcUtxo {
   txid: string;
   vout: number;
@@ -117,6 +124,10 @@ export function estimateTaprootVbytes(inputCount: number, outputCount: number): 
   return Math.ceil(10.5 + inputCount * 57.5 + outputCount * 43);
 }
 
+function formatSats(sats: bigint): string {
+  return sats.toString().replace(/\B(?=(\d{3})+$)/g, ',');
+}
+
 function estimateFeeSats(
   inputCount: number,
   outputCount: number,
@@ -130,7 +141,7 @@ function estimateFeeSats(
  * Select UTXOs for a BTC send: prefers confirmed UTXOs first, then largest-first
  * greedy selection. Computes fee for 2 outputs (recipient + change), drops dust
  * change (< 546 sats) into the fee, and supports 1-output max spends when no
- * change output is produced.
+ * change output is produced. Coins of BTC_HELD_BACK_MAX_SATS or less are left out.
  */
 export function selectBtcUtxos(params: SelectBtcUtxosParams): BtcUtxoSelection {
   const { utxos, amountSats, feeRateSatPerVbyte } = params;
@@ -142,9 +153,12 @@ export function selectBtcUtxos(params: SelectBtcUtxosParams): BtcUtxoSelection {
     throw new Error('BTC fee rate must be a positive number');
   }
 
+  const heldBackSats = utxos
+    .filter((utxo) => utxo.valueSats <= BTC_HELD_BACK_MAX_SATS)
+    .reduce((total, utxo) => total + utxo.valueSats, 0n);
+
   const ordered = utxos
-    .filter((utxo) => utxo.valueSats > 0n)
-    .slice()
+    .filter((utxo) => utxo.valueSats > BTC_HELD_BACK_MAX_SATS)
     .sort((a, b) => {
       if (a.confirmed !== b.confirmed) {
         return a.confirmed ? -1 : 1;
@@ -192,6 +206,11 @@ export function selectBtcUtxos(params: SelectBtcUtxosParams): BtcUtxoSelection {
     }
   }
 
+  if (heldBackSats > 0n) {
+    throw new Error(
+      `Insufficient BTC balance. ${formatSats(heldBackSats)} sats are held back in small coins that may carry Ordinals or Runes.`
+    );
+  }
   throw new Error('Insufficient BTC balance');
 }
 
