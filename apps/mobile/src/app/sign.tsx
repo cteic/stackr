@@ -4,7 +4,7 @@ import { Button, Col, SignRequestSheet, Value } from '@stackr/wallet-ui';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { YStack } from 'tamagui';
+import { ScrollView } from 'tamagui';
 
 export default function SignScreen() {
   const insets = useSafeAreaInsets();
@@ -26,14 +26,17 @@ export default function SignScreen() {
   const sheetData = head === undefined ? null : toSignRequestSheetData(head);
 
   return (
-    <YStack
+    <ScrollView
       flex={1}
       backgroundColor="$background"
-      justifyContent="flex-end"
-      padding="$4"
-      paddingTop={insets.top + 16}
-      paddingBottom={insets.bottom + 16}
-      gap="$4"
+      contentContainerStyle={{
+        flexGrow: 1,
+        justifyContent: 'flex-end',
+        padding: 16,
+        paddingTop: insets.top + 16,
+        paddingBottom: insets.bottom + 16,
+        gap: 16,
+      }}
     >
       {head === undefined || sheetData === null ? (
         <Col flex={1} justifyContent="center" alignItems="center" gap="$4">
@@ -80,6 +83,6 @@ export default function SignScreen() {
           onReject={() => void decide(false)}
         />
       )}
-    </YStack>
+    </ScrollView>
   );
 }

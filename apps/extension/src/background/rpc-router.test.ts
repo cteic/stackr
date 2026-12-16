@@ -214,4 +214,44 @@ describe('extension RPC router', () => {
     );
     expect(router.listPendingApprovals()).toEqual([]);
   });
+
+  it('accepts decimal, 0x-hex, and large uint256 serialised chainIds in eth_signTypedData_v4', async () => {
+    const signer = createSigner(createMemoryStorage());
+    await signer.initialize(TEST_MNEMONIC);
+    const router = createRpcRouter({ signer, isUnlocked: () => true });
+    router.approveOrigin('https://stackr.ie');
+    const { address } = await signer.getAccount('eth', 0);
+
+    for (const chainId of ['1', '0xa4b1', '90071992547409930']) {
+      const typedDataJson = JSON.stringify({
+        domain: {
+          name: 'TestApp',
+          version: '1',
+          chainId,
+          verifyingContract: '0x0000000000000000000000000000000000000000',
+        },
+        types: {
+          Ping: [{ name: 'note', type: 'string' }],
+        },
+        primaryType: 'Ping',
+        message: { note: 'ok' },
+      });
+
+      const pendingPromise = router.handleRpc({
+        origin: 'https://stackr.ie',
+        method: 'eth_signTypedData_v4',
+        params: [address, typedDataJson],
+      });
+      await new Promise((r) => setTimeout(r, 10));
+      const approvals = router.listPendingApprovals();
+      expect(approvals).toHaveLength(1);
+      const first = approvals[0];
+      if (first === undefined) throw new Error('expected approval');
+      await router.resolveApproval(first.id, true);
+
+      const sig = await pendingPromise;
+      expect(typeof sig).toBe('string');
+      expect(String(sig)).toMatch(/^0x[0-9a-f]{130}$/);
+    }
+  });
 });

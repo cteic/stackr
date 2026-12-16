@@ -1,12 +1,13 @@
 import { useEmbeddedEthereumWallet, useEmbeddedSolanaWallet, usePrivy } from '@privy-io/expo';
 import * as Crypto from 'expo-crypto';
-import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { buildAccountsView, type AccountsView } from './accounts';
-import { bootstrapLocalWallet, useLocalWallet } from './local-wallet-singleton';
+import { bootstrapLocalWallet, hydrateLocalWallet, useLocalWallet } from './local-wallet-singleton';
 import type { LocalWalletState } from './local-wallet-store';
 import { deriveOnboarding, type OnboardingView } from './onboarding';
 import { resolveSignOut, type SignOut } from './sign-out';
+import { isLocalOnlyMode } from './wallet-mode';
 
 /**
  * Unified wallet state surface (ADR 0024).
@@ -23,6 +24,8 @@ export interface WalletState {
   localWallet: LocalWalletState;
   createEthereumWallet: () => Promise<void>;
   createSolanaWallet: () => Promise<void>;
+  /** Opt into pure local BIP-39 mode when Privy is configured but signed out. */
+  enterLocalMode: () => Promise<void>;
   /** Null when there is no session to end: a local wallet has only its phrase. */
   logout: SignOut | null;
 }
@@ -31,6 +34,17 @@ const WalletStateContext = createContext<WalletState | null>(null);
 
 export function LocalWalletStateProvider({ children }: { children: ReactNode }) {
   const localWallet = useLocalWallet();
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void hydrateLocalWallet().finally(() => {
+      if (active) setHydrated(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const accountsView = useMemo(
     () =>
@@ -52,10 +66,10 @@ export function LocalWalletStateProvider({ children }: { children: ReactNode }) 
     () =>
       localWallet.status === 'ready'
         ? { phase: 'ready', nextAction: 'none' }
-        : localWallet.status === 'preparing'
+        : !hydrated || localWallet.status === 'preparing'
           ? { phase: 'booting', nextAction: 'none' }
           : { phase: 'signed-out', nextAction: 'none' },
-    [localWallet.status]
+    [localWallet.status, hydrated]
   );
 
   const value: WalletState = useMemo(
@@ -66,6 +80,7 @@ export function LocalWalletStateProvider({ children }: { children: ReactNode }) 
       localWallet,
       createEthereumWallet: async () => {},
       createSolanaWallet: async () => {},
+      enterLocalMode: bootstrapLocalWallet,
       logout: resolveSignOut(false, async () => {}),
     }),
     [onboarding, accountsView, localWallet]
@@ -79,14 +94,23 @@ export function PrivyWalletStateProvider({ children }: { children: ReactNode }) 
   const ethereum = useEmbeddedEthereumWallet();
   const solana = useEmbeddedSolanaWallet();
   const localWallet = useLocalWallet();
+  const [explicitLocalMode, setExplicitLocalMode] = useState(false);
 
   const ethereumAddress = ethereum.wallets[0]?.address ?? null;
   const solanaAddress = solana.wallets?.[0]?.address ?? null;
   const authenticated = user !== null;
-  const usingLocalOnly = !authenticated && localWallet.status === 'ready';
+  const usingLocalOnly = isLocalOnlyMode({
+    privyConfigured: true,
+    authenticated,
+    localWalletStatus: localWallet.status,
+    explicitLocalMode,
+  });
 
   useEffect(() => {
-    if (authenticated) void bootstrapLocalWallet();
+    if (authenticated) {
+      setExplicitLocalMode(false);
+      void bootstrapLocalWallet();
+    }
   }, [authenticated]);
 
   const onboarding: OnboardingView = usingLocalOnly
@@ -122,7 +146,14 @@ export function PrivyWalletStateProvider({ children }: { children: ReactNode }) 
     createSolanaWallet: async () => {
       await solana.create?.();
     },
-    logout: resolveSignOut(authenticated, logout),
+    enterLocalMode: async () => {
+      setExplicitLocalMode(true);
+      await bootstrapLocalWallet();
+    },
+    logout: resolveSignOut(authenticated, async () => {
+      setExplicitLocalMode(false);
+      await logout();
+    }),
   };
 
   return <WalletStateContext.Provider value={value}>{children}</WalletStateContext.Provider>;

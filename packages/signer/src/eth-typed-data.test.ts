@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { signEthTypedData } from './chains/eth.js';
 import { isSignerError, signerErrorCodes } from './errors.js';
-import type { EthTypedDataPayload } from './payloads.js';
+import { EthTypedDataPayloadSchema, type EthTypedDataPayload } from './payloads.js';
 import { createSigner, type SecureStorage } from './signer.js';
 
 const TEST_MNEMONIC =
@@ -326,5 +326,32 @@ describe('signTypedData — validation and fail-closed guards', () => {
         expect(error instanceof Error && error.message.includes(keyHex)).toBe(false);
       }
     }
+  });
+
+  it('accepts decimal and 0x-hex serialised domain.chainId strings', () => {
+    const dec = EthTypedDataPayloadSchema.parse({
+      ...HYPERLIQUID_AGENT_PAYLOAD,
+      domain: { ...HYPERLIQUID_AGENT_PAYLOAD.domain, chainId: '1337' },
+    });
+    expect(dec.domain.chainId).toBe(1337);
+
+    const hex = EthTypedDataPayloadSchema.parse({
+      ...HYPERLIQUID_AGENT_PAYLOAD,
+      domain: { ...HYPERLIQUID_AGENT_PAYLOAD.domain, chainId: '0x539' },
+    });
+    expect(hex.domain.chainId).toBe(1337);
+
+    const huge = EthTypedDataPayloadSchema.parse({
+      ...HYPERLIQUID_AGENT_PAYLOAD,
+      domain: { ...HYPERLIQUID_AGENT_PAYLOAD.domain, chainId: '90071992547409930' },
+    });
+    expect(huge.domain.chainId).toBe(90071992547409930n);
+
+    expect(() =>
+      EthTypedDataPayloadSchema.parse({
+        ...HYPERLIQUID_AGENT_PAYLOAD,
+        domain: { ...HYPERLIQUID_AGENT_PAYLOAD.domain, chainId: 'not-a-chain' },
+      })
+    ).toThrow();
   });
 });

@@ -56,10 +56,37 @@ function callBackground(method: string, params?: unknown): Promise<unknown> {
 
 const listeners = new Map<string, Set<(...args: unknown[]) => void>>();
 
+function emitEvent(event: string, ...args: unknown[]): void {
+  const set = listeners.get(event);
+  if (set === undefined) return;
+  for (const listener of set) {
+    try {
+      listener(...args);
+    } catch {
+      // One dapp listener failing must not break other listeners.
+    }
+  }
+}
+
+let lastEmittedAccountsKey = '';
+
+function notifyAccountsIfChanged(accounts: unknown): void {
+  if (!Array.isArray(accounts)) return;
+  const normalized = accounts.filter((item): item is string => typeof item === 'string');
+  const key = normalized.map((addr) => addr.toLowerCase()).join(',');
+  if (key === lastEmittedAccountsKey) return;
+  lastEmittedAccountsKey = key;
+  emitEvent('accountsChanged', normalized);
+}
+
 const ethereumProvider = {
   isStackr: true,
-  request(args: { method: string; params?: unknown[] }): Promise<unknown> {
-    return callBackground(args.method, args.params);
+  async request(args: { method: string; params?: unknown[] }): Promise<unknown> {
+    const result = await callBackground(args.method, args.params);
+    if (args.method === 'eth_requestAccounts' || args.method === 'eth_accounts') {
+      notifyAccountsIfChanged(result);
+    }
+    return result;
   },
   on(event: string, listener: (...args: unknown[]) => void): void {
     let set = listeners.get(event);

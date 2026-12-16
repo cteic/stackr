@@ -70,6 +70,26 @@ export interface SendTxOutcome {
   feeDisplay: string;
 }
 
+/**
+ * Thrown when signing succeeded and the broadcast HTTP call was attempted, but
+ * no confirmation was returned (network drop, timeout, 5xx, or parse error).
+ * The transaction may already be in the mempool, so callers must not blindly
+ * build and sign a second transaction.
+ */
+export class BroadcastUncertainError extends Error {
+  readonly chain: SendChain;
+  readonly signedTransaction: string;
+
+  constructor(chain: SendChain, signedTransaction: string, detail: string) {
+    super(
+      `Broadcast did not return confirmation (${detail}). The transaction may already be in the mempool; check your activity before sending again.`
+    );
+    this.name = 'BroadcastUncertainError';
+    this.chain = chain;
+    this.signedTransaction = signedTransaction;
+  }
+}
+
 export async function executeBtcSend(params: {
   signer: Signer;
   recipient: string;
@@ -102,7 +122,14 @@ export async function executeBtcSend(params: {
   if (signed.encoding !== 'hex') {
     throw new Error('Bitcoin PSBT was not finalized after signing');
   }
-  const { txid } = await broadcastBtcTx(signed.signedTransaction);
+  let txid: string;
+  try {
+    const res = await broadcastBtcTx(signed.signedTransaction);
+    txid = res.txid;
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : 'network error';
+    throw new BroadcastUncertainError('btc', signed.signedTransaction, detail);
+  }
   return {
     chain: 'btc',
     txid,
@@ -135,7 +162,14 @@ export async function executeStxSend(params: {
   if (signed.kind !== 'transaction') {
     throw new Error('Stacks signer did not return a serialized transaction');
   }
-  const { txid } = await broadcastStxTx(signed.signedTransaction);
+  let txid: string;
+  try {
+    const res = await broadcastStxTx(signed.signedTransaction);
+    txid = res.txid;
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : 'network error';
+    throw new BroadcastUncertainError('stx', signed.signedTransaction, detail);
+  }
   return {
     chain: 'stx',
     txid,
