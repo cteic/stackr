@@ -2,15 +2,52 @@ import { validateAddress } from '@stackr/models';
 import {
   broadcastBtcTx,
   broadcastStxTx,
+  classifyBtcUtxos,
+  createOrdUtxoAssetIndexer,
   fetchBtcFeeRates,
   fetchBtcUtxos,
   fetchStxAccountNonce,
   fetchStxTransferFeeRate,
-  selectBtcUtxos,
+  selectProtectedCoinTransferUtxos,
+  selectVerifiedBtcUtxos,
+  unconfiguredUtxoAssetIndexer,
+  type BtcUtxo,
+  type BtcUtxoAssetIndexer,
+  type ClassifiedBtcUtxos,
 } from '@stackr/services';
 import { buildUnsignedBtcPsbt, buildUnsignedStxTransfer } from '@stackr/signer';
 
 import type { Signer } from './contracts/signer';
+
+/**
+ * Resolve the mobile Bitcoin asset indexer. Uses a self-hosted `ord` endpoint
+ * when `EXPO_PUBLIC_ORD_API_URL` is set; otherwise returns the fail-closed
+ * unconfigured adapter so BTC sends never spend unverified coins.
+ */
+export function resolveMobileBtcAssetIndexer(): BtcUtxoAssetIndexer {
+  const ordUrl = process.env.EXPO_PUBLIC_ORD_API_URL?.trim() ?? '';
+  if (ordUrl !== '') {
+    return createOrdUtxoAssetIndexer({ baseUrl: ordUrl });
+  }
+  return unconfiguredUtxoAssetIndexer;
+}
+
+export async function inspectBtcCoins(params: {
+  address: string;
+  indexer?: BtcUtxoAssetIndexer;
+  unprotectedAssetIds?: ReadonlySet<string>;
+}): Promise<ClassifiedBtcUtxos> {
+  const indexer = params.indexer ?? resolveMobileBtcAssetIndexer();
+  const [utxos, indexResult] = await Promise.all([
+    fetchBtcUtxos(params.address),
+    indexer.fetchAddressUtxoAssets(params.address),
+  ]);
+  return classifyBtcUtxos({
+    utxos,
+    indexResult,
+    unprotectedAssetIds: params.unprotectedAssetIds,
+  });
+}
 
 export type SendChain = 'btc' | 'stx';
 export type FeeTier = 'slow' | 'medium' | 'fast';
@@ -95,14 +132,23 @@ export async function executeBtcSend(params: {
   recipient: string;
   amountSats: bigint;
   feeTier: FeeTier;
+  indexer?: BtcUtxoAssetIndexer;
+  unprotectedAssetIds?: ReadonlySet<string>;
 }): Promise<SendTxOutcome> {
   const account = await params.signer.getAccount('btc', 0);
-  const [utxos, rates] = await Promise.all([fetchBtcUtxos(account.address), fetchBtcFeeRates()]);
+  const indexer = params.indexer ?? resolveMobileBtcAssetIndexer();
+  const [utxos, rates, indexResult] = await Promise.all([
+    fetchBtcUtxos(account.address),
+    fetchBtcFeeRates(),
+    indexer.fetchAddressUtxoAssets(account.address),
+  ]);
   const feeRateSatPerVbyte = rates[params.feeTier];
-  const selection = selectBtcUtxos({
+  const selection = selectVerifiedBtcUtxos({
     utxos,
+    indexResult,
     amountSats: params.amountSats,
     feeRateSatPerVbyte,
+    unprotectedAssetIds: params.unprotectedAssetIds,
   });
 
   const { psbtBase64 } = buildUnsignedBtcPsbt({
@@ -134,6 +180,85 @@ export async function executeBtcSend(params: {
     chain: 'btc',
     txid,
     feeDisplay: `${formatBaseUnitsShort(selection.feeSats, 8)} BTC (${feeRateSatPerVbyte} sat/vB)`,
+  };
+}
+
+/**
+ * Move one protected coin (Ordinal or Rune UTXO) intact to another address,
+ * placing it as Input 0 -> Output 0 with its exact satoshi value while paying
+ * the entire network fee from separate verified cardinal coins.
+ */
+export async function executeProtectedCoinTransfer(params: {
+  signer: Signer;
+  protectedCoin: BtcUtxo;
+  recipient: string;
+  feeTier: FeeTier;
+  indexer?: BtcUtxoAssetIndexer;
+  unprotectedAssetIds?: ReadonlySet<string>;
+}): Promise<SendTxOutcome> {
+  const recipientCheck = validateAddress('btc', params.recipient.trim());
+  if (!recipientCheck.valid) {
+    throw new Error(recipientCheck.error ?? 'Invalid BTC recipient address.');
+  }
+
+  const account = await params.signer.getAccount('btc', 0);
+  const indexer = params.indexer ?? resolveMobileBtcAssetIndexer();
+  const [utxos, rates, indexResult] = await Promise.all([
+    fetchBtcUtxos(account.address),
+    fetchBtcFeeRates(),
+    indexer.fetchAddressUtxoAssets(account.address),
+  ]);
+
+  if (indexResult.status !== 'verified') {
+    throw new Error(
+      `Cannot move protected coin while asset verification is unavailable: ${indexResult.reason}`
+    );
+  }
+
+  const classified = classifyBtcUtxos({
+    utxos,
+    indexResult,
+    unprotectedAssetIds: params.unprotectedAssetIds,
+  });
+
+  const feeRateSatPerVbyte = rates[params.feeTier];
+  const plan = selectProtectedCoinTransferUtxos({
+    protectedCoin: params.protectedCoin,
+    cardinalUtxos: classified.spendable,
+    feeRateSatPerVbyte,
+  });
+
+  const { psbtBase64 } = buildUnsignedBtcPsbt({
+    inputs: plan.inputs.map((u) => ({
+      txid: u.txid,
+      vout: u.vout,
+      valueSats: u.valueSats,
+    })),
+    senderXOnlyPublicKeyHex: account.publicKey,
+    recipientAddress: params.recipient.trim(),
+    amountSats: plan.recipientAmountSats,
+    changeAddress: account.address,
+    changeSats: plan.changeSats,
+  });
+
+  const signed = await params.signer.signTransaction('btc', 0, { psbtBase64 });
+  if (signed.encoding !== 'hex') {
+    throw new Error('Bitcoin PSBT was not finalized after signing');
+  }
+
+  let txid: string;
+  try {
+    const res = await broadcastBtcTx(signed.signedTransaction);
+    txid = res.txid;
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : 'network error';
+    throw new BroadcastUncertainError('btc', signed.signedTransaction, detail);
+  }
+
+  return {
+    chain: 'btc',
+    txid,
+    feeDisplay: `${formatBaseUnitsShort(plan.feeSats, 8)} BTC (${feeRateSatPerVbyte} sat/vB)`,
   };
 }
 

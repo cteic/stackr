@@ -3,7 +3,8 @@
 #   apps/web/src/app/api/rpc/{solana,eth}/route.ts  (JSON-RPC: Helius / Alchemy)
 #   apps/web/src/app/api/etherscan/route.ts          (REST: Etherscan)
 #   apps/web/src/app/api/stocks/route.ts             (REST: Alpha Vantage)
-#   apps/web/src/app/api/hiro/[...path]/route.ts     (REST: Hiro / Stacks)
+#   apps/web/src/app/api/hiro/[...path]/route.ts           (REST: Hiro / Stacks)
+#   apps/web/src/app/api/ordinals/[address]/utxos/route.ts (REST: ord / Xverse UTXOs)
 #
 # Setup:
 #   1. Copy this file to `.dev.vars` (already gitignored) in apps/web/.
@@ -24,3 +25,7 @@ ALCHEMY_API_KEY=your-alchemy-key-here
 ETHERSCAN_API_KEY=your-etherscan-key-here
 ALPHAVANTAGE_API_KEY=your-alphavantage-key-here
 HIRO_API_KEY=your-hiro-key-here
+# Optional Bitcoin asset indexers (ORD_API_URL is preferred when both are set).
+# Without either configured, BTC send protection fails closed rather than spending unknown coins.
+ORD_API_URL=
+XVERSE_API_KEY=

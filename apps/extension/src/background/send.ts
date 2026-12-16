@@ -2,11 +2,16 @@ import { validateAddress } from '@stackr/models';
 import {
   broadcastBtcTx,
   broadcastStxTx,
+  classifyBtcUtxos,
   fetchBtcFeeRates,
   fetchBtcUtxos,
   fetchStxAccountNonce,
   fetchStxTransferFeeRate,
-  selectBtcUtxos,
+  selectProtectedCoinTransferUtxos,
+  selectVerifiedBtcUtxos,
+  unconfiguredUtxoAssetIndexer,
+  type BtcUtxo,
+  type BtcUtxoAssetIndexer,
 } from '@stackr/services';
 import { buildUnsignedBtcPsbt, buildUnsignedStxTransfer, type StackrSigner } from '@stackr/signer';
 
@@ -22,6 +27,18 @@ export interface ExtensionBtcSendParams {
   amountText: string;
   feeTier: BtcFeeTier;
   accountIndex?: number;
+  indexer?: BtcUtxoAssetIndexer;
+  unprotectedAssetIds?: ReadonlySet<string>;
+}
+
+export interface ExtensionProtectedCoinTransferParams {
+  signer: StackrSigner;
+  protectedCoin: BtcUtxo;
+  recipient: string;
+  feeTier: BtcFeeTier;
+  accountIndex?: number;
+  indexer?: BtcUtxoAssetIndexer;
+  unprotectedAssetIds?: ReadonlySet<string>;
 }
 
 export interface ExtensionBtcSendResult {
@@ -90,16 +107,20 @@ export async function executeExtensionBtcSend(
 
   const accountIndex = params.accountIndex ?? 0;
   const senderAccount = await params.signer.getAccount('btc', accountIndex);
+  const indexer = params.indexer ?? unconfiguredUtxoAssetIndexer;
 
-  const [utxos, feeRates] = await Promise.all([
+  const [utxos, feeRates, indexResult] = await Promise.all([
     fetchBtcUtxos(senderAccount.address),
     fetchBtcFeeRates(),
+    indexer.fetchAddressUtxoAssets(senderAccount.address),
   ]);
 
-  const selection = selectBtcUtxos({
+  const selection = selectVerifiedBtcUtxos({
     utxos,
+    indexResult,
     amountSats,
     feeRateSatPerVbyte: feeRates[params.feeTier],
+    unprotectedAssetIds: params.unprotectedAssetIds,
   });
 
   const { psbtBase64 } = buildUnsignedBtcPsbt({
@@ -124,6 +145,72 @@ export async function executeExtensionBtcSend(
   return {
     txid,
     feeSats: selection.feeSats.toString(),
+  };
+}
+
+export async function executeExtensionProtectedCoinTransfer(
+  params: ExtensionProtectedCoinTransferParams
+): Promise<ExtensionBtcSendResult> {
+  const recipient = params.recipient.trim();
+  const validation = validateAddress('btc', recipient);
+  if (!validation.valid) {
+    throw new Error(validation.error ?? 'Invalid BTC recipient address');
+  }
+
+  if (params.feeTier !== 'slow' && params.feeTier !== 'medium' && params.feeTier !== 'fast') {
+    throw new Error('Invalid BTC fee tier');
+  }
+
+  const accountIndex = params.accountIndex ?? 0;
+  const senderAccount = await params.signer.getAccount('btc', accountIndex);
+  const indexer = params.indexer ?? unconfiguredUtxoAssetIndexer;
+
+  const [utxos, feeRates, indexResult] = await Promise.all([
+    fetchBtcUtxos(senderAccount.address),
+    fetchBtcFeeRates(),
+    indexer.fetchAddressUtxoAssets(senderAccount.address),
+  ]);
+
+  if (indexResult.status !== 'verified') {
+    throw new Error(
+      `Cannot move protected coin while asset verification is unavailable: ${indexResult.reason}`
+    );
+  }
+
+  const classified = classifyBtcUtxos({
+    utxos,
+    indexResult,
+    unprotectedAssetIds: params.unprotectedAssetIds,
+  });
+
+  const plan = selectProtectedCoinTransferUtxos({
+    protectedCoin: params.protectedCoin,
+    cardinalUtxos: classified.spendable,
+    feeRateSatPerVbyte: feeRates[params.feeTier],
+  });
+
+  const { psbtBase64 } = buildUnsignedBtcPsbt({
+    inputs: plan.inputs.map((utxo) => ({
+      txid: utxo.txid,
+      vout: utxo.vout,
+      valueSats: utxo.valueSats,
+    })),
+    senderXOnlyPublicKeyHex: senderAccount.publicKey,
+    recipientAddress: recipient,
+    amountSats: plan.recipientAmountSats,
+    changeAddress: senderAccount.address,
+    changeSats: plan.changeSats,
+  });
+
+  const signed = await params.signer.signTransaction('btc', accountIndex, { psbtBase64 });
+  if (signed.kind !== 'transaction' || signed.encoding !== 'hex') {
+    throw new Error('BTC transaction could not be finalized for broadcast');
+  }
+
+  const { txid } = await broadcastBtcTx(signed.signedTransaction);
+  return {
+    txid,
+    feeSats: plan.feeSats.toString(),
   };
 }
 

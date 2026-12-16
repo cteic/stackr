@@ -124,6 +124,27 @@ export {
   type BtcUtxoSelection,
 } from './btc-send.js';
 export {
+  BtcAssetVerificationError,
+  ORDINALS_UTXOS_PROXY_PATH,
+  classifyBtcUtxos,
+  createOrdUtxoAssetIndexer,
+  createProxyUtxoAssetIndexer,
+  createXverseUtxoAssetIndexer,
+  formatOutpoint,
+  isCoinFullyUnprotected,
+  makeRuneAssetId,
+  selectProtectedCoinTransferUtxos,
+  selectVerifiedBtcUtxos,
+  unconfiguredUtxoAssetIndexer,
+  type BtcCoinAsset,
+  type BtcUtxoAssetIndexer,
+  type ClassifiedBtcUtxos,
+  type IndexedUtxoAssets,
+  type ProtectedBtcCoin,
+  type ProtectedCoinTransferSelection,
+  type UtxoIndexResult,
+} from './btc-utxo-protection.js';
+export {
   STX_MIN_TRANSFER_FEE_MICRO_STX,
   fetchStxAccountNonce,
   fetchStxTransferFeeRate,

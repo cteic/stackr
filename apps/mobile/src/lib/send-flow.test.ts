@@ -1,9 +1,16 @@
+import {
+  BtcAssetVerificationError,
+  formatOutpoint,
+  unconfiguredUtxoAssetIndexer,
+  type BtcUtxoAssetIndexer,
+} from '@stackr/services';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createSigner } from './contracts/signer';
 import {
   BroadcastUncertainError,
   executeBtcSend,
+  executeProtectedCoinTransfer,
   executeStxSend,
   formatBaseUnitsShort,
   parseDecimalToBaseUnits,
@@ -87,6 +94,16 @@ describe('broadcast uncertainty protection', () => {
     vi.restoreAllMocks();
   });
 
+  const verifiedCleanIndexer: BtcUtxoAssetIndexer = {
+    provider: 'ord',
+    fetchAddressUtxoAssets: async () => ({
+      status: 'verified',
+      provider: 'ord',
+      coversUnconfirmed: false,
+      byOutpoint: new Map(),
+    }),
+  };
+
   it('throws BroadcastUncertainError when BTC broadcast fails after signing', async () => {
     const signer = await makeInitializedSigner();
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
@@ -116,8 +133,86 @@ describe('broadcast uncertainty protection', () => {
         recipient: 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4',
         amountSats: 50_000n,
         feeTier: 'medium',
+        indexer: verifiedCleanIndexer,
       })
     ).rejects.toBeInstanceOf(BroadcastUncertainError);
+  });
+
+  it('stops BTC sends before signing when no asset indexer is configured', async () => {
+    const signer = await makeInitializedSigner();
+    const signSpy = vi.spyOn(signer, 'signTransaction');
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (url.endsWith('/utxo')) {
+        return Response.json([
+          { txid: 'a'.repeat(64), vout: 0, value: 200_000, status: { confirmed: true } },
+        ]);
+      }
+      if (url.endsWith('/fee-estimates')) {
+        return Response.json({ '6': 5 });
+      }
+      throw new Error(`unexpected url ${url}`);
+    });
+
+    await expect(
+      executeBtcSend({
+        signer,
+        recipient: 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4',
+        amountSats: 50_000n,
+        feeTier: 'medium',
+        indexer: unconfiguredUtxoAssetIndexer,
+      })
+    ).rejects.toBeInstanceOf(BtcAssetVerificationError);
+    expect(signSpy).not.toHaveBeenCalled();
+  });
+
+  it('moves one protected coin intact with a separate cardinal coin paying the fee', async () => {
+    const signer = await makeInitializedSigner();
+    const protectedTxid = 'a'.repeat(64);
+    const feeTxid = 'b'.repeat(64);
+    const broadcastTxid = 'c'.repeat(64);
+
+    const indexer: BtcUtxoAssetIndexer = {
+      provider: 'ord',
+      fetchAddressUtxoAssets: async () => ({
+        status: 'verified',
+        provider: 'ord',
+        coversUnconfirmed: false,
+        byOutpoint: new Map([
+          [
+            formatOutpoint(protectedTxid, 0),
+            [{ kind: 'inscription', id: 'ins-7', label: 'Ins #7' }],
+          ],
+          [formatOutpoint(feeTxid, 0), []],
+        ]),
+      }),
+    };
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (url.endsWith('/utxo')) {
+        return Response.json([
+          { txid: protectedTxid, vout: 0, value: 546, status: { confirmed: true } },
+          { txid: feeTxid, vout: 0, value: 80_000, status: { confirmed: true } },
+        ]);
+      }
+      if (url.endsWith('/fee-estimates')) {
+        return Response.json({ '6': 5 });
+      }
+      if (url.endsWith('/tx')) {
+        return new Response(broadcastTxid, { status: 200 });
+      }
+      throw new Error(`unexpected url ${url}`);
+    });
+
+    const res = await executeProtectedCoinTransfer({
+      signer,
+      protectedCoin: { txid: protectedTxid, vout: 0, valueSats: 546n, confirmed: true },
+      recipient: 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4',
+      feeTier: 'medium',
+      indexer,
+    });
+    expect(res.txid).toBe(broadcastTxid);
   });
 
   it('throws BroadcastUncertainError when STX broadcast fails after signing', async () => {
@@ -156,6 +251,7 @@ describe('broadcast uncertainty protection', () => {
         recipient: 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4',
         amountSats: 50_000n,
         feeTier: 'medium',
+        indexer: verifiedCleanIndexer,
       });
     } catch (err) {
       caught = err;

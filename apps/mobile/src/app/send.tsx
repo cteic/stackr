@@ -3,13 +3,17 @@ import { getSigner } from '@/lib/local-wallet-singleton';
 import {
   BroadcastUncertainError,
   executeBtcSend,
+  executeProtectedCoinTransfer,
   executeStxSend,
+  inspectBtcCoins,
   validateSendInput,
   type FeeTier,
   type SendChain,
   type SendTxOutcome,
 } from '@/lib/send-flow';
-import { chainMeta } from '@stackr/models';
+import { useUnprotectedBtcAssets } from '@/lib/unprotected-assets-singleton';
+import { chainMeta, validateAddress } from '@stackr/models';
+import type { ClassifiedBtcUtxos, ProtectedBtcCoin } from '@stackr/services';
 import {
   ActionButton,
   ActionButtonText,
@@ -111,6 +115,39 @@ export default function SendScreen() {
   const [broadcastUncertain, setBroadcastUncertain] = useState(false);
   const [outcome, setOutcome] = useState<SendTxOutcome | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [btcCoins, setBtcCoins] = useState<ClassifiedBtcUtxos | null>(null);
+  const [btcCoinsLoading, setBtcCoinsLoading] = useState(false);
+  const [movingCoin, setMovingCoin] = useState<ProtectedBtcCoin | null>(null);
+  const [moveRecipient, setMoveRecipient] = useState('');
+  const { unprotectedAssetIds, unprotectAssets } = useUnprotectedBtcAssets();
+
+  useEffect(() => {
+    if (chain !== 'btc') return;
+    let active = true;
+    setBtcCoinsLoading(true);
+    void getSigner()
+      .getAccount('btc', 0)
+      .then((acct) => inspectBtcCoins({ address: acct.address, unprotectedAssetIds }))
+      .then((classified) => {
+        if (active) setBtcCoins(classified);
+      })
+      .catch(() => {
+        if (active) {
+          setBtcCoins({
+            verificationStatus: 'failed',
+            verificationReason: 'Could not read UTXOs or verify Ordinals/Runes status.',
+            spendable: [],
+            protected: [],
+          });
+        }
+      })
+      .finally(() => {
+        if (active) setBtcCoinsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [chain, unprotectedAssetIds, outcome]);
 
   const meta = chainMeta[chain];
   const validation = useMemo(
@@ -143,6 +180,7 @@ export default function SendScreen() {
               recipient: validation.recipient,
               amountSats: validation.baseUnits,
               feeTier,
+              unprotectedAssetIds,
             })
           : await executeStxSend({
               signer,
@@ -161,7 +199,42 @@ export default function SendScreen() {
     } finally {
       setBusy(false);
     }
-  }, [validation, busy, broadcastUncertain, chain, feeTier, memo]);
+  }, [validation, busy, broadcastUncertain, chain, feeTier, memo, unprotectedAssetIds]);
+
+  const handleMoveProtectedCoin = useCallback(async (): Promise<void> => {
+    if (movingCoin === null || busy || broadcastUncertain) return;
+    const recipientCheck = validateAddress('btc', moveRecipient.trim());
+    if (!recipientCheck.valid) {
+      setError(recipientCheck.error ?? 'Enter a valid destination BTC address.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const auth = await authenticateForReveal(LocalAuthentication, Platform.OS);
+      if (auth === 'failed') {
+        setError('Authentication cancelled. Nothing was signed or broadcast.');
+        return;
+      }
+      const result = await executeProtectedCoinTransfer({
+        signer: getSigner(),
+        protectedCoin: movingCoin.utxo,
+        recipient: moveRecipient.trim(),
+        feeTier,
+        unprotectedAssetIds,
+      });
+      setMovingCoin(null);
+      setMoveRecipient('');
+      setOutcome(result);
+    } catch (err) {
+      if (err instanceof BroadcastUncertainError) {
+        setBroadcastUncertain(true);
+      }
+      setError(err instanceof Error ? err.message : 'Protected coin transfer failed.');
+    } finally {
+      setBusy(false);
+    }
+  }, [movingCoin, moveRecipient, busy, broadcastUncertain, feeTier, unprotectedAssetIds]);
 
   return (
     <ScrollView
@@ -305,12 +378,124 @@ export default function SendScreen() {
 
             <HoldToSend
               key={attempt}
-              disabled={!validation.ok || busy || broadcastUncertain}
+              disabled={
+                !validation.ok ||
+                busy ||
+                broadcastUncertain ||
+                (chain === 'btc' && btcCoins?.verificationStatus !== 'verified')
+              }
               busy={busy}
               symbol={meta.symbol}
               onConfirm={() => void handleSend()}
             />
           </Card>
+
+          {chain === 'btc' ? (
+            <Card title="Ordinals & Runes protection" gap="$2">
+              {btcCoinsLoading ? (
+                <Value tone="muted" fontSize="$2">
+                  Checking coins for Ordinals and Runes…
+                </Value>
+              ) : btcCoins === null ? null : btcCoins.verificationStatus !== 'verified' ? (
+                <Col gap="$1">
+                  <Badge tone="warning">Sends paused: asset check unavailable</Badge>
+                  <Value tone="muted" fontSize="$2">
+                    {btcCoins.verificationReason ??
+                      'Unable to verify Ordinals or Runes on your Bitcoin coins. Sends stay paused rather than spending unknown coins.'}
+                  </Value>
+                </Col>
+              ) : btcCoins.protected.length === 0 ? (
+                <Value tone="muted" fontSize="$2">
+                  All {btcCoins.spendable.length} confirmed coin(s) verified clean of Ordinals and
+                  Runes.
+                </Value>
+              ) : (
+                <Col gap="$2">
+                  <Badge tone="info">
+                    {`${btcCoins.protected.length} protected coin(s) held back`}
+                  </Badge>
+                  {btcCoins.protected.map((coin) => (
+                    <Card key={coin.outpoint} gap="$2">
+                      <Row justifyContent="space-between" gap="$2">
+                        <MonoValue value={coin.outpoint} head={8} tail={6} />
+                        <Value fontSize="$2">{`${coin.utxo.valueSats.toString()} sats`}</Value>
+                      </Row>
+                      {coin.reasons.map((reason) => (
+                        <Value key={reason} tone="muted" fontSize="$2">
+                          {`Held back: ${reason}`}
+                        </Value>
+                      ))}
+                      {coin.canMoveSafely ? (
+                        <Row gap="$2" flexWrap="wrap">
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            disabled={busy}
+                            onPress={() => {
+                              setMovingCoin(coin);
+                              setError(null);
+                            }}
+                          >
+                            Move coin safely
+                          </Button>
+                          {coin.remainingProtectedAssets.map((asset) => (
+                            <Button
+                              key={asset.id}
+                              size="sm"
+                              variant="ghost"
+                              disabled={busy}
+                              onPress={() => void unprotectAssets([asset.id])}
+                            >
+                              {`Unprotect ${asset.label}`}
+                            </Button>
+                          ))}
+                        </Row>
+                      ) : null}
+                    </Card>
+                  ))}
+                </Col>
+              )}
+
+              {movingCoin !== null ? (
+                <Card borderColor="$primary" title="Move protected coin" gap="$2">
+                  <Value tone="muted" fontSize="$2">
+                    Moves this exact coin ({movingCoin.utxo.valueSats.toString()} sats) intact to
+                    another Bitcoin address you own. A separate verified coin pays the network fee.
+                  </Value>
+                  <Field
+                    label="Destination BTC address"
+                    value={moveRecipient}
+                    onChangeText={(value: string) => setMoveRecipient(value)}
+                    placeholder="bc1p…"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    disabled={busy}
+                  />
+                  <Row gap="$2">
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      disabled={busy || !validateAddress('btc', moveRecipient.trim()).valid}
+                      onPress={() => void handleMoveProtectedCoin()}
+                    >
+                      Sign & move coin
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={busy}
+                      onPress={() => {
+                        setMovingCoin(null);
+                        setMoveRecipient('');
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                  </Row>
+                </Card>
+              ) : null}
+            </Card>
+          ) : null}
 
           <Button variant="ghost" disabled={busy} onPress={() => router.back()}>
             Cancel
