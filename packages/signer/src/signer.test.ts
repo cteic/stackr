@@ -128,17 +128,19 @@ describe('createSigner — lifecycle', () => {
     await expect(signer.getAccount('eth', 0)).rejects.toMatchObject({ code: 'not_initialized' });
   });
 
-  it('replace() swaps the phrase without ever deleting the stored one', async () => {
+  it('replace() keeps the stored phrase when the new one is invalid or cannot be written', async () => {
     const { signer, storage } = await initializedSigner();
     const next = 'legal winner thank year wave sausage worth useful legal winner thank yellow';
-    const remove = vi.spyOn(storage, 'delete');
+    vi.spyOn(storage, 'set').mockRejectedValueOnce(new Error('keystore busy'));
+    await expect(signer.replace(next)).rejects.toThrow();
+    expect(await signer.revealMnemonic()).toBe(TEST_MNEMONIC);
+
     await signer.replace(next);
     expect(await signer.revealMnemonic()).toBe(next);
     await expect(signer.replace('not a phrase')).rejects.toMatchObject({
       code: 'invalid_mnemonic',
     });
     expect(await signer.revealMnemonic()).toBe(next);
-    expect(remove).not.toHaveBeenCalled();
   });
 
   it('getAccount matches the pure derivation contract', async () => {
