@@ -1,5 +1,5 @@
 import type { NftAsset } from '@stackr/models';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, describe as feature, it as scenario, vi } from 'vitest';
 
 import { bdd } from '../lib/bdd';
@@ -77,6 +77,37 @@ feature('collectibles', () => {
     then('it shows the plain empty state with no error callout', () => {
       expect(screen.queryByRole('alert')).toBeNull();
       expect(screen.getByText('No collectibles found')).toBeTruthy();
+    });
+  });
+
+  scenario('opening an audio inscription gives it a player', () => {
+    given('a Bitcoin wallet that holds an audio inscription', () => {
+      useNftHoldingsMock.mockReturnValue({
+        assets: [
+          {
+            ...ASSET,
+            chain: 'btc',
+            protocol: 'ordinal',
+            name: 'Inscription 1234',
+            media: { url: 'https://example.com/song', contentType: 'audio/mpeg' },
+          },
+        ],
+        isLoading: false,
+        isFetching: false,
+        isError: false,
+        refresh: vi.fn(),
+      });
+      render(<Collectibles addressesByChain={{}} />);
+      expect(document.querySelector('audio')).toBeNull();
+    });
+    when('its card is opened', () => {
+      fireEvent.click(screen.getByRole('button', { name: 'View Inscription 1234' }));
+    });
+    then('the dialog plays it with controls', () => {
+      expect(screen.getByRole('dialog', { name: 'Inscription 1234' })).toBeTruthy();
+      const player = document.querySelector('audio');
+      expect(player?.getAttribute('src')).toBe('https://example.com/song');
+      expect(player?.controls).toBe(true);
     });
   });
 });

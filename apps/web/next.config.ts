@@ -89,6 +89,8 @@ const contentSecurityPolicy = [
   // Tailwind, RainbowKit and the wallet UIs inject inline styles.
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
+  // NFT video and audio come from the same open set of hosts as NFT images.
+  "media-src 'self' blob: https:",
   "font-src 'self' data:", // next/font self-hosts; no runtime font CDN
   `connect-src ${["'self'", ...chainDataConnect, ...analyticsConnect, ...walletConnectConnect, ...supabaseConnect].join(' ')}`,
   // WalletConnect / Reown render their pairing + verify UI in iframes.

@@ -9,10 +9,10 @@ import type { NftAddressesByChain } from '@stackr/queries';
 import { useAtomValue } from 'jotai';
 import Link from 'next/link';
 
-// Chains with a registered NFT adapter today. STX ships the SIP-9 adapter; EVM,
-// Bitcoin ordinals/runes/stamps and Solana plug in here as their adapters land
-// (#93). Kept narrow so the page only reads addresses an adapter can serve.
-const NFT_CHAINS: Chain[] = ['stx'];
+// Chains with a registered NFT adapter today. STX ships SIP-9 and BTC ships
+// Ordinals; EVM, Bitcoin runes/stamps and Solana plug in here as their adapters
+// land (#93). Kept narrow so the page only reads addresses an adapter can serve.
+const NFT_CHAINS: Chain[] = ['stx', 'btc'];
 
 export default function CollectiblesPage() {
   const wallets = useAtomValue(walletsAtom);
@@ -49,7 +49,7 @@ export default function CollectiblesPage() {
             <div className="w-full rounded-lg border border-dashed px-6 py-12 text-center text-muted-foreground">
               <p className="mb-2 text-base">No collectibles to show</p>
               <p className="text-sm">
-                Add or connect a Stacks wallet to see its collectibles here.{' '}
+                Add or connect a Stacks or Bitcoin wallet to see its collectibles here.{' '}
                 <Link
                   href="/wallet/add"
                   className="rounded-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"

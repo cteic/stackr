@@ -19,12 +19,12 @@ export type Money = z.infer<typeof MoneySchema>;
 
 /**
  * The NFT standard a collectible came from. A union that grows one value per
- * source as adapters land — `sip9` (Stacks) ships first; `erc721` / `erc1155`
- * (EVM), `ordinal` / `rune` / `stamp` (Bitcoin) and `spl` (Solana) follow in
- * later phases of #93. Kept separate from `Chain` because a chain can host
+ * source as adapters land: `sip9` (Stacks) and `ordinal` (Bitcoin) have
+ * shipped; `erc721` / `erc1155` (EVM), `rune` / `stamp` (Bitcoin) and `spl`
+ * (Solana) follow in later phases of #93. Kept separate from `Chain` because a chain can host
  * several protocols (Bitcoin: ordinals + runes + stamps).
  */
-export const NftProtocolSchema = z.enum(['sip9']);
+export const NftProtocolSchema = z.enum(['sip9', 'ordinal']);
 
 export type NftProtocol = z.infer<typeof NftProtocolSchema>;
 

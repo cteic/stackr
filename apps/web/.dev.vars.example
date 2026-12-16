@@ -4,6 +4,7 @@
 #   apps/web/src/app/api/etherscan/route.ts          (REST: Etherscan)
 #   apps/web/src/app/api/stocks/route.ts             (REST: Alpha Vantage)
 #   apps/web/src/app/api/hiro/[...path]/route.ts     (REST: Hiro / Stacks)
+#   apps/web/src/app/api/ordinals/[address]/route.ts (REST: Xverse / Ordinals)
 #
 # Setup:
 #   1. Copy this file to `.dev.vars` (already gitignored) in apps/web/.
@@ -14,13 +15,16 @@
 #        wrangler secret put ETHERSCAN_API_KEY
 #        wrangler secret put ALPHAVANTAGE_API_KEY
 #        wrangler secret put HIRO_API_KEY
+#        wrangler secret put XVERSE_API_KEY
 #
 # These are SERVER-ONLY secrets: note the absence of a NEXT_PUBLIC_ prefix, so
 # they are never inlined into the client bundle. When a key is absent the
 # matching proxy falls back to a public (keyless) upstream and the app still
 # works, just at the upstream's lower unauthenticated rate limit.
+# XVERSE_API_KEY is the exception: without it, Ordinals can't be read at all.
 HELIUS_API_KEY=your-helius-key-here
 ALCHEMY_API_KEY=your-alchemy-key-here
 ETHERSCAN_API_KEY=your-etherscan-key-here
 ALPHAVANTAGE_API_KEY=your-alphavantage-key-here
 HIRO_API_KEY=your-hiro-key-here
+XVERSE_API_KEY=your-xverse-key-here

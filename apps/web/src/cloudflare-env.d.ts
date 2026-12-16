@@ -10,6 +10,7 @@ declare global {
     ETHERSCAN_API_KEY?: string;
     ALPHAVANTAGE_API_KEY?: string;
     HIRO_API_KEY?: string;
+    XVERSE_API_KEY?: string;
     /**
      * Workers Rate Limiting binding (wrangler.jsonc `unsafe.bindings`), the
      * fleet-wide layer of the /api/* proxy rate limiting. Optional: absent

@@ -1,16 +1,26 @@
 'use client';
 
-import { createNftCardView } from '@stackr/features';
+import { createNftCardView, type NftCardView } from '@stackr/features';
 import { useNftHoldings, type NftAddressesByChain } from '@stackr/queries';
-import { Button, Callout, Card, Skeleton } from '@stackr/ui';
+import {
+  Button,
+  Callout,
+  Card,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
+  Skeleton,
+} from '@stackr/ui';
 
 import { NftMedia } from './nft-media';
 
 interface CollectiblesProps {
   /**
    * Watched + connected addresses to read collectibles for, grouped by chain.
-   * Ships Stacks SIP-9 (STX addresses); EVM / ordinals / Solana plug in here
-   * as their adapters land (#93).
+   * Ships Stacks SIP-9 and Bitcoin Ordinals; EVM / Solana plug in here as
+   * their adapters land (#93).
    */
   addressesByChain: NftAddressesByChain;
   hideBalance?: boolean;
@@ -56,9 +66,7 @@ export function Collectibles({ addressesByChain, hideBalance = false }: Collecti
           {cards.map((card) => (
             <li key={card.key}>
               <div className="overflow-hidden rounded-lg border border-border">
-                <div className="aspect-square overflow-hidden bg-muted">
-                  <NftMedia media={card.media} mode="thumbnail" alt={card.name} />
-                </div>
+                <CollectibleViewer card={card} />
                 <div className="p-2">
                   <div className="truncate text-xs font-medium text-foreground" title={card.name}>
                     {card.name}
@@ -84,5 +92,37 @@ export function Collectibles({ addressesByChain, hideBalance = false }: Collecti
         </ul>
       )}
     </Card>
+  );
+}
+
+interface CollectibleViewerProps {
+  card: NftCardView;
+}
+
+/** The card's thumbnail, which opens the full-size media with its controls. */
+function CollectibleViewer({ card }: CollectibleViewerProps) {
+  return (
+    <Dialog>
+      <DialogTrigger
+        aria-label={`View ${card.name}`}
+        className="block aspect-square w-full overflow-hidden bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      >
+        <NftMedia media={card.media} mode="thumbnail" alt="" />
+      </DialogTrigger>
+      <DialogContent>
+        <DialogTitle className="pr-8">{card.name}</DialogTitle>
+        <DialogDescription className="mt-1">
+          {card.collectionName ?? 'No collection'}
+        </DialogDescription>
+        <div className="mt-4 aspect-square overflow-hidden rounded-lg bg-muted">
+          <NftMedia
+            media={card.media}
+            mode="full"
+            alt={card.name}
+            className="h-full w-full object-contain"
+          />
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
