@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ChartAsset } from './chart-assets';
+import { formatAxisTime, type ChartAsset } from './chart-assets';
 import {
   availableChartViews,
   candleAxisDays,
@@ -52,12 +52,23 @@ describe('formatCrosshairTime', () => {
 });
 
 describe('candleAxisDays', () => {
-  it('labels intraday candles by day and longer candles by month', () => {
+  it('labels intraday and daily candles by day and weekly candles by month', () => {
     expect(candleAxisDays('15m')).toBe(30);
     expect(candleAxisDays('1h')).toBe(30);
     expect(candleAxisDays('4h')).toBe(30);
-    expect(candleAxisDays('1d')).toBe(365);
+    expect(candleAxisDays('1d')).toBe(30);
     expect(candleAxisDays('1w')).toBe(365);
+  });
+
+  it('distinguishes daily ticks within one month without changing weekly labels', () => {
+    const first = new Date(2026, 11, 6, 12).getTime();
+    const second = new Date(2026, 11, 20, 12).getTime();
+
+    expect([first, second].map((time) => formatAxisTime(time, candleAxisDays('1d')))).toEqual([
+      'Dec 6',
+      'Dec 20',
+    ]);
+    expect(formatAxisTime(first, candleAxisDays('1w'))).toBe('Dec 26');
   });
 });
 

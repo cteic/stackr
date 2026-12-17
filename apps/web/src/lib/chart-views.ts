@@ -66,11 +66,12 @@ export function formatCrosshairTime(ms: number): string {
 
 /**
  * The `days` value that picks the right axis label granularity for a candle
- * interval in `formatAxisTime`: month and day for intraday candles, month and
- * year for daily and weekly ones.
+ * interval in `formatAxisTime`: day and month for intraday and daily candles
+ * (120 daily candles span ~4 months, so month+year would repeat), and month
+ * and year for weekly ones (~2.3 years).
  */
 export function candleAxisDays(interval: CandleInterval): number {
-  return interval === '1d' || interval === '1w' ? 365 : 30;
+  return interval === '1w' ? 365 : 30;
 }
 
 export function candleChartTitle(chain: Chain): string {
