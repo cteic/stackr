@@ -7,6 +7,8 @@
  * this package, hence the twin.)
  */
 
+import { isBrowserWithOrigin } from './runtime.js';
+
 /** Same-origin route that proxies Solana JSON-RPC with a server-only key. */
 export const SOLANA_PROXY_PATH = '/api/rpc/solana';
 
@@ -33,6 +35,6 @@ export const solanaPublicRpcUrl = 'https://api.mainnet-beta.solana.com';
  * `inBrowser` is a parameter (not read inline) so the resolution is pure and
  * unit-testable for both cases.
  */
-export function resolveSolanaRpcUrl(inBrowser: boolean = typeof window !== 'undefined'): string {
+export function resolveSolanaRpcUrl(inBrowser: boolean = isBrowserWithOrigin()): string {
   return inBrowser ? SOLANA_PROXY_PATH : solanaPublicRpcUrl;
 }

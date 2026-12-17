@@ -5,6 +5,8 @@
  * lives in exactly one place.
  */
 
+import { isBrowserWithOrigin } from './runtime.js';
+
 /** Same-origin route that proxies Ethereum JSON-RPC with a server-only key. */
 export const ETH_PROXY_PATH = '/api/rpc/eth';
 
@@ -34,6 +36,6 @@ export const ethPublicRpcUrl = 'https://eth.merkle.io';
  * `inBrowser` is a parameter (not read inline) so the resolution is pure and
  * unit-testable for both cases.
  */
-export function resolveEthRpcUrl(inBrowser: boolean = typeof window !== 'undefined'): string {
+export function resolveEthRpcUrl(inBrowser: boolean = isBrowserWithOrigin()): string {
   return inBrowser ? ETH_PROXY_PATH : ethPublicRpcUrl;
 }
