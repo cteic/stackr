@@ -4,8 +4,6 @@
  * upstream — lives in exactly one place, mirroring `eth-rpc.ts`.
  */
 
-import { isBrowserWithOrigin } from './runtime.js';
-
 /** Same-origin route that proxies Alpha Vantage REST with a server-only key. */
 export const STOCKS_PROXY_PATH = '/api/stocks';
 
@@ -30,6 +28,6 @@ export const stocksPublicBase = 'https://www.alphavantage.co/query';
  * `inBrowser` is a parameter (not read inline) so the resolution is pure and
  * unit-testable for both cases.
  */
-export function resolveStocksBase(inBrowser: boolean = isBrowserWithOrigin()): string {
+export function resolveStocksBase(inBrowser: boolean = typeof window !== 'undefined'): string {
   return inBrowser ? STOCKS_PROXY_PATH : stocksPublicBase;
 }

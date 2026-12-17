@@ -5,8 +5,6 @@
  * upstream — lives in exactly one place, mirroring `etherscan-config.ts`.
  */
 
-import { isBrowserWithOrigin } from './runtime.js';
-
 /** Same-origin route that proxies the Hiro API with a server-only key. */
 export const HIRO_PROXY_PATH = '/api/hiro';
 
@@ -32,6 +30,6 @@ export const hiroPublicBase = 'https://api.hiro.so';
  * `inBrowser` is a parameter (not read inline) so the resolution is pure and
  * unit-testable for both cases.
  */
-export function resolveHiroBase(inBrowser: boolean = isBrowserWithOrigin()): string {
+export function resolveHiroBase(inBrowser: boolean = typeof window !== 'undefined'): string {
   return inBrowser ? HIRO_PROXY_PATH : hiroPublicBase;
 }
