@@ -1,6 +1,7 @@
 'use client';
 
 import { Header } from '@/components/header';
+import { HyperliquidBuilderApproval } from '@/components/hyperliquid-builder-approval';
 import { HyperliquidPaperPanel } from '@/components/hyperliquid-paper-panel';
 import { CandleChartBody } from '@/components/market-candle-view';
 import {
@@ -881,17 +882,11 @@ export default function TradePage() {
                 )}
 
                 {connectedSigner !== null && configuredBuilder !== null && !builderApproved ? (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="w-full font-mono text-xs"
-                    disabled={approvingBuilder}
-                    onClick={() => void handleApproveBuilderFee()}
-                  >
-                    {approvingBuilder
-                      ? 'Approving builder fee…'
-                      : `Approve Optional Builder Fee (${configuredBuilder.maxFeeRate})`}
-                  </Button>
+                  <HyperliquidBuilderApproval
+                    maxFeeRate={configuredBuilder.maxFeeRate}
+                    approving={approvingBuilder}
+                    onApprove={() => void handleApproveBuilderFee()}
+                  />
                 ) : null}
 
                 {orderStatus !== null ? (
