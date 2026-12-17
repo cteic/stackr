@@ -1,6 +1,11 @@
 'use client';
 
-import type { PaperAccountSummary, PaperFill, PaperOpenOrder } from '@stackr/features';
+import type {
+  PaperAccountSummary,
+  PaperFill,
+  PaperOpenOrder,
+  PaperPositionView,
+} from '@stackr/features';
 import { formatFiat } from '@stackr/services';
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from '@stackr/ui';
 
@@ -11,6 +16,242 @@ export interface HyperliquidPaperPanelProps {
   onClosePosition: (coin: string) => void;
   onCancelOrder: (oid: number) => void;
   onResetAccount: () => void;
+}
+
+interface PaperMetricsGridProps {
+  summary: PaperAccountSummary;
+}
+
+function PaperMetricsGrid({ summary }: PaperMetricsGridProps) {
+  return (
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="rounded border p-3">
+        <div className="text-[11px] uppercase text-muted-foreground">Paper Equity</div>
+        <div className="font-mono text-sm font-semibold mt-0.5" data-testid="paper-equity">
+          {formatFiat(summary.accountValueUsd, 'usd')}
+        </div>
+      </div>
+      <div className="rounded border p-3">
+        <div className="text-[11px] uppercase text-muted-foreground">Available Margin</div>
+        <div className="font-mono text-sm font-semibold mt-0.5">
+          {formatFiat(summary.availableMarginUsd, 'usd')}
+        </div>
+      </div>
+      <div className="rounded border p-3">
+        <div className="text-[11px] uppercase text-muted-foreground">Unrealized PnL</div>
+        <div
+          className={`font-mono text-sm font-semibold mt-0.5 ${
+            summary.totalUnrealizedPnlUsd >= 0 ? 'text-emerald-400' : 'text-rose-400'
+          }`}
+        >
+          {summary.totalUnrealizedPnlUsd >= 0 ? '+' : ''}
+          {formatFiat(summary.totalUnrealizedPnlUsd, 'usd')}
+        </div>
+      </div>
+      <div className="rounded border p-3">
+        <div className="text-[11px] uppercase text-muted-foreground">Realized PnL</div>
+        <div
+          className={`font-mono text-sm font-semibold mt-0.5 ${
+            summary.totalRealizedPnlUsd >= 0 ? 'text-emerald-400' : 'text-rose-400'
+          }`}
+        >
+          {summary.totalRealizedPnlUsd >= 0 ? '+' : ''}
+          {formatFiat(summary.totalRealizedPnlUsd, 'usd')}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface PaperPositionsTableProps {
+  positions: readonly PaperPositionView[];
+  onClosePosition: (coin: string) => void;
+}
+
+function PaperPositionsTable({ positions, onClosePosition }: PaperPositionsTableProps) {
+  return (
+    <div className="space-y-2">
+      <h3 className="font-mono text-xs font-semibold uppercase tracking-wider">
+        Open Paper Positions ({positions.length})
+      </h3>
+      {positions.length === 0 ? (
+        <p className="text-xs text-muted-foreground">
+          No open paper positions. Place a Market or Limit order above to simulate a trade.
+        </p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left font-mono text-xs">
+            <thead>
+              <tr className="border-b text-muted-foreground">
+                <th className="py-2 pr-3">Market</th>
+                <th className="py-2 pr-3">Side</th>
+                <th className="py-2 pr-3">Size</th>
+                <th className="py-2 pr-3">Entry</th>
+                <th className="py-2 pr-3">Mark</th>
+                <th className="py-2 pr-3">Liq. Price</th>
+                <th className="py-2 pr-3 text-right">Unrealized PnL</th>
+                <th className="py-2 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {positions.map((pos) => (
+                <tr key={pos.coin} className="border-b last:border-0">
+                  <td className="py-2 pr-3 font-semibold">
+                    {pos.coin}-PERP ({pos.leverage}x)
+                  </td>
+                  <td
+                    className={`py-2 pr-3 uppercase ${
+                      pos.side === 'long' ? 'text-emerald-400' : 'text-rose-400'
+                    }`}
+                  >
+                    {pos.side}
+                  </td>
+                  <td className="py-2 pr-3">{pos.size}</td>
+                  <td className="py-2 pr-3">{formatFiat(pos.entryPx, 'usd')}</td>
+                  <td className="py-2 pr-3">{formatFiat(pos.markPx, 'usd')}</td>
+                  <td className="py-2 pr-3 text-amber-400">
+                    {pos.liquidationPx !== null ? formatFiat(pos.liquidationPx, 'usd') : '-'}
+                  </td>
+                  <td
+                    className={`py-2 pr-3 text-right ${
+                      pos.unrealizedPnlUsd >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                    }`}
+                  >
+                    {pos.unrealizedPnlUsd >= 0 ? '+' : ''}
+                    {formatFiat(pos.unrealizedPnlUsd, 'usd')} ({pos.roePct.toFixed(1)}%)
+                  </td>
+                  <td className="py-2 text-right">
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      className="h-7 px-2 font-mono text-xs"
+                      onClick={() => onClosePosition(pos.coin)}
+                    >
+                      Close
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface PaperOrdersTableProps {
+  openOrders: readonly PaperOpenOrder[];
+  onCancelOrder: (oid: number) => void;
+}
+
+function PaperOrdersTable({ openOrders, onCancelOrder }: PaperOrdersTableProps) {
+  return (
+    <div className="space-y-2 border-t pt-4">
+      <h3 className="font-mono text-xs font-semibold uppercase tracking-wider">
+        Open Paper Orders ({openOrders.length})
+      </h3>
+      {openOrders.length === 0 ? (
+        <p className="text-xs text-muted-foreground">No resting paper limit orders.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left font-mono text-xs">
+            <thead>
+              <tr className="border-b text-muted-foreground">
+                <th className="py-2 pr-3">Market</th>
+                <th className="py-2 pr-3">Side</th>
+                <th className="py-2 pr-3">Limit Price</th>
+                <th className="py-2 pr-3">Size</th>
+                <th className="py-2 pr-3">Leverage</th>
+                <th className="py-2 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {openOrders.map((order) => (
+                <tr key={order.oid} className="border-b last:border-0">
+                  <td className="py-2 pr-3 font-semibold">{order.coin}-PERP</td>
+                  <td
+                    className={`py-2 pr-3 uppercase ${
+                      order.side === 'buy' ? 'text-emerald-400' : 'text-rose-400'
+                    }`}
+                  >
+                    {order.side}
+                  </td>
+                  <td className="py-2 pr-3">{formatFiat(order.limitPx, 'usd')}</td>
+                  <td className="py-2 pr-3">{order.size}</td>
+                  <td className="py-2 pr-3">{order.leverage}x</td>
+                  <td className="py-2 text-right">
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      className="h-7 px-2 font-mono text-xs"
+                      onClick={() => onCancelOrder(order.oid)}
+                    >
+                      Cancel
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface PaperFillsTableProps {
+  fills: readonly PaperFill[];
+}
+
+function PaperFillsTable({ fills }: PaperFillsTableProps) {
+  if (fills.length === 0) return null;
+  return (
+    <div className="space-y-2 border-t pt-4">
+      <h3 className="font-mono text-xs font-semibold uppercase tracking-wider">
+        Recent Paper Fills ({fills.length})
+      </h3>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left font-mono text-xs">
+          <thead>
+            <tr className="border-b text-muted-foreground">
+              <th className="py-2 pr-3">Market</th>
+              <th className="py-2 pr-3">Type</th>
+              <th className="py-2 pr-3">Side</th>
+              <th className="py-2 pr-3">Fill Price</th>
+              <th className="py-2 pr-3">Size</th>
+              <th className="py-2 text-right">Realized PnL</th>
+            </tr>
+          </thead>
+          <tbody>
+            {fills.slice(0, 10).map((fill) => (
+              <tr key={fill.id} className="border-b last:border-0">
+                <td className="py-2 pr-3 font-semibold">{fill.coin}-PERP</td>
+                <td className="py-2 pr-3 uppercase text-muted-foreground">{fill.kind}</td>
+                <td
+                  className={`py-2 pr-3 uppercase ${
+                    fill.side === 'buy' ? 'text-emerald-400' : 'text-rose-400'
+                  }`}
+                >
+                  {fill.side}
+                </td>
+                <td className="py-2 pr-3">{formatFiat(fill.price, 'usd')}</td>
+                <td className="py-2 pr-3">{fill.size}</td>
+                <td
+                  className={`py-2 text-right ${
+                    fill.realizedPnlUsd >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                  }`}
+                >
+                  {fill.realizedPnlUsd >= 0 ? '+' : ''}
+                  {formatFiat(fill.realizedPnlUsd, 'usd')}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
 }
 
 export function HyperliquidPaperPanel({
@@ -44,208 +285,10 @@ export function HyperliquidPaperPanel({
       </CardHeader>
 
       <CardContent className="space-y-6">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded border p-3">
-            <div className="text-[11px] uppercase text-muted-foreground">Paper Equity</div>
-            <div className="font-mono text-sm font-semibold mt-0.5" data-testid="paper-equity">
-              {formatFiat(summary.accountValueUsd, 'usd')}
-            </div>
-          </div>
-          <div className="rounded border p-3">
-            <div className="text-[11px] uppercase text-muted-foreground">Available Margin</div>
-            <div className="font-mono text-sm font-semibold mt-0.5">
-              {formatFiat(summary.availableMarginUsd, 'usd')}
-            </div>
-          </div>
-          <div className="rounded border p-3">
-            <div className="text-[11px] uppercase text-muted-foreground">Unrealized PnL</div>
-            <div
-              className={`font-mono text-sm font-semibold mt-0.5 ${
-                summary.totalUnrealizedPnlUsd >= 0 ? 'text-emerald-400' : 'text-rose-400'
-              }`}
-            >
-              {summary.totalUnrealizedPnlUsd >= 0 ? '+' : ''}
-              {formatFiat(summary.totalUnrealizedPnlUsd, 'usd')}
-            </div>
-          </div>
-          <div className="rounded border p-3">
-            <div className="text-[11px] uppercase text-muted-foreground">Realized PnL</div>
-            <div
-              className={`font-mono text-sm font-semibold mt-0.5 ${
-                summary.totalRealizedPnlUsd >= 0 ? 'text-emerald-400' : 'text-rose-400'
-              }`}
-            >
-              {summary.totalRealizedPnlUsd >= 0 ? '+' : ''}
-              {formatFiat(summary.totalRealizedPnlUsd, 'usd')}
-            </div>
-          </div>
-        </div>
-
-        <div className="space-y-2">
-          <h3 className="font-mono text-xs font-semibold uppercase tracking-wider">
-            Open Paper Positions ({summary.positions.length})
-          </h3>
-          {summary.positions.length === 0 ? (
-            <p className="text-xs text-muted-foreground">
-              No open paper positions. Place a Market or Limit order above to simulate a trade.
-            </p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left font-mono text-xs">
-                <thead>
-                  <tr className="border-b text-muted-foreground">
-                    <th className="py-2 pr-3">Market</th>
-                    <th className="py-2 pr-3">Side</th>
-                    <th className="py-2 pr-3">Size</th>
-                    <th className="py-2 pr-3">Entry</th>
-                    <th className="py-2 pr-3">Mark</th>
-                    <th className="py-2 pr-3">Liq. Price</th>
-                    <th className="py-2 pr-3 text-right">Unrealized PnL</th>
-                    <th className="py-2 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {summary.positions.map((pos) => (
-                    <tr key={pos.coin} className="border-b last:border-0">
-                      <td className="py-2 pr-3 font-semibold">
-                        {pos.coin}-PERP ({pos.leverage}x)
-                      </td>
-                      <td
-                        className={`py-2 pr-3 uppercase ${
-                          pos.side === 'long' ? 'text-emerald-400' : 'text-rose-400'
-                        }`}
-                      >
-                        {pos.side}
-                      </td>
-                      <td className="py-2 pr-3">{pos.size}</td>
-                      <td className="py-2 pr-3">{formatFiat(pos.entryPx, 'usd')}</td>
-                      <td className="py-2 pr-3">{formatFiat(pos.markPx, 'usd')}</td>
-                      <td className="py-2 pr-3 text-amber-400">
-                        {pos.liquidationPx !== null ? formatFiat(pos.liquidationPx, 'usd') : '-'}
-                      </td>
-                      <td
-                        className={`py-2 pr-3 text-right ${
-                          pos.unrealizedPnlUsd >= 0 ? 'text-emerald-400' : 'text-rose-400'
-                        }`}
-                      >
-                        {pos.unrealizedPnlUsd >= 0 ? '+' : ''}
-                        {formatFiat(pos.unrealizedPnlUsd, 'usd')} ({pos.roePct.toFixed(1)}%)
-                      </td>
-                      <td className="py-2 text-right">
-                        <Button
-                          size="sm"
-                          variant="danger"
-                          className="h-7 px-2 font-mono text-xs"
-                          onClick={() => onClosePosition(pos.coin)}
-                        >
-                          Close
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-
-        <div className="space-y-2 border-t pt-4">
-          <h3 className="font-mono text-xs font-semibold uppercase tracking-wider">
-            Open Paper Orders ({openOrders.length})
-          </h3>
-          {openOrders.length === 0 ? (
-            <p className="text-xs text-muted-foreground">No resting paper limit orders.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left font-mono text-xs">
-                <thead>
-                  <tr className="border-b text-muted-foreground">
-                    <th className="py-2 pr-3">Market</th>
-                    <th className="py-2 pr-3">Side</th>
-                    <th className="py-2 pr-3">Limit Price</th>
-                    <th className="py-2 pr-3">Size</th>
-                    <th className="py-2 pr-3">Leverage</th>
-                    <th className="py-2 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {openOrders.map((order) => (
-                    <tr key={order.oid} className="border-b last:border-0">
-                      <td className="py-2 pr-3 font-semibold">{order.coin}-PERP</td>
-                      <td
-                        className={`py-2 pr-3 uppercase ${
-                          order.side === 'buy' ? 'text-emerald-400' : 'text-rose-400'
-                        }`}
-                      >
-                        {order.side}
-                      </td>
-                      <td className="py-2 pr-3">{formatFiat(order.limitPx, 'usd')}</td>
-                      <td className="py-2 pr-3">{order.size}</td>
-                      <td className="py-2 pr-3">{order.leverage}x</td>
-                      <td className="py-2 text-right">
-                        <Button
-                          size="sm"
-                          variant="danger"
-                          className="h-7 px-2 font-mono text-xs"
-                          onClick={() => onCancelOrder(order.oid)}
-                        >
-                          Cancel
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-
-        {fills.length > 0 ? (
-          <div className="space-y-2 border-t pt-4">
-            <h3 className="font-mono text-xs font-semibold uppercase tracking-wider">
-              Recent Paper Fills ({fills.length})
-            </h3>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left font-mono text-xs">
-                <thead>
-                  <tr className="border-b text-muted-foreground">
-                    <th className="py-2 pr-3">Market</th>
-                    <th className="py-2 pr-3">Type</th>
-                    <th className="py-2 pr-3">Side</th>
-                    <th className="py-2 pr-3">Fill Price</th>
-                    <th className="py-2 pr-3">Size</th>
-                    <th className="py-2 text-right">Realized PnL</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {fills.slice(0, 10).map((fill) => (
-                    <tr key={fill.id} className="border-b last:border-0">
-                      <td className="py-2 pr-3 font-semibold">{fill.coin}-PERP</td>
-                      <td className="py-2 pr-3 uppercase text-muted-foreground">{fill.kind}</td>
-                      <td
-                        className={`py-2 pr-3 uppercase ${
-                          fill.side === 'buy' ? 'text-emerald-400' : 'text-rose-400'
-                        }`}
-                      >
-                        {fill.side}
-                      </td>
-                      <td className="py-2 pr-3">{formatFiat(fill.price, 'usd')}</td>
-                      <td className="py-2 pr-3">{fill.size}</td>
-                      <td
-                        className={`py-2 text-right ${
-                          fill.realizedPnlUsd >= 0 ? 'text-emerald-400' : 'text-rose-400'
-                        }`}
-                      >
-                        {fill.realizedPnlUsd >= 0 ? '+' : ''}
-                        {formatFiat(fill.realizedPnlUsd, 'usd')}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        ) : null}
+        <PaperMetricsGrid summary={summary} />
+        <PaperPositionsTable positions={summary.positions} onClosePosition={onClosePosition} />
+        <PaperOrdersTable openOrders={openOrders} onCancelOrder={onCancelOrder} />
+        <PaperFillsTable fills={fills} />
       </CardContent>
     </Card>
   );

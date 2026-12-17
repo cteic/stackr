@@ -117,4 +117,104 @@ describe('headless Hyperliquid paper trading engine', () => {
     expect(parsePaperAccountState(serialized)).toEqual(start);
     expect(parsePaperAccountState('corrupt-json').startingEquityUsd).toBe(100_000);
   });
+
+  it('tracks opening fees, combined leverage, IOC/ALO policies, close mark validation, and post-fill liquidation', () => {
+    // 1. Opening + closing fees balance realizedPnlUsd with cash delta.
+    const start = createInitialPaperAccount(100_000);
+    const open = placePaperOrder(
+      start,
+      { coin: 'BTC', side: 'buy', orderType: 'market', size: 1, leverage: 5 },
+      100_000
+    );
+    if (!open.ok || open.status !== 'filled') throw new Error('expected fill');
+    expect(open.state.realizedPnlUsd).toBeCloseTo(-35, 6);
+    const close = closePaperPosition(open.state, 'BTC', 100_000);
+    if (!close.ok) throw new Error('expected close');
+    expect(close.state.realizedPnlUsd).toBeCloseTo(-70, 6);
+    expect(close.state.cashBalanceUsd - start.startingEquityUsd).toBeCloseTo(
+      close.state.realizedPnlUsd,
+      6
+    );
+
+    // 2. Adding to a position at different leverage computes effective combined leverage.
+    const leg1 = placePaperOrder(
+      start,
+      { coin: 'SOL', side: 'buy', orderType: 'market', size: 1, leverage: 5 },
+      100
+    );
+    if (!leg1.ok || leg1.status !== 'filled') throw new Error('expected leg1');
+    const leg2 = placePaperOrder(
+      leg1.state,
+      { coin: 'SOL', side: 'buy', orderType: 'market', size: 1, leverage: 20 },
+      100
+    );
+    if (!leg2.ok || leg2.status !== 'filled') throw new Error('expected leg2');
+    // Total notional $200, total margin $20 + $5 = $25 -> effective leverage 8x.
+    expect(leg2.state.positions[0]?.leverage).toBeCloseTo(8, 4);
+
+    // 3. IOC rejects non-marketable limit; ALO rejects marketable limit.
+    expect(
+      placePaperOrder(
+        start,
+        {
+          coin: 'BTC',
+          side: 'buy',
+          orderType: 'limit',
+          size: 0.1,
+          limitPx: 90_000,
+          leverage: 5,
+          tif: 'Ioc',
+        },
+        100_000
+      ).ok
+    ).toBe(false);
+    expect(
+      placePaperOrder(
+        start,
+        {
+          coin: 'BTC',
+          side: 'buy',
+          orderType: 'limit',
+          size: 0.1,
+          limitPx: 105_000,
+          leverage: 5,
+          tif: 'Alo',
+        },
+        100_000
+      ).ok
+    ).toBe(false);
+
+    // 4. closePaperPosition rejects non-positive mark prices.
+    expect(closePaperPosition(leg1.state, 'SOL', 0).ok).toBe(false);
+
+    // 5. Resting order admission accounts for maker fee headroom.
+    expect(
+      placePaperOrder(
+        createInitialPaperAccount(100_000),
+        { coin: 'BTC', side: 'buy', orderType: 'limit', size: 1, limitPx: 100_000, leverage: 1 },
+        105_000
+      ).ok
+    ).toBe(false);
+
+    // 6. Liquidation loss policy matches cash delta exactly.
+    const liqOpen = placePaperOrder(
+      createInitialPaperAccount(10_000),
+      { coin: 'SOL', side: 'buy', orderType: 'market', size: 100, leverage: 10 },
+      200
+    );
+    if (!liqOpen.ok || liqOpen.status !== 'filled') throw new Error('expected liqOpen');
+    const afterLiq = tickPaperAccount(liqOpen.state, new Map([['SOL', 175]]));
+    expect(afterLiq.cashBalanceUsd - 10_000).toBeCloseTo(afterLiq.realizedPnlUsd, 6);
+
+    // 7. Resting order that fills and is already past liquidation on the same tick liquidates immediately.
+    const rested = placePaperOrder(
+      createInitialPaperAccount(10_000),
+      { coin: 'SOL', side: 'buy', orderType: 'limit', size: 100, limitPx: 200, leverage: 10 },
+      210
+    );
+    if (!rested.ok || rested.status !== 'resting') throw new Error('expected resting');
+    const gappedDown = tickPaperAccount(rested.state, new Map([['SOL', 150]]));
+    expect(gappedDown.positions).toEqual([]);
+    expect(gappedDown.fills[0]?.kind).toBe('liquidation');
+  });
 });

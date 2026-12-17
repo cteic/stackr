@@ -240,19 +240,27 @@ export default function TradePage() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    setPaperState(parsePaperAccountState(window.localStorage.getItem(PAPER_STORAGE_KEY)));
+    try {
+      setPaperState(parsePaperAccountState(window.localStorage.getItem(PAPER_STORAGE_KEY)));
+    } catch {
+      // Storage blocked (e.g. private browsing); continue with in-memory synthetic account.
+    }
     setPaperHydrated(true);
   }, []);
 
   useEffect(() => {
     if (!paperHydrated || typeof window === 'undefined') return;
-    window.localStorage.setItem(PAPER_STORAGE_KEY, JSON.stringify(paperState));
+    try {
+      window.localStorage.setItem(PAPER_STORAGE_KEY, JSON.stringify(paperState));
+    } catch {
+      // Quota exceeded or storage blocked; keep in-memory state working.
+    }
   }, [paperState, paperHydrated]);
 
   useEffect(() => {
-    if (!paperHydrated || markPricesByCoin.size === 0) return;
+    if (!isPaperMode || !paperHydrated || markPricesByCoin.size === 0) return;
     setPaperState((prev) => tickPaperAccount(prev, markPricesByCoin));
-  }, [markPricesByCoin, paperHydrated]);
+  }, [isPaperMode, markPricesByCoin, paperHydrated]);
 
   const paperSummary = useMemo(
     () => derivePaperAccountSummary(paperState, markPricesByCoin),
@@ -298,6 +306,7 @@ export default function TradePage() {
         leverage: effectiveLeverage,
         maxLeverage: activeMarket.maxLeverage,
         reduceOnly,
+        tif,
       },
       activeMarket.markPx
     );

@@ -105,14 +105,16 @@ test('Hyperliquid $100k paper trading demo executes market, limit cancel, close,
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(page.getByText('Open Paper Orders (0)')).toBeVisible();
 
-  // 4. Close the open paper position in 1 click.
+  // 4. Close the open paper position in 1 click and verify the closing fill row is recorded.
   await page.getByRole('button', { name: 'Close' }).click();
   await expect(page.getByText('Open Paper Positions (0)')).toBeVisible();
-  await expect(page.getByText(/Recent Paper Fills/)).toBeVisible();
+  await expect(page.getByText('Recent Paper Fills (2)')).toBeVisible();
+  await expect(page.getByRole('row', { name: /BTC-PERP close sell/i })).toBeVisible();
 
-  // 5. Reset the synthetic account back to $100,000.00.
+  // 5. Reset the synthetic account back to $100,000.00 and verify fill history is cleared.
   await page.getByRole('button', { name: 'Reset $100k Demo' }).click();
   await expect(page.getByTestId('paper-equity')).toHaveText('$100,000.00');
+  await expect(page.getByText(/Recent Paper Fills/)).toBeHidden();
 
   // 6. Verify strict limit price validation rejects invalid input instead of falling back to markPx.
   await page.getByRole('button', { name: 'Limit', exact: true }).click();
@@ -155,16 +157,19 @@ test('Hyperliquid paper demo persists state across reload and supports mode swit
   await page.getByRole('button', { name: 'Submit Paper Short (limit)' }).click();
   await expect(page.getByText('Open Paper Orders (1)')).toBeVisible();
 
-  // Reload the page and confirm the resting paper order survives via localStorage.
+  // Reload the page and confirm the exact resting paper order survives via localStorage.
   await page.reload();
   await expect(page.getByText('Open Paper Orders (1)')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('row', { name: /BTC-PERP sell \$100,500\.00/i })).toBeVisible();
 
   // Switch to Testnet mode and verify EIP-712 wallet prompt appears while paper portfolio hides.
   await page.getByRole('button', { name: 'Testnet', exact: true }).click();
   await expect(page.getByText('Order Ticket (EIP-712 Preview)')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Connect EVM Wallet to Sign' })).toBeVisible();
+  await expect(page.getByText('Paper Trading Portfolio')).toBeHidden();
 
   // Switch back to Paper Demo and confirm the resting order is still tracked.
   await page.getByRole('button', { name: 'Paper Demo', exact: true }).click();
   await expect(page.getByText('Open Paper Orders (1)')).toBeVisible();
+  await expect(page.getByRole('row', { name: /BTC-PERP sell \$100,500\.00/i })).toBeVisible();
 });

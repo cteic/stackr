@@ -135,6 +135,7 @@ export interface PaperOrderRequest {
   leverage: number;
   maxLeverage?: number;
   reduceOnly?: boolean;
+  tif?: 'Gtc' | 'Ioc' | 'Alo';
 }
 
 export interface PaperPositionView {
@@ -360,6 +361,8 @@ function executeFill(params: {
       };
     }
     cashBalanceUsd -= requiredMargin + feeUsd;
+    fillRealizedPnl = -feeUsd;
+    realizedPnlUsd += fillRealizedPnl;
     nextPositions.push({
       coin,
       side: incomingDirection,
@@ -377,27 +380,38 @@ function executeFill(params: {
       };
     }
     cashBalanceUsd -= addedMargin + feeUsd;
+    fillRealizedPnl = -feeUsd;
+    realizedPnlUsd += fillRealizedPnl;
     const combinedSize = existing.size + effectiveSize;
     const weightedEntry =
       (existing.entryPx * existing.size + fillPx * effectiveSize) / combinedSize;
+    const combinedMargin = existing.marginUsd + addedMargin;
+    const combinedLeverage = Number(((combinedSize * weightedEntry) / combinedMargin).toFixed(4));
     nextPositions[existingIndex] = {
       coin,
       side: existing.side,
       size: combinedSize,
       entryPx: weightedEntry,
-      leverage,
-      marginUsd: existing.marginUsd + addedMargin,
+      leverage: combinedLeverage,
+      marginUsd: combinedMargin,
     };
   } else {
-    // Closing or flipping opposing position
+    // Closing, liquidating, or flipping opposing position
     const closedSize = Math.min(existing.size, effectiveSize);
     const closedFraction = closedSize / existing.size;
     const releasedMargin = existing.marginUsd * closedFraction;
     const priceDiff =
       existing.side === 'long' ? fillPx - existing.entryPx : existing.entryPx - fillPx;
-    fillRealizedPnl = priceDiff * closedSize - feeUsd;
-    realizedPnlUsd += fillRealizedPnl;
-    cashBalanceUsd += Math.max(0, releasedMargin + priceDiff * closedSize) - feeUsd;
+    if (kind === 'liquidation') {
+      // Isolated liquidation forfeits the position's collateral with no negative cash overflow.
+      fillRealizedPnl = -releasedMargin;
+      realizedPnlUsd += fillRealizedPnl;
+    } else {
+      const settledPricePnl = Math.max(-releasedMargin, priceDiff * closedSize);
+      fillRealizedPnl = settledPricePnl - feeUsd;
+      realizedPnlUsd += fillRealizedPnl;
+      cashBalanceUsd += releasedMargin + settledPricePnl - feeUsd;
+    }
 
     const remainingExisting = existing.size - closedSize;
     const overflowSize = effectiveSize - closedSize;
@@ -495,9 +509,17 @@ export function placePaperOrder(
     return { ok: false, error: 'Limit orders require a valid positive limit price.' };
   }
 
-  // Crosses the book immediately? Fill as taker at markPx.
+  const tif = req.tif ?? 'Gtc';
+
+  // Crosses the book immediately? Fill as taker at markPx unless Post-Only (ALO).
   const isMarketable = req.side === 'buy' ? limitPx >= markPx : limitPx <= markPx;
   if (isMarketable) {
+    if (tif === 'Alo') {
+      return {
+        ok: false,
+        error: 'Post-only (ALO) limit order rejected because it would cross the mark price.',
+      };
+    }
     const filled = executeFill({
       state,
       coin: req.coin,
@@ -514,13 +536,22 @@ export function placePaperOrder(
     return { ok: true, status: 'filled', state: filled.state, fill: filled.fill };
   }
 
-  // Validate margin headroom before resting a non-reduce-only limit order.
+  if (tif === 'Ioc') {
+    return {
+      ok: false,
+      error:
+        'Immediate-or-Cancel (IOC) limit order did not cross the mark price and was cancelled.',
+    };
+  }
+
+  // Validate margin + maker fee headroom before resting a non-reduce-only limit order.
   if (!reduceOnly) {
-    const requiredMargin = (req.size * limitPx) / req.leverage;
-    if (requiredMargin > state.cashBalanceUsd) {
+    const notional = req.size * limitPx;
+    const requiredHeadroom = notional / req.leverage + notional * PAPER_MAKER_FEE_RATE;
+    if (requiredHeadroom > state.cashBalanceUsd) {
       return {
         ok: false,
-        error: `Insufficient paper margin for resting order (need $${requiredMargin.toFixed(2)}, available $${state.cashBalanceUsd.toFixed(2)}).`,
+        error: `Insufficient paper margin for resting order (need $${requiredHeadroom.toFixed(2)}, available $${state.cashBalanceUsd.toFixed(2)}).`,
       };
     }
   }
@@ -561,6 +592,9 @@ export function closePaperPosition(
   markPx: number,
   nowIso: string = new Date().toISOString()
 ): { ok: true; state: PaperAccountState; fill: PaperFill } | { ok: false; error: string } {
+  if (!Number.isFinite(markPx) || markPx <= 0) {
+    return { ok: false, error: 'Live mark price is unavailable for this market.' };
+  }
   const existing = state.positions.find((p) => p.coin === coin);
   if (existing === undefined) {
     return { ok: false, error: `No open paper position for ${coin}.` };
@@ -579,18 +613,12 @@ export function closePaperPosition(
   });
 }
 
-/**
- * Advance resting paper orders and check liquidation thresholds against live
- * mark prices. Pure function safe to run on every market poll tick.
- */
-export function tickPaperAccount(
+function applyLiquidations(
   state: PaperAccountState,
   markPricesByCoin: ReadonlyMap<string, number>,
-  nowIso: string = new Date().toISOString()
+  nowIso: string
 ): PaperAccountState {
   let current = state;
-
-  // 1. Check liquidations first.
   for (const pos of [...current.positions]) {
     const markPx = markPricesByCoin.get(pos.coin);
     if (markPx === undefined || !Number.isFinite(markPx) || markPx <= 0) continue;
@@ -615,6 +643,20 @@ export function tickPaperAccount(
       }
     }
   }
+  return current;
+}
+
+/**
+ * Advance resting paper orders and check liquidation thresholds against live
+ * mark prices. Pure function safe to run on every market poll tick.
+ */
+export function tickPaperAccount(
+  state: PaperAccountState,
+  markPricesByCoin: ReadonlyMap<string, number>,
+  nowIso: string = new Date().toISOString()
+): PaperAccountState {
+  // 1. Check liquidations on existing positions first.
+  let current = applyLiquidations(state, markPricesByCoin, nowIso);
 
   // 2. Match resting limit orders whose limit price is crossed by markPx.
   const remainingOrders: PaperOpenOrder[] = [];
@@ -644,10 +686,16 @@ export function tickPaperAccount(
     if (filled.ok) {
       current = filled.state;
     }
+    // Triggered orders that fail margin/reduce-only checks on fill are cancelled explicitly (not re-queued).
   }
 
-  return {
-    ...current,
-    openOrders: remainingOrders,
-  };
+  // 3. Re-check liquidations after matching resting orders in case a newly filled position is already past liqPx.
+  return applyLiquidations(
+    {
+      ...current,
+      openOrders: remainingOrders,
+    },
+    markPricesByCoin,
+    nowIso
+  );
 }
