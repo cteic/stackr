@@ -1,8 +1,8 @@
-import { getCloudflareContext } from '@opennextjs/cloudflare';
 import { validateAddress } from '@stackr/models';
 import { z } from 'zod';
 
 import { checkProxyRateLimit } from '../../proxy-limit';
+import { isSameOriginRequest, proxyError, resolveOrdinalsConfig } from '../config';
 
 /**
  * Same-origin route that lists the inscriptions an address holds, so
@@ -10,10 +10,14 @@ import { checkProxyRateLimit } from '../../proxy-limit';
  * Prefers a self-hosted `ord` server when `ORD_API_URL` is configured, falls
  * back to Xverse when `XVERSE_API_KEY` is set, and returns a graceful empty
  * fallback (`{ items: [], configured: false }`) when neither is configured so
- * `/collectibles` does not show a chain-read error before an indexer is wired.
+ * `/collectibles` and the dashboard do not show a chain-read error before an
+ * indexer is wired.
  */
 
 const ORDINALS_API = 'https://api.secretkeylabs.io';
+const DEFAULT_LIMIT = 60;
+const MAX_LIMIT = 60;
+const MAX_OFFSET = 10_000;
 
 const OrdAddressResponseSchema = z.object({
   inscriptions: z.array(z.string().min(1)).optional(),
@@ -26,27 +30,31 @@ const OrdInscriptionDetailSchema = z.object({
   effective_content_type: z.string().nullable().optional(),
 });
 
-function proxyError(status: number, message: string): Response {
-  return Response.json({ error: message }, { status, headers: { 'Cache-Control': 'no-store' } });
+interface Pagination {
+  offset: number;
+  limit: number;
 }
 
-async function resolveConfig(): Promise<{
-  ordApiUrl: string | undefined;
-  xverseApiKey: string | undefined;
-}> {
-  let ordApiUrl = process.env.ORD_API_URL;
-  let xverseApiKey = process.env.XVERSE_API_KEY;
-  try {
-    const { env } = await getCloudflareContext({ async: true });
-    if (env?.ORD_API_URL) ordApiUrl = env.ORD_API_URL;
-    if (env?.XVERSE_API_KEY) xverseApiKey = env.XVERSE_API_KEY;
-  } catch {
-    // Not running inside the Workers/OpenNext runtime, fall through.
-  }
-  return { ordApiUrl: ordApiUrl?.trim(), xverseApiKey: xverseApiKey?.trim() };
+function parseNonNegativeInt(raw: string | null, fallback: number): number | null {
+  if (raw === null) return fallback;
+  if (!/^\d+$/.test(raw)) return null;
+  const parsed = Number(raw);
+  return Number.isSafeInteger(parsed) ? parsed : null;
 }
 
-async function readFromSelfHostedOrd(baseUrl: string, address: string): Promise<Response> {
+function parsePagination(url: URL): Pagination | null {
+  const offset = parseNonNegativeInt(url.searchParams.get('offset'), 0);
+  const limit = parseNonNegativeInt(url.searchParams.get('limit'), DEFAULT_LIMIT);
+  if (offset === null || limit === null) return null;
+  if (offset > MAX_OFFSET || limit < 1 || limit > MAX_LIMIT) return null;
+  return { offset, limit };
+}
+
+async function readFromSelfHostedOrd(
+  baseUrl: string,
+  address: string,
+  pagination: Pagination
+): Promise<Response> {
   const normalizedBase = baseUrl.replace(/\/+$/, '');
   const listRes = await fetch(`${normalizedBase}/address/${encodeURIComponent(address)}`, {
     headers: { accept: 'application/json' },
@@ -56,7 +64,8 @@ async function readFromSelfHostedOrd(baseUrl: string, address: string): Promise<
   const parsed = OrdAddressResponseSchema.safeParse(await listRes.json());
   if (!parsed.success) return proxyError(502, 'upstream error');
 
-  const ids = (parsed.data.inscriptions ?? []).slice(0, 60);
+  const allIds = parsed.data.inscriptions ?? [];
+  const ids = allIds.slice(pagination.offset, pagination.offset + pagination.limit);
   const items = await Promise.all(
     ids.map(async (id, index) => {
       try {
@@ -80,14 +89,21 @@ async function readFromSelfHostedOrd(baseUrl: string, address: string): Promise<
       }
       return {
         id,
-        number: index,
+        number: pagination.offset + index,
         contentUrl: `${normalizedBase}/content/${encodeURIComponent(id)}`,
       };
     })
   );
 
   return Response.json(
-    { items, configured: true, provider: 'ord' },
+    {
+      items,
+      total: allIds.length,
+      offset: pagination.offset,
+      limit: pagination.limit,
+      configured: true,
+      provider: 'ord',
+    },
     {
       headers: {
         'Cache-Control': 'no-store',
@@ -102,9 +118,7 @@ interface RouteContext {
 }
 
 export async function GET(request: Request, context: RouteContext): Promise<Response> {
-  const origin = request.headers.get('origin');
-  const isCrossOrigin = origin !== null && origin !== new URL(request.url).origin;
-  if (isCrossOrigin || request.headers.get('sec-fetch-site') !== 'same-origin') {
+  if (!isSameOriginRequest(request)) {
     return proxyError(403, 'cross-origin requests are not allowed');
   }
   if ((await checkProxyRateLimit(request, 'ordinals')) !== 'allowed') {
@@ -116,11 +130,16 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
     return proxyError(400, 'invalid address');
   }
 
-  const { ordApiUrl, xverseApiKey } = await resolveConfig();
+  const pagination = parsePagination(new URL(request.url));
+  if (pagination === null) {
+    return proxyError(400, 'invalid pagination');
+  }
+
+  const { ordApiUrl, xverseApiKey } = await resolveOrdinalsConfig();
 
   if (ordApiUrl) {
     try {
-      return await readFromSelfHostedOrd(ordApiUrl, address);
+      return await readFromSelfHostedOrd(ordApiUrl, address, pagination);
     } catch {
       return proxyError(502, 'upstream unavailable');
     }
@@ -141,7 +160,7 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
 
   try {
     const upstream = await fetch(
-      `${ORDINALS_API}/v1/ordinals/address/${encodeURIComponent(address)}/inscriptions`,
+      `${ORDINALS_API}/v1/ordinals/address/${encodeURIComponent(address)}/inscriptions?offset=${pagination.offset}&limit=${pagination.limit}`,
       { headers: { 'x-api-key': xverseApiKey } }
     );
     if (!upstream.ok) return proxyError(502, 'upstream error');

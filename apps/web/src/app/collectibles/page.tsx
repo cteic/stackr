@@ -2,37 +2,19 @@
 
 import { Collectibles } from '@/components/collectibles';
 import { Header } from '@/components/header';
+import { buildCollectibleAddresses, hasCollectibleAddresses } from '@/lib/collectible-addresses';
 import { hideBalanceAtom } from '@/lib/settings-store';
 import { connectedAddressesAtom, walletsAtom } from '@/lib/wallet-store';
-import type { Chain } from '@stackr/models';
-import type { NftAddressesByChain } from '@stackr/queries';
 import { useAtomValue } from 'jotai';
 import Link from 'next/link';
-
-// Chains with a registered NFT adapter today. STX ships SIP-9 and BTC ships
-// Ordinals; EVM, Bitcoin runes/stamps and Solana plug in here as their adapters
-// land (#93). Kept narrow so the page only reads addresses an adapter can serve.
-const NFT_CHAINS: Chain[] = ['stx', 'btc'];
 
 export default function CollectiblesPage() {
   const wallets = useAtomValue(walletsAtom);
   const connectedAddresses = useAtomValue(connectedAddressesAtom);
   const hideBalance = useAtomValue(hideBalanceAtom);
 
-  // Group every watched + connected address under its chain, deduped, for the
-  // chains we have an adapter for. Mirrors the dashboard's assembly so the page
-  // and the dashboard section read the same holdings.
-  const addressesByChain: NftAddressesByChain = {};
-  for (const chain of NFT_CHAINS) {
-    const watched = wallets.filter((w) => w.chain === chain).map((w) => w.address);
-    const connected = connectedAddresses[chain] ?? [];
-    const unique = [...new Set([...watched, ...connected])];
-    if (unique.length > 0) {
-      addressesByChain[chain] = unique;
-    }
-  }
-
-  const hasAddresses = Object.keys(addressesByChain).length > 0;
+  const addressesByChain = buildCollectibleAddresses(wallets, connectedAddresses);
+  const hasAddresses = hasCollectibleAddresses(addressesByChain);
 
   return (
     <>

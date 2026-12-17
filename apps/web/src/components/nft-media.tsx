@@ -1,7 +1,10 @@
 'use client';
 
+import { isSafeHttpsUrl } from '@/lib/nft-text-preview';
 import type { NftCardMedia, NftMediaMode } from '@stackr/features';
 import { nftMediaPlayback } from '@stackr/features';
+
+import { NftTextPreview } from './nft-text-preview';
 
 interface NftMediaProps {
   media: NftCardMedia;
@@ -13,11 +16,13 @@ interface NftMediaProps {
 
 /**
  * Renders a collectible's media by switching on the kind the `@stackr/features`
- * view model already decided (`classifyNftMediaKind`): image → <img>,
- * video/* → <video>, audio/* → <audio> (an icon in thumbnail mode), model/gltf*
- * → an isolated google model-viewer iframe. The MIME-dispatch technique is a
- * fresh build of Leather's `sip9-media` renderer (MIT). The platform-agnostic
- * decision lives in features; this component is the web half that paints it.
+ * view model already decided (`classifyNftMediaKind`): image -> <img>,
+ * video/* -> <video>, audio/* -> <audio> (an icon in thumbnail mode),
+ * model/gltf* -> an isolated google model-viewer iframe, text/JSON -> safe
+ * plain-text preview, text/html -> glyph in grid and sandboxed iframe in full
+ * mode. The MIME-dispatch technique is a fresh build of Leather's `sip9-media`
+ * renderer (MIT). The platform-agnostic decision lives in features; this
+ * component is the web half that paints it.
  */
 export function NftMedia({ media, mode = 'thumbnail', alt, className }: NftMediaProps) {
   const playback = nftMediaPlayback(media.kind, mode);
@@ -26,7 +31,7 @@ export function NftMedia({ media, mode = 'thumbnail', alt, className }: NftMedia
   switch (media.kind) {
     case 'image':
       // NFT media is served from arbitrary, non-enumerable IPFS gateways, so
-      // next/image's domain allowlist can't cover it — a plain <img> is the
+      // next/image's domain allowlist can't cover it - a plain <img> is the
       // pragmatic choice (the no-img-element rule is scoped off for this file).
       return <img src={media.url} alt={alt} loading="lazy" className={classes} />;
 
@@ -57,10 +62,45 @@ export function NftMedia({ media, mode = 'thumbnail', alt, className }: NftMedia
     case 'model':
       return <ModelViewer url={media.url} className={classes} autoRotate={mode === 'full'} />;
 
+    case 'text':
+      return <NftTextPreview media={media} mode={mode} className={classes} />;
+
+    case 'html':
+      if (mode === 'thumbnail') {
+        return <MediaGlyph label="HTML" symbol="</>" className={classes} />;
+      }
+      return <HtmlViewer url={media.url} title={alt || 'HTML inscription'} className={classes} />;
+
     case 'unsupported':
     default:
       return <MediaGlyph label="No preview" symbol="◊" className={classes} />;
   }
+}
+
+interface HtmlViewerProps {
+  url: string;
+  title: string;
+  className: string;
+}
+
+/**
+ * Sandboxed full-size preview for HTML inscriptions. Empty `sandbox=""` denies
+ * script execution, same-origin access, forms, popups, and top-level navigation.
+ */
+function HtmlViewer({ url, title, className }: HtmlViewerProps) {
+  if (!isSafeHttpsUrl(url)) {
+    return <MediaGlyph label="No preview" symbol="◊" className={className} />;
+  }
+  return (
+    <iframe
+      src={url}
+      title={title}
+      className={className}
+      sandbox=""
+      referrerPolicy="no-referrer"
+      loading="lazy"
+    />
+  );
 }
 
 interface ModelViewerProps {
@@ -99,7 +139,7 @@ interface MediaGlyphProps {
   className: string;
 }
 
-/** Placeholder for audio thumbnails and unsupported/unknown media. */
+/** Placeholder for audio/HTML thumbnails and unsupported/unknown media. */
 function MediaGlyph({ label, symbol, className }: MediaGlyphProps) {
   return (
     <div

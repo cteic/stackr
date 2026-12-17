@@ -16,14 +16,15 @@ function asset(tokenId: string, owner: string): NftAsset {
 }
 
 describe('nftQueryPairs', () => {
-  it('pairs the SIP-9 adapter only with STX addresses', () => {
-    const pairs = nftQueryPairs({ stx: ['SP1', 'SP2'], eth: ['0xabc'] });
+  it('pairs the SIP-9 and Ordinals adapters with their respective chains', () => {
+    const pairs = nftQueryPairs({ stx: ['SP1', 'SP2'], btc: ['bc1p1'], eth: ['0xabc'] });
     const byProtocol = pairs.map(({ adapter, address }) => `${adapter.protocol}:${address}`);
     expect(byProtocol).toContain('sip9:SP1');
     expect(byProtocol).toContain('sip9:SP2');
+    expect(byProtocol).toContain('ordinal:bc1p1');
     // No NFT adapter serves EVM yet, so the EVM address yields no pair.
     expect(byProtocol).not.toContain('sip9:0xabc');
-    expect(pairs.every(({ adapter }) => adapter.chain === 'stx')).toBe(true);
+    expect(byProtocol).not.toContain('ordinal:0xabc');
   });
 
   it('returns no pairs when no addresses are supplied', () => {

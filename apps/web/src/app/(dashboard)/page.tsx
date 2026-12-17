@@ -10,6 +10,7 @@ import { PortfolioSummary } from '@/components/portfolio-summary';
 import { RecentActivity } from '@/components/recent-activity';
 import { WalletCard } from '@/components/wallet-card';
 import { WidgetErrorBoundary } from '@/components/widget-error-boundary';
+import { buildCollectibleAddresses, hasCollectibleAddresses } from '@/lib/collectible-addresses';
 import {
   buildConnectedWallets,
   connectedAddressKeys,
@@ -56,11 +57,13 @@ export default function DashboardPage() {
     ...new Set(allWallets.filter((w) => w.chain === 'sol').map((w) => w.address)),
   ];
 
-  // STX addresses feed the SIP-9 NFT adapter (Collectibles section). More
-  // chains plug in here as their NFT adapters land (#93).
+  // STX addresses feed Stacks liquidation health (Zest, Granite, Arkadiko).
   const stxAddresses = [
     ...new Set(allWallets.filter((w) => w.chain === 'stx').map((w) => w.address)),
   ];
+
+  // Watched + connected Stacks and Bitcoin addresses feed the Collectibles section.
+  const collectibleAddresses = buildCollectibleAddresses(allWallets);
 
   const balanceQueries = useBalances(allWallets);
 
@@ -284,9 +287,9 @@ export default function DashboardPage() {
               </WidgetErrorBoundary>
             )}
 
-            {stxAddresses.length > 0 && (
+            {hasCollectibleAddresses(collectibleAddresses) && (
               <WidgetErrorBoundary label="Collectibles">
-                <Collectibles addressesByChain={{ stx: stxAddresses }} hideBalance={hideBalance} />
+                <Collectibles addressesByChain={collectibleAddresses} hideBalance={hideBalance} />
               </WidgetErrorBoundary>
             )}
 

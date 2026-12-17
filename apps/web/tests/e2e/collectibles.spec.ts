@@ -1,4 +1,22 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+const BTC_ADDRESS = 'bc1p5cyxnuxmeuwuvkwfem96lqzszd02n6xdcjrs20cac6yqjjwudpxqkedrcr';
+
+async function seedBtcWallet(page: Page, address: string) {
+  await page.addInitScript((btcAddress) => {
+    const wallet = {
+      id: '6f1c1b1e-3c1d-4f0a-9b1e-2a7d5c9e8f10',
+      chain: 'btc',
+      address: btcAddress,
+      label: 'Ordinals',
+      createdAt: '2026-12-16T00:00:00.000Z',
+    };
+    localStorage.setItem(
+      'stackr-wallets',
+      JSON.stringify({ state: { wallets: [wallet] }, version: 1 })
+    );
+  }, address);
+}
 
 test('collectibles page is reachable from the nav', async ({ page }) => {
   await page.goto('/');
@@ -9,7 +27,7 @@ test('collectibles page is reachable from the nav', async ({ page }) => {
 
 test('shows an empty state with no wallet to read collectibles for', async ({ page }) => {
   // Fresh context has no persisted wallets, so no NFT adapter has an address to
-  // read — the page should guide the user to add one rather than render a grid.
+  // read; the page should guide the user to add one rather than render a grid.
   await page.goto('/collectibles');
 
   await expect(page.getByText('No collectibles to show')).toBeVisible();
@@ -36,9 +54,8 @@ function silentWav(): Buffer {
 }
 
 test('plays an audio inscription held by a Bitcoin wallet', async ({ page }) => {
-  const address = 'bc1p5cyxnuxmeuwuvkwfem96lqzszd02n6xdcjrs20cac6yqjjwudpxqkedrcr';
   const contentUrl = 'https://content.example/song';
-  await page.route(`**/api/ordinals/${address}`, (route) =>
+  await page.route(`**/api/ordinals/${BTC_ADDRESS}*`, (route) =>
     route.fulfill({
       json: { items: [{ id: 'song', number: 1234, contentType: 'audio/wav', contentUrl }] },
     })
@@ -46,19 +63,7 @@ test('plays an audio inscription held by a Bitcoin wallet', async ({ page }) => 
   await page.route(contentUrl, (route) =>
     route.fulfill({ contentType: 'audio/wav', body: silentWav() })
   );
-  await page.addInitScript((btcAddress) => {
-    const wallet = {
-      id: '6f1c1b1e-3c1d-4f0a-9b1e-2a7d5c9e8f10',
-      chain: 'btc',
-      address: btcAddress,
-      label: 'Ordinals',
-      createdAt: '2026-12-16T00:00:00.000Z',
-    };
-    localStorage.setItem(
-      'stackr-wallets',
-      JSON.stringify({ state: { wallets: [wallet] }, version: 1 })
-    );
-  }, address);
+  await seedBtcWallet(page, BTC_ADDRESS);
 
   await page.goto('/collectibles');
   await page.getByRole('button', { name: 'View Inscription 1234' }).click();
@@ -68,4 +73,98 @@ test('plays an audio inscription held by a Bitcoin wallet', async ({ page }) => 
   await expect
     .poll(() => player.evaluate((audio: HTMLAudioElement) => audio.duration))
     .toBeCloseTo(0.1, 1);
+});
+
+test('renders text and HTML inscriptions safely in card and modal', async ({ page }) => {
+  const textId = `${'b'.repeat(64)}i0`;
+  const htmlId = `${'c'.repeat(64)}i0`;
+  const htmlUrl = `https://content.example/${htmlId}`;
+
+  await page.route(`**/api/ordinals/${BTC_ADDRESS}*`, (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          {
+            id: textId,
+            number: 5000,
+            contentType: 'application/json',
+            contentUrl: `https://content.example/${textId}`,
+          },
+          {
+            id: htmlId,
+            number: 5001,
+            contentType: 'text/html',
+            contentUrl: htmlUrl,
+          },
+        ],
+      },
+    })
+  );
+  await page.route(`**/api/ordinals/content/${textId}`, (route) =>
+    route.fulfill({
+      json: {
+        text: '{"p":"brc-20","tick":"ordi"}',
+        truncated: false,
+        contentType: 'application/json',
+      },
+    })
+  );
+  await page.route(htmlUrl, (route) =>
+    route.fulfill({
+      contentType: 'text/html; charset=utf-8',
+      body: '<!doctype html><html><body><p id="art">Ordinal HTML</p><script>document.getElementById("art").textContent="SCRIPT RAN";</script></body></html>',
+    })
+  );
+  await seedBtcWallet(page, BTC_ADDRESS);
+
+  await page.goto('/collectibles');
+
+  await expect(page.getByText(/"tick": "ordi"/)).toBeVisible();
+  await page.getByRole('button', { name: 'View Inscription 5000' }).click();
+  const textDialog = page.getByRole('dialog', { name: 'Inscription 5000' });
+  await expect(textDialog.getByText(/"p": "brc-20"/)).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'View Inscription 5001' }).click();
+  const htmlDialog = page.getByRole('dialog', { name: 'Inscription 5001' });
+  const frame = htmlDialog.locator('iframe');
+  await expect(frame).toHaveAttribute('sandbox', '');
+  await expect(frame).toHaveAttribute('src', htmlUrl);
+  await expect(htmlDialog.frameLocator('iframe').locator('#art')).toHaveText('Ordinal HTML');
+});
+
+test('shows Bitcoin Ordinals on the dashboard and stays silent when unconfigured', async ({
+  page,
+}) => {
+  const imageId = `${'d'.repeat(64)}i0`;
+  await page.route(`**/api/ordinals/${BTC_ADDRESS}*`, (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          {
+            id: imageId,
+            number: 777,
+            name: 'Dashboard Ordinal #777',
+            contentType: 'image/png',
+            contentUrl: `https://content.example/${imageId}`,
+          },
+        ],
+      },
+    })
+  );
+  await seedBtcWallet(page, BTC_ADDRESS);
+
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Collectibles' })).toBeVisible();
+  await expect(page.getByText('Dashboard Ordinal #777')).toBeVisible();
+
+  await page.unroute(`**/api/ordinals/${BTC_ADDRESS}*`);
+  await page.route(`**/api/ordinals/${BTC_ADDRESS}*`, (route) =>
+    route.fulfill({ json: { items: [], configured: false } })
+  );
+
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Collectibles' })).toBeVisible();
+  await expect(page.getByText('No collectibles found')).toBeVisible();
+  await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
 });

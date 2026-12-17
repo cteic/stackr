@@ -12,6 +12,10 @@ import { parseOrThrow } from '../validate.js';
  * modelled from the provider's published schema.
  */
 export const ORDINALS_PROXY_PATH = '/api/ordinals';
+export const ORDINALS_PAGE_LIMIT = 60;
+export const ORDINALS_MAX_PAGES = 10;
+
+const INSCRIPTION_ID_PATTERN = /^[0-9a-f]{64}i\d+$/i;
 
 const InscriptionSchema = z.object({
   id: z.string().min(1),
@@ -27,7 +31,17 @@ const InscriptionSchema = z.object({
 
 type Inscription = z.infer<typeof InscriptionSchema>;
 
-const InscriptionListSchema = z.object({ items: z.array(InscriptionSchema) });
+const InscriptionListSchema = z.object({
+  items: z.array(InscriptionSchema),
+  total: z.number().int().nonnegative().optional(),
+  offset: z.number().int().nonnegative().optional(),
+  limit: z.number().int().positive().optional(),
+  configured: z.boolean().optional(),
+});
+
+export function isOrdinalInscriptionId(value: string): boolean {
+  return INSCRIPTION_ID_PATTERN.test(value);
+}
 
 function floorPriceFromSats(sats: string | undefined): Money | undefined {
   if (sats === undefined || !/^[1-9]\d*$/.test(sats)) return undefined;
@@ -39,11 +53,30 @@ function bareContentType(value: string | undefined): string | undefined {
   return value?.split(';')[0]?.trim().toLowerCase();
 }
 
+export function isTextPreviewContentType(contentType: string | undefined): boolean {
+  const type = bareContentType(contentType);
+  if (!type || type === 'text/html' || type === 'application/xhtml+xml') {
+    return false;
+  }
+  if (type.startsWith('text/')) {
+    return true;
+  }
+  return type === 'application/json' || (type.startsWith('application/') && type.endsWith('+json'));
+}
+
 function toNftAsset(inscription: Inscription, owner: string): NftAsset {
   const { collectionName } = inscription;
   // A delegate inscription shows another inscription's content, so its own type can differ.
   const contentType = bareContentType(inscription.effectiveContentType ?? inscription.contentType);
   const isHttps = inscription.contentUrl.startsWith('https://');
+  // Anything but https gets no type, so the card shows "No preview".
+  const resolvedContentType = isHttps ? contentType : undefined;
+  const previewUrl =
+    resolvedContentType !== undefined &&
+    isTextPreviewContentType(resolvedContentType) &&
+    isOrdinalInscriptionId(inscription.id)
+      ? `${ORDINALS_PROXY_PATH}/content/${encodeURIComponent(inscription.id)}`
+      : undefined;
 
   return parseOrThrow(
     NftAssetSchema,
@@ -53,8 +86,10 @@ function toNftAsset(inscription: Inscription, owner: string): NftAsset {
       contractId: inscription.collectionId ?? 'ordinals',
       tokenId: inscription.id,
       name: inscription.name ?? `Inscription ${inscription.number}`,
-      // Anything but https gets no type, so the card shows "No preview".
-      media: { url: inscription.contentUrl, contentType: isHttps ? contentType : undefined },
+      media:
+        previewUrl === undefined
+          ? { url: inscription.contentUrl, contentType: resolvedContentType }
+          : { url: inscription.contentUrl, contentType: resolvedContentType, previewUrl },
       collection:
         collectionName === undefined
           ? undefined
@@ -73,16 +108,44 @@ export async function fetchOrdinals(
   fetchImpl: typeof fetch = fetch
 ): Promise<NftAsset[]> {
   assertValidAddress('btc', address);
-  const res = await fetchImpl(`${ORDINALS_PROXY_PATH}/${encodeURIComponent(address)}`);
-  if (!res.ok) {
-    throw new Error(`Failed to fetch Ordinals: ${res.status} ${res.statusText}`);
+  const encodedAddress = encodeURIComponent(address);
+  const seenIds = new Set<string>();
+  const assets: NftAsset[] = [];
+  let offset = 0;
+
+  for (let page = 0; page < ORDINALS_MAX_PAGES; page += 1) {
+    const url = `${ORDINALS_PROXY_PATH}/${encodedAddress}?offset=${offset}&limit=${ORDINALS_PAGE_LIMIT}`;
+    const res = await fetchImpl(url);
+    if (!res.ok) {
+      throw new Error(`Failed to fetch Ordinals: ${res.status} ${res.statusText}`);
+    }
+
+    const { items, total } = parseOrThrow(
+      InscriptionListSchema,
+      await res.json(),
+      'ordinals.fetchNfts(ingress)'
+    );
+    if (items.length === 0) break;
+
+    let addedThisPage = 0;
+    for (const item of items) {
+      if (seenIds.has(item.id)) continue;
+      seenIds.add(item.id);
+      assets.push(toNftAsset(item, address));
+      addedThisPage += 1;
+    }
+
+    offset += items.length;
+    if (addedThisPage === 0) break;
+
+    if (total !== undefined) {
+      if (offset >= total) break;
+    } else if (items.length < ORDINALS_PAGE_LIMIT) {
+      break;
+    }
   }
-  const { items } = parseOrThrow(
-    InscriptionListSchema,
-    await res.json(),
-    'ordinals.fetchNfts(ingress)'
-  );
-  return items.map((item) => toNftAsset(item, address));
+
+  return assets;
 }
 
 export const ordinalsNftAdapter: NftAdapter = {

@@ -181,7 +181,15 @@ export {
   stacksNftAdapter,
   type StacksNftDeps,
 } from './nft/stacks.js';
-export { fetchOrdinals, ordinalsNftAdapter, ORDINALS_PROXY_PATH } from './nft/ordinals.js';
+export {
+  fetchOrdinals,
+  isOrdinalInscriptionId,
+  isTextPreviewContentType,
+  ordinalsNftAdapter,
+  ORDINALS_MAX_PAGES,
+  ORDINALS_PAGE_LIMIT,
+  ORDINALS_PROXY_PATH,
+} from './nft/ordinals.js';
 
 /**
  * All NFT adapters, one per chain × protocol. The `useNftHoldings` hook fans

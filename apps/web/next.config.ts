@@ -93,8 +93,9 @@ const contentSecurityPolicy = [
   "media-src 'self' blob: https:",
   "font-src 'self' data:", // next/font self-hosts; no runtime font CDN
   `connect-src ${["'self'", ...chainDataConnect, ...analyticsConnect, ...walletConnectConnect, ...supabaseConnect].join(' ')}`,
-  // WalletConnect / Reown render their pairing + verify UI in iframes.
-  "frame-src 'self' https://*.walletconnect.com https://*.walletconnect.org https://*.reown.com",
+  // WalletConnect / Reown pairing UIs and sandboxed HTML NFT inscriptions
+  // (rendered with empty sandbox="") come from HTTPS hosts.
+  "frame-src 'self' https:",
   "worker-src 'self' blob:", // wallet adapters spin up blob workers
   "manifest-src 'self'",
   "object-src 'none'",

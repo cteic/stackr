@@ -1,4 +1,5 @@
 import type { NftAsset } from '@stackr/models';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, describe as feature, it as scenario, vi } from 'vitest';
 
@@ -16,6 +17,7 @@ vi.mock('@stackr/queries', () => ({
 afterEach(() => {
   cleanup();
   useNftHoldingsMock.mockReset();
+  vi.unstubAllGlobals();
 });
 
 const ASSET: NftAsset = {
@@ -27,6 +29,11 @@ const ASSET: NftAsset = {
   media: { url: 'https://example.com/42.png', contentType: 'image/png' },
   owner: 'SP2X0TZ59D5SZ8ACQ6YMCHHNR2ZN51Z32E2CJ173',
 };
+
+function renderWithQuery(node: React.ReactElement) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={client}>{node}</QueryClientProvider>);
+}
 
 feature('collectibles', () => {
   scenario('a failed read with no assets shows an error, not a false "no collectibles"', () => {
@@ -108,6 +115,93 @@ feature('collectibles', () => {
       const player = document.querySelector('audio');
       expect(player?.getAttribute('src')).toBe('https://example.com/song');
       expect(player?.controls).toBe(true);
+    });
+  });
+
+  scenario(
+    'text and JSON inscriptions render safe plain-text previews in card and modal',
+    async () => {
+      const inscriptionId = `${'b'.repeat(64)}i0`;
+      given('a Bitcoin wallet holding a JSON inscription with HTML-like text', () => {
+        vi.stubGlobal(
+          'fetch',
+          vi.fn(async () =>
+            Response.json({
+              text: '{"p":"brc-20","note":"<script>alert(1)</script>"}',
+              truncated: false,
+            })
+          )
+        );
+        useNftHoldingsMock.mockReturnValue({
+          assets: [
+            {
+              ...ASSET,
+              chain: 'btc',
+              protocol: 'ordinal',
+              contractId: 'ordinals',
+              tokenId: inscriptionId,
+              name: 'Inscription 5000',
+              media: {
+                url: `https://ord.example/content/${inscriptionId}`,
+                contentType: 'application/json',
+                previewUrl: `/api/ordinals/content/${inscriptionId}`,
+              },
+            },
+          ],
+          isLoading: false,
+          isFetching: false,
+          isError: false,
+          refresh: vi.fn(),
+        });
+        renderWithQuery(<Collectibles addressesByChain={{}} />);
+      });
+      await when('the preview loads and the card is opened', async () => {
+        expect(await screen.findByText(/"p": "brc-20"/)).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'View Inscription 5000' }));
+      });
+      then('the modal displays the formatted plain text without injecting script elements', () => {
+        const dialog = screen.getByRole('dialog', { name: 'Inscription 5000' });
+        expect(dialog.textContent).toContain('<script>alert(1)</script>');
+        expect(dialog.querySelector('script')).toBeNull();
+      });
+    }
+  );
+
+  scenario('opening an HTML inscription renders a strictly sandboxed iframe in the modal', () => {
+    given('a Bitcoin wallet holding an HTML inscription', () => {
+      useNftHoldingsMock.mockReturnValue({
+        assets: [
+          {
+            ...ASSET,
+            chain: 'btc',
+            protocol: 'ordinal',
+            contractId: 'ordinals',
+            tokenId: `${'c'.repeat(64)}i0`,
+            name: 'Inscription 9001',
+            media: {
+              url: 'https://ord.example/content/html-art',
+              contentType: 'text/html',
+            },
+          },
+        ],
+        isLoading: false,
+        isFetching: false,
+        isError: false,
+        refresh: vi.fn(),
+      });
+      render(<Collectibles addressesByChain={{}} />);
+      expect(document.querySelector('iframe')).toBeNull();
+      expect(screen.getByText('HTML')).toBeTruthy();
+    });
+    when('its card is opened', () => {
+      fireEvent.click(screen.getByRole('button', { name: 'View Inscription 9001' }));
+    });
+    then('the dialog renders an iframe with empty sandbox and no-referrer policy', () => {
+      const dialog = screen.getByRole('dialog', { name: 'Inscription 9001' });
+      const frame = dialog.querySelector('iframe');
+      expect(frame?.getAttribute('src')).toBe('https://ord.example/content/html-art');
+      expect(frame?.getAttribute('sandbox')).toBe('');
+      expect(frame?.getAttribute('referrerpolicy')).toBe('no-referrer');
     });
   });
 });

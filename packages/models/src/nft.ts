@@ -38,6 +38,8 @@ export type NftProtocol = z.infer<typeof NftProtocolSchema>;
 export const NftMediaSchema = z.object({
   url: z.string().min(1),
   contentType: z.string().optional(),
+  previewUrl: z.string().min(1).optional(),
+  textPreview: z.string().optional(),
 });
 
 export type NftMedia = z.infer<typeof NftMediaSchema>;
