@@ -1,5 +1,5 @@
 import { chainMeta, validateAddress, type Transaction } from '@stackr/models';
-import { fetchBalance, fetchTransactions, getExplorerUrl } from '@stackr/services';
+import { fetchBalance, fetchTransactions } from '@stackr/services';
 import type { DerivedAccount, SignerChain } from '@stackr/signer';
 import encodeQR from 'qr';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -11,7 +11,7 @@ import type {
   ExtensionStxSendResult,
 } from '../background/send.js';
 import { getChromeApi } from '../chrome-types.js';
-import { filterExtensionActivity, formatExtensionActivityRow } from './activity-view.js';
+import { ExtensionActivityPanel } from './activity-panel.js';
 import { estimateExtensionTransferPreview, type ExtensionFeePreview } from './send-fee-preview.js';
 
 const CHAIN_ORDER: readonly SignerChain[] = ['btc', 'stx', 'eth', 'sol', 'sui'];
@@ -957,121 +957,18 @@ export function App() {
           ) : null}
 
           {tab === 'activity' && snapshot.accounts !== null ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: 6,
-                }}
-              >
-                <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                  {(['all', ...CHAIN_ORDER] as const).map((choice) => (
-                    <button
-                      key={choice}
-                      style={{
-                        ...(activityFilter === choice ? styles.primaryBtn : styles.secondaryBtn),
-                        padding: '4px 7px',
-                        fontSize: 10,
-                      }}
-                      onClick={() => setActivityFilter(choice)}
-                    >
-                      {choice.toUpperCase()}
-                    </button>
-                  ))}
-                </div>
-                <button
-                  style={{ ...styles.secondaryBtn, padding: '4px 8px', fontSize: 10 }}
-                  disabled={activityLoading}
-                  onClick={() => {
-                    if (snapshot.accounts !== null) {
-                      void loadActivity(snapshot.accounts);
-                    }
-                  }}
-                >
-                  {activityLoading ? '…' : 'Refresh'}
-                </button>
-              </div>
-
-              {activityError !== null ? (
-                <div
-                  style={{ ...styles.card, borderColor: '#ff5247', color: '#ff5247', fontSize: 11 }}
-                >
-                  {activityError}
-                </div>
-              ) : null}
-
-              {activityLoading && activity.length === 0 ? (
-                <div style={{ ...styles.card, ...styles.muted }}>Loading recent activity…</div>
-              ) : (
-                (() => {
-                  const visible = filterExtensionActivity(activity, activityFilter);
-                  if (visible.length === 0 && activityError === null) {
-                    return (
-                      <div style={{ ...styles.card, ...styles.muted }}>
-                        No recent transactions found for this filter.
-                      </div>
-                    );
-                  }
-                  return visible.map((tx) => {
-                    const row = formatExtensionActivityRow(tx);
-                    const explorer = getExplorerUrl(tx.chain, 'tx', tx.hash);
-                    return (
-                      <div key={row.key} style={styles.card}>
-                        <div
-                          style={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                          }}
-                        >
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                            <span
-                              style={{
-                                width: 7,
-                                height: 7,
-                                background: CHAIN_COLORS[row.chain],
-                                display: 'inline-block',
-                              }}
-                            />
-                            <span style={{ fontWeight: 600, fontSize: 12 }}>
-                              {row.directionLabel}
-                            </span>
-                          </div>
-                          <span
-                            style={{ color: row.directionColor, fontWeight: 600, fontSize: 12 }}
-                          >
-                            {row.amountDisplay}
-                          </span>
-                        </div>
-                        <div
-                          style={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            ...styles.muted,
-                          }}
-                        >
-                          <span>
-                            {tx.confirmed ? 'Confirmed' : 'Pending'} ·{' '}
-                            {new Date(tx.timestamp).toLocaleDateString()}
-                          </span>
-                          <a
-                            href={explorer}
-                            target="_blank"
-                            rel="noreferrer"
-                            style={{ color: '#00d68f', textDecoration: 'underline' }}
-                          >
-                            {truncateMiddle(tx.hash)}
-                          </a>
-                        </div>
-                      </div>
-                    );
-                  });
-                })()
-              )}
-            </div>
+            <ExtensionActivityPanel
+              activity={activity}
+              filter={activityFilter}
+              loading={activityLoading}
+              error={activityError}
+              onSelectFilter={setActivityFilter}
+              onRefresh={() => {
+                if (snapshot.accounts !== null) {
+                  void loadActivity(snapshot.accounts);
+                }
+              }}
+            />
           ) : null}
 
           {tab === 'backup' ? (
