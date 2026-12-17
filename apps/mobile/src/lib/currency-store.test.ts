@@ -1,5 +1,5 @@
 import { CurrencySchema } from '@stackr/models';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { createCurrencyStore, SUPPORTED_CURRENCIES } from './currency-store';
 
@@ -18,15 +18,17 @@ describe('createCurrencyStore', () => {
 
   it('updates currency via setCurrency and ignores duplicate updates', () => {
     const store = createCurrencyStore('usd');
-    const listener = vi.fn();
-    store.subscribe(listener);
+    const observed: string[] = [];
+    store.subscribe(() => {
+      observed.push(store.getState().currency);
+    });
 
     store.setCurrency('gbp');
     expect(store.getState().currency).toBe('gbp');
-    expect(listener).toHaveBeenCalledTimes(1);
+    expect(observed).toEqual(['gbp']);
 
     store.setCurrency('gbp');
-    expect(listener).toHaveBeenCalledTimes(1);
+    expect(observed).toEqual(['gbp']);
   });
 
   it('cycles through all supported currencies and wraps around', () => {
@@ -43,17 +45,19 @@ describe('createCurrencyStore', () => {
 
   it('notifies subscribers on change and stops after unsubscribe', () => {
     const store = createCurrencyStore('usd');
-    const listener = vi.fn();
-    const unsub = store.subscribe(listener);
+    const observed: string[] = [];
+    const unsub = store.subscribe(() => {
+      observed.push(store.getState().currency);
+    });
 
     store.cycleCurrency();
     expect(store.getState().currency).toBe('eur');
-    expect(listener).toHaveBeenCalledTimes(1);
+    expect(observed).toEqual(['eur']);
 
     unsub();
     store.setCurrency('jpy');
     store.cycleCurrency();
-    expect(listener).toHaveBeenCalledTimes(1);
+    expect(observed).toEqual(['eur']);
     expect(store.getState().currency).toBe('cad');
   });
 });

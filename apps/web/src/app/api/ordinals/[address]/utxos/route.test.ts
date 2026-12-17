@@ -53,9 +53,10 @@ describe('/api/ordinals/[address]/utxos', () => {
 
     const res = await get(ADDRESS);
     expect(res.status).toBe(200);
-    expect(fetch).toHaveBeenCalledWith(`http://microserver.local:8080/outputs/${ADDRESS}`, {
-      headers: { accept: 'application/json' },
-    });
+    expect(fetch).toHaveBeenCalledWith(
+      `http://microserver.local:8080/outputs/${ADDRESS}`,
+      expect.objectContaining({ headers: { accept: 'application/json' } })
+    );
     const body = await res.json();
     expect(body).toMatchObject({ provider: 'ord', coversUnconfirmed: false });
     expect(body.items).toHaveLength(1);
@@ -81,7 +82,7 @@ describe('/api/ordinals/[address]/utxos', () => {
     expect(res.status).toBe(200);
     expect(fetch).toHaveBeenCalledWith(
       `https://api.secretkeylabs.io/v2/ordinals/address/${ADDRESS}/utxo?offset=0&limit=50`,
-      { headers: { 'x-api-key': 'secret-xverse-key' } }
+      expect.objectContaining({ headers: { 'x-api-key': 'secret-xverse-key' } })
     );
     expect([...res.headers.values()].join()).not.toContain('secret-xverse-key');
   });

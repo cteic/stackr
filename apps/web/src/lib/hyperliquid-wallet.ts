@@ -174,6 +174,26 @@ export async function signAndApproveHyperliquidBuilderFee(params: {
     isTestnet: params.isTestnet,
   });
 
+  const expectedChainIdHex = `0x${typedData.domain.chainId.toString(16)}`;
+  const activeChainId = await params.provider.request({ method: 'eth_chainId' });
+  if (
+    typeof activeChainId === 'string' &&
+    activeChainId.trim() !== '' &&
+    activeChainId.toLowerCase() !== expectedChainIdHex.toLowerCase()
+  ) {
+    try {
+      await params.provider.request({
+        method: 'wallet_switchEthereumChain',
+        params: [{ chainId: expectedChainIdHex }],
+      });
+    } catch {
+      const targetName = params.isTestnet ? 'Arbitrum Sepolia (421614)' : 'Arbitrum One (42161)';
+      throw new Error(
+        `Switch your EVM wallet to ${targetName} (${expectedChainIdHex}) before approving the Hyperliquid builder fee.`
+      );
+    }
+  }
+
   const payload = JSON.stringify({
     domain: typedData.domain,
     types: {

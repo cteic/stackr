@@ -177,6 +177,16 @@ export async function executeExtensionProtectedCoinTransfer(
     );
   }
 
+  const targetOutpoint = `${params.protectedCoin.txid.toLowerCase()}:${params.protectedCoin.vout}`;
+  const liveProtectedCoin = utxos.find(
+    (u) => `${u.txid.toLowerCase()}:${u.vout}` === targetOutpoint
+  );
+  if (liveProtectedCoin === undefined) {
+    throw new Error(
+      `Selected protected coin ${targetOutpoint} is no longer unspent. Refresh and try again.`
+    );
+  }
+
   const classified = classifyBtcUtxos({
     utxos,
     indexResult,
@@ -184,7 +194,7 @@ export async function executeExtensionProtectedCoinTransfer(
   });
 
   const plan = selectProtectedCoinTransferUtxos({
-    protectedCoin: params.protectedCoin,
+    protectedCoin: liveProtectedCoin,
     cardinalUtxos: classified.cardinal,
     feeRateSatPerVbyte: feeRates[params.feeTier],
   });

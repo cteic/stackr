@@ -2,7 +2,7 @@ import { chainMeta, validateAddress, type Transaction } from '@stackr/models';
 import { fetchBalance, fetchTransactions, getExplorerUrl } from '@stackr/services';
 import type { DerivedAccount, SignerChain } from '@stackr/signer';
 import encodeQR from 'qr';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { PopupStateSnapshot } from '../background/index.js';
 import type {
@@ -11,6 +11,8 @@ import type {
   ExtensionStxSendResult,
 } from '../background/send.js';
 import { getChromeApi } from '../chrome-types.js';
+import { filterExtensionActivity, formatExtensionActivityRow } from './activity-view.js';
+import { estimateExtensionTransferPreview, type ExtensionFeePreview } from './send-fee-preview.js';
 
 const CHAIN_ORDER: readonly SignerChain[] = ['btc', 'stx', 'eth', 'sol', 'sui'];
 
@@ -133,6 +135,8 @@ export function App() {
   const [sendMemo, setSendMemo] = useState('');
   const [sendStep, setSendStep] = useState<'form' | 'confirm' | 'sent'>('form');
   const [sendBusy, setSendBusy] = useState(false);
+  const [sendEstimating, setSendEstimating] = useState(false);
+  const [sendFeePreview, setSendFeePreview] = useState<ExtensionFeePreview | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
   const [sendResult, setSendResult] = useState<{
     chain: 'btc' | 'stx';
@@ -178,22 +182,38 @@ export function App() {
     };
   }, [snapshot?.unlocked, snapshot?.accounts]);
 
+  const [activityError, setActivityError] = useState<string | null>(null);
+  const activityReqIdRef = useRef(0);
+
   const loadActivity = useCallback(async (accounts: Record<SignerChain, DerivedAccount>) => {
+    const reqId = activityReqIdRef.current + 1;
+    activityReqIdRef.current = reqId;
     setActivityLoading(true);
+    setActivityError(null);
     try {
       const results = await Promise.allSettled(
         CHAIN_ORDER.map((chain) => fetchTransactions(chain, accounts[chain].address))
       );
+      if (activityReqIdRef.current !== reqId) return;
+
       const merged: Transaction[] = [];
+      let succeededCount = 0;
       for (const res of results) {
         if (res.status === 'fulfilled') {
+          succeededCount += 1;
           merged.push(...res.value);
         }
+      }
+      if (succeededCount === 0) {
+        setActivityError('Could not load recent activity. Check network connectivity and retry.');
+        return;
       }
       merged.sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp));
       setActivity(merged.slice(0, 30));
     } finally {
-      setActivityLoading(false);
+      if (activityReqIdRef.current === reqId) {
+        setActivityLoading(false);
+      }
     }
   }, []);
 
@@ -272,9 +292,34 @@ export function App() {
     setSendAmount('');
     setSendMemo('');
     setSendStep('form');
+    setSendFeePreview(null);
     setSendError(null);
     setSendResult(null);
     setCopiedTxid(false);
+  }
+
+  async function handleReviewTransfer() {
+    if (sendEstimating) return;
+    setSendEstimating(true);
+    setSendError(null);
+    setSendFeePreview(null);
+    try {
+      const preview = await estimateExtensionTransferPreview({
+        chain: sendChain,
+        amountText: sendAmount.trim(),
+        feeTier: sendFeeTier,
+      });
+      setSendFeePreview(preview);
+      setSendStep('confirm');
+    } catch (err) {
+      setSendError(
+        err instanceof Error
+          ? `Could not estimate network fee: ${err.message}`
+          : 'Could not estimate network fee before confirmation.'
+      );
+    } finally {
+      setSendEstimating(false);
+    }
   }
 
   async function handleConfirmSend() {
@@ -707,13 +752,10 @@ export function App() {
 
                       <button
                         style={styles.primaryBtn}
-                        disabled={!canReview}
-                        onClick={() => {
-                          setSendError(null);
-                          setSendStep('confirm');
-                        }}
+                        disabled={!canReview || sendEstimating}
+                        onClick={() => void handleReviewTransfer()}
                       >
-                        Review Transfer
+                        {sendEstimating ? 'Estimating Fee…' : 'Review Transfer'}
                       </button>
                     </>
                   );
@@ -757,6 +799,18 @@ export function App() {
                         <span>{sendMemo.trim()}</span>
                       </div>
                     ) : null}
+                    {sendFeePreview !== null ? (
+                      <>
+                        <div>
+                          <span style={styles.muted}>Est. Network Fee: </span>
+                          <span>{sendFeePreview.feeLabel}</span>
+                        </div>
+                        <div>
+                          <span style={styles.muted}>Est. Total Debit: </span>
+                          <span style={{ fontWeight: 700 }}>{sendFeePreview.totalDebitLabel}</span>
+                        </div>
+                      </>
+                    ) : null}
                   </div>
                   <div style={styles.muted}>
                     Transactions are irreversible. Signing happens locally in the background service
@@ -768,6 +822,7 @@ export function App() {
                       disabled={sendBusy}
                       onClick={() => {
                         setSendError(null);
+                        setSendFeePreview(null);
                         setSendStep('form');
                       }}
                     >
@@ -775,7 +830,7 @@ export function App() {
                     </button>
                     <button
                       style={{ ...styles.primaryBtn, flex: 1 }}
-                      disabled={sendBusy}
+                      disabled={sendBusy || sendFeePreview === null}
                       onClick={() => void handleConfirmSend()}
                     >
                       {sendBusy ? 'Broadcasting…' : 'Confirm & Send'}
@@ -940,15 +995,20 @@ export function App() {
                 </button>
               </div>
 
+              {activityError !== null ? (
+                <div
+                  style={{ ...styles.card, borderColor: '#ff5247', color: '#ff5247', fontSize: 11 }}
+                >
+                  {activityError}
+                </div>
+              ) : null}
+
               {activityLoading && activity.length === 0 ? (
                 <div style={{ ...styles.card, ...styles.muted }}>Loading recent activity…</div>
               ) : (
                 (() => {
-                  const visible =
-                    activityFilter === 'all'
-                      ? activity
-                      : activity.filter((tx) => tx.chain === activityFilter);
-                  if (visible.length === 0) {
+                  const visible = filterExtensionActivity(activity, activityFilter);
+                  if (visible.length === 0 && activityError === null) {
                     return (
                       <div style={{ ...styles.card, ...styles.muted }}>
                         No recent transactions found for this filter.
@@ -956,17 +1016,10 @@ export function App() {
                     );
                   }
                   return visible.map((tx) => {
-                    const meta = chainMeta[tx.chain];
-                    const dirColor =
-                      tx.type === 'receive'
-                        ? '#00d68f'
-                        : tx.type === 'send'
-                          ? '#ff5247'
-                          : 'rgba(255,255,255,0.6)';
-                    const dirPrefix = tx.type === 'receive' ? '+' : tx.type === 'send' ? '-' : '';
+                    const row = formatExtensionActivityRow(tx);
                     const explorer = getExplorerUrl(tx.chain, 'tx', tx.hash);
                     return (
-                      <div key={`${tx.chain}:${tx.hash}`} style={styles.card}>
+                      <div key={row.key} style={styles.card}>
                         <div
                           style={{
                             display: 'flex',
@@ -979,16 +1032,18 @@ export function App() {
                               style={{
                                 width: 7,
                                 height: 7,
-                                background: CHAIN_COLORS[tx.chain],
+                                background: CHAIN_COLORS[row.chain],
                                 display: 'inline-block',
                               }}
                             />
                             <span style={{ fontWeight: 600, fontSize: 12 }}>
-                              {tx.type.toUpperCase()} · {meta.symbol}
+                              {row.directionLabel}
                             </span>
                           </div>
-                          <span style={{ color: dirColor, fontWeight: 600, fontSize: 12 }}>
-                            {tx.amount !== null ? `${dirPrefix}${tx.amount} ${meta.symbol}` : '—'}
+                          <span
+                            style={{ color: row.directionColor, fontWeight: 600, fontSize: 12 }}
+                          >
+                            {row.amountDisplay}
                           </span>
                         </div>
                         <div

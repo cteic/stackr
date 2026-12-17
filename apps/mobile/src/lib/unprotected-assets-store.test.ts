@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { SecureStorage } from './contracts/signer';
-import {
-  createUnprotectedAssetsStore,
-  UNPROTECTED_BTC_ASSETS_KEY,
-} from './unprotected-assets-store';
+import { createUnprotectedAssetsStore } from './unprotected-assets-store';
 
 function memoryStorage(): SecureStorage {
   const map = new Map<string, string>();
@@ -45,6 +42,10 @@ describe('createUnprotectedAssetsStore', () => {
     await store.reprotect(['ins-1']);
     expect(store.getState().ids.has('ins-1')).toBe(false);
     expect(store.getState().ids.has('rune:840000:3@tx:0')).toBe(true);
-    expect(await base.get(UNPROTECTED_BTC_ASSETS_KEY)).toBe('["rune:840000:3@tx:0"]');
+
+    const afterReprotect = createUnprotectedAssetsStore({ storage: base });
+    await afterReprotect.load();
+    expect(afterReprotect.getState().ids.has('ins-1')).toBe(false);
+    expect(afterReprotect.getState().ids.has('rune:840000:3@tx:0')).toBe(true);
   });
 });

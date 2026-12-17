@@ -188,7 +188,8 @@ describe('broadcast uncertainty protection', () => {
       }),
     };
 
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    let broadcastTxHex = '';
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
       if (url.endsWith('/utxo')) {
         return Response.json([
@@ -200,6 +201,7 @@ describe('broadcast uncertainty protection', () => {
         return Response.json({ '6': 5 });
       }
       if (url.endsWith('/tx')) {
+        broadcastTxHex = String(init?.body ?? '');
         return new Response(broadcastTxid, { status: 200 });
       }
       throw new Error(`unexpected url ${url}`);
@@ -213,6 +215,24 @@ describe('broadcast uncertainty protection', () => {
       indexer,
     });
     expect(res.txid).toBe(broadcastTxid);
+    // Input 0 must be the protected coin (all-0xaa prevout) before the fee coin (all-0xbb prevout).
+    const protectedIdx = broadcastTxHex.toLowerCase().indexOf(protectedTxid);
+    const feeIdx = broadcastTxHex.toLowerCase().indexOf(feeTxid);
+    expect(protectedIdx).toBeGreaterThan(-1);
+    expect(feeIdx).toBeGreaterThan(protectedIdx);
+
+    // Rejects stale protected coin that is no longer present in fresh UTXOs before signing.
+    const signSpy = vi.spyOn(signer, 'signTransaction');
+    await expect(
+      executeProtectedCoinTransfer({
+        signer,
+        protectedCoin: { txid: 'd'.repeat(64), vout: 0, valueSats: 546n, confirmed: true },
+        recipient: 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4',
+        feeTier: 'medium',
+        indexer,
+      })
+    ).rejects.toThrow(/no longer unspent/i);
+    expect(signSpy).not.toHaveBeenCalled();
   });
 
   it('throws BroadcastUncertainError when STX broadcast fails after signing', async () => {

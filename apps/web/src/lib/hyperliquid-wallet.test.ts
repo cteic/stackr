@@ -116,9 +116,10 @@ describe('signAndApproveHyperliquidBuilderFee', () => {
         headers: { 'content-type': 'application/json' },
       })
     );
-    const request = vi.fn((_args: { method: string; params?: unknown[] }) =>
-      Promise.resolve(`0x${'aa'.repeat(32)}${'bb'.repeat(32)}1b`)
-    );
+    const request = vi.fn(async (args: { method: string; params?: unknown[] }) => {
+      if (args.method === 'eth_chainId') return '0x66eee';
+      return `0x${'aa'.repeat(32)}${'bb'.repeat(32)}1b`;
+    });
     await signAndApproveHyperliquidBuilderFee({
       provider: { request },
       account,
@@ -128,17 +129,42 @@ describe('signAndApproveHyperliquidBuilderFee', () => {
       nonce: 1_700_000_000_000,
     });
     const terms = { maxFeeRate: '0.05%', builder, hyperliquidChain: 'Testnet' };
-    const [signer, payload] = request.mock.calls[0]?.[0].params ?? [];
+    const signCall = request.mock.calls.find(([req]) => req.method === 'eth_signTypedData_v4');
+    const [signer, payload] = signCall?.[0].params ?? [];
     expect(signer).toBe(account);
     expect(JSON.parse(String(payload))).toMatchObject({ message: terms });
     expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toMatchObject({ action: terms });
+  });
+
+  it('switches chain or fails cleanly when wallet network does not match builder approval chain', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch');
+    const request = vi.fn(async (args: { method: string; params?: unknown[] }) => {
+      if (args.method === 'eth_chainId') return '0x1';
+      if (args.method === 'wallet_switchEthereumChain') {
+        throw new Error('user rejected switch');
+      }
+      return null;
+    });
+
+    await expect(
+      signAndApproveHyperliquidBuilderFee({
+        provider: { request },
+        account,
+        builder,
+        maxFeeRate: '0.05%',
+        isTestnet: true,
+      })
+    ).rejects.toThrow(/Arbitrum Sepolia/);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('submits nothing when the wallet returns no signature', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch');
     await expect(
       signAndApproveHyperliquidBuilderFee({
-        provider: { request: () => Promise.resolve(null) },
+        provider: {
+          request: ({ method }) => Promise.resolve(method === 'eth_chainId' ? '0x66eee' : null),
+        },
         account,
         builder,
         maxFeeRate: '0.05%',

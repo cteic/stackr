@@ -17,6 +17,55 @@ const XVERSE_MIN_PAGE_SIZE = 25;
 const XVERSE_MAX_PAGE_SIZE = 60;
 const XVERSE_DEFAULT_PAGE_SIZE = 50;
 const MAX_INDEXER_PAGES = 50;
+const DEFAULT_INDEXER_TIMEOUT_MS = 10_000;
+
+async function fetchJsonWithDeadline(params: {
+  fetchImpl: typeof fetch;
+  url: string;
+  headers?: Record<string, string>;
+  timeoutMs: number;
+}): Promise<{ ok: boolean; status: number; body: unknown }> {
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort(new Error(`Bitcoin asset indexer timed out after ${params.timeoutMs}ms`));
+  }, params.timeoutMs);
+
+  try {
+    const res = await params.fetchImpl(params.url, {
+      ...(params.headers !== undefined ? { headers: params.headers } : {}),
+      signal: controller.signal,
+    });
+    const body: unknown = await new Promise((resolve, reject) => {
+      if (controller.signal.aborted) {
+        reject(new Error(`Bitcoin asset indexer timed out after ${params.timeoutMs}ms`));
+        return;
+      }
+      const onAbort = () => {
+        reject(new Error(`Bitcoin asset indexer timed out after ${params.timeoutMs}ms`));
+      };
+      controller.signal.addEventListener('abort', onAbort, { once: true });
+      res
+        .json()
+        .then((val) => {
+          controller.signal.removeEventListener('abort', onAbort);
+          resolve(val);
+        })
+        .catch(() => {
+          controller.signal.removeEventListener('abort', onAbort);
+          if (timedOut) {
+            reject(new Error(`Bitcoin asset indexer timed out after ${params.timeoutMs}ms`));
+          } else {
+            resolve(undefined);
+          }
+        });
+    });
+    return { ok: res.ok, status: res.status, body };
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export interface BtcCoinAsset {
   kind: 'inscription' | 'rune';
@@ -207,10 +256,12 @@ export function createXverseUtxoAssetIndexer(options: {
   apiKey: string | undefined;
   apiBase?: string;
   pageSize?: number;
+  timeoutMs?: number;
   fetchImpl?: typeof fetch;
 }): BtcUtxoAssetIndexer {
   const apiBase = (options.apiBase ?? XVERSE_DEFAULT_BASE).replace(/\/+$/, '');
   const fetchImpl = options.fetchImpl ?? fetch;
+  const timeoutMs = options.timeoutMs ?? DEFAULT_INDEXER_TIMEOUT_MS;
   const rawPageSize = options.pageSize ?? XVERSE_DEFAULT_PAGE_SIZE;
   const pageSize = Math.min(XVERSE_MAX_PAGE_SIZE, Math.max(XVERSE_MIN_PAGE_SIZE, rawPageSize));
 
@@ -230,12 +281,14 @@ export function createXverseUtxoAssetIndexer(options: {
       let offset = 0;
 
       for (let page = 0; page < MAX_INDEXER_PAGES; page += 1) {
-        let res: Response;
+        let res: { ok: boolean; status: number; body: unknown };
         try {
-          res = await fetchImpl(
-            `${apiBase}/v2/ordinals/address/${encodeURIComponent(address)}/utxo?offset=${offset}&limit=${pageSize}`,
-            { headers: { 'x-api-key': apiKey } }
-          );
+          res = await fetchJsonWithDeadline({
+            fetchImpl,
+            url: `${apiBase}/v2/ordinals/address/${encodeURIComponent(address)}/utxo?offset=${offset}&limit=${pageSize}`,
+            headers: { 'x-api-key': apiKey },
+            timeoutMs,
+          });
         } catch (err) {
           return {
             status: 'failed',
@@ -254,7 +307,7 @@ export function createXverseUtxoAssetIndexer(options: {
         try {
           parsed = parseOrThrow(
             XverseUtxoPageSchema,
-            await res.json(),
+            res.body,
             'xverse.fetchAddressUtxoAssets(ingress)'
           );
         } catch (err) {
@@ -333,9 +386,11 @@ const OrdOutputsResponseSchema = z.array(OrdOutputItemSchema);
 
 export function createOrdUtxoAssetIndexer(options: {
   baseUrl: string | undefined;
+  timeoutMs?: number;
   fetchImpl?: typeof fetch;
 }): BtcUtxoAssetIndexer {
   const fetchImpl = options.fetchImpl ?? fetch;
+  const timeoutMs = options.timeoutMs ?? DEFAULT_INDEXER_TIMEOUT_MS;
 
   return {
     provider: 'ord',
@@ -349,10 +404,13 @@ export function createOrdUtxoAssetIndexer(options: {
         };
       }
 
-      let res: Response;
+      let res: { ok: boolean; status: number; body: unknown };
       try {
-        res = await fetchImpl(`${baseUrl}/outputs/${encodeURIComponent(address)}`, {
+        res = await fetchJsonWithDeadline({
+          fetchImpl,
+          url: `${baseUrl}/outputs/${encodeURIComponent(address)}`,
           headers: { accept: 'application/json' },
+          timeoutMs,
         });
       } catch (err) {
         return {
@@ -372,7 +430,7 @@ export function createOrdUtxoAssetIndexer(options: {
       try {
         rows = parseOrThrow(
           OrdOutputsResponseSchema,
-          await res.json(),
+          res.body,
           'ord.fetchAddressUtxoAssets(ingress)'
         );
       } catch (err) {
@@ -459,18 +517,24 @@ export const ORDINALS_UTXOS_PROXY_PATH = '/api/ordinals';
 
 export function createProxyUtxoAssetIndexer(options?: {
   basePath?: string;
+  timeoutMs?: number;
   fetchImpl?: typeof fetch;
 }): BtcUtxoAssetIndexer {
   const basePath = (options?.basePath ?? ORDINALS_UTXOS_PROXY_PATH).replace(/\/+$/, '');
   const fetchImpl = options?.fetchImpl ?? fetch;
+  const timeoutMs = options?.timeoutMs ?? DEFAULT_INDEXER_TIMEOUT_MS;
 
   return {
     provider: 'proxy',
     async fetchAddressUtxoAssets(address: string): Promise<UtxoIndexResult> {
       assertValidAddress('btc', address);
-      let res: Response;
+      let res: { ok: boolean; status: number; body: unknown };
       try {
-        res = await fetchImpl(`${basePath}/${encodeURIComponent(address)}/utxos`);
+        res = await fetchJsonWithDeadline({
+          fetchImpl,
+          url: `${basePath}/${encodeURIComponent(address)}/utxos`,
+          timeoutMs,
+        });
       } catch (err) {
         return {
           status: 'failed',
@@ -479,7 +543,7 @@ export function createProxyUtxoAssetIndexer(options?: {
       }
 
       if (res.status === 503) {
-        const body = ProxyErrorBodySchema.safeParse(await res.json().catch(() => ({})));
+        const body = ProxyErrorBodySchema.safeParse(res.body ?? {});
         if (body.success && body.data.configured === false) {
           return {
             status: 'unconfigured',
@@ -503,7 +567,7 @@ export function createProxyUtxoAssetIndexer(options?: {
       try {
         parsed = parseOrThrow(
           ProxyUtxoResponseSchema,
-          await res.json(),
+          res.body,
           'proxy.fetchAddressUtxoAssets(ingress)'
         );
       } catch (err) {

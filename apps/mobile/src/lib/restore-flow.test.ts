@@ -91,14 +91,15 @@ describe('validateRestorePhrase', () => {
     }
   });
 
-  it('allows all valid BIP-39 lengths (12, 15, 18, 21, 24) to reach checksum validation', () => {
+  it('allows all valid BIP-39 lengths (12, 15, 18, 21, 24) and respects validator outcome', () => {
     for (const count of [12, 15, 18, 21, 24]) {
-      const validate = vi.fn(() => true);
       const input = Array.from({ length: count }, (_, i) => `word${i}`).join(' ');
-      const result = validateRestorePhrase(input, validate);
+      const accepted = validateRestorePhrase(input, () => true);
+      expect(accepted).toEqual({ ok: true, phrase: input, wordCount: count });
 
-      expect(validate).toHaveBeenCalledTimes(1);
-      expect(result).toEqual({ ok: true, phrase: input, wordCount: count });
+      const rejected = validateRestorePhrase(input, () => false);
+      expect(rejected.ok).toBe(false);
+      expect(rejected.wordCount).toBe(count);
     }
   });
 
