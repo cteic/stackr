@@ -1,4 +1,4 @@
-import { styled, View } from 'tamagui';
+import { styled, View, type GetProps } from 'tamagui';
 
 /**
  * The app's own Button, matching the stock Tamagui Button under this app's
@@ -10,7 +10,7 @@ import { styled, View } from 'tamagui';
  * height, horizontal padding, radius and gap read the same tokens those sizes
  * read.
  */
-export const Button = styled(View, {
+const ButtonFrame = styled(View, {
   name: 'Button',
   role: 'button',
   tabIndex: 0,
@@ -44,3 +44,28 @@ export const Button = styled(View, {
     size: 'md',
   },
 });
+
+export function Button({
+  disabled = false,
+  tabIndex = 0,
+  accessibilityState,
+  onPress,
+  onPressIn,
+  onPressOut,
+  onLongPress,
+  ...props
+}: GetProps<typeof ButtonFrame>) {
+  return (
+    <ButtonFrame
+      {...props}
+      disabled={disabled}
+      tabIndex={disabled ? -1 : tabIndex}
+      aria-disabled={disabled || undefined}
+      accessibilityState={disabled ? { ...accessibilityState, disabled: true } : accessibilityState}
+      onPress={disabled ? undefined : onPress}
+      onPressIn={disabled ? undefined : onPressIn}
+      onPressOut={disabled ? undefined : onPressOut}
+      onLongPress={disabled ? undefined : onLongPress}
+    />
+  );
+}
