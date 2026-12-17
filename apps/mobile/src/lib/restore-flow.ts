@@ -1,6 +1,8 @@
-export const VALID_MNEMONIC_WORD_COUNTS = [12, 15, 18, 21, 24] as const;
+export type ValidMnemonicWordCount = 12 | 15 | 18 | 21 | 24;
 
-export type ValidMnemonicWordCount = (typeof VALID_MNEMONIC_WORD_COUNTS)[number];
+export const VALID_MNEMONIC_WORD_COUNTS: readonly ValidMnemonicWordCount[] = [12, 15, 18, 21, 24];
+
+const VALID_MNEMONIC_WORD_COUNT_SET: ReadonlySet<number> = new Set(VALID_MNEMONIC_WORD_COUNTS);
 
 export type RestorePhraseValidation =
   { ok: true; phrase: string; wordCount: number } | { ok: false; error: string; wordCount: number };
@@ -20,8 +22,8 @@ export function countMnemonicWords(raw: string): number {
   return normalized.split(' ').length;
 }
 
-function isValidWordCount(count: number): count is ValidMnemonicWordCount {
-  return (VALID_MNEMONIC_WORD_COUNTS as readonly number[]).includes(count);
+function isValidWordCount(count: number): boolean {
+  return VALID_MNEMONIC_WORD_COUNT_SET.has(count);
 }
 
 /**
