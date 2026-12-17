@@ -1,7 +1,12 @@
+import { ed25519 } from '@noble/curves/ed25519';
+import { base64, hex } from '@scure/base';
+import * as btc from '@scure/btc-signer';
+import { PublicKey, SystemProgram, Transaction, TransactionMessage } from '@solana/web3.js';
 import {
   buildUnsignedBtcPsbt,
   buildUnsignedStxTransfer,
   createSigner,
+  verifyBtcBip322Message,
   type SecureStorage,
 } from '@stackr/signer';
 import { describe, expect, it, vi } from 'vitest';
@@ -318,29 +323,66 @@ describe('extension RPC router', () => {
     expect(router.listPendingApprovals()).toEqual([]);
   });
 
-  it('routes leather_signMessage for BTC and STX through the approval queue', async () => {
+  it('routes leather_signMessage for BTC (BIP-322) and STX through approval and keeps btc_signMessage BIP-340', async () => {
     const signer = createSigner(createMemoryStorage());
     await signer.initialize(TEST_MNEMONIC);
     const router = createRpcRouter({ signer, isUnlocked: () => true });
     router.approveOrigin('https://leather-dapp.example');
 
+    // Leather BTC signMessage returns a verifiable BIP-322 signature for the bc1p address.
     const btcSignPromise = router.handleRpc({
       origin: 'https://leather-dapp.example',
       method: 'leather_signMessage',
-      params: { message: 'Hello Bitcoin' },
+      params: { message: 'Hello Bitcoin', paymentType: 'p2tr', type: 'bip322' },
     });
     const btcPending = router.listPendingApprovals()[0];
     if (btcPending === undefined) throw new Error('expected BTC sign approval');
     expect(btcPending.chain).toBe('btc');
+    expect(btcPending.summary).toContain('BIP-322');
     expect(btcPending.payloadDisplay).toBe('Hello Bitcoin');
     await router.resolveApproval(btcPending.id, true);
 
     const btcSigned = await btcSignPromise;
     if (!isRecord(btcSigned)) throw new Error('expected signed BTC response');
-    expect(String(btcSigned.address)).toMatch(/^bc1p/);
+    const btcAddress = String(btcSigned.address);
+    const btcSignature = String(btcSigned.signature);
+    expect(btcAddress).toMatch(/^bc1p/);
     expect(btcSigned.message).toBe('Hello Bitcoin');
-    expect(String(btcSigned.signature)).toMatch(/^[0-9a-f]{128}$/);
+    expect(verifyBtcBip322Message(btcAddress, 'Hello Bitcoin', btcSignature)).toBe(true);
+    expect(verifyBtcBip322Message(btcAddress, 'Different message', btcSignature)).toBe(false);
 
+    // Unsupported Leather signMessage options reject before queuing any approval.
+    for (const badParams of [
+      { message: 'Hello', type: 'ecdsa' },
+      { message: 'Hello', paymentType: 'p2wpkh' },
+      { message: 'Hello', network: 'testnet' },
+      { message: 'Hello', account: 1 },
+    ]) {
+      await expect(
+        router.handleRpc({
+          origin: 'https://leather-dapp.example',
+          method: 'leather_signMessage',
+          params: badParams,
+        })
+      ).rejects.toThrow(/Unsupported|only supports account/);
+    }
+    expect(router.listPendingApprovals()).toEqual([]);
+
+    // Existing btc_signMessage preserves raw BIP-340 Schnorr hex behaviour.
+    const rawBtcPromise = router.handleRpc({
+      origin: 'https://leather-dapp.example',
+      method: 'btc_signMessage',
+      params: { message: 'Hello BIP-340' },
+    });
+    const rawPending = router.listPendingApprovals()[0];
+    if (rawPending === undefined) throw new Error('expected btc_signMessage approval');
+    expect(rawPending.summary).toContain('BIP-340');
+    await router.resolveApproval(rawPending.id, true);
+    const rawSigned = await rawBtcPromise;
+    if (!isRecord(rawSigned)) throw new Error('expected raw BTC signature record');
+    expect(String(rawSigned.signature)).toMatch(/^[0-9a-f]{128}$/);
+
+    // Leather STX signMessage still routes to Stacks.
     const stxSignPromise = router.handleRpc({
       origin: 'https://leather-dapp.example',
       method: 'leather_signMessage',
@@ -357,39 +399,129 @@ describe('extension RPC router', () => {
     expect(String(stxSigned.signature).length).toBeGreaterThan(64);
   });
 
-  it('signs Bitcoin PSBTs via leather_signPsbt (hex and base64) after approval', async () => {
+  it('signs Bitcoin PSBTs via leather_signPsbt with hex and psbtBase64 inputs and returns a signed PSBT', async () => {
     const signer = createSigner(createMemoryStorage());
     await signer.initialize(TEST_MNEMONIC);
     const router = createRpcRouter({ signer, isUnlocked: () => true });
     router.approveOrigin('https://leather-dapp.example');
 
-    const btc = await signer.getAccount('btc', 0);
+    const btcAccount = await signer.getAccount('btc', 0);
     const recipient = 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4';
     const { psbtBase64 } = buildUnsignedBtcPsbt({
       inputs: [{ txid: '22'.repeat(32), vout: 0, valueSats: 200_000n }],
-      senderXOnlyPublicKeyHex: btc.publicKey,
+      senderXOnlyPublicKeyHex: btcAccount.publicKey,
       recipientAddress: recipient,
       amountSats: 150_000n,
-      changeAddress: btc.address,
+      changeAddress: btcAccount.address,
       changeSats: 40_000n,
     });
 
-    const signPromise = router.handleRpc({
+    // Case 1: hex input returns a signed PSBT (not a finalized raw transaction) in result.hex.
+    const hexSignPromise = router.handleRpc({
       origin: 'https://leather-dapp.example',
       method: 'leather_signPsbt',
       params: { hex: base64ToHex(psbtBase64) },
     });
+    const hexReq = await vi.waitUntil(() => router.listPendingApprovals()[0]);
+    expect(hexReq.method).toBe('leather_signPsbt');
+    expect(hexReq.chain).toBe('btc');
+    expect(hexReq.payloadDisplay).toContain(recipient);
+    await router.resolveApproval(hexReq.id, true);
+
+    const hexSigned = await hexSignPromise;
+    if (!isRecord(hexSigned)) throw new Error('expected signed PSBT record');
+    expect(hexSigned.kind).toBe('transaction');
+    expect(hexSigned.encoding).toBe('psbt-base64');
+    const parsedFromHex = btc.Transaction.fromPSBT(hex.decode(String(hexSigned.hex)));
+    expect(parsedFromHex.getInput(0).tapKeySig).toBeDefined();
+
+    // Case 2: psbtBase64 input also returns a parseable signed PSBT in result.hex.
+    const base64SignPromise = router.handleRpc({
+      origin: 'https://leather-dapp.example',
+      method: 'leather_signPsbt',
+      params: { psbtBase64 },
+    });
+    const base64Req = await vi.waitUntil(() => router.listPendingApprovals()[0]);
+    await router.resolveApproval(base64Req.id, true);
+
+    const base64Signed = await base64SignPromise;
+    if (!isRecord(base64Signed)) throw new Error('expected signed PSBT record');
+    expect(base64Signed.encoding).toBe('psbt-base64');
+    const parsedFromBase64 = btc.Transaction.fromPSBT(hex.decode(String(base64Signed.hex)));
+    expect(parsedFromBase64.getInput(0).tapKeySig).toBeDefined();
+
+    // Case 3: Stackr-native signPsbt still finalizes into a raw transaction hex when all inputs sign.
+    const nativePromise = router.handleRpc({
+      origin: 'https://leather-dapp.example',
+      method: 'signPsbt',
+      params: { psbtBase64 },
+    });
+    const nativeReq = await vi.waitUntil(() => router.listPendingApprovals()[0]);
+    await router.resolveApproval(nativeReq.id, true);
+
+    const nativeSigned = await nativePromise;
+    if (!isRecord(nativeSigned)) throw new Error('expected native signed tx record');
+    expect(nativeSigned.kind).toBe('transaction');
+    expect(nativeSigned.encoding).toBe('hex');
+    const rawFinalized = btc.Transaction.fromRaw(
+      hex.decode(String(nativeSigned.signedTransaction))
+    );
+    expect(rawFinalized.isFinal).toBe(true);
+  });
+
+  it('honours signAtIndex selection on leather_signPsbt and rejects invalid selections before prompting', async () => {
+    const signer = createSigner(createMemoryStorage());
+    await signer.initialize(TEST_MNEMONIC);
+    const router = createRpcRouter({ signer, isUnlocked: () => true });
+    router.approveOrigin('https://leather-dapp.example');
+
+    const btcAccount = await signer.getAccount('btc', 0);
+    const recipient = 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4';
+    const { psbtBase64 } = buildUnsignedBtcPsbt({
+      inputs: [
+        { txid: '22'.repeat(32), vout: 0, valueSats: 120_000n },
+        { txid: '33'.repeat(32), vout: 1, valueSats: 180_000n },
+      ],
+      senderXOnlyPublicKeyHex: btcAccount.publicKey,
+      recipientAddress: recipient,
+      amountSats: 250_000n,
+      changeAddress: btcAccount.address,
+      changeSats: 40_000n,
+    });
+
+    // Reject out-of-range, negative, empty, or broadcast options before queuing approval.
+    for (const badParams of [
+      { psbtBase64, signAtIndex: -1 },
+      { psbtBase64, signAtIndex: [] },
+      { psbtBase64, signAtIndex: 5 },
+      { psbtBase64, signAtIndex: '0' },
+      { psbtBase64, broadcast: true },
+    ]) {
+      await expect(
+        router.handleRpc({
+          origin: 'https://leather-dapp.example',
+          method: 'leather_signPsbt',
+          params: badParams,
+        })
+      ).rejects.toThrow();
+    }
+    expect(router.listPendingApprovals()).toEqual([]);
+
+    // Selecting only input 1 signs input 1 and leaves input 0 unsigned.
+    const selectivePromise = router.handleRpc({
+      origin: 'https://leather-dapp.example',
+      method: 'leather_signPsbt',
+      params: { hex: base64ToHex(psbtBase64), signAtIndex: 1 },
+    });
     const req = await vi.waitUntil(() => router.listPendingApprovals()[0]);
-    expect(req.method).toBe('leather_signPsbt');
-    expect(req.chain).toBe('btc');
-    expect(req.payloadDisplay).toContain(recipient);
+    expect(req.payloadDisplay).toContain('Signing inputs: 1');
     await router.resolveApproval(req.id, true);
 
-    const signed = await signPromise;
-    if (!isRecord(signed)) throw new Error('expected signed PSBT record');
-    expect(signed.kind).toBe('transaction');
-    expect(typeof signed.signedTransaction).toBe('string');
-    expect(String(signed.hex)).toMatch(/^[0-9a-f]+$/);
+    const selectiveSigned = await selectivePromise;
+    if (!isRecord(selectiveSigned)) throw new Error('expected selective signed PSBT');
+    const parsed = btc.Transaction.fromPSBT(hex.decode(String(selectiveSigned.hex)));
+    expect(parsed.getInput(0).tapKeySig).toBeUndefined();
+    expect(parsed.getInput(1).tapKeySig).toBeDefined();
   });
 
   it('supports sol_connect interactive approval and onlyIfTrusted silent reconnection', async () => {
@@ -458,17 +590,34 @@ describe('extension RPC router', () => {
     expect(decodeBase58(signedMsg.signature)).toHaveLength(64);
     expect(signedMsg.address).toBe(expectedSol.address);
 
-    // sol_signTransaction validates base64, requires approval, and returns detached signature.
-    const sampleMessageBase64 = btoa('solana-serialized-tx-message-bytes');
+    // sol_signTransaction decodes a valid Solana message, shows transfer details, and verifies signature.
+    const solRecipient = await signer.getAccount('sol', 1);
+    const payerKey = new PublicKey(expectedSol.address);
+    const recipientKey = new PublicKey(solRecipient.address);
+    const blockhash = '11111111111111111111111111111111';
+    const v0Message = new TransactionMessage({
+      payerKey,
+      recentBlockhash: blockhash,
+      instructions: [
+        SystemProgram.transfer({
+          fromPubkey: payerKey,
+          toPubkey: recipientKey,
+          lamports: 750_000_000,
+        }),
+      ],
+    }).compileToV0Message();
+    const messageBytes = v0Message.serialize();
     const signTxPromise = router.handleRpc({
       origin: 'https://sol-dapp.example',
       method: 'sol_signTransaction',
-      params: { messageBase64: sampleMessageBase64 },
+      params: { messageBase64: base64.encode(messageBytes) },
     });
-    const txReq = router.listPendingApprovals()[0];
-    if (txReq === undefined) throw new Error('expected sol_signTransaction approval');
+    const txReq = await vi.waitUntil(() => router.listPendingApprovals()[0]);
     expect(txReq.chain).toBe('sol');
-    expect(txReq.payloadDisplay).toContain('34 bytes');
+    expect(txReq.payloadDisplay).toContain(
+      `Send 0.75 SOL from ${expectedSol.address} (you) to ${solRecipient.address}`
+    );
+    expect(txReq.payloadDisplay).toContain(`Recent blockhash: ${blockhash}`);
     await router.resolveApproval(txReq.id, true);
 
     const signedTx = await signTxPromise;
@@ -477,8 +626,39 @@ describe('extension RPC router', () => {
     }
     expect(signedTx.kind).toBe('signature');
     expect(signedTx.encoding).toBe('base58');
-    expect(decodeBase58(signedTx.signature)).toHaveLength(64);
+    const sigBytes = decodeBase58(signedTx.signature);
+    expect(sigBytes).toHaveLength(64);
+    expect(ed25519.verify(sigBytes, messageBytes, decodeBase58(expectedSol.address))).toBe(true);
     expect(signedTx.address).toBe(expectedSol.address);
+
+    // Reject malformed text masquerading as a Solana transaction before queuing approval.
+    await expect(
+      router.handleRpc({
+        origin: 'https://sol-dapp.example',
+        method: 'sol_signTransaction',
+        params: { messageBase64: btoa('solana-serialized-tx-message-bytes') },
+      })
+    ).rejects.toThrow('cannot be shown');
+
+    // Reject a valid Solana transaction that does not require this wallet to sign.
+    const foreignTx = new Transaction({
+      feePayer: recipientKey,
+      recentBlockhash: blockhash,
+    }).add(
+      SystemProgram.transfer({
+        fromPubkey: recipientKey,
+        toPubkey: payerKey,
+        lamports: 1000,
+      })
+    );
+    await expect(
+      router.handleRpc({
+        origin: 'https://sol-dapp.example',
+        method: 'sol_signTransaction',
+        params: { messageBase64: base64.encode(foreignTx.serializeMessage()) },
+      })
+    ).rejects.toThrow('does not require a signature from your account');
+    expect(router.listPendingApprovals()).toEqual([]);
   });
 
   it('rejects signing from unauthorized origins and non-HTTPS non-loopback origins', async () => {

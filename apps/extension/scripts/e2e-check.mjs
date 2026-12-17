@@ -212,21 +212,35 @@ async function run() {
           Boolean(window.stackr.leather) &&
           window.stackr.leather.isStackr === true &&
           typeof window.stackr.leather.request === 'function' &&
-          window.LeatherProvider === window.stackr.leather,
-        hasSolana:
+          window.LeatherProvider === window.stackr.leather &&
+          window.btc === window.stackr.leather &&
+          window.StacksProvider === window.stackr.leather,
+        hasStackrNativeProviders:
+          Boolean(window.stackr.btc) &&
+          window.stackr.btc.isStackr === true &&
+          typeof window.stackr.btc.request === 'function' &&
+          window.stackr.btc !== window.stackr.leather &&
+          Boolean(window.stackr.stacks) &&
+          window.stackr.stacks.isStackr === true &&
+          typeof window.stackr.stacks.request === 'function' &&
+          window.stackr.stacks !== window.stackr.leather &&
           Boolean(window.stackr.solana) &&
           window.stackr.solana.isStackr === true &&
-          window.stackr.solana.isPhantom === false &&
-          window.stackr.solana.isConnected === false &&
-          window.stackr.solana.publicKey === null &&
-          typeof window.stackr.solana.connect === 'function' &&
-          typeof window.stackr.solana.disconnect === 'function' &&
-          typeof window.stackr.solana.signMessage === 'function' &&
-          typeof window.stackr.solana.signTransaction === 'function' &&
-          typeof window.stackr.solana.on === 'function' &&
-          typeof window.stackr.solana.off === 'function' &&
+          typeof window.stackr.solana.getAddress === 'function' &&
+          typeof window.stackr.solana.signMessage === 'function',
+        hasSolana:
           Boolean(window.phantom) &&
-          window.phantom.solana === window.stackr.solana,
+          Boolean(window.phantom.solana) &&
+          window.phantom.solana.isStackr === true &&
+          window.phantom.solana.isPhantom === false &&
+          window.phantom.solana.isConnected === false &&
+          window.phantom.solana.publicKey === null &&
+          typeof window.phantom.solana.connect === 'function' &&
+          typeof window.phantom.solana.disconnect === 'function' &&
+          typeof window.phantom.solana.signMessage === 'function' &&
+          typeof window.phantom.solana.signTransaction === 'function' &&
+          typeof window.phantom.solana.on === 'function' &&
+          typeof window.phantom.solana.off === 'function',
         chainId,
       };
     });
@@ -245,8 +259,15 @@ async function run() {
       'Expected EIP-6963 provider to match window.stackr.ethereum'
     );
     assert(providerCheck.hasEthereum, 'Expected window.stackr.ethereum and window.ethereum');
-    assert(providerCheck.hasLeather, 'Expected window.stackr.leather and window.LeatherProvider');
-    assert(providerCheck.hasSolana, 'Expected window.stackr.solana and window.phantom.solana');
+    assert(
+      providerCheck.hasLeather,
+      'Expected window.stackr.leather, window.LeatherProvider, window.btc, and window.StacksProvider'
+    );
+    assert(
+      providerCheck.hasStackrNativeProviders,
+      'Expected preserved window.stackr.btc, window.stackr.stacks, and window.stackr.solana contracts'
+    );
+    assert(providerCheck.hasSolana, 'Expected Phantom-compatible window.phantom.solana');
     assert(
       providerCheck.chainId === '0x1',
       `Expected live MV3 eth_chainId roundtrip to return '0x1', got ${String(providerCheck.chainId)}`

@@ -1,5 +1,6 @@
 import {
   describeBtcPsbt,
+  describeSolTransaction,
   describeStxTransaction,
   EthTypedDataPayloadSchema,
   SolTransactionPayloadSchema,
@@ -158,8 +159,73 @@ function base64ToHex(value: string): string {
   return out;
 }
 
-function decodedBase64ByteLength(value: string): number {
-  return atob(value).length;
+function parseSignAtIndex(value: unknown, method: string): number[] | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value === 'number') {
+    if (!Number.isInteger(value) || value < 0) {
+      throw new Error(`${method} signAtIndex must be a non-negative integer or array of indices`);
+    }
+    return [value];
+  }
+  if (Array.isArray(value) && value.length > 0) {
+    const indices: number[] = [];
+    for (const item of value) {
+      if (typeof item !== 'number' || !Number.isInteger(item) || item < 0) {
+        throw new Error(`${method} signAtIndex must be a non-negative integer or array of indices`);
+      }
+      indices.push(item);
+    }
+    return indices;
+  }
+  throw new Error(`${method} signAtIndex must be a non-negative integer or array of indices`);
+}
+
+function validateLeatherSignMessageParams(
+  rec: Record<string, unknown>,
+  method: string
+): { targetChain: 'btc' | 'stx'; message: string } {
+  const message = typeof rec.message === 'string' ? rec.message : '';
+  if (message === '') {
+    throw new Error(`${method} requires a non-empty message`);
+  }
+
+  if (rec.account !== undefined && rec.account !== 0) {
+    throw new Error(`${method} only supports account index 0`);
+  }
+
+  if (rec.chain !== undefined && rec.chain !== 'btc' && rec.chain !== 'stx') {
+    throw new Error(`Unsupported ${method} chain: ${String(rec.chain)}`);
+  }
+  if (rec.symbol !== undefined && rec.symbol !== 'BTC' && rec.symbol !== 'STX') {
+    throw new Error(`Unsupported ${method} symbol: ${String(rec.symbol)}`);
+  }
+
+  const targetChain: 'btc' | 'stx' =
+    rec.chain === 'stx' || rec.symbol === 'STX' || rec.network === 'stacks' ? 'stx' : 'btc';
+
+  if (targetChain === 'btc') {
+    if (rec.network !== undefined && rec.network !== 'mainnet' && rec.network !== 'bitcoin') {
+      throw new Error(`Unsupported ${method} network: ${String(rec.network)}`);
+    }
+    if (rec.type !== undefined && rec.type !== 'bip322') {
+      throw new Error(`Unsupported ${method} signature type: ${String(rec.type)}`);
+    }
+    if (rec.paymentType !== undefined && rec.paymentType !== 'p2tr') {
+      throw new Error(`Unsupported ${method} paymentType: ${String(rec.paymentType)}`);
+    }
+  } else {
+    if (rec.network !== undefined && rec.network !== 'mainnet' && rec.network !== 'stacks') {
+      throw new Error(`Unsupported ${method} network: ${String(rec.network)}`);
+    }
+    if (rec.type !== undefined) {
+      throw new Error(`Unsupported ${method} signature type for Stacks: ${String(rec.type)}`);
+    }
+    if (rec.paymentType !== undefined) {
+      throw new Error(`Unsupported ${method} paymentType for Stacks: ${String(rec.paymentType)}`);
+    }
+  }
+
+  return { targetChain, message };
 }
 
 function asArray(value: unknown): unknown[] {
@@ -408,14 +474,11 @@ export function createRpcRouter(deps: {
         case 'signMessage':
         case 'leather_signMessage': {
           const rec = asRecord(params);
-          const message = typeof rec.message === 'string' ? rec.message : '';
-          if (message === '') throw new Error(`${method} requires a non-empty message`);
-          const targetChain: 'btc' | 'stx' =
-            rec.chain === 'stx' || rec.symbol === 'STX' || rec.network === 'stacks' ? 'stx' : 'btc';
+          const { targetChain, message } = validateLeatherSignMessageParams(rec, method);
           const summary =
             targetChain === 'stx'
               ? 'Sign Stacks message (SIP-018)'
-              : 'Sign Bitcoin message (BIP-340)';
+              : 'Sign Bitcoin message (BIP-322)';
           return enqueue(
             {
               origin,
@@ -427,7 +490,9 @@ export function createRpcRouter(deps: {
             async () => {
               const [account, signed] = await Promise.all([
                 deps.signer.getAccount(targetChain, 0),
-                deps.signer.signMessage(targetChain, 0, message),
+                targetChain === 'btc'
+                  ? deps.signer.signMessage('btc', 0, message, { format: 'bip322' })
+                  : deps.signer.signMessage('stx', 0, message),
               ]);
               return {
                 signature: signed.signature,
@@ -439,30 +504,71 @@ export function createRpcRouter(deps: {
           );
         }
 
-        case 'signPsbt':
-        case 'leather_signPsbt': {
+        case 'signPsbt': {
           const rec = asRecord(params);
           const psbtBase64 = extractPsbtBase64(rec);
-          if (psbtBase64 === '') throw new Error(`${method} requires psbtBase64 or hex`);
+          if (psbtBase64 === '') throw new Error('signPsbt requires psbtBase64 or hex');
+          const signAtIndex = parseSignAtIndex(rec.signAtIndex, method);
           const { publicKey } = await deps.signer.getAccount('btc', 0);
+          const payloadDisplay = describeBtcPsbt(
+            psbtBase64,
+            publicKey,
+            signAtIndex !== undefined ? { signAtIndex } : undefined
+          );
           return enqueue(
             {
               origin,
               chain: 'btc',
               method,
               summary: 'Sign Bitcoin PSBT transaction',
-              payloadDisplay: describeBtcPsbt(psbtBase64, publicKey),
+              payloadDisplay,
+            },
+            () =>
+              deps.signer.signTransaction('btc', 0, {
+                psbtBase64,
+                ...(signAtIndex !== undefined ? { signAtIndex } : {}),
+              })
+          );
+        }
+
+        case 'leather_signPsbt': {
+          const rec = asRecord(params);
+          const psbtBase64 = extractPsbtBase64(rec);
+          if (psbtBase64 === '') throw new Error('leather_signPsbt requires psbtBase64 or hex');
+          if (rec.broadcast === true) {
+            throw new Error('leather_signPsbt does not support automatic broadcast');
+          }
+          if (rec.account !== undefined && rec.account !== 0) {
+            throw new Error('leather_signPsbt only supports account index 0');
+          }
+          if (rec.network !== undefined && rec.network !== 'mainnet' && rec.network !== 'bitcoin') {
+            throw new Error(`Unsupported leather_signPsbt network: ${String(rec.network)}`);
+          }
+          const signAtIndex = parseSignAtIndex(rec.signAtIndex, method);
+          const { publicKey } = await deps.signer.getAccount('btc', 0);
+          const payloadDisplay = describeBtcPsbt(
+            psbtBase64,
+            publicKey,
+            signAtIndex !== undefined ? { signAtIndex } : undefined
+          );
+          return enqueue(
+            {
+              origin,
+              chain: 'btc',
+              method,
+              summary: 'Sign Bitcoin PSBT transaction',
+              payloadDisplay,
             },
             async () => {
-              const signed = await deps.signer.signTransaction('btc', 0, { psbtBase64 });
+              const signed = await deps.signer.signTransaction('btc', 0, {
+                psbtBase64,
+                ...(signAtIndex !== undefined ? { signAtIndex } : {}),
+                finalize: false,
+              });
               if (signed.kind === 'transaction') {
-                const hex =
-                  signed.encoding === 'hex'
-                    ? signed.signedTransaction
-                    : base64ToHex(signed.signedTransaction);
                 return {
                   ...signed,
-                  hex,
+                  hex: base64ToHex(signed.signedTransaction),
                 };
               }
               return signed;
@@ -580,21 +686,15 @@ export function createRpcRouter(deps: {
             throw new Error('sol_signTransaction requires a valid base64 messageBase64 payload');
           }
           const { messageBase64 } = parsed.data;
-          let byteLength = 0;
-          try {
-            byteLength = decodedBase64ByteLength(messageBase64);
-          } catch {
-            throw new Error('sol_signTransaction requires a valid base64 messageBase64 payload');
-          }
-          const preview =
-            messageBase64.length > 96 ? `${messageBase64.slice(0, 96)}...` : messageBase64;
+          const { address } = await deps.signer.getAccount('sol', 0);
+          const payloadDisplay = describeSolTransaction(messageBase64, address);
           return enqueue(
             {
               origin,
               chain: 'sol',
               method,
               summary: 'Sign Solana transaction',
-              payloadDisplay: `Solana transaction message (${byteLength} bytes)\n${preview}`,
+              payloadDisplay,
             },
             async () => {
               const [account, signed] = await Promise.all([
