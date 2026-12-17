@@ -2,6 +2,7 @@
 
 import { Header } from '@/components/header';
 import { HyperliquidBuilderApproval } from '@/components/hyperliquid-builder-approval';
+import { HyperliquidPaperControls } from '@/components/hyperliquid-paper-controls';
 import { HyperliquidPaperPanel } from '@/components/hyperliquid-paper-panel';
 import { CandleChartBody } from '@/components/market-candle-view';
 import {
@@ -676,41 +677,14 @@ export default function TradePage() {
                 </div>
 
                 {isPaperMode ? (
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex gap-1">
-                      <Button
-                        size="sm"
-                        variant={orderType === 'market' ? 'secondary' : 'ghost'}
-                        className="h-7 px-2 font-mono text-xs"
-                        onClick={() => setOrderType('market')}
-                      >
-                        Market
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant={orderType === 'limit' ? 'secondary' : 'ghost'}
-                        className="h-7 px-2 font-mono text-xs"
-                        onClick={() => setOrderType('limit')}
-                      >
-                        Limit
-                      </Button>
-                    </div>
-                    <div className="flex gap-1">
-                      {LEVERAGE_PRESETS.filter(
-                        (lev) => lev <= (activeMarket?.maxLeverage ?? 20)
-                      ).map((lev) => (
-                        <Button
-                          key={lev}
-                          size="sm"
-                          variant={effectiveLeverage === lev ? 'primary' : 'ghost'}
-                          className="h-7 px-2 font-mono text-xs"
-                          onClick={() => setLeverage(lev)}
-                        >
-                          {lev}x
-                        </Button>
-                      ))}
-                    </div>
-                  </div>
+                  <HyperliquidPaperControls
+                    orderType={orderType}
+                    leverage={effectiveLeverage}
+                    leveragePresets={LEVERAGE_PRESETS}
+                    maxLeverage={activeMarket?.maxLeverage ?? 20}
+                    onSelectOrderType={setOrderType}
+                    onSelectLeverage={setLeverage}
+                  />
                 ) : null}
 
                 {!isPaperMode || orderType === 'limit' ? (
