@@ -1,4 +1,5 @@
 import { Button, Input, screenContentStyle } from '@/components/controls';
+import { walletVisualTokens as visual } from '@/components/wallet-visual-tokens';
 import {
   backupFlowReducer,
   checkQuizAnswers,
@@ -27,7 +28,10 @@ const expiringClipboard = createExpiringClipboard(Clipboard, (fn, ms) => {
 
 function Paragraph({ children, muted = false }: { children: React.ReactNode; muted?: boolean }) {
   return (
-    <Text color={`${muted ? 'textMuted' : 'text'}`} fontSize="3">
+    <Text
+      color={muted ? visual.colour.textMuted : visual.colour.text}
+      fontSize={visual.typeSize[3]}
+    >
       {children}
     </Text>
   );
@@ -42,10 +46,14 @@ function HoldToReveal({ onReveal }: { onReveal: () => void }) {
   useEffect(() => hold.dispose, [hold]);
 
   return (
-    <YStack gap="3">
+    <YStack gap={visual.space[3]}>
       <Paragraph>Make sure nobody can see your screen.</Paragraph>
-      <Button backgroundColor="accent" onPressIn={hold.start} onPressOut={hold.cancel}>
-        <Text color="accentText" fontSize="4" fontWeight="700">
+      <Button
+        backgroundColor={visual.colour.accent}
+        onPressIn={hold.start}
+        onPressOut={hold.cancel}
+      >
+        <Text color={visual.colour.accentText} fontSize={visual.typeSize[4]} fontWeight="700">
           {progress > 0 && progress < 1 ? 'Keep holding…' : 'Hold to reveal'}
         </Text>
       </Button>
@@ -136,13 +144,17 @@ export default function BackupScreen() {
   const phrase = useMemo(() => words.join(' '), [words]);
 
   return (
-    <ScrollView flex={1} backgroundColor="background" contentContainerStyle={screenContentStyle}>
-      <Text color="text" fontSize="5" fontWeight="700">
+    <ScrollView
+      flex={1}
+      backgroundColor={visual.colour.background}
+      contentContainerStyle={screenContentStyle}
+    >
+      <Text color={visual.colour.text} fontSize={visual.typeSize[5]} fontWeight="700">
         Backup & keys
       </Text>
 
       {stage === 'intro' ? (
-        <YStack gap="3">
+        <YStack gap={visual.space[3]}>
           <Paragraph>
             Your recovery phrase is the only backup for Bitcoin, Stacks and Sui. Anyone who has it
             controls those funds; Stackr can never recover it for you, and will never ask for it.
@@ -156,20 +168,20 @@ export default function BackupScreen() {
               Backup verified on this device. You can view it again anytime.
             </Paragraph>
           ) : null}
-          <Button backgroundColor="accent" onPress={() => void begin()}>
-            <Text color="accentText" fontSize="4" fontWeight="700">
+          <Button backgroundColor={visual.colour.accent} onPress={() => void begin()}>
+            <Text color={visual.colour.accentText} fontSize={visual.typeSize[4]} fontWeight="700">
               Show recovery phrase
             </Text>
           </Button>
           <YStack
-            backgroundColor="surface"
-            borderColor="border"
+            backgroundColor={visual.colour.surface}
+            borderColor={visual.colour.border}
             borderWidth={1}
-            borderRadius="2"
-            padding="3"
-            gap="2"
+            borderRadius={visual.radius[2]}
+            padding={visual.space[3]}
+            gap={visual.space[2]}
           >
-            <Text color="text" fontSize="3" fontWeight="700">
+            <Text color={visual.colour.text} fontSize={visual.typeSize[3]} fontWeight="700">
               Ethereum & Solana keys
             </Text>
             <Paragraph muted>
@@ -183,21 +195,21 @@ export default function BackupScreen() {
       {stage === 'authenticating' ? <Paragraph muted>Confirm it is you…</Paragraph> : null}
 
       {stage === 'unprotected-warning' ? (
-        <YStack gap="3">
+        <YStack gap={visual.space[3]}>
           <Paragraph>
             This device has no passcode or biometrics. Anyone holding it could open this screen —
             consider enabling a device lock first.
           </Paragraph>
           <Button
-            backgroundColor="accent"
+            backgroundColor={visual.colour.accent}
             onPress={() => dispatch({ type: 'acknowledge-unprotected' })}
           >
-            <Text color="accentText" fontSize="4" fontWeight="700">
+            <Text color={visual.colour.accentText} fontSize={visual.typeSize[4]} fontWeight="700">
               I understand, continue
             </Text>
           </Button>
           <Button chromeless onPress={leave}>
-            <Text color="textMuted" fontSize="3">
+            <Text color={visual.colour.textMuted} fontSize={visual.typeSize[3]}>
               Cancel
             </Text>
           </Button>
@@ -207,23 +219,23 @@ export default function BackupScreen() {
       {stage === 'hold' ? <HoldToReveal onReveal={reveal} /> : null}
 
       {stage === 'revealed' || stage === 'quiz' ? (
-        <YStack gap="3">
-          <XStack flexWrap="wrap" gap="2">
+        <YStack gap={visual.space[3]}>
+          <XStack flexWrap="wrap" gap={visual.space[2]}>
             {words.map((word, index) => (
               <XStack
                 key={`${index}-${word}`}
-                backgroundColor="surface"
-                borderColor="border"
+                backgroundColor={visual.colour.surface}
+                borderColor={visual.colour.border}
                 borderWidth={1}
-                borderRadius="2"
-                paddingHorizontal="3"
-                paddingVertical="2"
-                gap="2"
+                borderRadius={visual.radius[2]}
+                paddingHorizontal={visual.space[3]}
+                paddingVertical={visual.space[2]}
+                gap={visual.space[2]}
               >
-                <Text color="textMuted" fontSize={8} fontFamily="mono">
+                <Text color={visual.colour.textMuted} fontSize={8} fontFamily={visual.family.mono}>
                   {index + 1}
                 </Text>
-                <Text color="text" fontSize={12} fontFamily="mono">
+                <Text color={visual.colour.text} fontSize={12} fontFamily={visual.family.mono}>
                   {word}
                 </Text>
               </XStack>
@@ -231,9 +243,13 @@ export default function BackupScreen() {
           </XStack>
 
           {stage === 'revealed' ? (
-            <YStack gap="2">
-              <Button backgroundColor="accent" onPress={startQuiz}>
-                <Text color="accentText" fontSize="4" fontWeight="700">
+            <YStack gap={visual.space[2]}>
+              <Button backgroundColor={visual.colour.accent} onPress={startQuiz}>
+                <Text
+                  color={visual.colour.accentText}
+                  fontSize={visual.typeSize[4]}
+                  fontWeight="700"
+                >
                   I wrote it down — verify
                 </Text>
               </Button>
@@ -243,7 +259,7 @@ export default function BackupScreen() {
                   void Share.share({ message: buildShareMessage(phrase) });
                 }}
               >
-                <Text color="textMuted" fontSize="3">
+                <Text color={visual.colour.textMuted} fontSize={visual.typeSize[3]}>
                   Save to password manager…
                 </Text>
               </Button>
@@ -253,7 +269,7 @@ export default function BackupScreen() {
                   void expiringClipboard.copy(phrase).then(() => setCopied(true));
                 }}
               >
-                <Text color="textMuted" fontSize="3">
+                <Text color={visual.colour.textMuted} fontSize={visual.typeSize[3]}>
                   {copied ? 'Copied — clears in 60s' : 'Copy (auto-clears in 60s)'}
                 </Text>
               </Button>
@@ -263,7 +279,7 @@ export default function BackupScreen() {
               </Paragraph>
             </YStack>
           ) : (
-            <YStack gap="2">
+            <YStack gap={visual.space[2]}>
               <Paragraph>
                 Enter word #{quizIndexes[0] + 1} and word #{quizIndexes[1] + 1} to verify your
                 backup.
@@ -274,10 +290,10 @@ export default function BackupScreen() {
                 placeholder={`Word #${quizIndexes[0] + 1}`}
                 autoCapitalize="none"
                 autoCorrect={false}
-                backgroundColor="surface"
-                borderColor="border"
-                color="text"
-                fontFamily="mono"
+                backgroundColor={visual.colour.surface}
+                borderColor={visual.colour.border}
+                color={visual.colour.text}
+                fontFamily={visual.family.mono}
               />
               <Input
                 value={quizAnswers[1]}
@@ -285,18 +301,22 @@ export default function BackupScreen() {
                 placeholder={`Word #${quizIndexes[1] + 1}`}
                 autoCapitalize="none"
                 autoCorrect={false}
-                backgroundColor="surface"
-                borderColor="border"
-                color="text"
-                fontFamily="mono"
+                backgroundColor={visual.colour.surface}
+                borderColor={visual.colour.border}
+                color={visual.colour.text}
+                fontFamily={visual.family.mono}
               />
               {quizError ? (
-                <Text color="negative" fontSize="2">
+                <Text color={visual.colour.negative} fontSize={visual.typeSize[2]}>
                   Those words do not match — check your backup and try again.
                 </Text>
               ) : null}
-              <Button backgroundColor="accent" onPress={() => void submitQuiz()}>
-                <Text color="accentText" fontSize="4" fontWeight="700">
+              <Button backgroundColor={visual.colour.accent} onPress={() => void submitQuiz()}>
+                <Text
+                  color={visual.colour.accentText}
+                  fontSize={visual.typeSize[4]}
+                  fontWeight="700"
+                >
                   Verify backup
                 </Text>
               </Button>
@@ -306,12 +326,12 @@ export default function BackupScreen() {
       ) : null}
 
       {stage === 'verified' ? (
-        <YStack gap="3">
+        <YStack gap={visual.space[3]}>
           <Paragraph>
             Backup verified. Your Bitcoin, Stacks and Sui keys are now recoverable from your phrase.
           </Paragraph>
           <Button chromeless onPress={leave}>
-            <Text color="textMuted" fontSize="3">
+            <Text color={visual.colour.textMuted} fontSize={visual.typeSize[3]}>
               Done
             </Text>
           </Button>

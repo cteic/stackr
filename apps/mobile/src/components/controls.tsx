@@ -1,5 +1,5 @@
 import { Input as InputBase } from '@tamagui/input';
-import { style, styled, View } from 'tamagui';
+import { style, styled, View, type GetProps } from 'tamagui';
 
 /**
  * The app's own Button, matching the stock Tamagui Button under this app's
@@ -11,7 +11,7 @@ import { style, styled, View } from 'tamagui';
  * height, horizontal padding, radius and gap read the same tokens those sizes
  * read.
  */
-export const Button = styled(View, {
+const ButtonFrame = styled(View, {
   displayName: 'Button',
   role: 'button',
   tabIndex: 0,
@@ -67,3 +67,30 @@ export const Input = styled(InputBase, {
  * ScrollView's `contentContainerStyle` as a piece built by `style()`.
  */
 export const screenContentStyle = style({ padding: 20, paddingTop: 72, gap: 20 });
+
+type ButtonProps = Omit<GetProps<typeof ButtonFrame>, 'disabled'> & { disabled?: boolean };
+
+export function Button({
+  disabled = false,
+  tabIndex = 0,
+  accessibilityState,
+  onPress,
+  onPressIn,
+  onPressOut,
+  onLongPress,
+  ...props
+}: ButtonProps) {
+  return (
+    <ButtonFrame
+      {...props}
+      disabled={disabled}
+      tabIndex={disabled ? -1 : tabIndex}
+      aria-disabled={disabled || undefined}
+      accessibilityState={disabled ? { ...accessibilityState, disabled: true } : accessibilityState}
+      onPress={disabled ? undefined : onPress}
+      onPressIn={disabled ? undefined : onPressIn}
+      onPressOut={disabled ? undefined : onPressOut}
+      onLongPress={disabled ? undefined : onLongPress}
+    />
+  );
+}

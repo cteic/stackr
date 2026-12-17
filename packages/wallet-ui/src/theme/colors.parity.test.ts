@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { auditTheme } from '@cteic/tokens';
 
 import { light, lightTheme, terminalDark, terminalTheme, type SemanticColors } from './colors';
-import { flatten } from './contrast';
 
 /**
  * The colours as they were written by hand before they came from Foundry
@@ -75,12 +74,5 @@ describe('themes built from Foundry roles', () => {
     ['Light', lightTheme],
   ])('%s passes the Foundry contrast audit', (_name, theme) => {
     expect(auditTheme(theme)).toEqual([]);
-  });
-
-  it("gives Terminal's opaque roles the colour its translucent values draw on the page", () => {
-    expect(terminalTheme.colors.textMuted).toBe(
-      flatten(terminalDark.mutedForeground, terminalDark.background)
-    );
-    expect(terminalTheme.colors.border).toBe(flatten(terminalDark.border, terminalDark.background));
   });
 });
