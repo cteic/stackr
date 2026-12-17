@@ -5,7 +5,7 @@ appId: ie.stackr.wallet
     clearState: true
 - tapOn:
     id: 'local-restore-wallet'
-- assertVisible: 'Restore wallet'
+- assertVisible: 'Restore recovery phrase'
 - assertVisible: 'hold to restore & replace keys'
 - tapOn: 'Cancel'
 - assertVisible: 'Stackr Wallet'

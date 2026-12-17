@@ -17,4 +17,4 @@ appId: ie.stackr.wallet
 - assertVisible: 'Self-custody accounts'
 - tapOn: 'Settings'
 - assertVisible: 'Settings'
-- tapOn: 'Done'
+- tapOn: 'Back'
