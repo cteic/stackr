@@ -131,17 +131,23 @@ export default function RestoreScreen() {
     setRestoreError(null);
     try {
       await restoreLocalWallet(phrase);
-      await backup.confirmVerified();
-      setInput('');
-      router.replace('/(wallet)/balance');
     } catch {
       setRestoreError(
         'Could not restore your recovery phrase into secure storage. Check the phrase and try again.'
       );
       setAttempt((current) => current + 1);
-    } finally {
       setBusy(false);
+      return;
     }
+
+    setInput('');
+    try {
+      await backup.confirmVerified();
+    } catch {
+      // Wallet is already restored in secure storage; leave backup flag unverified so the user can retry later.
+    }
+    setBusy(false);
+    router.replace('/(wallet)/balance');
   }, [validation, busy, backup]);
 
   return (
