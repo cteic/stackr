@@ -1,4 +1,5 @@
 import { ActivityList } from '@/components/activity-list';
+import { screenContentStyle } from '@/components/controls';
 import { useActivity } from '@/lib/queries';
 import { useWalletState } from '@/lib/use-wallet-state';
 import { RefreshControl } from 'react-native';
@@ -11,8 +12,8 @@ export default function ActivityScreen() {
   return (
     <ScrollView
       flex={1}
-      backgroundColor="$background"
-      contentContainerStyle={{ padding: 20, paddingTop: 72, gap: 20 }}
+      backgroundColor="background"
+      contentContainerStyle={screenContentStyle}
       refreshControl={
         <RefreshControl
           refreshing={activity.isRefetching}
@@ -21,7 +22,7 @@ export default function ActivityScreen() {
         />
       }
     >
-      <Text color="$text" fontSize="$5" fontWeight="700">
+      <Text color="text" fontSize="5" fontWeight="700">
         Activity
       </Text>
       <ActivityList

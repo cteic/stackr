@@ -13,7 +13,7 @@ const colors = {
 function TabLabel({ label, focused }: { label: string; focused: boolean }) {
   return (
     <Text
-      fontSize="$2"
+      fontSize="2"
       textTransform="uppercase"
       letterSpacing={1}
       color={focused ? colors.active : colors.inactive}

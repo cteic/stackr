@@ -19,32 +19,32 @@ export function BackupBanner({ variant, onDismiss }: BackupBannerProps) {
 
   return (
     <YStack
-      backgroundColor="$surface"
-      borderColor={urgent ? '$negative' : '$border'}
+      backgroundColor="surface"
+      borderColor={`${urgent ? 'negative' : 'border'}`}
       borderWidth={1}
-      borderRadius="$2"
-      padding="$3"
-      gap="$2"
+      borderRadius="2"
+      padding="3"
+      gap="2"
     >
-      <Text color={urgent ? '$negative' : '$text'} fontSize="$3" fontWeight="700">
+      <Text color={`${urgent ? 'negative' : 'text'}`} fontSize="3" fontWeight="700">
         {urgent ? 'Back up your wallet — you have funds at risk' : 'Back up your wallet'}
       </Text>
-      <Text color="$textMuted" fontSize="$2">
+      <Text color="textMuted" fontSize="2">
         {urgent
           ? 'Your Bitcoin, Stacks and Sui keys exist only on this phone. If it is lost before you back up, those funds are gone.'
           : 'Your Bitcoin, Stacks and Sui keys live only on this device until you save the recovery phrase.'}
       </Text>
-      <XStack gap="$2">
+      <XStack gap="2">
         <Link href="/(wallet)/backup" asChild>
-          <Button size="sm" backgroundColor="$accent" flexGrow={1}>
-            <Text color="$accentText" fontSize="$3" fontWeight="700">
+          <Button size="sm" backgroundColor="accent" flexGrow={1}>
+            <Text color="accentText" fontSize="3" fontWeight="700">
               Back up now
             </Text>
           </Button>
         </Link>
         {urgent ? null : (
           <Button size="sm" chromeless onPress={onDismiss}>
-            <Text color="$textMuted" fontSize="$3">
+            <Text color="textMuted" fontSize="3">
               Later
             </Text>
           </Button>
