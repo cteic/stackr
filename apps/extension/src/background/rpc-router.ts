@@ -2,7 +2,7 @@ import {
   describeBtcPsbt,
   describeStxTransaction,
   EthTypedDataPayloadSchema,
-  type DerivedAccount,
+  SolTransactionPayloadSchema,
   type SignerChain,
   type StackrSigner,
 } from '@stackr/signer';
@@ -16,6 +16,10 @@ import {
  */
 export type SupportedRpcMethod =
   | 'getAddresses'
+  | 'leather_getAddresses'
+  | 'leather_signMessage'
+  | 'leather_signPsbt'
+  | 'signMessage'
   | 'btc_getAddresses'
   | 'btc_signMessage'
   | 'signPsbt'
@@ -27,8 +31,10 @@ export type SupportedRpcMethod =
   | 'eth_chainId'
   | 'personal_sign'
   | 'eth_signTypedData_v4'
+  | 'sol_connect'
   | 'sol_getAddress'
   | 'sol_signMessage'
+  | 'sol_signTransaction'
   | 'sui_getAddress'
   | 'sui_signMessage';
 
@@ -61,19 +67,99 @@ export interface RpcRouter {
 
 const DEFAULT_ETH_CHAIN_ID = '0x1';
 
+type ConnectMethod =
+  | 'eth_requestAccounts'
+  | 'getAddresses'
+  | 'leather_getAddresses'
+  | 'btc_getAddresses'
+  | 'stx_getAddresses'
+  | 'sol_connect'
+  | 'sol_getAddress'
+  | 'sui_getAddress';
+
 function requireOrigin(origin: string): string {
   const trimmed = origin.trim();
-  if (!trimmed.startsWith('https://') && !trimmed.startsWith('http://localhost')) {
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
     throw new Error('Rejected RPC request from unverified or non-HTTPS origin');
   }
-  return trimmed;
+  const isHttps = parsed.protocol === 'https:';
+  const isLoopbackHttp =
+    parsed.protocol === 'http:' &&
+    (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1');
+  if (
+    (!isHttps && !isLoopbackHttp) ||
+    parsed.pathname !== '/' ||
+    parsed.search !== '' ||
+    parsed.hash !== ''
+  ) {
+    throw new Error('Rejected RPC request from unverified or non-HTTPS origin');
+  }
+  return parsed.origin;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function asRecord(value: unknown): Record<string, unknown> {
-  if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
-    return value as Record<string, unknown>;
+  return isRecord(value) ? value : {};
+}
+
+function resolveConnectChain(method: ConnectMethod): SignerChain {
+  switch (method) {
+    case 'eth_requestAccounts':
+      return 'eth';
+    case 'stx_getAddresses':
+      return 'stx';
+    case 'sol_connect':
+    case 'sol_getAddress':
+      return 'sol';
+    case 'sui_getAddress':
+      return 'sui';
+    case 'getAddresses':
+    case 'leather_getAddresses':
+    case 'btc_getAddresses':
+      return 'btc';
   }
-  return {};
+}
+
+function isConnectMethod(method: string): method is ConnectMethod {
+  return (
+    method === 'eth_requestAccounts' ||
+    method === 'getAddresses' ||
+    method === 'leather_getAddresses' ||
+    method === 'btc_getAddresses' ||
+    method === 'stx_getAddresses' ||
+    method === 'sol_connect' ||
+    method === 'sol_getAddress' ||
+    method === 'sui_getAddress'
+  );
+}
+
+function extractPsbtBase64(rec: Record<string, unknown>): string {
+  if (typeof rec.psbtBase64 === 'string' && rec.psbtBase64.length > 0) {
+    return rec.psbtBase64;
+  }
+  if (typeof rec.hex === 'string' && rec.hex.length > 0) {
+    return hexToBase64(rec.hex);
+  }
+  return '';
+}
+
+function base64ToHex(value: string): string {
+  const binary = atob(value);
+  let out = '';
+  for (let i = 0; i < binary.length; i += 1) {
+    out += binary.charCodeAt(i).toString(16).padStart(2, '0');
+  }
+  return out;
+}
+
+function decodedBase64ByteLength(value: string): number {
+  return atob(value).length;
 }
 
 function asArray(value: unknown): unknown[] {
@@ -155,17 +241,6 @@ export function createRpcRouter(deps: {
     });
   }
 
-  async function getAllAccounts(): Promise<Record<SignerChain, DerivedAccount>> {
-    const [btc, stx, eth, sol, sui] = await Promise.all([
-      deps.signer.getAccount('btc', 0),
-      deps.signer.getAccount('stx', 0),
-      deps.signer.getAccount('eth', 0),
-      deps.signer.getAccount('sol', 0),
-      deps.signer.getAccount('sui', 0),
-    ]);
-    return { btc, stx, eth, sol, sui };
-  }
-
   return {
     isOriginApproved: (origin) => approvedOrigins.has(origin),
     approveOrigin(origin) {
@@ -206,66 +281,84 @@ export function createRpcRouter(deps: {
         return [eth.address];
       }
 
+      if (method === 'sol_connect' && asRecord(params).onlyIfTrusted === true) {
+        if (!deps.isUnlocked() || !approvedOrigins.has(origin)) {
+          throw new Error('Origin is not trusted for silent Solana connection');
+        }
+        const sol = await deps.signer.getAccount('sol', 0);
+        return { address: sol.address, publicKey: sol.publicKey };
+      }
+
       requireUnlocked();
 
       // Connection / address discovery methods
-      if (
-        method === 'eth_requestAccounts' ||
-        method === 'getAddresses' ||
-        method === 'btc_getAddresses' ||
-        method === 'stx_getAddresses' ||
-        method === 'sol_getAddress' ||
-        method === 'sui_getAddress'
-      ) {
+      if (isConnectMethod(method)) {
         const returnForMethod = async () => {
-          const all = await getAllAccounts();
           switch (method) {
-            case 'eth_requestAccounts':
-              return [all.eth.address];
-            case 'btc_getAddresses':
+            case 'eth_requestAccounts': {
+              const eth = await deps.signer.getAccount('eth', 0);
+              return [eth.address];
+            }
+            case 'btc_getAddresses': {
+              const btc = await deps.signer.getAccount('btc', 0);
               return {
                 addresses: [
                   {
                     symbol: 'BTC',
                     type: 'p2tr',
-                    address: all.btc.address,
-                    publicKey: all.btc.publicKey,
-                    derivationPath: all.btc.path,
+                    address: btc.address,
+                    publicKey: btc.publicKey,
+                    derivationPath: btc.path,
                   },
                 ],
               };
-            case 'stx_getAddresses':
+            }
+            case 'stx_getAddresses': {
+              const stx = await deps.signer.getAccount('stx', 0);
               return {
                 addresses: [
                   {
                     symbol: 'STX',
-                    address: all.stx.address,
-                    publicKey: all.stx.publicKey,
-                    derivationPath: all.stx.path,
+                    address: stx.address,
+                    publicKey: stx.publicKey,
+                    derivationPath: stx.path,
                   },
                 ],
               };
-            case 'sol_getAddress':
-              return { address: all.sol.address, publicKey: all.sol.publicKey };
-            case 'sui_getAddress':
-              return { address: all.sui.address, publicKey: all.sui.publicKey };
+            }
+            case 'sol_connect':
+            case 'sol_getAddress': {
+              const sol = await deps.signer.getAccount('sol', 0);
+              return { address: sol.address, publicKey: sol.publicKey };
+            }
+            case 'sui_getAddress': {
+              const sui = await deps.signer.getAccount('sui', 0);
+              return { address: sui.address, publicKey: sui.publicKey };
+            }
             case 'getAddresses':
-            default:
+            case 'leather_getAddresses': {
+              const [btc, stx] = await Promise.all([
+                deps.signer.getAccount('btc', 0),
+                deps.signer.getAccount('stx', 0),
+              ]);
               return {
                 addresses: [
                   {
                     symbol: 'BTC',
                     type: 'p2tr',
-                    address: all.btc.address,
-                    publicKey: all.btc.publicKey,
+                    address: btc.address,
+                    publicKey: btc.publicKey,
+                    derivationPath: btc.path,
                   },
                   {
                     symbol: 'STX',
-                    address: all.stx.address,
-                    publicKey: all.stx.publicKey,
+                    address: stx.address,
+                    publicKey: stx.publicKey,
+                    derivationPath: stx.path,
                   },
                 ],
               };
+            }
           }
         };
 
@@ -273,16 +366,7 @@ export function createRpcRouter(deps: {
           return returnForMethod();
         }
 
-        const chain: SignerChain =
-          method === 'eth_requestAccounts'
-            ? 'eth'
-            : method === 'stx_getAddresses'
-              ? 'stx'
-              : method === 'sol_getAddress'
-                ? 'sol'
-                : method === 'sui_getAddress'
-                  ? 'sui'
-                  : 'btc';
+        const chain = resolveConnectChain(method);
 
         return enqueue(
           {
@@ -303,7 +387,7 @@ export function createRpcRouter(deps: {
         throw new Error(`Origin ${origin} is not connected. Call a connect method first.`);
       }
 
-      // Signing methods — ALWAYS require explicit user approval in the queue
+      // Signing methods ALWAYS require explicit user approval in the queue
       switch (method) {
         case 'btc_signMessage': {
           const rec = asRecord(params);
@@ -321,15 +405,45 @@ export function createRpcRouter(deps: {
           );
         }
 
-        case 'signPsbt': {
+        case 'signMessage':
+        case 'leather_signMessage': {
           const rec = asRecord(params);
-          const psbtBase64 =
-            typeof rec.psbtBase64 === 'string'
-              ? rec.psbtBase64
-              : typeof rec.hex === 'string'
-                ? hexToBase64(rec.hex)
-                : '';
-          if (psbtBase64 === '') throw new Error('signPsbt requires psbtBase64');
+          const message = typeof rec.message === 'string' ? rec.message : '';
+          if (message === '') throw new Error(`${method} requires a non-empty message`);
+          const targetChain: 'btc' | 'stx' =
+            rec.chain === 'stx' || rec.symbol === 'STX' || rec.network === 'stacks' ? 'stx' : 'btc';
+          const summary =
+            targetChain === 'stx'
+              ? 'Sign Stacks message (SIP-018)'
+              : 'Sign Bitcoin message (BIP-340)';
+          return enqueue(
+            {
+              origin,
+              chain: targetChain,
+              method,
+              summary,
+              payloadDisplay: message,
+            },
+            async () => {
+              const [account, signed] = await Promise.all([
+                deps.signer.getAccount(targetChain, 0),
+                deps.signer.signMessage(targetChain, 0, message),
+              ]);
+              return {
+                signature: signed.signature,
+                publicKey: signed.publicKey,
+                address: account.address,
+                message,
+              };
+            }
+          );
+        }
+
+        case 'signPsbt':
+        case 'leather_signPsbt': {
+          const rec = asRecord(params);
+          const psbtBase64 = extractPsbtBase64(rec);
+          if (psbtBase64 === '') throw new Error(`${method} requires psbtBase64 or hex`);
           const { publicKey } = await deps.signer.getAccount('btc', 0);
           return enqueue(
             {
@@ -339,7 +453,20 @@ export function createRpcRouter(deps: {
               summary: 'Sign Bitcoin PSBT transaction',
               payloadDisplay: describeBtcPsbt(psbtBase64, publicKey),
             },
-            () => deps.signer.signTransaction('btc', 0, { psbtBase64 })
+            async () => {
+              const signed = await deps.signer.signTransaction('btc', 0, { psbtBase64 });
+              if (signed.kind === 'transaction') {
+                const hex =
+                  signed.encoding === 'hex'
+                    ? signed.signedTransaction
+                    : base64ToHex(signed.signedTransaction);
+                return {
+                  ...signed,
+                  hex,
+                };
+              }
+              return signed;
+            }
           );
         }
 
@@ -430,7 +557,58 @@ export function createRpcRouter(deps: {
               summary: 'Sign Solana message',
               payloadDisplay: message,
             },
-            () => deps.signer.signMessage('sol', 0, message)
+            async () => {
+              const [account, signed] = await Promise.all([
+                deps.signer.getAccount('sol', 0),
+                deps.signer.signMessage('sol', 0, message),
+              ]);
+              return {
+                signature: signed.signature,
+                publicKey: signed.publicKey,
+                address: account.address,
+              };
+            }
+          );
+        }
+
+        case 'sol_signTransaction': {
+          const rec = asRecord(params);
+          const parsed = SolTransactionPayloadSchema.safeParse({
+            messageBase64: rec.messageBase64,
+          });
+          if (!parsed.success) {
+            throw new Error('sol_signTransaction requires a valid base64 messageBase64 payload');
+          }
+          const { messageBase64 } = parsed.data;
+          let byteLength = 0;
+          try {
+            byteLength = decodedBase64ByteLength(messageBase64);
+          } catch {
+            throw new Error('sol_signTransaction requires a valid base64 messageBase64 payload');
+          }
+          const preview =
+            messageBase64.length > 96 ? `${messageBase64.slice(0, 96)}...` : messageBase64;
+          return enqueue(
+            {
+              origin,
+              chain: 'sol',
+              method,
+              summary: 'Sign Solana transaction',
+              payloadDisplay: `Solana transaction message (${byteLength} bytes)\n${preview}`,
+            },
+            async () => {
+              const [account, signed] = await Promise.all([
+                deps.signer.getAccount('sol', 0),
+                deps.signer.signTransaction('sol', 0, { messageBase64 }),
+              ]);
+              if (signed.kind === 'signature') {
+                return {
+                  ...signed,
+                  address: account.address,
+                };
+              }
+              return signed;
+            }
           );
         }
 
