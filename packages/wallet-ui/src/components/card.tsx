@@ -7,22 +7,22 @@ import { styled, Text, View, type GetProps } from 'tamagui';
  */
 const CardFrame = styled(View, {
   name: 'Card',
-  backgroundColor: '$card',
+  backgroundColor: 'card',
   borderWidth: 1,
-  borderColor: '$border',
-  padding: '$4',
-  gap: '$3',
+  borderColor: 'border',
+  padding: '4',
+  gap: '3',
 });
 
 const CardTitle = styled(Text, {
   name: 'CardTitle',
   role: 'heading',
-  fontFamily: '$mono',
-  fontSize: '$3',
+  fontFamily: 'mono',
+  fontSize: '3',
   fontWeight: '600',
   letterSpacing: 0.8,
   textTransform: 'uppercase',
-  color: '$foreground',
+  color: 'foreground',
 });
 
 export type CardHeadingLevel = 2 | 3 | 4 | 5 | 6;

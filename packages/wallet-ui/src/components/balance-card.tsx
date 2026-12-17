@@ -42,15 +42,15 @@ export function BalanceCard({
   const { name, symbol } = chainMeta[chain];
 
   return (
-    <Panel gap="$3">
-      <Row justifyContent="space-between" gap="$2">
+    <Panel gap="3">
+      <Row justifyContent="space-between" gap="2">
         <ChainBadge chain={chain} />
         {changeText !== undefined ? (
           <Badge tone={changeDirection === 'positive' ? 'success' : 'danger'}>{changeText}</Badge>
         ) : null}
       </Row>
 
-      <Col gap="$1">
+      <Col gap="1">
         <Value emphasis>{hidden ? HIDDEN_VALUE : `${balance} ${symbol}`}</Value>
         {fiatValue !== undefined ? (
           <Value tone="muted">{hidden ? HIDDEN_VALUE : fiatValue}</Value>
@@ -58,10 +58,10 @@ export function BalanceCard({
       </Col>
 
       {address !== undefined ? (
-        <Row justifyContent="space-between" gap="$2">
+        <Row justifyContent="space-between" gap="2">
           <MonoValue value={address} head={8} tail={4} />
           {onReceive !== undefined || onCopyAddress !== undefined ? (
-            <Row gap="$2">
+            <Row gap="2">
               {onReceive !== undefined ? (
                 <Button variant="secondary" size="sm" onPress={onReceive}>
                   Receive

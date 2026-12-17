@@ -5,16 +5,16 @@ import { Col, Label } from '../primitives';
 
 const FieldHint = styled(Text, {
   name: 'FieldHint',
-  fontFamily: '$body',
-  fontSize: '$2',
-  color: '$mutedForeground',
+  fontFamily: 'body',
+  fontSize: '2',
+  color: 'mutedForeground',
 });
 
 const FieldError = styled(Text, {
   name: 'FieldError',
-  fontFamily: '$body',
-  fontSize: '$2',
-  color: '$destructive',
+  fontFamily: 'body',
+  fontSize: '2',
+  color: 'destructive',
 });
 
 type BaseInputProps = ComponentProps<typeof Input>;
@@ -45,7 +45,7 @@ export function Field({
   const hasError = error !== undefined && error !== '';
 
   return (
-    <Col gap="$1">
+    <Col gap="1">
       <View flexDirection="row" justifyContent="space-between" alignItems="center">
         <Label nativeID={`${inputId}-label`}>
           {label}
@@ -58,15 +58,15 @@ export function Field({
         aria-invalid={hasError}
         aria-required={required}
         disabled={disabled}
-        minHeight="$controlMd"
-        backgroundColor={disabled ? '$muted' : '$card'}
-        borderColor={hasError ? '$destructive' : '$input'}
+        minHeight="controlMd"
+        backgroundColor={disabled ? 'muted' : 'card'}
+        borderColor={hasError ? 'destructive' : 'input'}
         borderStyle={disabled ? 'dashed' : 'solid'}
         borderWidth={1}
-        color={disabled ? '$mutedForeground' : '$foreground'}
-        fontFamily="$mono"
-        fontSize="$3"
-        paddingHorizontal="$3"
+        color={disabled ? 'mutedForeground' : 'foreground'}
+        fontFamily="mono"
+        fontSize="3"
+        paddingHorizontal="3"
         {...rest}
       />
       {hasError ? (

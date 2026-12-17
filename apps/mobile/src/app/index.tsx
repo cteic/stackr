@@ -12,12 +12,12 @@ function CenteredScreen({ children }: { children: React.ReactNode }) {
   return (
     <YStack
       flex={1}
-      backgroundColor="$background"
+      backgroundColor="background"
       justifyContent="center"
-      padding="$6"
+      padding="6"
       paddingTop={insets.top + 24}
       paddingBottom={insets.bottom + 24}
-      gap="$4"
+      gap="4"
     >
       {children}
     </YStack>
@@ -29,7 +29,7 @@ function UnconfiguredNotice() {
     <CenteredScreen>
       <Card title="Stackr Wallet">
         <Badge tone="warning">Setup required</Badge>
-        <Value tone="muted" fontSize="$3">
+        <Value tone="muted" fontSize="3">
           Privy is not configured for this build. Create an app in the Privy dashboard, then set
           EXPO_PUBLIC_PRIVY_APP_ID and EXPO_PUBLIC_PRIVY_CLIENT_ID and rebuild.
         </Value>
@@ -54,7 +54,7 @@ function EmailLogin() {
       await sendCode({ email: email.trim() });
       setStage('code');
     } catch {
-      setError('Could not send the code — check the address and try again.');
+      setError('Could not send the code. Check the address and try again.');
     } finally {
       setSubmitting(false);
     }
@@ -67,7 +67,7 @@ function EmailLogin() {
     try {
       await loginWithCode({ code: code.trim(), email: email.trim() });
     } catch {
-      setError('That code did not match — try again.');
+      setError('That code did not match. Try again.');
     } finally {
       setSubmitting(false);
     }
@@ -75,16 +75,16 @@ function EmailLogin() {
 
   return (
     <CenteredScreen>
-      <Col gap="$2">
+      <Col gap="2">
         <Badge tone="info">Multi-chain signer</Badge>
         <Value emphasis>Stackr Wallet</Value>
-        <Value tone="muted" fontSize="$3">
+        <Value tone="muted" fontSize="3">
           One signer for BTC, ETH, SOL, STX and SUI. Sign in to create your wallet.
         </Value>
       </Col>
 
       {stage === 'email' ? (
-        <Col gap="$3">
+        <Col gap="3">
           <Field
             testID="login-email"
             label="Email address"
@@ -108,7 +108,7 @@ function EmailLogin() {
           </Button>
         </Col>
       ) : (
-        <Col gap="$3">
+        <Col gap="3">
           <Field
             testID="login-code"
             label="Verification code"
@@ -168,11 +168,9 @@ function PreparingWallets() {
 
   return (
     <CenteredScreen>
-      <Spinner size="large" color="$primary" />
-      <Value tone="muted" fontSize="$3" textAlign="center">
-        {failed
-          ? 'Wallet setup hit a snag — it will retry automatically.'
-          : 'Creating your wallet…'}
+      <Spinner size="large" color="primary" />
+      <Value tone="muted" fontSize="3" textAlign="center">
+        {failed ? 'Wallet setup hit a snag. It will retry automatically.' : 'Creating your wallet…'}
       </Value>
     </CenteredScreen>
   );
@@ -185,7 +183,7 @@ function Gate() {
     case 'booting':
       return (
         <CenteredScreen>
-          <Spinner size="large" color="$primary" />
+          <Spinner size="large" color="primary" />
         </CenteredScreen>
       );
     case 'signed-out':
@@ -201,7 +199,7 @@ function Gate() {
 
 export default function Index() {
   // The Privy hooks in Gate require the provider, which mounts only when
-  // configured — so the unconfigured branch must render before touching them.
+  // configured, so the unconfigured branch must render before touching them.
   if (readPrivyConfig() === null) return <UnconfiguredNotice />;
   return <Gate />;
 }

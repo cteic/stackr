@@ -2,7 +2,16 @@ import { usePrivacySettings } from '@/lib/privacy-store';
 import { useActivity } from '@/lib/queries';
 import { useWalletState } from '@/lib/use-wallet-state';
 import { toActivityItems } from '@/lib/wallet-ui-adapters';
-import { ActivityList, Badge, Button, Card, Row, terminalDark, Value } from '@stackr/wallet-ui';
+import {
+  ActivityList,
+  Badge,
+  Button,
+  Card,
+  Col,
+  Row,
+  terminalDark,
+  Value,
+} from '@stackr/wallet-ui';
 import { useMemo } from 'react';
 import { RefreshControl } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -23,13 +32,7 @@ export default function ActivityScreen() {
   return (
     <ScrollView
       flex={1}
-      backgroundColor="$background"
-      contentContainerStyle={{
-        padding: 16,
-        paddingTop: insets.top + 16,
-        paddingBottom: insets.bottom + 24,
-        gap: 16,
-      }}
+      backgroundColor="background"
       refreshControl={
         <RefreshControl
           refreshing={activity.isRefetching}
@@ -38,35 +41,37 @@ export default function ActivityScreen() {
         />
       }
     >
-      <Row justifyContent="space-between">
-        <Value fontWeight="600">Activity</Value>
-        <Button variant="secondary" size="sm" onPress={toggleHideBalances}>
-          {hideBalances ? 'Show' : 'Hide'}
-        </Button>
-      </Row>
-
-      {activity.isError ? (
-        <Card borderColor="$warning" gap="$2">
-          <Badge tone="warning">Feed unavailable</Badge>
-          <Value tone="muted" fontSize="$2">
-            Could not fetch recent transactions. Pull down or retry.
-          </Value>
-          <Button variant="secondary" size="sm" onPress={() => void activity.refetch()}>
-            Retry
+      <Col padding="4" paddingTop={insets.top + 16} paddingBottom={insets.bottom + 24} gap="4">
+        <Row justifyContent="space-between">
+          <Value fontWeight="600">Activity</Value>
+          <Button variant="secondary" size="sm" onPress={toggleHideBalances}>
+            {hideBalances ? 'Show' : 'Hide'}
           </Button>
-        </Card>
-      ) : null}
+        </Row>
 
-      <ActivityList
-        items={items}
-        now={now}
-        hidden={hideBalances}
-        emptyMessage={
-          activity.isPending
-            ? 'Loading activity…'
-            : 'No activity yet — transactions across your chains land here.'
-        }
-      />
+        {activity.isError ? (
+          <Card borderColor="warning" gap="2">
+            <Badge tone="warning">Feed unavailable</Badge>
+            <Value tone="muted" fontSize="2">
+              Could not fetch recent transactions. Pull down or retry.
+            </Value>
+            <Button variant="secondary" size="sm" onPress={() => void activity.refetch()}>
+              Retry
+            </Button>
+          </Card>
+        ) : null}
+
+        <ActivityList
+          items={items}
+          now={now}
+          hidden={hideBalances}
+          emptyMessage={
+            activity.isPending
+              ? 'Loading activity…'
+              : 'No activity yet — transactions across your chains land here.'
+          }
+        />
+      </Col>
     </ScrollView>
   );
 }
