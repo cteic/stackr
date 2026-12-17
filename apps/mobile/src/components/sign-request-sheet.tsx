@@ -1,4 +1,5 @@
 import { Button } from '@/components/controls';
+import { walletVisualTokens as visual } from '@/components/wallet-visual-tokens';
 import type { SignRequest } from '@/lib/sign-requests';
 import { useState } from 'react';
 import { Text, XStack, YStack } from 'tamagui';
@@ -41,38 +42,52 @@ export function SignRequestSheet({
 
   return (
     <YStack
-      backgroundColor="surface"
-      borderColor="border"
+      backgroundColor={visual.colour.surface}
+      borderColor={visual.colour.border}
       borderWidth={1}
-      borderRadius="5"
-      padding="5"
-      gap="4"
+      borderRadius={visual.radius[5]}
+      padding={visual.space[5]}
+      gap={visual.space[4]}
     >
-      <YStack gap="1">
-        <Text color="textMuted" fontSize="2" textTransform="uppercase" letterSpacing={1}>
+      <YStack gap={visual.space[1]}>
+        <Text
+          color={visual.colour.textMuted}
+          fontSize={visual.typeSize[2]}
+          textTransform="uppercase"
+          letterSpacing={1}
+        >
           Signature request{queueLength > 1 ? ` · 1 of ${queueLength}` : ''}
         </Text>
-        <Text color="text" fontSize="5" fontWeight="700">
+        <Text color={visual.colour.text} fontSize={visual.typeSize[5]} fontWeight="700">
           {request.origin}
         </Text>
-        <Text color="textFaint" fontFamily="mono" fontSize="2">
+        <Text
+          color={visual.colour.textFaint}
+          fontFamily={visual.family.mono}
+          fontSize={visual.typeSize[2]}
+        >
           {request.chain.toUpperCase()} · {request.kind}
         </Text>
       </YStack>
 
       {request.originVerified ? null : (
         <YStack
-          backgroundColor="background"
-          borderColor="warning"
+          backgroundColor={visual.colour.background}
+          borderColor={visual.colour.warning}
           borderWidth={1}
-          borderRadius="3"
-          padding="3"
-          gap="1"
+          borderRadius={visual.radius[3]}
+          padding={visual.space[3]}
+          gap={visual.space[1]}
         >
-          <Text color="warning" fontSize="2" fontWeight="700" textTransform="uppercase">
+          <Text
+            color={visual.colour.warning}
+            fontSize={visual.typeSize[2]}
+            fontWeight="700"
+            textTransform="uppercase"
+          >
             Unverified requester
           </Text>
-          <Text color="textMuted" fontSize="2">
+          <Text color={visual.colour.textMuted} fontSize={visual.typeSize[2]}>
             Stackr can’t confirm who sent this. Only approve if you started this request on a device
             you trust.
           </Text>
@@ -80,57 +95,66 @@ export function SignRequestSheet({
       )}
 
       <YStack
-        backgroundColor="background"
-        borderColor="border"
+        backgroundColor={visual.colour.background}
+        borderColor={visual.colour.border}
         borderWidth={1}
-        borderRadius="3"
-        padding="4"
+        borderRadius={visual.radius[3]}
+        padding={visual.space[4]}
       >
-        <Text color="text" fontFamily="mono" fontSize="3">
+        <Text
+          color={visual.colour.text}
+          fontFamily={visual.family.mono}
+          fontSize={visual.typeSize[3]}
+        >
           {request.display}
         </Text>
       </YStack>
 
       {request.warning === undefined ? null : (
         <YStack
-          backgroundColor="background"
-          borderColor="warning"
+          backgroundColor={visual.colour.background}
+          borderColor={visual.colour.warning}
           borderWidth={1}
-          borderRadius="3"
-          padding="3"
-          gap="1"
+          borderRadius={visual.radius[3]}
+          padding={visual.space[3]}
+          gap={visual.space[1]}
           testID="sign-payload-warning"
         >
-          <Text color="warning" fontSize="2" fontWeight="700" textTransform="uppercase">
+          <Text
+            color={visual.colour.warning}
+            fontSize={visual.typeSize[2]}
+            fontWeight="700"
+            textTransform="uppercase"
+          >
             Check before signing
           </Text>
-          <Text color="textMuted" fontSize="2">
+          <Text color={visual.colour.textMuted} fontSize={visual.typeSize[2]}>
             {request.warning}
           </Text>
         </YStack>
       )}
 
-      <XStack gap="3">
+      <XStack gap={visual.space[3]}>
         <Button
           flex={1}
-          backgroundColor="background"
-          borderColor="border"
+          backgroundColor={visual.colour.background}
+          borderColor={visual.colour.border}
           borderWidth={1}
           disabled={busy}
           onPress={onReject}
         >
-          <Text color="text" fontSize="4">
+          <Text color={visual.colour.text} fontSize={visual.typeSize[4]}>
             Reject
           </Text>
         </Button>
         <Button
           flex={1}
-          backgroundColor={`${armed ? 'warning' : 'accent'}`}
+          backgroundColor={armed ? visual.colour.warning : visual.colour.accent}
           disabled={busy}
           onPress={handleApprove}
           testID="sign-approve"
         >
-          <Text color="accentText" fontSize="4" fontWeight="700">
+          <Text color={visual.colour.accentText} fontSize={visual.typeSize[4]} fontWeight="700">
             {armed ? 'Approve anyway' : 'Approve'}
           </Text>
         </Button>
