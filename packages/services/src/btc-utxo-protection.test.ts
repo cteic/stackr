@@ -46,12 +46,17 @@ describe('BtcUtxoAssetIndexer adapters', () => {
       },
     ];
 
-    const fetchImpl = vi
-      .fn<typeof fetch>()
-      .mockResolvedValueOnce(Response.json({ items: page1Items, total: 26, limit: 25, offset: 0 }))
-      .mockResolvedValueOnce(
-        Response.json({ items: page2Items, total: 26, limit: 25, offset: 25 })
-      );
+    const fetchImpl = vi.fn<typeof fetch>(async (input) => {
+      const url = new URL(typeof input === 'string' ? input : input.toString());
+      const offset = Number(url.searchParams.get('offset') ?? '0');
+      if (offset === 0) {
+        return Response.json({ items: page1Items, total: 26, limit: 25, offset: 0 });
+      }
+      if (offset === 25) {
+        return Response.json({ items: page2Items, total: 26, limit: 25, offset: 25 });
+      }
+      return Response.json({ items: [], total: 26, limit: 25, offset });
+    });
 
     const indexer = createXverseUtxoAssetIndexer({
       apiKey: 'test-key',
@@ -342,6 +347,23 @@ describe('BtcUtxoAssetIndexer adapters', () => {
     expect(res.byOutpoint.get(`${TX_A}:0`)).toHaveLength(1);
   });
 
+  it('fails closed when an indexer stalls past its response deadline', async () => {
+    const stalled = createOrdUtxoAssetIndexer({
+      baseUrl: 'http://microserver.local:8080',
+      timeoutMs: 25,
+      fetchImpl: vi.fn<typeof fetch>(async (_url, init) => {
+        await new Promise<void>((_, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new Error('aborted')), {
+            once: true,
+          });
+        });
+        return Response.json([]);
+      }),
+    });
+    const res = await stalled.fetchAddressUtxoAssets(ADDR);
+    expect(res.status).toBe('failed');
+  });
+
   it('unconfiguredUtxoAssetIndexer always returns unconfigured after validating address', async () => {
     expect((await unconfiguredUtxoAssetIndexer.fetchAddressUtxoAssets(ADDR)).status).toBe(
       'unconfigured'
@@ -357,10 +379,20 @@ describe('classifyBtcUtxos and per-asset unprotect rule', () => {
       utxos: coins,
       indexResult: { status: 'failed', reason: 'timeout' },
     });
+    expect(failed.cardinal).toEqual([]);
     expect(failed.spendable).toEqual([]);
     expect(failed.protected).toHaveLength(2);
     expect(failed.protected[0]?.canMoveSafely).toBe(false);
     expect(failed.protected[0]?.reasons[0]).toMatch(/timeout/);
+
+    const unconfigured = classifyBtcUtxos({
+      utxos: coins,
+      indexResult: { status: 'unconfigured', reason: 'no indexer' },
+    });
+    expect(unconfigured.verificationStatus).toBe('unconfigured');
+    expect(unconfigured.cardinal).toEqual([]);
+    expect(unconfigured.spendable).toEqual([]);
+    expect(unconfigured.protected).toHaveLength(2);
   });
 
   it('holds back unconfirmed coins when the indexer only covers confirmed UTXOs', () => {
@@ -450,6 +482,15 @@ describe('selectVerifiedBtcUtxos and selectProtectedCoinTransferUtxos', () => {
         feeRateSatPerVbyte: 5,
       })
     ).toThrow(BtcAssetVerificationError);
+
+    expect(() =>
+      selectVerifiedBtcUtxos({
+        utxos: [utxo(TX_A, 0, 500_000n)],
+        indexResult: { status: 'failed', reason: 'upstream 502' },
+        amountSats: 50_000n,
+        feeRateSatPerVbyte: 5,
+      })
+    ).toThrow(BtcAssetVerificationError);
   });
 
   it('spends only verified cardinal coins and protects inscribed coins even when larger than 10,000 sats', () => {
@@ -498,7 +539,7 @@ describe('selectVerifiedBtcUtxos and selectProtectedCoinTransferUtxos', () => {
       feeRateSatPerVbyte: 10,
     });
 
-    expect(plan.inputs[0]).toEqual(protectedCoin);
+    expect(plan.inputs).toEqual([protectedCoin, feeCoin]);
     expect(plan.feeInputs).toEqual([feeCoin]);
     expect(plan.recipientAmountSats).toBe(546n);
     expect(plan.feeSats).toBeGreaterThan(0n);
