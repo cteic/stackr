@@ -10,7 +10,7 @@ import { getSigner } from '@/lib/local-wallet-singleton';
 import { buildShareMessage, createExpiringClipboard } from '@/lib/phrase-export';
 import { createScreenGuard } from '@/lib/screen-guard';
 import { useBackupStatus } from '@/lib/use-backup-status';
-import { createHoldToConfirm } from '@stackr/wallet-ui';
+import { createHoldToConfirm } from '@stackr/wallet-ui/hold-to-confirm';
 import * as Clipboard from 'expo-clipboard';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { useFocusEffect } from 'expo-router';
