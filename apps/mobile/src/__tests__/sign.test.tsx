@@ -14,6 +14,7 @@ function MockSignRequestSheet() {
 vi.mock('tamagui', () => ({
   ScrollView: MockScrollView,
   YStack: MockYStack,
+  style: (value: unknown) => value,
 }));
 
 vi.mock('expo-router', () => ({
