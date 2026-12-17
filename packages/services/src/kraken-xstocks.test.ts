@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  fetchKrakenTokenizedPriceHistory,
   isKrakenTokenizedSymbol,
   parseKrakenTokenizedTickers,
   resolveKrakenTokenizedAsset,
@@ -88,5 +89,53 @@ describe('parseKrakenTokenizedTickers', () => {
     );
     expect(quotes.map(({ symbol, price }) => [symbol, price])).toEqual([['SPYx', 691.3]]);
     expect(() => parseKrakenTokenizedTickers({ error }, ['NOPEx'])).toThrow('Unknown asset pair');
+  });
+});
+
+describe('fetchKrakenTokenizedPriceHistory', () => {
+  const now = Date.parse('2026-12-17T12:00:00Z');
+  const hour = 3_600_000;
+
+  function mockCandles(...hoursAgo: number[]) {
+    vi.spyOn(Date, 'now').mockReturnValue(now);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({
+          error: [],
+          result: {
+            VTxUSD: hoursAgo.map((hours, index) => {
+              const price = String(140 + index);
+              return [(now - hours * hour) / 1000, price, price, price, price, price, '1', 1];
+            }),
+          },
+        })
+      )
+    );
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('returns no points when every candle is outside the 24-hour window', async () => {
+    mockCandles(36, 25);
+    await expect(fetchKrakenTokenizedPriceHistory('VTx', 1)).resolves.toEqual([]);
+  });
+
+  it('keeps a single candle inside the window without backfilling older data', async () => {
+    mockCandles(36, 25, 2);
+    await expect(fetchKrakenTokenizedPriceHistory('VTx', 1)).resolves.toEqual([
+      { timestamp: now - 2 * hour, price: 142 },
+    ]);
+  });
+
+  it('applies the selected 7-day range and keeps its exact lower boundary', async () => {
+    mockCandles(169, 168, 2, -1);
+    await expect(fetchKrakenTokenizedPriceHistory('VTx', 7)).resolves.toEqual([
+      { timestamp: now - 168 * hour, price: 141 },
+      { timestamp: now - 2 * hour, price: 142 },
+    ]);
   });
 });

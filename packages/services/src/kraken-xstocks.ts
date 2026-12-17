@@ -399,14 +399,11 @@ export async function fetchKrakenTokenizedPriceHistory(
 ): Promise<PriceHistoryPoint[]> {
   const interval = intervalForHistoryDays(days);
   const candles = await fetchKrakenTokenizedOhlc(symbol, interval);
-  const cutoff = Date.now() - Math.max(days, 1) * 86_400_000;
-  const windowed = candles.filter((c) => c.time >= cutoff);
-  const source = windowed.length >= 2 ? windowed : candles;
-
-  const points = source.map((candle) => ({
-    timestamp: candle.time,
-    price: candle.close,
-  }));
+  const now = Date.now();
+  const cutoff = now - Math.max(days, 1) * 86_400_000;
+  const points = candles
+    .filter((candle) => candle.time >= cutoff && candle.time <= now)
+    .map((candle) => ({ timestamp: candle.time, price: candle.close }));
 
   return parseOrThrow(
     z.array(PriceHistoryPointSchema),
