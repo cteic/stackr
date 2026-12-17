@@ -1,9 +1,29 @@
-import { validateAddress } from '@stackr/models';
+import { chainMeta, validateAddress } from '@stackr/models';
 
-export type SendChain = 'btc' | 'stx';
+export type SendChain = 'btc' | 'stx' | 'eth' | 'sol' | 'sui';
 export type FeeTier = 'slow' | 'medium' | 'fast';
 
+export const SEND_CHAINS: readonly SendChain[] = ['btc', 'stx', 'eth', 'sol', 'sui'];
+
+export const SEND_CHAIN_DECIMALS: Record<SendChain, number> = {
+  btc: chainMeta.btc.decimals,
+  stx: chainMeta.stx.decimals,
+  eth: chainMeta.eth.decimals,
+  sol: chainMeta.sol.decimals,
+  sui: chainMeta.sui.decimals,
+};
+
+export function isSendChain(value: unknown): value is SendChain {
+  return (
+    value === 'btc' || value === 'stx' || value === 'eth' || value === 'sol' || value === 'sui'
+  );
+}
+
 const POSITIVE_OR_ZERO_DECIMAL_RE = /^(?:\d+(?:\.\d+)?|\.\d+)$/;
+
+export interface ParseDecimalOptions {
+  allowZero?: boolean;
+}
 
 /**
  * Exact base-10 decimal string to integer base-unit BigInt parser with zero
@@ -13,7 +33,7 @@ const POSITIVE_OR_ZERO_DECIMAL_RE = /^(?:\d+(?:\.\d+)?|\.\d+)$/;
 export function parseDecimalToBaseUnits(
   input: string,
   decimals: number,
-  options?: { allowZero?: boolean }
+  options?: ParseDecimalOptions
 ): bigint | null {
   if (!Number.isInteger(decimals) || decimals < 0) return null;
   const trimmed = input.trim();
@@ -50,15 +70,17 @@ export function formatBaseUnitsShort(amount: bigint, decimals: number): string {
 export type SendInputValidation =
   { ok: true; recipient: string; baseUnits: bigint } | { ok: false; error: string };
 
-/**
- * Shared headless validation for BTC and STX send forms across mobile, web,
- * and the MV3 browser extension.
- */
-export function validateSendInput(params: {
+export interface ValidateSendInputParams {
   chain: SendChain;
   recipient: string;
   amountText: string;
-}): SendInputValidation {
+}
+
+/**
+ * Shared headless validation for BTC, STX, ETH, SOL, and SUI send forms across
+ * mobile, web, and the MV3 browser extension.
+ */
+export function validateSendInput(params: ValidateSendInputParams): SendInputValidation {
   const recipient = params.recipient.trim();
   if (recipient === '') {
     return { ok: false, error: 'Enter a recipient address.' };
@@ -70,7 +92,7 @@ export function validateSendInput(params: {
       error: addrCheck.error ?? `Invalid ${params.chain.toUpperCase()} recipient address.`,
     };
   }
-  const decimals = params.chain === 'btc' ? 8 : 6;
+  const decimals = SEND_CHAIN_DECIMALS[params.chain];
   const baseUnits = parseDecimalToBaseUnits(params.amountText, decimals);
   if (baseUnits === null) {
     return {

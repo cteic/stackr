@@ -3,9 +3,14 @@ import { getSigner } from '@/lib/local-wallet-singleton';
 import {
   BroadcastUncertainError,
   executeBtcSend,
+  executeEthSend,
   executeProtectedCoinTransfer,
+  executeSolSend,
   executeStxSend,
+  executeSuiSend,
   inspectBtcCoins,
+  isSendChain,
+  SEND_CHAINS,
   validateSendInput,
   type FeeTier,
   type SendChain,
@@ -40,6 +45,50 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScrollView } from 'tamagui';
 
 const FEE_TIERS: readonly FeeTier[] = ['slow', 'medium', 'fast'];
+
+function recipientPlaceholder(chain: SendChain): string {
+  switch (chain) {
+    case 'btc':
+      return 'bc1p… or bc1q…';
+    case 'stx':
+      return 'SP…';
+    case 'eth':
+      return '0x… (40 hex chars)';
+    case 'sol':
+      return 'Base58 Solana address';
+    case 'sui':
+      return '0x… (64 hex chars)';
+  }
+}
+
+function amountPlaceholder(chain: SendChain): string {
+  switch (chain) {
+    case 'btc':
+      return '0.001';
+    case 'stx':
+      return '10';
+    case 'eth':
+      return '0.05';
+    case 'sol':
+      return '0.5';
+    case 'sui':
+      return '5';
+  }
+}
+
+function chainFeeSummary(chain: SendChain): string | null {
+  switch (chain) {
+    case 'eth':
+      return 'Network fee uses live EIP-1559 base fee + priority tip (21,000 gas).';
+    case 'sol':
+      return 'Standard Solana base fee: 0.000005 SOL (5,000 lamports).';
+    case 'sui':
+      return 'Sui gas is estimated from the live reference gas price before signing.';
+    case 'btc':
+    case 'stx':
+      return null;
+  }
+}
 
 function HoldToSend({
   disabled,
@@ -103,7 +152,7 @@ function HoldToSend({
 export default function SendScreen() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ chain?: string }>();
-  const initialChain: SendChain = params.chain === 'stx' ? 'stx' : 'btc';
+  const initialChain: SendChain = isSendChain(params.chain) ? params.chain : 'btc';
 
   const [chain, setChain] = useState<SendChain>(initialChain);
   const [recipient, setRecipient] = useState('');
@@ -178,21 +227,47 @@ export default function SendScreen() {
       }
 
       const signer = getSigner();
-      const result =
-        chain === 'btc'
-          ? await executeBtcSend({
-              signer,
-              recipient: validation.recipient,
-              amountSats: validation.baseUnits,
-              feeTier,
-              unprotectedAssetIds,
-            })
-          : await executeStxSend({
-              signer,
-              recipient: validation.recipient,
-              amountMicroStx: validation.baseUnits,
-              memo: memo.trim() === '' ? undefined : memo.trim(),
-            });
+      let result: SendTxOutcome;
+      switch (chain) {
+        case 'btc':
+          result = await executeBtcSend({
+            signer,
+            recipient: validation.recipient,
+            amountSats: validation.baseUnits,
+            feeTier,
+            unprotectedAssetIds,
+          });
+          break;
+        case 'stx':
+          result = await executeStxSend({
+            signer,
+            recipient: validation.recipient,
+            amountMicroStx: validation.baseUnits,
+            memo: memo.trim() === '' ? undefined : memo.trim(),
+          });
+          break;
+        case 'eth':
+          result = await executeEthSend({
+            signer,
+            recipient: validation.recipient,
+            amountWei: validation.baseUnits,
+          });
+          break;
+        case 'sol':
+          result = await executeSolSend({
+            signer,
+            recipient: validation.recipient,
+            amountLamports: validation.baseUnits,
+          });
+          break;
+        case 'sui':
+          result = await executeSuiSend({
+            signer,
+            recipient: validation.recipient,
+            amountMist: validation.baseUnits,
+          });
+          break;
+      }
 
       setOutcome(result);
     } catch (err) {
@@ -262,8 +337,8 @@ export default function SendScreen() {
         <ChainBadge chain={chain} />
       </Row>
 
-      <Row gap="$2">
-        {(['btc', 'stx'] as const).map((option) => (
+      <Row gap="$2" flexWrap="wrap">
+        {SEND_CHAINS.map((option) => (
           <Button
             key={option}
             size="sm"
@@ -276,7 +351,7 @@ export default function SendScreen() {
               setOutcome(null);
             }}
           >
-            {option === 'btc' ? 'Bitcoin (BTC)' : 'Stacks (STX)'}
+            {chainMeta[option].symbol}
           </Button>
         ))}
       </Row>
@@ -334,7 +409,7 @@ export default function SendScreen() {
               label="Recipient address"
               value={recipient}
               onChangeText={(value: string) => setRecipient(value)}
-              placeholder={chain === 'btc' ? 'bc1p… or bc1q…' : 'SP…'}
+              placeholder={recipientPlaceholder(chain)}
               autoCapitalize="none"
               autoCorrect={false}
               required
@@ -345,7 +420,7 @@ export default function SendScreen() {
               label={`Amount (${meta.symbol})`}
               value={amountText}
               onChangeText={(value: string) => setAmountText(value)}
-              placeholder={chain === 'btc' ? '0.001' : '10'}
+              placeholder={amountPlaceholder(chain)}
               keyboardType="decimal-pad"
               required
               disabled={busy}
@@ -368,7 +443,9 @@ export default function SendScreen() {
                   ))}
                 </Row>
               </Col>
-            ) : (
+            ) : null}
+
+            {chain === 'stx' ? (
               <Field
                 label="Memo (optional)"
                 value={memo}
@@ -377,7 +454,13 @@ export default function SendScreen() {
                 maxLength={34}
                 disabled={busy}
               />
-            )}
+            ) : null}
+
+            {chainFeeSummary(chain) !== null ? (
+              <Value tone="muted" fontSize="$2">
+                {chainFeeSummary(chain)}
+              </Value>
+            ) : null}
 
             {!validation.ok && (recipient.length > 0 || amountText.length > 0) ? (
               <Value tone="muted" fontSize="$2">

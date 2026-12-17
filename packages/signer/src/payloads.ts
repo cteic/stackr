@@ -88,7 +88,12 @@ export const EthTransactionPayloadSchema = z
 export const BtcTransactionPayloadSchema = z.object({ psbtBase64: base64String }).strict();
 
 /** The serialized Solana transaction *message* bytes to sign. */
-export const SolTransactionPayloadSchema = z.object({ messageBase64: base64String }).strict();
+export const SolTransactionPayloadSchema = z
+  .object({
+    messageBase64: base64String,
+    serializeTransaction: z.boolean().optional(),
+  })
+  .strict();
 
 /** A serialized unsigned Stacks transaction (wire format hex). */
 export const StxTransactionPayloadSchema = z.object({ transactionHex: hexString }).strict();
@@ -107,7 +112,7 @@ export type SuiTransactionPayload = z.infer<typeof SuiTransactionPayloadSchema>;
 
 /** What signing produced: a full broadcastable transaction, or a detached signature. */
 export type SignTransactionResult =
-  | { kind: 'transaction'; encoding: 'hex' | 'psbt-base64'; signedTransaction: string }
+  | { kind: 'transaction'; encoding: 'hex' | 'psbt-base64' | 'base64'; signedTransaction: string }
   | { kind: 'signature'; encoding: 'base58' | 'sui-base64'; signature: string; publicKey: string };
 
 export interface SignMessageResult {

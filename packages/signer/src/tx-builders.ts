@@ -1,11 +1,19 @@
-import { base64, hex } from '@scure/base';
+import { concatBytes } from '@noble/hashes/utils';
+import { base58, base64, hex } from '@scure/base';
 import * as btc from '@scure/btc-signer';
 import { makeUnsignedSTXTokenTransfer, serializeTransaction } from '@stacks/transactions';
 
 import { SignerError, signerErrorCodes } from './errors.js';
+import type { EthTransactionPayload } from './payloads.js';
 
 const HEX_32_BYTES = /^[0-9a-fA-F]{64}$/;
 const COMPRESSED_PUBKEY_HEX = /^(?:02|03)[0-9a-fA-F]{64}$/;
+const ETH_ADDRESS_HEX = /^0x[0-9a-fA-F]{40}$/;
+const SOL_SYSTEM_PROGRAM_ID = '11111111111111111111111111111111';
+const SOL_TRANSFER_INSTRUCTION_INDEX = 2;
+const ETH_MAINNET_CHAIN_ID = 1;
+const ETH_MIN_TRANSFER_GAS_LIMIT = 21_000n;
+const MAX_UINT64 = (1n << 64n) - 1n;
 
 export interface UnsignedBtcPsbtInput {
   txid: string;
@@ -37,6 +45,32 @@ export interface BuildUnsignedStxTransferParams {
 
 export interface UnsignedStxTransferResult {
   transactionHex: string;
+}
+
+export interface BuildUnsignedEthTransferParams {
+  chainId?: number;
+  nonce: number;
+  recipientAddress: string;
+  amountWei: bigint;
+  gasLimit?: bigint;
+  maxFeePerGasWei: bigint;
+  maxPriorityFeePerGasWei: bigint;
+}
+
+export interface UnsignedEthTransferResult {
+  payload: EthTransactionPayload;
+  maxFeeWei: bigint;
+}
+
+export interface BuildUnsignedSolTransferParams {
+  senderAddress: string;
+  recipientAddress: string;
+  amountLamports: bigint;
+  recentBlockhash: string;
+}
+
+export interface UnsignedSolTransferResult {
+  messageBase64: string;
 }
 
 /**
@@ -186,4 +220,161 @@ export async function buildUnsignedStxTransfer(
       'Failed to build unsigned STX transfer transaction'
     );
   }
+}
+
+/**
+ * Build an unsigned EIP-1559 Type-2 Ethereum transfer payload ready for
+ * `signer.signTransaction('eth', index, payload)`.
+ */
+export function buildUnsignedEthTransfer(
+  params: BuildUnsignedEthTransferParams
+): UnsignedEthTransferResult {
+  const chainId = params.chainId ?? ETH_MAINNET_CHAIN_ID;
+  const gasLimit = params.gasLimit ?? ETH_MIN_TRANSFER_GAS_LIMIT;
+  const recipient = params.recipientAddress.trim();
+
+  if (!Number.isInteger(chainId) || chainId <= 0 || !Number.isSafeInteger(chainId)) {
+    throw new SignerError(
+      signerErrorCodes.invalidPayload,
+      'ETH chainId must be a positive integer'
+    );
+  }
+  if (!Number.isInteger(params.nonce) || params.nonce < 0 || !Number.isSafeInteger(params.nonce)) {
+    throw new SignerError(
+      signerErrorCodes.invalidPayload,
+      'ETH nonce must be a non-negative integer'
+    );
+  }
+  if (!ETH_ADDRESS_HEX.test(recipient)) {
+    throw new SignerError(
+      signerErrorCodes.invalidPayload,
+      'ETH recipient address must be a 20-byte 0x-prefixed hex address'
+    );
+  }
+  if (params.amountWei <= 0n) {
+    throw new SignerError(signerErrorCodes.invalidPayload, 'ETH transfer amount must be positive');
+  }
+  if (gasLimit < ETH_MIN_TRANSFER_GAS_LIMIT) {
+    throw new SignerError(
+      signerErrorCodes.invalidPayload,
+      'ETH transfer gas limit must be at least 21000'
+    );
+  }
+  if (params.maxPriorityFeePerGasWei < 0n) {
+    throw new SignerError(
+      signerErrorCodes.invalidPayload,
+      'ETH maxPriorityFeePerGas must be non-negative'
+    );
+  }
+  if (params.maxFeePerGasWei <= 0n) {
+    throw new SignerError(signerErrorCodes.invalidPayload, 'ETH maxFeePerGas must be positive');
+  }
+  if (params.maxFeePerGasWei < params.maxPriorityFeePerGasWei) {
+    throw new SignerError(
+      signerErrorCodes.invalidPayload,
+      'ETH maxFeePerGas cannot be less than maxPriorityFeePerGas'
+    );
+  }
+
+  return {
+    payload: {
+      chainId,
+      nonce: params.nonce,
+      to: recipient,
+      valueWei: params.amountWei.toString(),
+      gas: gasLimit.toString(),
+      maxFeePerGasWei: params.maxFeePerGasWei.toString(),
+      maxPriorityFeePerGasWei: params.maxPriorityFeePerGasWei.toString(),
+    },
+    maxFeeWei: gasLimit * params.maxFeePerGasWei,
+  };
+}
+
+function decodeBase58Fixed32(value: string, label: string): Uint8Array {
+  const trimmed = value.trim();
+  if (trimmed.length === 0) {
+    throw new SignerError(signerErrorCodes.invalidPayload, `${label} is required`);
+  }
+  let decoded: Uint8Array;
+  try {
+    decoded = base58.decode(trimmed);
+  } catch {
+    throw new SignerError(signerErrorCodes.invalidPayload, `${label} must be valid base58`);
+  }
+  if (decoded.length !== 32) {
+    throw new SignerError(signerErrorCodes.invalidPayload, `${label} must decode to 32 bytes`);
+  }
+  return decoded;
+}
+
+function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
+function encodeUint32LE(value: number): Uint8Array {
+  const buffer = new ArrayBuffer(4);
+  new DataView(buffer).setUint32(0, value, true);
+  return new Uint8Array(buffer);
+}
+
+function encodeUint64LE(value: bigint): Uint8Array {
+  const buffer = new ArrayBuffer(8);
+  new DataView(buffer).setBigUint64(0, value, true);
+  return new Uint8Array(buffer);
+}
+
+/**
+ * Build a compact Solana legacy message with a SystemProgram Transfer
+ * instruction (program 11111111111111111111111111111111, instruction index 2,
+ * u64 little-endian lamports) ready for
+ * `signer.signTransaction('sol', index, { messageBase64, serializeTransaction: true })`.
+ */
+export function buildUnsignedSolTransfer(
+  params: BuildUnsignedSolTransferParams
+): UnsignedSolTransferResult {
+  if (params.amountLamports <= 0n || params.amountLamports > MAX_UINT64) {
+    throw new SignerError(
+      signerErrorCodes.invalidPayload,
+      'SOL transfer amount must be a positive uint64 lamport value'
+    );
+  }
+
+  const senderBytes = decodeBase58Fixed32(params.senderAddress, 'SOL sender address');
+  const recipientBytes = decodeBase58Fixed32(params.recipientAddress, 'SOL recipient address');
+  const recentBlockhashBytes = decodeBase58Fixed32(params.recentBlockhash, 'SOL recent blockhash');
+  const systemProgramBytes = decodeBase58Fixed32(SOL_SYSTEM_PROGRAM_ID, 'SOL system program ID');
+
+  const isSelfTransfer = bytesEqual(senderBytes, recipientBytes);
+  const accountKeys = isSelfTransfer
+    ? [senderBytes, systemProgramBytes]
+    : [senderBytes, recipientBytes, systemProgramBytes];
+  const programIdIndex = isSelfTransfer ? 1 : 2;
+  const accountIndexes = isSelfTransfer ? new Uint8Array([0, 0]) : new Uint8Array([0, 1]);
+
+  const instructionData = concatBytes(
+    encodeUint32LE(SOL_TRANSFER_INSTRUCTION_INDEX),
+    encodeUint64LE(params.amountLamports)
+  );
+
+  // Solana legacy message header:
+  // [numRequiredSignatures=1, numReadonlySignedAccounts=0, numReadonlyUnsignedAccounts=1]
+  const header = new Uint8Array([1, 0, 1]);
+  const messageBytes = concatBytes(
+    header,
+    new Uint8Array([accountKeys.length]),
+    ...accountKeys,
+    recentBlockhashBytes,
+    new Uint8Array([1]),
+    new Uint8Array([programIdIndex]),
+    new Uint8Array([accountIndexes.length]),
+    accountIndexes,
+    new Uint8Array([instructionData.length]),
+    instructionData
+  );
+
+  return { messageBase64: base64.encode(messageBytes) };
 }

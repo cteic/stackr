@@ -3,6 +3,7 @@ import { blake2b } from '@noble/hashes/blake2b';
 import { bytesToHex, concatBytes, utf8ToBytes } from '@noble/hashes/utils';
 import { base64 } from '@scure/base';
 
+import { SignerError, signerErrorCodes } from '../errors.js';
 import type {
   SignMessageResult,
   SignTransactionResult,
@@ -63,7 +64,15 @@ export function signSuiTransaction(
   privateKey: Uint8Array,
   payload: SuiTransactionPayload
 ): SignTransactionResult {
-  const txBytes = base64.decode(payload.txBytesBase64);
+  let txBytes: Uint8Array;
+  try {
+    txBytes = base64.decode(payload.txBytesBase64);
+  } catch {
+    throw new SignerError(signerErrorCodes.invalidPayload, 'Invalid base64 Sui transaction bytes');
+  }
+  if (txBytes.length === 0) {
+    throw new SignerError(signerErrorCodes.invalidPayload, 'Sui transaction bytes cannot be empty');
+  }
   return {
     kind: 'signature',
     encoding: 'sui-base64',

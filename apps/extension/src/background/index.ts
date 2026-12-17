@@ -17,7 +17,14 @@ import {
 } from '../vault/crypto.js';
 import { saveNewVault, VAULT_LOCAL_KEY } from '../vault/storage.js';
 import { createRpcRouter, type PendingApproval } from './rpc-router.js';
-import { executeExtensionBtcSend, executeExtensionStxSend, type BtcFeeTier } from './send.js';
+import {
+  executeExtensionBtcSend,
+  executeExtensionEthSend,
+  executeExtensionSolSend,
+  executeExtensionStxSend,
+  executeExtensionSuiSend,
+  type BtcFeeTier,
+} from './send.js';
 
 const SESSION_MNEMONIC_KEY = 'stackr.session.mnemonic';
 const LOCK_ALARM_NAME = 'stackr-auto-lock';
@@ -247,6 +254,51 @@ chromeApi.runtime.onMessage.addListener((rawMessage, sender, sendResponse) => {
             recipient,
             amountText,
             memo,
+          });
+          resetAutoLockAlarm();
+          return result;
+        }
+        case 'sendEth': {
+          await syncUnlockedState();
+          if (!unlocked) {
+            throw new Error('Wallet is locked');
+          }
+          const recipient = typeof msg.recipient === 'string' ? msg.recipient : '';
+          const amountText = typeof msg.amountText === 'string' ? msg.amountText : '';
+          const result = await executeExtensionEthSend({
+            signer,
+            recipient,
+            amountText,
+          });
+          resetAutoLockAlarm();
+          return result;
+        }
+        case 'sendSol': {
+          await syncUnlockedState();
+          if (!unlocked) {
+            throw new Error('Wallet is locked');
+          }
+          const recipient = typeof msg.recipient === 'string' ? msg.recipient : '';
+          const amountText = typeof msg.amountText === 'string' ? msg.amountText : '';
+          const result = await executeExtensionSolSend({
+            signer,
+            recipient,
+            amountText,
+          });
+          resetAutoLockAlarm();
+          return result;
+        }
+        case 'sendSui': {
+          await syncUnlockedState();
+          if (!unlocked) {
+            throw new Error('Wallet is locked');
+          }
+          const recipient = typeof msg.recipient === 'string' ? msg.recipient : '';
+          const amountText = typeof msg.amountText === 'string' ? msg.amountText : '';
+          const result = await executeExtensionSuiSend({
+            signer,
+            recipient,
+            amountText,
           });
           resetAutoLockAlarm();
           return result;

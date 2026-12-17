@@ -347,18 +347,43 @@ describe('signTransaction — per chain', () => {
     ).rejects.toMatchObject({ code: 'signing_failed' });
   });
 
-  it('sui: returns a wallet-format signature over the TransactionData intent', async () => {
+  it('sui: returns a deterministic wallet-format signature over the TransactionData intent', async () => {
     const { signer } = await initializedSigner();
+    const account = await signer.getAccount('sui', 0);
     const txBytes = utf8ToBytes('fake bcs transaction data');
     const result = await signer.signTransaction('sui', 0, {
       txBytesBase64: base64.encode(txBytes),
     });
+    const resultAgain = await signer.signTransaction('sui', 0, {
+      txBytesBase64: base64.encode(txBytes),
+    });
+    expect(result).toEqual(resultAgain);
     expect(result.kind).toBe('signature');
     if (result.kind === 'signature') {
+      expect(result.encoding).toBe('sui-base64');
       const decoded = base64.decode(result.signature);
+      expect(decoded).toHaveLength(1 + 64 + 32);
+      expect(decoded[0]).toBe(0x00);
+      expect(bytesToHex(decoded.slice(65))).toBe(account.publicKey);
       const digest = blake2b(concatBytes(new Uint8Array([0, 0, 0]), txBytes), { dkLen: 32 });
       expect(ed25519.verify(decoded.slice(1, 65), digest, decoded.slice(65))).toBe(true);
     }
+  });
+
+  it('sui & sol: rejects malformed base64 transaction bytes with invalid_payload', async () => {
+    const { signer } = await initializedSigner();
+    await expect(signer.signTransaction('sui', 0, { txBytesBase64: 'abc' })).rejects.toMatchObject({
+      code: 'invalid_payload',
+    });
+    await expect(signer.signTransaction('sol', 0, { messageBase64: 'abc' })).rejects.toMatchObject({
+      code: 'invalid_payload',
+    });
+    await expect(
+      signer.signTransaction('sol', 0, {
+        messageBase64: base64.encode(new Uint8Array([0x80, 1, 2, 3])),
+        serializeTransaction: true,
+      })
+    ).rejects.toMatchObject({ code: 'invalid_payload' });
   });
 
   it('rejects malformed payloads without leaking their contents', async () => {

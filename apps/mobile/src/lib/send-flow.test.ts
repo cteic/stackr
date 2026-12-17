@@ -10,8 +10,11 @@ import { createSigner } from './contracts/signer';
 import {
   BroadcastUncertainError,
   executeBtcSend,
+  executeEthSend,
   executeProtectedCoinTransfer,
+  executeSolSend,
   executeStxSend,
+  executeSuiSend,
   formatBaseUnitsShort,
   parseDecimalToBaseUnits,
   validateSendInput,
@@ -278,5 +281,198 @@ describe('broadcast uncertainty protection', () => {
     }
     expect(caught).toBeInstanceOf(Error);
     expect(caught).not.toBeInstanceOf(BroadcastUncertainError);
+  });
+
+  it('executes ETH, SOL, and SUI sends end-to-end and wraps post-sign broadcast errors as BroadcastUncertainError', async () => {
+    const signer = await makeInitializedSigner();
+
+    // ETH happy path + broadcast uncertainty
+    const ethTxHash = `0x${'e'.repeat(64)}`;
+    let ethRawHex = '';
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      const body = JSON.parse(String(init?.body ?? '{}'));
+      if (body.method === 'eth_getTransactionCount') {
+        return Response.json({ jsonrpc: '2.0', id: 1, result: '0x3' });
+      }
+      if (body.method === 'eth_getBlockByNumber') {
+        return Response.json({ jsonrpc: '2.0', id: 1, result: { baseFeePerGas: '0x3b9aca00' } });
+      }
+      if (body.method === 'eth_maxPriorityFeePerGas') {
+        return Response.json({ jsonrpc: '2.0', id: 1, result: '0x3b9aca00' });
+      }
+      if (body.method === 'eth_sendRawTransaction') {
+        ethRawHex = String(body.params[0]);
+        return Response.json({ jsonrpc: '2.0', id: 1, result: ethTxHash });
+      }
+      throw new Error(`unexpected ETH RPC method ${String(body.method)}`);
+    });
+
+    const ethOutcome = await executeEthSend({
+      signer,
+      recipient: '0x70997970C51812dc3A010C7d01b50e0d17dc79C8',
+      amountWei: 100_000_000_000_000_000n,
+    });
+    expect(ethOutcome.chain).toBe('eth');
+    expect(ethOutcome.txid).toBe(ethTxHash);
+    expect(ethOutcome.feeDisplay).toContain('ETH');
+    expect(ethRawHex.startsWith('0x02')).toBe(true);
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      const body = JSON.parse(String(init?.body ?? '{}'));
+      if (body.method === 'eth_getTransactionCount') {
+        return Response.json({ jsonrpc: '2.0', id: 1, result: '0x3' });
+      }
+      if (body.method === 'eth_getBlockByNumber') {
+        return Response.json({ jsonrpc: '2.0', id: 1, result: { baseFeePerGas: '0x3b9aca00' } });
+      }
+      if (body.method === 'eth_maxPriorityFeePerGas') {
+        return Response.json({ jsonrpc: '2.0', id: 1, result: '0x3b9aca00' });
+      }
+      if (body.method === 'eth_sendRawTransaction') {
+        throw new Error('socket closed');
+      }
+      throw new Error(`unexpected ETH RPC method ${String(body.method)}`);
+    });
+
+    await expect(
+      executeEthSend({
+        signer,
+        recipient: '0x70997970C51812dc3A010C7d01b50e0d17dc79C8',
+        amountWei: 100_000_000_000_000_000n,
+      })
+    ).rejects.toBeInstanceOf(BroadcastUncertainError);
+
+    // SOL happy path + broadcast uncertainty
+    const solRecipient = (await signer.getAccount('sol', 1)).address;
+    const solSig =
+      '5VERv8NMvzbJMEkV8xnrLkEaWRtSz9CosKDYjCJjBRnbJLgp8uirBgmQpjKhoR4tjF3ZpRzrFmBV6UjKdiSZkQUW';
+    const solBlockhash = '4vJ9JU1bJJE96FWSJKvHsmmFADCg4gpZQff4P3bkLKi';
+    let solWireBase64 = '';
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      const body = JSON.parse(String(init?.body ?? '{}'));
+      if (body.method === 'getLatestBlockhash') {
+        return Response.json({
+          jsonrpc: '2.0',
+          id: 1,
+          result: { value: { blockhash: solBlockhash, lastValidBlockHeight: 100 } },
+        });
+      }
+      if (body.method === 'sendTransaction') {
+        solWireBase64 = String(body.params[0]);
+        return Response.json({ jsonrpc: '2.0', id: 1, result: solSig });
+      }
+      throw new Error(`unexpected SOL RPC method ${String(body.method)}`);
+    });
+
+    const solOutcome = await executeSolSend({
+      signer,
+      recipient: solRecipient,
+      amountLamports: 250_000_000n,
+    });
+    expect(solOutcome).toEqual({
+      chain: 'sol',
+      txid: solSig,
+      feeDisplay: '0.000005 SOL',
+    });
+    expect(solWireBase64.length).toBeGreaterThan(200);
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      const body = JSON.parse(String(init?.body ?? '{}'));
+      if (body.method === 'getLatestBlockhash') {
+        return Response.json({
+          jsonrpc: '2.0',
+          id: 1,
+          result: { value: { blockhash: solBlockhash, lastValidBlockHeight: 100 } },
+        });
+      }
+      if (body.method === 'sendTransaction') {
+        return new Response('timeout', { status: 504 });
+      }
+      throw new Error(`unexpected SOL RPC method ${String(body.method)}`);
+    });
+
+    await expect(
+      executeSolSend({
+        signer,
+        recipient: solRecipient,
+        amountLamports: 250_000_000n,
+      })
+    ).rejects.toBeInstanceOf(BroadcastUncertainError);
+
+    // SUI happy path + broadcast uncertainty
+    const suiRecipient = (await signer.getAccount('sui', 1)).address;
+    const suiDigest = '9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin';
+    const suiCoinId = `0x${'1'.repeat(64)}`;
+    let suiSigParam = '';
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      const body = JSON.parse(String(init?.body ?? '{}'));
+      if (body.method === 'suix_getReferenceGasPrice') {
+        return Response.json({ jsonrpc: '2.0', id: 1, result: '750' });
+      }
+      if (body.method === 'suix_getCoins') {
+        return Response.json({
+          jsonrpc: '2.0',
+          id: 1,
+          result: {
+            data: [{ coinObjectId: suiCoinId, version: '1', digest: 'd1', balance: '5000000000' }],
+          },
+        });
+      }
+      if (body.method === 'unsafe_paySui') {
+        return Response.json({ jsonrpc: '2.0', id: 1, result: { txBytes: 'AQIDBA==' } });
+      }
+      if (body.method === 'sui_executeTransactionBlock') {
+        suiSigParam = String(body.params[1][0]);
+        return Response.json({
+          jsonrpc: '2.0',
+          id: 1,
+          result: { digest: suiDigest, effects: { status: { status: 'success' } } },
+        });
+      }
+      throw new Error(`unexpected SUI RPC method ${String(body.method)}`);
+    });
+
+    const suiOutcome = await executeSuiSend({
+      signer,
+      recipient: suiRecipient,
+      amountMist: 1_000_000_000n,
+    });
+    expect(suiOutcome).toEqual({
+      chain: 'sui',
+      txid: suiDigest,
+      feeDisplay: '~0.002 SUI',
+    });
+    expect(suiSigParam.length).toBeGreaterThan(100);
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      const body = JSON.parse(String(init?.body ?? '{}'));
+      if (body.method === 'suix_getReferenceGasPrice') {
+        return Response.json({ jsonrpc: '2.0', id: 1, result: '750' });
+      }
+      if (body.method === 'suix_getCoins') {
+        return Response.json({
+          jsonrpc: '2.0',
+          id: 1,
+          result: {
+            data: [{ coinObjectId: suiCoinId, version: '1', digest: 'd1', balance: '5000000000' }],
+          },
+        });
+      }
+      if (body.method === 'unsafe_paySui') {
+        return Response.json({ jsonrpc: '2.0', id: 1, result: { txBytes: 'AQIDBA==' } });
+      }
+      if (body.method === 'sui_executeTransactionBlock') {
+        throw new Error('upstream reset');
+      }
+      throw new Error(`unexpected SUI RPC method ${String(body.method)}`);
+    });
+
+    await expect(
+      executeSuiSend({
+        signer,
+        recipient: suiRecipient,
+        amountMist: 1_000_000_000n,
+      })
+    ).rejects.toBeInstanceOf(BroadcastUncertainError);
   });
 });
