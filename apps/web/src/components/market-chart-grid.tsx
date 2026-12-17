@@ -54,8 +54,8 @@ function ChartBody({
   }
   if (points.length < 2) {
     return (
-      <div className="flex h-[360px] items-center justify-center text-sm text-muted-foreground">
-        No price data available.
+      <div className="flex h-[360px] items-center justify-center px-4 text-center text-sm text-muted-foreground">
+        Not enough price history for this range. Try a longer range.
       </div>
     );
   }
