@@ -120,11 +120,14 @@ export async function fetchOrdinals(
       throw new Error(`Failed to fetch Ordinals: ${res.status} ${res.statusText}`);
     }
 
-    const { items, total } = parseOrThrow(
+    const { items, total, configured } = parseOrThrow(
       InscriptionListSchema,
       await res.json(),
       'ordinals.fetchNfts(ingress)'
     );
+    if (configured === false) {
+      throw new Error('Bitcoin Ordinals indexer is not configured');
+    }
     if (items.length === 0) break;
 
     let addedThisPage = 0;

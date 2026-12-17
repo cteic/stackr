@@ -133,9 +133,7 @@ test('renders text and HTML inscriptions safely in card and modal', async ({ pag
   await expect(htmlDialog.frameLocator('iframe').locator('#art')).toHaveText('Ordinal HTML');
 });
 
-test('shows Bitcoin Ordinals on the dashboard and stays silent when unconfigured', async ({
-  page,
-}) => {
+test('distinguishes unavailable Bitcoin Ordinals from an empty collection', async ({ page }) => {
   const imageId = `${'d'.repeat(64)}i0`;
   await page.route(`**/api/ordinals/${BTC_ADDRESS}*`, (route) =>
     route.fulfill({
@@ -165,6 +163,6 @@ test('shows Bitcoin Ordinals on the dashboard and stays silent when unconfigured
 
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Collectibles' })).toBeVisible();
-  await expect(page.getByText('No collectibles found')).toBeVisible();
-  await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
+  await expect(page.getByText('No collectibles confirmed.')).toBeVisible({ timeout: 12_000 });
+  await expect(page.getByText('No collectibles found')).not.toBeVisible();
 });

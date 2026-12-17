@@ -258,11 +258,16 @@ describe('fetchOrdinals', () => {
     expect(assets).toHaveLength(ORDINALS_PAGE_LIMIT);
   });
 
-  it('handles the graceful unconfigured empty fallback in a single request', async () => {
-    const fetchImpl = respondWith({ items: [], configured: false });
+  it('distinguishes an unavailable indexer from a successful empty lookup', async () => {
+    const unavailable = respondWith({ items: [], configured: false });
+    const empty = respondWith({ items: [], configured: true });
 
-    await expect(fetchOrdinals(ADDRESS, fetchImpl)).resolves.toEqual([]);
-    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    await expect(fetchOrdinals(ADDRESS, unavailable)).rejects.toThrow(
+      'Bitcoin Ordinals indexer is not configured'
+    );
+    await expect(fetchOrdinals(ADDRESS, empty)).resolves.toEqual([]);
+    expect(unavailable).toHaveBeenCalledTimes(1);
+    expect(empty).toHaveBeenCalledTimes(1);
   });
 
   it('rejects a failed read on page 1 or a later page, and rejects malformed payloads', async () => {
