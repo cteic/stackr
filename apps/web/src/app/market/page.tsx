@@ -155,7 +155,7 @@ export default function MarketsPage() {
 
   const last = points[points.length - 1]?.y;
   const first = points[0]?.y;
-  const changePct = first && last ? ((last - first) / first) * 100 : undefined;
+  const changePct = points.length > 1 && first && last ? ((last - first) / first) * 100 : undefined;
 
   const cryptoOptions = options.filter((option) => option.kind === 'crypto');
   const tokenizedOptions = options.filter((option) => option.kind === 'tokenized');

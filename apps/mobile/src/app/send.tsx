@@ -1,3 +1,4 @@
+import { BtcProtectionPanel } from '@/components/btc-protection-panel';
 import { authenticateForReveal } from '@/lib/device-auth';
 import { getSigner } from '@/lib/local-wallet-singleton';
 import {
@@ -483,119 +484,28 @@ export default function SendScreen() {
           </Card>
 
           {chain === 'btc' ? (
-            <Card title="Ordinals & Runes protection" gap="$2">
-              {btcCoinsLoading ? (
-                <Value tone="muted" fontSize="$2">
-                  Checking coins for Ordinals and Runes…
-                </Value>
-              ) : btcCoins === null ? null : btcCoins.verificationStatus !== 'verified' ? (
-                <Col gap="$1">
-                  <Badge tone="warning">Sends paused: asset check unavailable</Badge>
-                  <Value tone="muted" fontSize="$2">
-                    {btcCoins.verificationReason ??
-                      'Unable to verify Ordinals or Runes on your Bitcoin coins. Sends stay paused rather than spending unknown coins.'}
-                  </Value>
-                </Col>
-              ) : btcCoins.protected.length === 0 ? (
-                <Value tone="muted" fontSize="$2">
-                  {btcCoins.spendable.length > btcCoins.cardinal.length
-                    ? `${btcCoins.cardinal.length} clean coin(s) and ${btcCoins.spendable.length - btcCoins.cardinal.length} explicitly unprotected asset coin(s) spendable.`
-                    : `All ${btcCoins.cardinal.length} confirmed coin(s) verified clean of Ordinals and Runes.`}
-                </Value>
-              ) : (
-                <Col gap="$2">
-                  <Badge tone="info">
-                    {`${btcCoins.protected.length} protected coin(s) held back`}
-                  </Badge>
-                  {btcCoins.protected.map((coin) => (
-                    <Card key={coin.outpoint} gap="$2">
-                      <Row justifyContent="space-between" gap="$2">
-                        <MonoValue value={coin.outpoint} head={8} tail={6} />
-                        <Value fontSize="$2">{`${coin.utxo.valueSats.toString()} sats`}</Value>
-                      </Row>
-                      {coin.reasons.map((reason) => (
-                        <Value key={reason} tone="muted" fontSize="$2">
-                          {`Held back: ${reason}`}
-                        </Value>
-                      ))}
-                      {coin.canMoveSafely ? (
-                        <Row gap="$2" flexWrap="wrap">
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            disabled={busy}
-                            onPress={() => {
-                              setMovingCoin(coin);
-                              setError(null);
-                            }}
-                          >
-                            Move coin safely
-                          </Button>
-                          {coin.remainingProtectedAssets.map((asset) => (
-                            <Button
-                              key={asset.id}
-                              size="sm"
-                              variant="ghost"
-                              disabled={busy}
-                              onPress={() => {
-                                void unprotectAssets([asset.id]).catch((err) => {
-                                  setError(
-                                    err instanceof Error
-                                      ? err.message
-                                      : 'Could not save unprotect choice.'
-                                  );
-                                });
-                              }}
-                            >
-                              {`Unprotect ${asset.label}`}
-                            </Button>
-                          ))}
-                        </Row>
-                      ) : null}
-                    </Card>
-                  ))}
-                </Col>
-              )}
-
-              {movingCoin !== null ? (
-                <Card borderColor="$primary" title="Move protected coin" gap="$2">
-                  <Value tone="muted" fontSize="$2">
-                    Moves this exact coin ({movingCoin.utxo.valueSats.toString()} sats) intact to
-                    another Bitcoin address you own. A separate verified coin pays the network fee.
-                  </Value>
-                  <Field
-                    label="Destination BTC address"
-                    value={moveRecipient}
-                    onChangeText={(value: string) => setMoveRecipient(value)}
-                    placeholder="bc1p…"
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    disabled={busy}
-                  />
-                  <Row gap="$2">
-                    <Button
-                      size="sm"
-                      variant="primary"
-                      disabled={busy || !validateAddress('btc', moveRecipient.trim()).valid}
-                      onPress={() => void handleMoveProtectedCoin()}
-                    >
-                      Sign & move coin
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={busy}
-                      onPress={() => {
-                        setMovingCoin(null);
-                        setMoveRecipient('');
-                      }}
-                    >
-                      Cancel
-                    </Button>
-                  </Row>
-                </Card>
-              ) : null}
-            </Card>
+            <BtcProtectionPanel
+              loading={btcCoinsLoading}
+              coins={btcCoins}
+              movingCoin={movingCoin}
+              moveRecipient={moveRecipient}
+              busy={busy}
+              onStartMove={(coin) => {
+                setMovingCoin(coin);
+                setError(null);
+              }}
+              onUnprotectAsset={(assetId) => {
+                void unprotectAssets([assetId]).catch((err) => {
+                  setError(err instanceof Error ? err.message : 'Could not save unprotect choice.');
+                });
+              }}
+              onChangeMoveRecipient={setMoveRecipient}
+              onSubmitMove={() => void handleMoveProtectedCoin()}
+              onCancelMove={() => {
+                setMovingCoin(null);
+                setMoveRecipient('');
+              }}
+            />
           ) : null}
 
           <Button variant="ghost" disabled={busy} onPress={() => router.back()}>
