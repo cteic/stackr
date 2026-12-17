@@ -9,7 +9,7 @@ interface BackupBannerProps {
 
 /**
  * The deferred-backup nudge on the Balance screen. Neutral is dismissable for
- * the session; urgent (funds on unbacked-up local chains) is not — the keys
+ * the session; urgent (funds on unbacked-up local chains) is not: the keys
  * exist only on this device until the phrase is written down.
  */
 export function BackupBanner({ variant, onDismiss }: BackupBannerProps) {
@@ -17,16 +17,16 @@ export function BackupBanner({ variant, onDismiss }: BackupBannerProps) {
   const urgent = variant === 'urgent';
 
   return (
-    <Card borderColor={urgent ? '$destructive' : '$border'} gap="$2">
+    <Card borderColor={urgent ? 'destructive' : 'border'} gap="2">
       <Badge tone={urgent ? 'danger' : 'warning'}>
         {urgent ? 'Funds at risk — back up now' : 'Backup recommended'}
       </Badge>
-      <Value tone="muted" fontSize="$2">
+      <Value tone="muted" fontSize="2">
         {urgent
           ? 'Your Bitcoin, Stacks and Sui keys exist only on this phone. If it is lost before you back up, those funds are gone.'
           : 'Your Bitcoin, Stacks and Sui keys live only on this device until you save the recovery phrase.'}
       </Value>
-      <Row gap="$2">
+      <Row gap="2">
         <Link href="/(wallet)/backup" asChild>
           <Button variant="primary" size="sm" flexGrow={1}>
             Back up now

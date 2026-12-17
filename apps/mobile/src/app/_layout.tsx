@@ -13,7 +13,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-global.Buffer = Buffer;
+Object.assign(globalThis, { Buffer });
 
 function AppShell() {
   return (

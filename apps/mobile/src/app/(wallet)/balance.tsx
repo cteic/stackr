@@ -60,7 +60,7 @@ export default function BalanceScreen() {
         id: account.wallet.id,
         chain: account.wallet.chain,
         address: account.wallet.address,
-        balanceText: balance?.balance ?? '—',
+        balanceText: balance?.balance ?? '-',
         fiatText: view.fiatText ?? undefined,
         changeText: view.changeText ?? undefined,
         changeDirection: view.changeDirection ?? undefined,
@@ -114,13 +114,7 @@ export default function BalanceScreen() {
   return (
     <ScrollView
       flex={1}
-      backgroundColor="$background"
-      contentContainerStyle={{
-        padding: 16,
-        paddingTop: insets.top + 16,
-        paddingBottom: insets.bottom + 24,
-        gap: 16,
-      }}
+      backgroundColor="background"
       refreshControl={
         <RefreshControl
           refreshing={balances.isRefetching || prices.isRefetching}
@@ -129,88 +123,90 @@ export default function BalanceScreen() {
         />
       }
     >
-      <Row justifyContent="space-between" gap="$2">
-        <Col gap="$1">
-          <Value fontWeight="600">Stackr Wallet</Value>
-          {link.status === 'paired' ? <Badge tone="success">Linked to web</Badge> : null}
-        </Col>
-        <Row gap="$2">
-          {queue.length === 0 ? null : (
-            <Link href="/sign" asChild>
-              <Button variant="primary" size="sm">
-                {`${queue.length} to sign`}
+      <Col padding="4" paddingTop={insets.top + 16} paddingBottom={insets.bottom + 24} gap="4">
+        <Row justifyContent="space-between" gap="2">
+          <Col gap="1">
+            <Value fontWeight="600">Stackr Wallet</Value>
+            {link.status === 'paired' ? <Badge tone="success">Linked to web</Badge> : null}
+          </Col>
+          <Row gap="2">
+            {queue.length === 0 ? null : (
+              <Link href="/sign" asChild>
+                <Button variant="primary" size="sm">
+                  {`${queue.length} to sign`}
+                </Button>
+              </Link>
+            )}
+            <Button variant="secondary" size="sm" onPress={toggleHideBalances}>
+              {hideBalances ? 'Show' : 'Hide'}
+            </Button>
+            <Link href="/link" asChild>
+              <Button variant="ghost" size="sm">
+                Link
               </Button>
             </Link>
-          )}
-          <Button variant="secondary" size="sm" onPress={toggleHideBalances}>
-            {hideBalances ? 'Show' : 'Hide'}
-          </Button>
-          <Link href="/link" asChild>
-            <Button variant="ghost" size="sm">
-              Link
+            <Button variant="ghost" size="sm" onPress={() => void logout()}>
+              Out
             </Button>
-          </Link>
-          <Button variant="ghost" size="sm" onPress={() => void logout()}>
-            Out
-          </Button>
+          </Row>
         </Row>
-      </Row>
 
-      <BackupBanner variant={backup.banner} onDismiss={backup.dismissBanner} />
+        <BackupBanner variant={backup.banner} onDismiss={backup.dismissBanner} />
 
-      <Col gap="$1">
-        <Label>Total balance</Label>
-        <Value fontSize="$9" fontWeight="600">
-          {hideBalances ? HIDDEN_VALUE : portfolio.displayText}
-        </Value>
+        <Col gap="1">
+          <Label>Total balance</Label>
+          <Value fontSize="9" fontWeight="600">
+            {hideBalances ? HIDDEN_VALUE : portfolio.displayText}
+          </Value>
+        </Col>
+
+        {portfolio.isIncomplete ? (
+          <Card borderColor="warning" gap="2">
+            <Badge tone="warning">Partial data</Badge>
+            <Value tone="muted" fontSize="2">
+              Some balances or live prices could not be loaded. Pull down or retry to refresh.
+            </Value>
+            <Button variant="secondary" size="sm" onPress={refreshAll}>
+              Retry refresh
+            </Button>
+          </Card>
+        ) : null}
+
+        <Col gap="3">
+          {accountRows.map((row) => (
+            <BalanceCard
+              key={row.id}
+              chain={row.chain}
+              balance={row.balanceText}
+              fiatValue={row.fiatText}
+              changeText={row.changeText}
+              changeDirection={row.changeDirection}
+              address={row.address}
+              onCopyAddress={copyAddress}
+              hidden={hideBalances}
+            />
+          ))}
+        </Col>
+
+        {localWallet.status === 'error' ? (
+          <Card borderColor="destructive" gap="2">
+            <Badge tone="danger">Local keys unavailable</Badge>
+            <Value tone="muted" fontSize="2">
+              Could not derive Bitcoin, Stacks and Sui keys from device storage.
+            </Value>
+            <Button variant="secondary" size="sm" onPress={() => void bootstrapLocalWallet()}>
+              Retry key setup
+            </Button>
+          </Card>
+        ) : pendingNames.length === 0 ? null : (
+          <Card borderStyle="dashed" gap="1">
+            <Label>{pendingNames.join(' · ')}</Label>
+            <Value tone="muted" fontSize="2">
+              Setting up local keys on this device…
+            </Value>
+          </Card>
+        )}
       </Col>
-
-      {portfolio.isIncomplete ? (
-        <Card borderColor="$warning" gap="$2">
-          <Badge tone="warning">Partial data</Badge>
-          <Value tone="muted" fontSize="$2">
-            Some balances or live prices could not be loaded. Pull down or retry to refresh.
-          </Value>
-          <Button variant="secondary" size="sm" onPress={refreshAll}>
-            Retry refresh
-          </Button>
-        </Card>
-      ) : null}
-
-      <Col gap="$3">
-        {accountRows.map((row) => (
-          <BalanceCard
-            key={row.id}
-            chain={row.chain}
-            balance={row.balanceText}
-            fiatValue={row.fiatText}
-            changeText={row.changeText}
-            changeDirection={row.changeDirection}
-            address={row.address}
-            onCopyAddress={copyAddress}
-            hidden={hideBalances}
-          />
-        ))}
-      </Col>
-
-      {localWallet.status === 'error' ? (
-        <Card borderColor="$destructive" gap="$2">
-          <Badge tone="danger">Local keys unavailable</Badge>
-          <Value tone="muted" fontSize="$2">
-            Could not derive Bitcoin, Stacks and Sui keys from device storage.
-          </Value>
-          <Button variant="secondary" size="sm" onPress={() => void bootstrapLocalWallet()}>
-            Retry key setup
-          </Button>
-        </Card>
-      ) : pendingNames.length === 0 ? null : (
-        <Card borderStyle="dashed" gap="$1">
-          <Label>{pendingNames.join(' · ')}</Label>
-          <Value tone="muted" fontSize="$2">
-            Setting up local keys on this device…
-          </Value>
-        </Card>
-      )}
     </ScrollView>
   );
 }
