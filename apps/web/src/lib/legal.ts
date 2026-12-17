@@ -10,7 +10,7 @@ export const OPERATOR_NAME = 'cteic';
 export const OPERATOR_COUNTRY = 'Ireland';
 
 /** Shown on every legal page; bump when the wording changes. */
-export const LEGAL_LAST_UPDATED = '16 September 2026';
+export const LEGAL_LAST_UPDATED = '17 December 2026';
 
 export interface SiteLink {
   href: string;

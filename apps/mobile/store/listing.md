@@ -50,12 +50,12 @@ Character limits are the stores' own and are respected below.
 > Create a local wallet in one tap or restore an existing 12- or 24-word BIP-39
 > recovery phrase. No email address, no sign-up and no third-party login wall.
 > Hold and inspect balances across Bitcoin (Taproot), Stacks, Ethereum, Solana
-> and Sui on a single screen, priced in USD, EUR, GBP, JPY, CHF or AUD.
+> and Sui on a single screen, priced in USD, EUR, GBP, JPY, CAD or AUD.
 >
 > SEND, RECEIVE AND TRACK COLD STORAGE
 > Receive on any of the five chains with a scannable QR code and one-tap copy.
 > Send Bitcoin and Stacks directly from your phone with live fee estimation,
-> biometric confirmation and hold-to-confirm protection. Add external watch-only
+> device passcode or biometric authentication, and hold-to-confirm protection. Add external watch-only
 > addresses for cold storage or hardware wallets to see your whole portfolio in
 > one place without exposing private keys.
 >
@@ -73,7 +73,7 @@ Character limits are the stores' own and are respected below.
 > KEYS STAY IN HARDWARE-BACKED STORAGE
 > Your recovery phrase lives in the Secure Enclave and Keychain on iPhone, and
 > in the Keystore on Android. It is never sent to a server, never written to
-> logs, and the screens that display or restore it block screenshots. Because
+> logs, and sensitive screens enable OS capture protection (screenshots on Android and screen recording on iOS). Because
 > every account derives from a standard BIP-39 phrase, you can restore your
 > wallet in any compatible self-custody wallet at any time.
 >
@@ -118,13 +118,15 @@ Paste this into the App Review notes field on the build.
 >   facilitate virtual currency storage.
 > - The app does not mine cryptocurrency on the device.
 >
-> To review the app: no account or demo credentials are required. Tap "Create
-> new wallet" on the welcome screen to generate a fresh local wallet on-device,
-> or tap "Restore existing phrase" to import any standard 12-word BIP-39 test
-> phrase. No funding is required to inspect Balance, Activity, Receive QR,
-> Watch-only portfolio, Settings, and Backup & keys. Backup & keys and Send ask
-> for device passcode or Face ID before revealing keys or signing, which is
-> expected behaviour.
+> To review the app (default local BIP-39 build with `EXPO_PUBLIC_PRIVY_APP_ID`
+> and `EXPO_PUBLIC_PRIVY_CLIENT_ID` unset): no account or demo credentials are
+> required. Tap "Create new wallet" on the welcome screen to generate a fresh
+> local wallet on-device, or tap "Restore existing phrase" to import any standard
+> 12-word BIP-39 test phrase. (If a build is compiled with Privy enabled, include
+> a reviewer email login in App Store Connect alongside these notes.) No funding
+> is required to inspect Balance, Activity, Receive QR, Watch-only portfolio,
+> Settings, and Backup & keys. Backup & keys and Send ask for device passcode or
+> Face ID before revealing keys or signing, which is expected behaviour.
 
 ## Apple privacy nutrition labels (App Privacy)
 
