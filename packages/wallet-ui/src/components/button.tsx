@@ -106,15 +106,27 @@ export function Button({
   size = 'md',
   disabled = false,
   children,
+  tabIndex = 0,
+  accessibilityState,
+  onPress,
+  onPressIn,
+  onPressOut,
+  onLongPress,
   ...rest
 }: ButtonProps) {
   return (
     <ButtonFrame
+      {...rest}
       variant={variant}
       size={size}
       disabled={disabled}
       aria-disabled={disabled}
-      {...rest}
+      accessibilityState={disabled ? { ...accessibilityState, disabled: true } : accessibilityState}
+      tabIndex={disabled ? -1 : tabIndex}
+      onPress={disabled ? undefined : onPress}
+      onPressIn={disabled ? undefined : onPressIn}
+      onPressOut={disabled ? undefined : onPressOut}
+      onLongPress={disabled ? undefined : onLongPress}
     >
       <ButtonLabel variant={variant} size={size} disabled={disabled}>
         {children}
