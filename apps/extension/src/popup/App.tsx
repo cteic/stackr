@@ -11,6 +11,7 @@ import type {
   ExtensionStxSendResult,
 } from '../background/send.js';
 import { getChromeApi } from '../chrome-types.js';
+import { estimateExtensionTransferPreview, type ExtensionFeePreview } from './send-fee-preview.js';
 
 const CHAIN_ORDER: readonly SignerChain[] = ['btc', 'stx', 'eth', 'sol', 'sui'];
 
@@ -128,6 +129,8 @@ export function App() {
   const [sendMemo, setSendMemo] = useState('');
   const [sendStep, setSendStep] = useState<'form' | 'confirm' | 'sent'>('form');
   const [sendBusy, setSendBusy] = useState(false);
+  const [sendEstimating, setSendEstimating] = useState(false);
+  const [sendFeePreview, setSendFeePreview] = useState<ExtensionFeePreview | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
   const [sendResult, setSendResult] = useState<{
     chain: 'btc' | 'stx';
@@ -242,9 +245,34 @@ export function App() {
     setSendAmount('');
     setSendMemo('');
     setSendStep('form');
+    setSendFeePreview(null);
     setSendError(null);
     setSendResult(null);
     setCopiedTxid(false);
+  }
+
+  async function handleReviewTransfer() {
+    if (sendEstimating) return;
+    setSendEstimating(true);
+    setSendError(null);
+    setSendFeePreview(null);
+    try {
+      const preview = await estimateExtensionTransferPreview({
+        chain: sendChain,
+        amountText: sendAmount.trim(),
+        feeTier: sendFeeTier,
+      });
+      setSendFeePreview(preview);
+      setSendStep('confirm');
+    } catch (err) {
+      setSendError(
+        err instanceof Error
+          ? `Could not estimate network fee: ${err.message}`
+          : 'Could not estimate network fee before confirmation.'
+      );
+    } finally {
+      setSendEstimating(false);
+    }
   }
 
   async function handleConfirmSend() {
@@ -671,13 +699,10 @@ export function App() {
 
                       <button
                         style={styles.primaryBtn}
-                        disabled={!canReview}
-                        onClick={() => {
-                          setSendError(null);
-                          setSendStep('confirm');
-                        }}
+                        disabled={!canReview || sendEstimating}
+                        onClick={() => void handleReviewTransfer()}
                       >
-                        Review Transfer
+                        {sendEstimating ? 'Estimating Fee…' : 'Review Transfer'}
                       </button>
                     </>
                   );
@@ -721,6 +746,18 @@ export function App() {
                         <span>{sendMemo.trim()}</span>
                       </div>
                     ) : null}
+                    {sendFeePreview !== null ? (
+                      <>
+                        <div>
+                          <span style={styles.muted}>Est. Network Fee: </span>
+                          <span>{sendFeePreview.feeLabel}</span>
+                        </div>
+                        <div>
+                          <span style={styles.muted}>Est. Total Debit: </span>
+                          <span style={{ fontWeight: 700 }}>{sendFeePreview.totalDebitLabel}</span>
+                        </div>
+                      </>
+                    ) : null}
                   </div>
                   <div style={styles.muted}>
                     Transactions are irreversible. Signing happens locally in the background service
@@ -732,6 +769,7 @@ export function App() {
                       disabled={sendBusy}
                       onClick={() => {
                         setSendError(null);
+                        setSendFeePreview(null);
                         setSendStep('form');
                       }}
                     >
@@ -739,7 +777,7 @@ export function App() {
                     </button>
                     <button
                       style={{ ...styles.primaryBtn, flex: 1 }}
-                      disabled={sendBusy}
+                      disabled={sendBusy || sendFeePreview === null}
                       onClick={() => void handleConfirmSend()}
                     >
                       {sendBusy ? 'Broadcasting…' : 'Confirm & Send'}
