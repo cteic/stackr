@@ -18,12 +18,12 @@ const animations = createAnimations({
   slow: { type: 'timing', duration: 350 },
 });
 
-// Text with no fontFamily resolves its fontSize from this font. Tamagui 2
-// resolved those sizes from the space scale instead, so the sizes here mirror
-// space to keep every screen as it was.
+// Text with no fontFamily resolves its fontSize from this font. Sizes 3 and up
+// mirror the space scale, as Tamagui 2 did. Sizes 1 and 2 were 4 and 8 there,
+// too small to read, so they start at 11, the smallest iOS text size.
 const body = createFont({
   family: '-apple-system, BlinkMacSystemFont, Inter, sans-serif',
-  size: { 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 7: 32, 8: 40, 9: 48 },
+  size: { 1: 11, 2: 12, 3: 12, 4: 16, 5: 20, 6: 24, 7: 32, 8: 40, 9: 48 },
   lineHeight: { 1: 14, 2: 16, 3: 18, 4: 20, 5: 24, 6: 28, 7: 32, 8: 40, 9: 48 },
   weight: { 1: '400', 4: '500', 6: '600', 8: '700' },
   letterSpacing: { 1: 0, 4: 0, 8: -0.5 },
@@ -82,6 +82,8 @@ export const config = createTamagui({
     dark: {
       background: tokens.color.background,
       color: tokens.color.text,
+      // Spinner looks its colour up in the theme, not in the tokens.
+      accent: tokens.color.accent,
     },
   },
   defaultTheme: 'dark',
