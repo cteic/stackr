@@ -77,24 +77,24 @@ export function SignRequestSheet({
   useEffect(() => hold.dispose, [hold]);
 
   return (
-    <Panel gap="$4">
-      <Row justifyContent="space-between" gap="$2">
+    <Panel gap="4">
+      <Row justifyContent="space-between" gap="2">
         <ChainBadge chain={chain} />
-        <Row gap="$2">
+        <Row gap="2">
           {queueCount > 1 ? <Badge tone="info">{`1 of ${queueCount}`}</Badge> : null}
           <Label>{origin}</Label>
         </Row>
       </Row>
 
-      <Col gap="$2">
+      <Col gap="2">
         <Value emphasis>{title}</Value>
         <Value tone="muted">{summary}</Value>
       </Col>
 
       {originVerified ? null : (
-        <Panel borderColor="$warning" gap="$1" testID="sign-origin-warning">
+        <Panel borderColor="warning" gap="1" testID="sign-origin-warning">
           <Badge tone="warning">Unverified requester</Badge>
-          <Value tone="muted" fontSize="$2">
+          <Value tone="muted" fontSize="2">
             Stackr cannot confirm who sent this. Only approve if you started this request on a
             device you trust.
           </Value>
@@ -102,19 +102,19 @@ export function SignRequestSheet({
       )}
 
       {fields.length === 0 ? null : (
-        <Col gap="$3">
+        <Col gap="3">
           {fields.map((field, index) => {
             const stackVertically = field.value.includes('\n') || field.value.length > 40;
             if (stackVertically) {
               return (
-                <Col key={`${field.label}-${index}`} gap="$1">
+                <Col key={`${field.label}-${index}`} gap="1">
                   <Label>{field.label}</Label>
-                  <Value fontSize="$2">{field.value}</Value>
+                  <Value fontSize="2">{field.value}</Value>
                 </Col>
               );
             }
             return (
-              <Row key={`${field.label}-${index}`} justifyContent="space-between" gap="$3">
+              <Row key={`${field.label}-${index}`} justifyContent="space-between" gap="3">
                 <Label>{field.label}</Label>
                 <Value flexShrink={1} textAlign="right">
                   {field.value}
@@ -126,15 +126,15 @@ export function SignRequestSheet({
       )}
 
       {warning !== undefined ? (
-        <Panel borderColor="$warning" gap="$1" testID="sign-payload-warning">
+        <Panel borderColor="warning" gap="1" testID="sign-payload-warning">
           <Badge tone="warning">Check before signing</Badge>
-          <Value tone="warning" fontSize="$2">
+          <Value tone="warning" fontSize="2">
             {warning}
           </Value>
         </Panel>
       ) : null}
 
-      <Col gap="$2">
+      <Col gap="2">
         <Button variant="danger" disabled={busy} onPress={onReject} testID="sign-reject">
           Reject
         </Button>
@@ -165,12 +165,8 @@ export function SignRequestSheet({
                     : 'hold to approve'}
               </ActionButtonText>
             </ActionButton>
-            <View height={2} backgroundColor="$muted">
-              <View
-                height={2}
-                width={`${Math.round(progress * 100)}%`}
-                backgroundColor="$primary"
-              />
+            <View height={2} backgroundColor="muted">
+              <View height={2} width={`${Math.round(progress * 100)}%`} backgroundColor="primary" />
             </View>
           </>
         )}

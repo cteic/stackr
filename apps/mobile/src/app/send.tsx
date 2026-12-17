@@ -68,7 +68,7 @@ function HoldToSend({
   }, [disabled, hold]);
 
   return (
-    <Col gap="$2">
+    <Col gap="2">
       <ActionButton
         tone="primary"
         disabled={disabled}
@@ -164,159 +164,151 @@ export default function SendScreen() {
   }, [validation, busy, broadcastUncertain, chain, feeTier, memo]);
 
   return (
-    <ScrollView
-      flex={1}
-      backgroundColor="$background"
-      keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{
-        padding: 16,
-        paddingTop: insets.top + 16,
-        paddingBottom: insets.bottom + 24,
-        gap: 16,
-      }}
-    >
-      <Row justifyContent="space-between" gap="$2">
-        <Value emphasis>Send</Value>
-        <ChainBadge chain={chain} />
-      </Row>
+    <ScrollView flex={1} backgroundColor="background" keyboardShouldPersistTaps="handled">
+      <Col padding="4" paddingTop={insets.top + 16} paddingBottom={insets.bottom + 24} gap="4">
+        <Row justifyContent="space-between" gap="2">
+          <Value emphasis>Send</Value>
+          <ChainBadge chain={chain} />
+        </Row>
 
-      <Row gap="$2">
-        {(['btc', 'stx'] as const).map((option) => (
-          <Button
-            key={option}
-            size="sm"
-            flexGrow={1}
-            variant={chain === option ? 'primary' : 'secondary'}
-            disabled={busy || broadcastUncertain}
-            onPress={() => {
-              setChain(option);
-              setError(null);
-              setOutcome(null);
-            }}
-          >
-            {option === 'btc' ? 'Bitcoin (BTC)' : 'Stacks (STX)'}
-          </Button>
-        ))}
-      </Row>
-
-      {outcome !== null ? (
-        <Card title="Transaction broadcast" borderColor="$success">
-          <Badge tone="success">Submitted to network</Badge>
-          <Col gap="$1">
-            <Label>Transaction ID</Label>
-            <MonoValue value={outcome.txid} head={12} tail={10} />
-          </Col>
-          <Col gap="$1">
-            <Label>Network fee</Label>
-            <Value fontSize="$3">{outcome.feeDisplay}</Value>
-          </Col>
-          <Row justifyContent="space-between" gap="$2">
-            <CopyButton value={outcome.txid} label="Copy txid" copy={copyTxid} />
-            <Button variant="primary" size="sm" onPress={() => router.back()}>
-              Done
+        <Row gap="2">
+          {(['btc', 'stx'] as const).map((option) => (
+            <Button
+              key={option}
+              size="sm"
+              flexGrow={1}
+              variant={chain === option ? 'primary' : 'secondary'}
+              disabled={busy || broadcastUncertain}
+              onPress={() => {
+                setChain(option);
+                setError(null);
+                setOutcome(null);
+              }}
+            >
+              {option === 'btc' ? 'Bitcoin (BTC)' : 'Stacks (STX)'}
             </Button>
-          </Row>
-        </Card>
-      ) : (
-        <>
-          {error === null ? null : (
-            <Card borderColor={broadcastUncertain ? '$warning' : '$destructive'} gap="$2">
-              <Badge tone={broadcastUncertain ? 'warning' : 'danger'}>
-                {broadcastUncertain ? 'Check activity before retrying' : 'Send failed'}
-              </Badge>
-              <Value tone={broadcastUncertain ? 'warning' : 'negative'} fontSize="$2">
-                {error}
-              </Value>
-              {broadcastUncertain ? (
-                <Row gap="$2">
-                  <Button variant="primary" size="sm" onPress={() => router.back()}>
-                    Check activity
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onPress={() => {
-                      setBroadcastUncertain(false);
-                      setError(null);
-                    }}
-                  >
-                    Unlock retry
-                  </Button>
-                </Row>
-              ) : null}
-            </Card>
-          )}
+          ))}
+        </Row>
 
-          <Card title={`Send ${meta.name}`}>
-            <Field
-              label="Recipient address"
-              value={recipient}
-              onChangeText={(value: string) => setRecipient(value)}
-              placeholder={chain === 'btc' ? 'bc1p… or bc1q…' : 'SP…'}
-              autoCapitalize="none"
-              autoCorrect={false}
-              required
-              disabled={busy}
-            />
-
-            <Field
-              label={`Amount (${meta.symbol})`}
-              value={amountText}
-              onChangeText={(value: string) => setAmountText(value)}
-              placeholder={chain === 'btc' ? '0.001' : '10'}
-              keyboardType="decimal-pad"
-              required
-              disabled={busy}
-            />
-
-            {chain === 'btc' ? (
-              <Col gap="$1">
-                <Label>Fee speed</Label>
-                <Row gap="$2">
-                  {FEE_TIERS.map((tier) => (
-                    <Button
-                      key={tier}
-                      size="sm"
-                      flexGrow={1}
-                      variant={feeTier === tier ? 'primary' : 'secondary'}
-                      onPress={() => setFeeTier(tier)}
-                    >
-                      {tier}
+        {outcome !== null ? (
+          <Card title="Transaction broadcast" borderColor="success">
+            <Badge tone="success">Submitted to network</Badge>
+            <Col gap="1">
+              <Label>Transaction ID</Label>
+              <MonoValue value={outcome.txid} head={12} tail={10} />
+            </Col>
+            <Col gap="1">
+              <Label>Network fee</Label>
+              <Value fontSize="3">{outcome.feeDisplay}</Value>
+            </Col>
+            <Row justifyContent="space-between" gap="2">
+              <CopyButton value={outcome.txid} label="Copy txid" copy={copyTxid} />
+              <Button variant="primary" size="sm" onPress={() => router.back()}>
+                Done
+              </Button>
+            </Row>
+          </Card>
+        ) : (
+          <>
+            {error === null ? null : (
+              <Card borderColor={broadcastUncertain ? 'warning' : 'destructive'} gap="2">
+                <Badge tone={broadcastUncertain ? 'warning' : 'danger'}>
+                  {broadcastUncertain ? 'Check activity before retrying' : 'Send failed'}
+                </Badge>
+                <Value tone={broadcastUncertain ? 'warning' : 'negative'} fontSize="2">
+                  {error}
+                </Value>
+                {broadcastUncertain ? (
+                  <Row gap="2">
+                    <Button variant="primary" size="sm" onPress={() => router.back()}>
+                      Check activity
                     </Button>
-                  ))}
-                </Row>
-              </Col>
-            ) : (
-              <Field
-                label="Memo (optional)"
-                value={memo}
-                onChangeText={(value: string) => setMemo(value)}
-                placeholder="Optional note (max 34 bytes)"
-                maxLength={34}
-                disabled={busy}
-              />
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onPress={() => {
+                        setBroadcastUncertain(false);
+                        setError(null);
+                      }}
+                    >
+                      Unlock retry
+                    </Button>
+                  </Row>
+                ) : null}
+              </Card>
             )}
 
-            {!validation.ok && (recipient.length > 0 || amountText.length > 0) ? (
-              <Value tone="muted" fontSize="$2">
-                {validation.error}
-              </Value>
-            ) : null}
+            <Card title={`Send ${meta.name}`}>
+              <Field
+                label="Recipient address"
+                value={recipient}
+                onChangeText={(value: string) => setRecipient(value)}
+                placeholder={chain === 'btc' ? 'bc1p… or bc1q…' : 'SP…'}
+                autoCapitalize="none"
+                autoCorrect={false}
+                required
+                disabled={busy}
+              />
 
-            <HoldToSend
-              key={attempt}
-              disabled={!validation.ok || busy || broadcastUncertain}
-              busy={busy}
-              symbol={meta.symbol}
-              onConfirm={() => void handleSend()}
-            />
-          </Card>
+              <Field
+                label={`Amount (${meta.symbol})`}
+                value={amountText}
+                onChangeText={(value: string) => setAmountText(value)}
+                placeholder={chain === 'btc' ? '0.001' : '10'}
+                keyboardType="decimal-pad"
+                required
+                disabled={busy}
+              />
 
-          <Button variant="ghost" disabled={busy} onPress={() => router.back()}>
-            Cancel
-          </Button>
-        </>
-      )}
+              {chain === 'btc' ? (
+                <Col gap="1">
+                  <Label>Fee speed</Label>
+                  <Row gap="2">
+                    {FEE_TIERS.map((tier) => (
+                      <Button
+                        key={tier}
+                        size="sm"
+                        flexGrow={1}
+                        variant={feeTier === tier ? 'primary' : 'secondary'}
+                        onPress={() => setFeeTier(tier)}
+                      >
+                        {tier}
+                      </Button>
+                    ))}
+                  </Row>
+                </Col>
+              ) : (
+                <Field
+                  label="Memo (optional)"
+                  value={memo}
+                  onChangeText={(value: string) => setMemo(value)}
+                  placeholder="Optional note (max 34 bytes)"
+                  maxLength={34}
+                  disabled={busy}
+                />
+              )}
+
+              {!validation.ok && (recipient.length > 0 || amountText.length > 0) ? (
+                <Value tone="muted" fontSize="2">
+                  {validation.error}
+                </Value>
+              ) : null}
+
+              <HoldToSend
+                key={attempt}
+                disabled={!validation.ok || busy || broadcastUncertain}
+                busy={busy}
+                symbol={meta.symbol}
+                onConfirm={() => void handleSend()}
+              />
+            </Card>
+
+            <Button variant="ghost" disabled={busy} onPress={() => router.back()}>
+              Cancel
+            </Button>
+          </>
+        )}
+      </Col>
     </ScrollView>
   );
 }

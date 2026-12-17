@@ -13,14 +13,14 @@ const CopyFrame = styled(View, {
   name: 'CopyButton',
   flexDirection: 'row',
   alignItems: 'center',
-  gap: '$2',
+  gap: '2',
 });
 
 const CopyStatusLabel = styled(Text, {
   name: 'CopyStatus',
-  fontFamily: '$mono',
-  fontSize: '$1',
-  color: '$mutedForeground',
+  fontFamily: 'mono',
+  fontSize: '1',
+  color: 'mutedForeground',
 });
 
 const DEFAULT_RESET_MS = 2000;

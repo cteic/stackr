@@ -7,11 +7,11 @@ import { Text } from 'tamagui';
 function TabLabel({ label, focused }: { label: string; focused: boolean }) {
   return (
     <Text
-      fontFamily="$mono"
-      fontSize="$2"
+      fontFamily="mono"
+      fontSize="2"
       textTransform="uppercase"
       letterSpacing={1}
-      color={focused ? '$primary' : '$mutedForeground'}
+      color={focused ? 'primary' : 'mutedForeground'}
     >
       {label}
     </Text>
