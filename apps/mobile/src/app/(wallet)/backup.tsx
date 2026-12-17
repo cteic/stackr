@@ -1,3 +1,4 @@
+import { Button } from '@/components/controls';
 import {
   backupFlowReducer,
   checkQuizAnswers,
@@ -16,7 +17,7 @@ import { useFocusEffect } from 'expo-router';
 import * as ScreenCapture from 'expo-screen-capture';
 import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
 import { Platform, Share, View } from 'react-native';
-import { Button, Input, ScrollView, Text, XStack, YStack } from 'tamagui';
+import { Input, ScrollView, Text, XStack, YStack } from 'tamagui';
 
 const screenGuard = createScreenGuard(ScreenCapture);
 const expiringClipboard = createExpiringClipboard(Clipboard, (fn, ms) => {

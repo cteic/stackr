@@ -1,5 +1,6 @@
 import { BackupBanner } from '@/components/backup-banner';
 import { BalanceCard } from '@/components/balance-card';
+import { Button } from '@/components/controls';
 import { useAccountBalances, usePrices } from '@/lib/queries';
 import { useSignQueue } from '@/lib/sign-queue-singleton';
 import { useBackupStatus } from '@/lib/use-backup-status';
@@ -10,7 +11,7 @@ import { formatFiat } from '@stackr/services';
 import { Link, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo } from 'react';
 import { RefreshControl } from 'react-native';
-import { Button, ScrollView, Text, XStack } from 'tamagui';
+import { ScrollView, Text, XStack } from 'tamagui';
 
 const DISPLAY_CURRENCY = 'usd';
 
@@ -83,7 +84,7 @@ export default function BalanceScreen() {
         <XStack gap="$2">
           {queue.length === 0 ? null : (
             <Link href="/sign" asChild>
-              <Button size="$3" backgroundColor="$accent">
+              <Button size="sm" backgroundColor="$accent">
                 <Text color="$accentText" fontSize="$3" fontWeight="700">
                   {queue.length} to sign
                 </Text>
@@ -91,13 +92,13 @@ export default function BalanceScreen() {
             </Link>
           )}
           <Link href="/link" asChild>
-            <Button size="$3" chromeless>
+            <Button size="sm" chromeless>
               <Text color="$textMuted" fontSize="$3">
                 Link web
               </Text>
             </Button>
           </Link>
-          <Button size="$3" chromeless onPress={() => void logout()}>
+          <Button size="sm" chromeless onPress={() => void logout()}>
             <Text color="$textMuted" fontSize="$3">
               Sign out
             </Text>
