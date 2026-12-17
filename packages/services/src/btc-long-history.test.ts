@@ -199,6 +199,19 @@ describe('fetchBtcLongHistory', () => {
     expect(points.map((point) => point.price)).toEqual([51_000]);
   });
 
+  it('uses the public upstream when a window shim has no DOM or React Native marker', async () => {
+    vi.stubGlobal('window', {});
+    vi.stubGlobal('document', undefined);
+    vi.stubGlobal('navigator', undefined);
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    const fetchMock = stubFetch({ values: [{ x: nowSeconds, y: 51_000 }] });
+
+    const points = await fetchBtcLongHistory();
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(btcHistoryPublicUrl);
+    expect(points.map((point) => point.price)).toEqual([51_000]);
+  });
+
   it('keeps the web request on the same origin when it detects the DOM', async () => {
     vi.stubGlobal('window', {});
     vi.stubGlobal('document', {});
