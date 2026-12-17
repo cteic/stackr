@@ -39,6 +39,38 @@ test('switching the time range keeps the chart visible', async ({ page }) => {
   await expect(page.getByTestId('price-chart').locator('svg')).toBeVisible();
 });
 
+test('does not chart older tokenized ETF prices under the 24-hour label', async ({ page }) => {
+  const snapshot = new Date('2026-12-17T12:00:00Z');
+  await page.clock.setFixedTime(snapshot);
+  await page.routeWebSocket('wss://ws.kraken.com/v2', () => {});
+  await mockCoinGecko(page);
+  await page.route('**/api.kraken.com/0/public/OHLC**', (route) => {
+    const candles = [36, 25, 2].map((hoursAgo, i) => {
+      const time = snapshot.getTime() / 1000 - hoursAgo * 3600;
+      const price = String(140 + i);
+      return [time, price, price, price, price, price, '1', 1];
+    });
+    return route.fulfill({ json: { error: [], result: { VTxUSD: candles, last: 0 } } });
+  });
+
+  await page.goto('/market');
+  await page.getByRole('combobox', { name: 'Asset' }).click();
+  await page.getByRole('option', { name: 'Vanguard All-World (VTx)' }).click();
+  const chart = page.getByTestId('price-chart');
+  await expect(chart.locator('svg')).toBeVisible();
+
+  await page.getByRole('button', { name: '24H' }).click();
+  await expect(
+    chart.getByText('Not enough price history for this range. Try a longer range.')
+  ).toBeVisible();
+  await expect(chart.locator('svg')).toHaveCount(0);
+  await expect(page.getByText('$142.00', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^[+−-]?0\.00%$/)).toHaveCount(0);
+
+  await page.getByRole('button', { name: '7D' }).click();
+  await expect(chart.locator('svg')).toBeVisible();
+});
+
 test('shows the order book and depth chart alongside the price chart', async ({ page }) => {
   await mockCoinGecko(page);
   await page.goto('/market');
