@@ -1,3 +1,4 @@
+import { Button } from '@/components/controls';
 import {
   backupFlowReducer,
   checkQuizAnswers,
@@ -9,14 +10,14 @@ import { getSigner } from '@/lib/local-wallet-singleton';
 import { buildShareMessage, createExpiringClipboard } from '@/lib/phrase-export';
 import { createScreenGuard } from '@/lib/screen-guard';
 import { useBackupStatus } from '@/lib/use-backup-status';
-import { createHoldToConfirm } from '@stackr/wallet-ui';
+import { createHoldToConfirm } from '@stackr/wallet-ui/hold-to-confirm';
 import * as Clipboard from 'expo-clipboard';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { useFocusEffect } from 'expo-router';
 import * as ScreenCapture from 'expo-screen-capture';
 import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
 import { Platform, Share, View } from 'react-native';
-import { Button, Input, ScrollView, Text, XStack, YStack } from 'tamagui';
+import { Input, ScrollView, Text, XStack, YStack } from 'tamagui';
 
 const screenGuard = createScreenGuard(ScreenCapture);
 const expiringClipboard = createExpiringClipboard(Clipboard, (fn, ms) => {

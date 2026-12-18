@@ -1,6 +1,7 @@
+import { Button } from '@/components/controls';
 import type { SignRequest } from '@/lib/sign-requests';
 import { useState } from 'react';
-import { Button, Text, XStack, YStack } from 'tamagui';
+import { Text, XStack, YStack } from 'tamagui';
 
 /**
  * TEMPORARY HOME: stand-in for `@stackr/wallet-ui`'s SignRequestSheet

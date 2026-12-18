@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./hold-to-confirm": "./src/hold-to-confirm.ts",
     "./theme": "./src/theme/index.ts",
     "./tamagui.config": "./tamagui.config.ts"
   },
