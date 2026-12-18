@@ -35,21 +35,36 @@ CI=1 NODE_OPTIONS="--require $here/tar-default-export.cjs" \
 adb uninstall ie.stackr.wallet > /dev/null 2>&1 || true
 adb install android/app/build/outputs/apk/release/app-release.apk
 # First-boot work otherwise covers the app with a "not responding" dialog.
+# Ask Android to hide those dialogs too; the flows dismiss any that still show.
+adb shell settings put global hide_error_dialogs 1 || true
 sleep 60
 
 output="$(mktemp -d)"
 cd "$SCREENSHOTS_DIR"
-if ! maestro test --test-output-dir "$output" "$flows"; then
+# The emulator is slow under software rendering, and a cold start after
+# clearState sometimes misses the 60 second wait. Run the flows up to three
+# times; every flow saves the same names, so a later pass replaces any files
+# an earlier one wrote.
+attempt=1
+until maestro test --test-output-dir "$output" "$flows"; do
   # Show why: the app's own log and the text on screen when the flow stopped.
-  echo "::group::Logcat after the failed flows"
-  adb logcat -d -s ReactNativeJS:V ReactNative:V AndroidRuntime:E | tail -n 200
+  echo "::group::Logcat after failed attempt $attempt"
+  # Diagnostics are best effort: none of them may stop the next attempt.
+  adb logcat -d -s ReactNativeJS:V ReactNative:V AndroidRuntime:E | tail -n 200 || true
   echo "::endgroup::"
-  echo "::group::Screen text after the failed flows"
-  adb shell uiautomator dump /sdcard/window.xml > /dev/null &&
-    adb shell cat /sdcard/window.xml | grep -o 'text="[^"]*"' | sort -u | head -n 50
+  echo "::group::Screen text after failed attempt $attempt"
+  {
+    adb shell uiautomator dump /sdcard/window.xml > /dev/null &&
+      adb shell cat /sdcard/window.xml | grep -o 'text="[^"]*"' | sort -u | head -n 50
+  } || true
   echo "::endgroup::"
-  exit 1
-fi
+  if [ "$attempt" -ge 3 ]; then
+    exit 1
+  fi
+  attempt=$((attempt + 1))
+  echo "::warning::Screenshot flows failed. Starting attempt $attempt of 3."
+  adb logcat -c || true
+done
 
 # Maestro may write named files to the working folder or its output folder.
 # Copy only the names the flows ask for, never Maestro's own debug captures.

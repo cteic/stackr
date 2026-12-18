@@ -2,11 +2,7 @@
 # way to receive a request, so this is the reachable sign state.
 appId: ie.stackr.wallet
 ---
-- launchApp:
-    clearState: true
-- extendedWaitUntil:
-    visible: 'Stackr Wallet'
-    timeout: 60000
+- runFlow: common/launch.yaml
 - openLink: stackr://sign
 - extendedWaitUntil:
     visible: 'Nothing waiting for your signature.'
