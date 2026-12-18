@@ -34,7 +34,17 @@ sleep 60
 
 output="$(mktemp -d)"
 cd "$SCREENSHOTS_DIR"
-maestro test --test-output-dir "$output" "$flows"
+if ! maestro test --test-output-dir "$output" "$flows"; then
+  # Show why: the app's own log and the text on screen when the flow stopped.
+  echo "::group::Logcat after the failed flows"
+  adb logcat -d -s ReactNativeJS:V ReactNative:V AndroidRuntime:E | tail -n 200
+  echo "::endgroup::"
+  echo "::group::Screen text after the failed flows"
+  adb shell uiautomator dump /sdcard/window.xml > /dev/null &&
+    adb shell cat /sdcard/window.xml | grep -o 'text="[^"]*"' | sort -u | head -n 50
+  echo "::endgroup::"
+  exit 1
+fi
 
 # Maestro may write named files to the working folder or its output folder.
 # Copy only the names the flows ask for, never Maestro's own debug captures.
