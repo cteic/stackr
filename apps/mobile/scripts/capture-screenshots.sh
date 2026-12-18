@@ -15,10 +15,12 @@ flows="$(cd "$1" && pwd)"
 mobile="$PWD/apps/mobile"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# Expo SDK 52 resolves packages such as expo-asset from the app folder, which
-# works only with a hoisted node_modules. pnpm reads nodeLinker from the
+# Expo SDK 52's Metro config resolves packages such as expo-asset, which only
+# expo depends on, from the app folder. Hoisting the Expo packages to the root
+# node_modules lets Metro find them. A fully hoisted install would also hoist
+# the web app's React and load two copies. pnpm reads the setting from the
 # workspace file, so set it there in this throwaway checkout.
-printf '\nnodeLinker: hoisted\n' >> pnpm-workspace.yaml
+printf '\npublicHoistPattern:\n  - "*expo*"\n' >> pnpm-workspace.yaml
 pnpm install --frozen-lockfile
 pnpm exec turbo run build --filter='@stackr/mobile^...'
 
