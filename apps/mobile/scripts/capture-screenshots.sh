@@ -35,6 +35,8 @@ CI=1 NODE_OPTIONS="--require $here/tar-default-export.cjs" \
 adb uninstall ie.stackr.wallet > /dev/null 2>&1 || true
 adb install android/app/build/outputs/apk/release/app-release.apk
 # First-boot work otherwise covers the app with a "not responding" dialog.
+# Ask Android to hide those dialogs too; the flows dismiss any that still show.
+adb shell settings put global hide_error_dialogs 1 || true
 sleep 60
 
 output="$(mktemp -d)"

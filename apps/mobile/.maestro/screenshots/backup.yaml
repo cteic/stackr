@@ -5,6 +5,7 @@ appId: ie.stackr.wallet
 ---
 - launchApp:
     clearState: true
+- runFlow: common/dismiss-not-responding.yaml
 - extendedWaitUntil:
     visible: 'Stackr Wallet'
     timeout: 60000
