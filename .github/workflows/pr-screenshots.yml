@@ -24,7 +24,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: cteic/foundry/.github/workflows/pr-screenshots.yml@f94bebd4663562069e6b97fa0fbbdfc24748eeea # foundry pr-screenshots, 2026-12-18
+    uses: cteic/foundry/.github/workflows/pr-screenshots.yml@6cec890584ff0181c62870ee018598509f515945 # foundry dev, 2026-12-18
     with:
       android-emulator: true
       maestro: true

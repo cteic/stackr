@@ -28,7 +28,10 @@ CI=1 NODE_OPTIONS="--require $here/tar-default-export.cjs" \
 # The emulator is x86_64, so build only that ABI. Expo's template signs the
 # release build with the debug keystore.
 (cd android && ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon --console=plain)
-adb install -r android/app/build/outputs/apk/release/app-release.apk
+# The base side installs over the head side's app. Uninstall first, so a lower
+# versionCode or a different signing key never blocks the install.
+adb uninstall ie.stackr.wallet > /dev/null 2>&1 || true
+adb install android/app/build/outputs/apk/release/app-release.apk
 # First-boot work otherwise covers the app with a "not responding" dialog.
 sleep 60
 
