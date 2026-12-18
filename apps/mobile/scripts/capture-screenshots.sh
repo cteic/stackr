@@ -49,18 +49,21 @@ attempt=1
 until maestro test --test-output-dir "$output" "$flows"; do
   # Show why: the app's own log and the text on screen when the flow stopped.
   echo "::group::Logcat after failed attempt $attempt"
-  adb logcat -d -s ReactNativeJS:V ReactNative:V AndroidRuntime:E | tail -n 200
+  # Diagnostics are best effort: none of them may stop the next attempt.
+  adb logcat -d -s ReactNativeJS:V ReactNative:V AndroidRuntime:E | tail -n 200 || true
   echo "::endgroup::"
   echo "::group::Screen text after failed attempt $attempt"
-  adb shell uiautomator dump /sdcard/window.xml > /dev/null &&
-    adb shell cat /sdcard/window.xml | grep -o 'text="[^"]*"' | sort -u | head -n 50
+  {
+    adb shell uiautomator dump /sdcard/window.xml > /dev/null &&
+      adb shell cat /sdcard/window.xml | grep -o 'text="[^"]*"' | sort -u | head -n 50
+  } || true
   echo "::endgroup::"
   if [ "$attempt" -ge 3 ]; then
     exit 1
   fi
   attempt=$((attempt + 1))
   echo "::warning::Screenshot flows failed. Starting attempt $attempt of 3."
-  adb logcat -c
+  adb logcat -c || true
 done
 
 # Maestro may write named files to the working folder or its output folder.
