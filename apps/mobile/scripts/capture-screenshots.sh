@@ -13,13 +13,15 @@ set -euo pipefail
 flows="$(cd "$1" && pwd)"
 : "${SCREENSHOTS_DIR:?SCREENSHOTS_DIR must be set}"
 mobile="$PWD/apps/mobile"
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Expo SDK 52 autolinking finds native modules only in a hoisted node_modules.
 pnpm install --frozen-lockfile --config.node-linker=hoisted
 pnpm exec turbo run build --filter='@stackr/mobile^...'
 
 cd "$mobile"
-CI=1 pnpm exec expo prebuild --platform android --no-install --clean
+CI=1 NODE_OPTIONS="--require $here/tar-default-export.cjs" \
+  pnpm exec expo prebuild --platform android --no-install --clean
 # The emulator is x86_64, so build only that ABI. Expo's template signs the
 # release build with the debug keystore.
 (cd android && ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon --console=plain)
