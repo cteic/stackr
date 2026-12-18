@@ -15,8 +15,11 @@ flows="$(cd "$1" && pwd)"
 mobile="$PWD/apps/mobile"
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# Expo SDK 52 autolinking finds native modules only in a hoisted node_modules.
-pnpm install --frozen-lockfile --config.node-linker=hoisted
+# Expo SDK 52 resolves packages such as expo-asset from the app folder, which
+# works only with a hoisted node_modules. pnpm reads nodeLinker from the
+# workspace file, so set it there in this throwaway checkout.
+printf '\nnodeLinker: hoisted\n' >> pnpm-workspace.yaml
+pnpm install --frozen-lockfile
 pnpm exec turbo run build --filter='@stackr/mobile^...'
 
 cd "$mobile"
