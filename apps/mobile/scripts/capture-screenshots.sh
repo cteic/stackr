@@ -39,17 +39,27 @@ sleep 60
 
 output="$(mktemp -d)"
 cd "$SCREENSHOTS_DIR"
-if ! maestro test --test-output-dir "$output" "$flows"; then
+# The emulator is slow under software rendering, and a cold start after
+# clearState sometimes misses the 60 second wait. Run the flows up to three
+# times; every flow saves the same names, so a later pass replaces any files
+# an earlier one wrote.
+attempt=1
+until maestro test --test-output-dir "$output" "$flows"; do
   # Show why: the app's own log and the text on screen when the flow stopped.
-  echo "::group::Logcat after the failed flows"
+  echo "::group::Logcat after failed attempt $attempt"
   adb logcat -d -s ReactNativeJS:V ReactNative:V AndroidRuntime:E | tail -n 200
   echo "::endgroup::"
-  echo "::group::Screen text after the failed flows"
+  echo "::group::Screen text after failed attempt $attempt"
   adb shell uiautomator dump /sdcard/window.xml > /dev/null &&
     adb shell cat /sdcard/window.xml | grep -o 'text="[^"]*"' | sort -u | head -n 50
   echo "::endgroup::"
-  exit 1
-fi
+  if [ "$attempt" -ge 3 ]; then
+    exit 1
+  fi
+  attempt=$((attempt + 1))
+  echo "::warning::Screenshot flows failed. Starting attempt $attempt of 3."
+  adb logcat -c
+done
 
 # Maestro may write named files to the working folder or its output folder.
 # Copy only the names the flows ask for, never Maestro's own debug captures.
