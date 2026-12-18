@@ -1,0 +1,38 @@
+name: PR screenshots
+
+# Posts before and after screenshots of the wallet app on every PR that
+# changes its UI. Each side builds a release Android APK, installs it on an
+# emulator and runs the Maestro flows in apps/mobile/.maestro/screenshots.
+# Both sides run the head commit's flows and capture script, so a PR that
+# changes them is compared like for like. The build carries no EXPO_PUBLIC_*
+# values, so it needs no secrets and starts on the setup notice.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions: {}
+
+# One run per PR. An older run's publish step must not land after a newer
+# run's and replace its images.
+concurrency:
+  group: pr-screenshots-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  screenshots:
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: cteic/foundry/.github/workflows/pr-screenshots.yml@f94bebd4663562069e6b97fa0fbbdfc24748eeea # foundry pr-screenshots, 2026-12-18
+    with:
+      android-emulator: true
+      maestro: true
+      # Two release builds, one per side, on the emulator's runner.
+      timeout-minutes: 120
+      ui-paths: >-
+        apps/mobile/* packages/wallet-ui/*
+        .github/workflows/pr-screenshots.yml
+      command: >-
+        bash "$GITHUB_WORKSPACE/head/apps/mobile/scripts/capture-screenshots.sh"
+        "$GITHUB_WORKSPACE/head/apps/mobile/.maestro/screenshots"

@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Builds the wallet app as a release Android APK, installs it on the booted
+# emulator and runs the Maestro flows in .maestro/screenshots. Named PNG and
+# MP4 files end up in $SCREENSHOTS_DIR for the PR screenshots workflow.
+#
+# Run from the root of the checkout to capture. Takes the flows folder as $1,
+# so the base commit runs the head commit's flows.
+#
+# The build sets no EXPO_PUBLIC_* values, so the app starts on its setup notice
+# and makes no network calls to Privy or the link relay.
+set -euo pipefail
+
+flows="$(cd "$1" && pwd)"
+: "${SCREENSHOTS_DIR:?SCREENSHOTS_DIR must be set}"
+mobile="$PWD/apps/mobile"
+
+# Expo SDK 52 autolinking finds native modules only in a hoisted node_modules.
+pnpm install --frozen-lockfile --config.node-linker=hoisted
+pnpm exec turbo run build --filter='@stackr/mobile^...'
+
+cd "$mobile"
+CI=1 pnpm exec expo prebuild --platform android --no-install --clean
+# The emulator is x86_64, so build only that ABI. Expo's template signs the
+# release build with the debug keystore.
+(cd android && ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon --console=plain)
+adb install -r android/app/build/outputs/apk/release/app-release.apk
+# First-boot work otherwise covers the app with a "not responding" dialog.
+sleep 60
+
+output="$(mktemp -d)"
+cd "$SCREENSHOTS_DIR"
+maestro test --test-output-dir "$output" "$flows"
+
+# Maestro may write named files to the working folder or its output folder.
+# Copy only the names the flows ask for, never Maestro's own debug captures.
+missing=0
+for name in setup-notice backup-intro backup-unprotected-device backup-hold-to-reveal \
+  sign-empty-queue backup-flow; do
+  ext=png
+  [ "$name" = backup-flow ] && ext=mp4
+  if [ -f "$SCREENSHOTS_DIR/$name.$ext" ]; then
+    continue
+  fi
+  found="$(find "$output" "$flows" -type f -name "$name.$ext" -print -quit)"
+  if [ -z "$found" ]; then
+    echo "::error::Maestro did not write $name.$ext"
+    missing=1
+    continue
+  fi
+  # Move, so a file left in the flows folder never reaches the next run.
+  mv "$found" "$SCREENSHOTS_DIR/$name.$ext"
+done
+rm -rf "$output"
+exit "$missing"
