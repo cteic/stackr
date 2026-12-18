@@ -3,11 +3,7 @@
 # themselves are never captured: the app blocks screenshots while they show.
 appId: ie.stackr.wallet
 ---
-- launchApp:
-    clearState: true
-- extendedWaitUntil:
-    visible: 'Stackr Wallet'
-    timeout: 60000
+- runFlow: common/launch.yaml
 - startRecording: backup-flow
 - openLink: stackr://backup
 - extendedWaitUntil:

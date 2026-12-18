@@ -1,6 +1,7 @@
 # Screenshot flows for the PR screenshots workflow. They live in a subfolder,
 # so `maestro test apps/mobile/.maestro` never runs them. Each flow saves named
-# PNG files; scripts/capture-screenshots.sh collects them.
+# PNG files; scripts/capture-screenshots.sh collects them. common/ holds
+# subflows.
 flows:
   - 'setup-notice.yaml'
   - 'backup.yaml'
