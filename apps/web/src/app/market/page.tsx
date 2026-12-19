@@ -86,6 +86,14 @@ export default function MarketsPage() {
     }
   }, [selected, range]);
 
+  // A new asset starts live: a synthetic choice made for one asset must not
+  // carry over, least of all to an asset with no feed and no toggle.
+  const selectedKey = selected ? assetId(selected) : '';
+  useEffect(() => {
+    setMode('live');
+    setSyntheticPrices(false);
+  }, [selectedKey]);
+
   const cryptoChain = selected?.kind === 'crypto' ? selected.chain : undefined;
   const tokenizedAsset = selected?.kind === 'tokenized' ? selected : undefined;
   const stockSymbol =
@@ -129,7 +137,7 @@ export default function MarketsPage() {
     enabled: isCrypto && !syntheticPrices,
   });
   const stockQuery = useStockPriceHistory(
-    isTokenized && syntheticPrices ? '' : (stockSymbol ?? ''),
+    isTokenized && syntheticPrices && !noLiveFeed ? '' : (stockSymbol ?? ''),
     rangeDays
   );
 

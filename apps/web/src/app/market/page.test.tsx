@@ -1,10 +1,14 @@
 import type * as ChartAssetsModule from '@/lib/chart-assets';
+import { holdingsAtom } from '@/lib/holdings-store';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { getDefaultStore } from 'jotai';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import MarketsPage from './page';
 
 const REAL_PRICE = 43_210;
+
+const stockSymbols = vi.hoisted((): string[] => []);
 
 const assetOverride = vi.hoisted(() => {
   const state: { options: ChartAssetsModule.ChartAsset[] | null } = { options: null };
@@ -51,7 +55,10 @@ vi.mock('@stackr/queries', () => ({
       { timestamp: 1_765_000_060_000, price: REAL_PRICE },
     ],
   }),
-  useStockPriceHistory: () => ({ data: undefined }),
+  useStockPriceHistory: (symbol: string) => {
+    stockSymbols.push(symbol);
+    return { data: undefined };
+  },
 }));
 
 function flags() {
@@ -63,6 +70,8 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   assetOverride.options = null;
+  stockSymbols.length = 0;
+  getDefaultStore().set(holdingsAtom, []);
 });
 
 it('keeps real prices when the order book falls back, and invents them only on request', () => {
@@ -105,4 +114,38 @@ it('shows no live feed instead of a mock book for an xStock outside the curated 
   expect(flags()).toMatchObject({ isCrypto: false, noLiveFeed: true, syntheticBook: false });
   expect(screen.queryByRole('button', { name: 'Live' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Mock' })).toBeNull();
+});
+
+it('starts a newly picked asset live, so a synthetic choice never strands an asset with no feed', () => {
+  assetOverride.options = [{ kind: 'crypto', chain: 'btc', label: 'Bitcoin (BTC)' }];
+  render(<MarketsPage />);
+  fireEvent.click(screen.getByRole('button', { name: 'Live' }));
+  expect(flags()).toMatchObject({ syntheticChart: true });
+
+  assetOverride.options = [
+    {
+      kind: 'tokenized',
+      symbol: 'ZZZQx',
+      label: 'ZZZQx',
+      wsPair: 'ZZZQx/USD',
+      midPrice: 100,
+      liveFeed: false,
+    },
+  ];
+  stockSymbols.length = 0;
+  act(() => {
+    getDefaultStore().set(holdingsAtom, [
+      {
+        id: crypto.randomUUID(),
+        type: 'stock',
+        symbol: 'ZZZQx',
+        name: 'ZZZQx',
+        shares: 1,
+        createdAt: new Date(0).toISOString(),
+      },
+    ]);
+  });
+
+  expect(flags()).toMatchObject({ noLiveFeed: true, syntheticChart: false });
+  expect(stockSymbols.at(-1)).toBe('ZZZQx');
 });
