@@ -1,0 +1,9 @@
+# Subflow: a slow emulator can show "<app> isn't responding" for a system app
+# such as the launcher. Choose Wait so the dialog stops covering the app.
+appId: ie.stackr.wallet
+---
+- runFlow:
+    when:
+      visible: ".*isn't responding.*"
+    commands:
+      - tapOn: 'Wait'
