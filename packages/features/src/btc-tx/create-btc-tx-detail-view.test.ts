@@ -141,6 +141,11 @@ describe('createBtcTxDetailView', () => {
     expect(view.netEffectText).toBeNull();
   });
 
+  it('shows the block time as an unambiguous UTC date and time', () => {
+    const view = createBtcTxDetailView(tx([], [output(0, THEM, 1)]), [], 109);
+    expect(view.status).toMatchObject({ blockTimeText: '19 Feb 2026, 22:57 UTC' });
+  });
+
   it('leaves confirmations null until the tip is known', () => {
     const view = createBtcTxDetailView(tx([], [output(0, THEM, 1)]), [], null);
     expect(view.status).toMatchObject({ confirmations: null });

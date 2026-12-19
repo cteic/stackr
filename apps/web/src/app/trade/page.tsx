@@ -359,11 +359,13 @@ export default function TradePage() {
         size: resolvedSize,
         leverage: effectiveLeverage,
         side,
+        maxLeverage: activeMarket?.maxLeverage,
       }),
     [
       isPaperMode,
       orderType,
       activeMarket?.markPx,
+      activeMarket?.maxLeverage,
       resolvedPrice,
       resolvedSize,
       effectiveLeverage,
@@ -627,9 +629,9 @@ export default function TradePage() {
       <main className="page-shell space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-xl font-bold tracking-tight">Hyperliquid Perps</h1>
-              <Badge variant="info" className="font-mono text-xs">
+              <Badge variant="info" className="font-mono text-xs whitespace-nowrap">
                 Non-custodial L1 DEX
               </Badge>
             </div>

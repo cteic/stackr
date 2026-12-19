@@ -410,11 +410,38 @@
 .candle-chart [data-layer='pane-legends'] text {
   paint-order: stroke;
   stroke: var(--color-background, #000);
-  stroke-width: 3px;
+  stroke-width: 5px;
   stroke-linejoin: round;
 }
 @media (max-width: 639px) {
   .candle-chart [data-layer='legend'] text:first-child > tspan:not(:first-child) {
+    display: none;
+  }
+  /* The band line keeps its label and middle value; the upper and lower values
+     would run into the price axis, and the crosshair still shows them. */
+  .candle-chart [data-layer='legend'] text:nth-of-type(2) > tspan:last-child {
+    display: none;
+  }
+  .candle-chart [data-layer='legend'] text {
+    stroke-width: 8px;
+  }
+  /* Six time labels do not fit a phone-width chart: show the 2nd, 4th and 6th.
+     The 1st sits on the plot's left edge, where a long label would be cut. */
+  .candle-chart [data-layer='axes'] text:not([text-anchor]) + text[text-anchor='middle'],
+  .candle-chart
+    [data-layer='axes']
+    text:not([text-anchor])
+    + text[text-anchor='middle']
+    + text[text-anchor='middle']
+    + text[text-anchor='middle'],
+  .candle-chart
+    [data-layer='axes']
+    text:not([text-anchor])
+    + text[text-anchor='middle']
+    + text[text-anchor='middle']
+    + text[text-anchor='middle']
+    + text[text-anchor='middle']
+    + text[text-anchor='middle'] {
     display: none;
   }
 }

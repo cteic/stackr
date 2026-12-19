@@ -74,6 +74,42 @@ describe('CandleChartBody', () => {
     );
   });
 
+  it('colours the mark-price tag and candles with the theme up and down tokens', () => {
+    const { container } = render(<CandleChartBody {...idle} candles={waveCandles(200)} />);
+    const tag = container.querySelector('[data-layer="last-price"] [data-tag="last-price"] rect');
+    expect(['var(--color-success)', 'var(--color-destructive)']).toContain(
+      tag?.getAttribute('fill')
+    );
+    const fills = new Set(
+      [...container.querySelectorAll('[data-layer="candles"] rect')].map((rect) =>
+        rect.getAttribute('fill')
+      )
+    );
+    expect(fills).toEqual(new Set(['var(--color-success)', 'var(--color-destructive)']));
+  });
+
+  it('keeps the band legend and time axis inside a phone-width chart', () => {
+    const { container } = render(
+      <CandleChartBody {...idle} interval="1h" candles={waveCandles(200)} />
+    );
+    const bandValues = container.querySelector(
+      '.candle-chart [data-layer="legend"] text:nth-of-type(2) > tspan:last-child'
+    );
+    expect(bandValues?.textContent).toMatch(/\$.*\$/);
+    const timeLabels = [
+      ...container.querySelectorAll('.candle-chart [data-layer="axes"] text[text-anchor="middle"]'),
+    ].map((label) => label.textContent);
+    expect(timeLabels.length).toBeGreaterThan(1);
+    expect(new Set(timeLabels).size).toBe(timeLabels.length);
+    const css = readFileSync(path.join(__dirname, '../app/globals.css'), 'utf8');
+    expect(css).toContain(
+      ".candle-chart [data-layer='legend'] text:nth-of-type(2) > tspan:last-child"
+    );
+    expect(css).toContain(
+      ".candle-chart [data-layer='axes'] text:not([text-anchor]) + text[text-anchor='middle']"
+    );
+  });
+
   it('offers zoom controls', () => {
     render(<CandleChartBody {...idle} candles={waveCandles(200)} />);
     for (const name of ['Zoom in', 'Zoom out', 'Back to latest']) {

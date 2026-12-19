@@ -1,6 +1,6 @@
 import type { Balance, Chain, Currency, Price, Wallet } from '@stackr/models';
 import { chainMeta } from '@stackr/models';
-import { formatChange, formatFiat, maskFiat } from '@stackr/services';
+import { formatChange, formatCoinAmount, formatFiat, maskFiat } from '@stackr/services';
 
 export type ChangeDirection = 'positive' | 'negative';
 
@@ -63,7 +63,7 @@ export function createPortfolioRowView(input: PortfolioRowInput): PortfolioRowVi
 
   const truncatedAddress = `${wallet.address.slice(0, 6)}…${wallet.address.slice(-4)}`;
 
-  const symbolText = balance ? `${balance.balance} ${meta.symbol}` : null;
+  const symbolText = balance ? `${formatCoinAmount(balance.balance)} ${meta.symbol}` : null;
 
   const fiatValue = balance && price ? parseFloat(balance.balance) * price.fiatPrice : undefined;
   const fiatText =

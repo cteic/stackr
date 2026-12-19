@@ -85,8 +85,25 @@ describe('formatCandleAxisTime', () => {
 
   it('keeps intraday day labels and weekly month/year labels in UTC', () => {
     const firstOfDecember = Date.UTC(2026, 11, 1);
-    expect(formatCandleAxisTime(firstOfDecember, '4h')).toBe('Dec 1');
+    expect(formatCandleAxisTime(firstOfDecember, '4h')).toBe('Dec 1 00:00');
     expect(formatCandleAxisTime(firstOfDecember, '1w')).toBe('Dec 26');
+  });
+
+  it('never repeats a label for two intraday ticks on the same day', () => {
+    // 120 hourly candles split into six ticks puts a tick every 20 hours, so
+    // two of them land on 15 Dec.
+    const ticks = Array.from({ length: 6 }, (_, i) => Date.UTC(2026, 11, 15, 2 + i * 20));
+    const labels = ticks.map((ms) => formatCandleAxisTime(ms, '1h'));
+    expect(labels).toEqual([
+      'Dec 15 02:00',
+      'Dec 15 22:00',
+      'Dec 16 18:00',
+      'Dec 17 14:00',
+      'Dec 18 10:00',
+      'Dec 19 06:00',
+    ]);
+    expect(new Set(labels).size).toBe(labels.length);
+    expect(formatCandleAxisTime(Date.UTC(2026, 11, 17, 9, 45), '15m')).toBe('Dec 17 09:45');
   });
 });
 

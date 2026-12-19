@@ -4,6 +4,7 @@ import { DemoTxMarker, TxRowLink } from '@/components/tx-row-link';
 import { maskFiat } from '@/lib/mask-fiat';
 import type { Chain, Transaction } from '@stackr/models';
 import { chainMeta } from '@stackr/models';
+import { formatCoinAmount, formatUtcDate } from '@stackr/services';
 import { ItemLayout, Skeleton } from '@stackr/ui';
 
 interface TransactionListProps {
@@ -29,7 +30,7 @@ function formatRelativeTime(isoDate: string): string {
   const days = Math.floor(hours / 24);
   if (days < 30) return `${days}d ago`;
 
-  return new Date(isoDate).toLocaleDateString();
+  return formatUtcDate(isoDate);
 }
 
 export function TransactionList({
@@ -106,7 +107,7 @@ export function TransactionList({
                 {tx.amount === null
                   ? 'Amount unavailable'
                   : maskFiat(
-                      `${tx.type === 'receive' ? '+' : '-'}${tx.amount} ${meta.symbol}`,
+                      `${tx.type === 'receive' ? '+' : '-'}${formatCoinAmount(tx.amount)} ${meta.symbol}`,
                       hideBalance
                     )}
               </span>

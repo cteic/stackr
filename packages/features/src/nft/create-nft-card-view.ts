@@ -1,5 +1,5 @@
 import type { NftAsset, NftAttribute } from '@stackr/models';
-import { maskFiat } from '@stackr/services';
+import { formatCoinAmount, maskFiat } from '@stackr/services';
 
 /**
  * Which renderer a collectible's media maps to. This is the platform-agnostic
@@ -107,7 +107,7 @@ export function nftMediaPlayback(kind: NftMediaKind, mode: NftMediaMode): NftMed
 export function createNftCardView(asset: NftAsset, settings: NftCardSettings): NftCardView {
   const floor = asset.collection?.floorPrice;
   const floorText = floor
-    ? maskFiat(`${floor.amount} ${floor.symbol}`, settings.hideBalance)
+    ? maskFiat(`${formatCoinAmount(floor.amount)} ${floor.symbol}`, settings.hideBalance)
     : null;
 
   return {

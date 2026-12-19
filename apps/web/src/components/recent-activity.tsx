@@ -7,6 +7,7 @@ import { getDemoActivities, isDemoAddress } from '@/lib/demo-portfolio';
 import { maskFiat } from '@/lib/mask-fiat';
 import type { Wallet } from '@stackr/models';
 import { chainMeta } from '@stackr/models';
+import { formatCoinAmount, formatUtcDate } from '@stackr/services';
 import { Card, Skeleton } from '@stackr/ui';
 
 function formatRelativeTime(isoDate: string): string {
@@ -18,7 +19,7 @@ function formatRelativeTime(isoDate: string): string {
   if (hours < 24) return `${hours}h ago`;
   const days = Math.floor(hours / 24);
   if (days < 30) return `${days}d ago`;
-  return new Date(isoDate).toLocaleDateString();
+  return formatUtcDate(isoDate);
 }
 
 const ROW_CLASS =
@@ -76,7 +77,7 @@ export function RecentActivity({
                 activity.amount === null
                   ? 'Amount unavailable'
                   : maskFiat(
-                      `${received ? '+' : '−'}${activity.amount} ${meta.symbol}`,
+                      `${received ? '+' : '−'}${formatCoinAmount(activity.amount)} ${meta.symbol}`,
                       hideBalance
                     );
               return (

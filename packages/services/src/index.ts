@@ -261,7 +261,16 @@ export {
 } from './service-error.js';
 export { safeFetch } from './fetch-wrapper.js';
 export { formatBaseUnits } from './base-units.js';
-export { formatFiat, formatUsd, formatCrypto, formatChange, maskFiat } from './format.js';
+export {
+  formatFiat,
+  formatUsd,
+  formatCrypto,
+  formatCoinAmount,
+  formatChange,
+  formatUtcDate,
+  formatUtcDateTime,
+  maskFiat,
+} from './format.js';
 export {
   serializeOrderBook,
   generateMockOrderBook,

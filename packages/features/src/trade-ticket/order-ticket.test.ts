@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  createInitialPaperAccount,
+  derivePaperAccountSummary,
+  placePaperOrder,
+} from '../hyperliquid-paper/paper-engine.js';
+import {
   computeOrderTicketMetrics,
   parsePositiveDecimalInput,
   resolveLimitPriceInput,
@@ -31,7 +36,7 @@ describe('shared headless trade-ticket helpers', () => {
       size: 0.1,
       leverage: 5,
       side: 'buy',
-      maintenanceMarginFraction: 0.01,
+      maxLeverage: 50,
     });
     expect(long.notionalUsd).toBeCloseTo(10_000, 6);
     expect(long.initialMarginUsd).toBeCloseTo(2_000, 6);
@@ -42,8 +47,40 @@ describe('shared headless trade-ticket helpers', () => {
       size: 0.1,
       leverage: 5,
       side: 'sell',
-      maintenanceMarginFraction: 0.01,
+      maxLeverage: 50,
     });
     expect(short.estLiquidationPx).toBeCloseTo(119_000, 4);
   });
+
+  const parityCases: { side: 'buy' | 'sell'; leverage: number; maxLeverage?: number }[] = [
+    { side: 'buy', leverage: 10, maxLeverage: 40 },
+    { side: 'sell', leverage: 5, maxLeverage: 20 },
+    { side: 'buy', leverage: 3 },
+  ];
+
+  it.each(parityCases)(
+    'estimates the same liquidation price the paper engine gives a $side market fill at that price',
+    ({ side, leverage, maxLeverage }) => {
+      const markPx = 47_002;
+      const size = 0.25;
+      const ticket = computeOrderTicketMetrics({
+        price: markPx,
+        size,
+        leverage,
+        side,
+        maxLeverage,
+      });
+      const outcome = placePaperOrder(
+        createInitialPaperAccount(),
+        { coin: 'BTC', side, orderType: 'market', size, leverage, maxLeverage },
+        markPx,
+        '2026-12-15T08:00:00.000Z'
+      );
+      if (!outcome.ok) throw new Error(outcome.error);
+      const summary = derivePaperAccountSummary(outcome.state, new Map([['BTC', markPx]]));
+      const position = summary.positions[0];
+      expect(position?.liquidationPx).not.toBeNull();
+      expect(ticket.estLiquidationPx).toBeCloseTo(position?.liquidationPx ?? Number.NaN, 6);
+    }
+  );
 });

@@ -18,6 +18,9 @@ import { useState } from 'react';
 import { TradingChart } from '@cteic/charts/react';
 
 const CHART_HEIGHT = 600;
+/** Up and down follow the theme's semantic colours, like the change figures beside the chart. */
+const RISING_COLOR = 'var(--color-success)';
+const FALLING_COLOR = 'var(--color-destructive)';
 const PANE_HEIGHT = 90;
 
 function formatUsd(value: number): string {
@@ -76,6 +79,8 @@ export function CandleChartBody({
       formatValue={formatUsd}
       formatTime={(ms) => formatCandleAxisTime(ms, interval)}
       formatCrosshairTime={formatCrosshairTime}
+      risingColor={RISING_COLOR}
+      fallingColor={FALLING_COLOR}
     />
   );
 }

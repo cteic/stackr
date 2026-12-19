@@ -77,8 +77,22 @@ const candleMonth = new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC',
 });
 
+const INTRADAY_INTERVALS: ReadonlySet<CandleInterval> = new Set(['15m', '1h', '4h']);
+
+/**
+ * Intraday ticks can fall twice on one day, so they carry the UTC hour too:
+ * "Dec 17 06:00" and "Dec 17 20:00" instead of two "Dec 17" labels.
+ */
+function formatIntradayAxisTime(ms: number): string {
+  const date = new Date(ms);
+  const hh = String(date.getUTCHours()).padStart(2, '0');
+  const mm = String(date.getUTCMinutes()).padStart(2, '0');
+  return `${candleDay.format(ms)} ${hh}:${mm}`;
+}
+
 /** Keep axis labels on the same UTC calendar as the candle crosshair. */
 export function formatCandleAxisTime(ms: number, interval: CandleInterval): string {
+  if (INTRADAY_INTERVALS.has(interval)) return formatIntradayAxisTime(ms);
   return (interval === '1w' ? candleMonth : candleDay).format(ms);
 }
 
