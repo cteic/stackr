@@ -119,7 +119,7 @@ function renderDashboard() {
   );
 }
 
-it('shows Bitcoin Ordinals alongside Stacks NFTs on the dashboard', () => {
+it('shows Bitcoin Ordinals alongside Stacks NFTs on the dashboard', async () => {
   const ordinalAsset: NftAsset = {
     chain: 'btc',
     protocol: 'ordinal',
@@ -155,13 +155,13 @@ it('shows Bitcoin Ordinals alongside Stacks NFTs on the dashboard', () => {
 
   renderDashboard();
 
+  expect(await screen.findByText('Inscription 1234')).toBeTruthy();
   expect(feeds.nfts).toHaveBeenCalledWith({ stx: [STX_ADDRESS], btc: [BTC_ADDRESS] });
-  expect(screen.getByText('Inscription 1234')).toBeTruthy();
   expect(screen.getByText('Explorer Guild #42')).toBeTruthy();
   expect(screen.queryByRole('alert')).toBeNull();
 });
 
-it('keeps the dashboard silent with no error warning when a BTC wallet has unconfigured Ordinals fallback', () => {
+it('keeps the dashboard silent with no error warning when a BTC wallet has unconfigured Ordinals fallback', async () => {
   store.set(walletsAtom, [
     { id: crypto.randomUUID(), chain: 'btc', address: BTC_ADDRESS, label: 'BTC', createdAt },
   ]);
@@ -177,8 +177,8 @@ it('keeps the dashboard silent with no error warning when a BTC wallet has uncon
 
   renderDashboard();
 
+  expect(await screen.findByText('Collectibles')).toBeTruthy();
   expect(feeds.nfts).toHaveBeenCalledWith({ btc: [BTC_ADDRESS] });
-  expect(screen.getByText('Collectibles')).toBeTruthy();
   expect(screen.getByText('No collectibles found')).toBeTruthy();
   expect(screen.queryByRole('alert')).toBeNull();
   expect(
