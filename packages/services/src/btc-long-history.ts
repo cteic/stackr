@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import { resolveBtcHistoryUrl } from './btc-history-config.js';
 import { safeFetch } from './fetch-wrapper.js';
+import { isBrowserWithOrigin } from './runtime.js';
 import { parseOrThrow } from './validate.js';
 
 /**
@@ -109,7 +110,7 @@ export function buildBtcLongHistory(payload: unknown, now: number): PriceHistory
  * builds the same series locally.
  */
 export async function fetchBtcLongHistory(
-  inBrowser: boolean = typeof window !== 'undefined'
+  inBrowser: boolean = isBrowserWithOrigin()
 ): Promise<PriceHistoryPoint[]> {
   const res = await safeFetch(resolveBtcHistoryUrl(inBrowser));
   const payload: unknown = await res.json();
