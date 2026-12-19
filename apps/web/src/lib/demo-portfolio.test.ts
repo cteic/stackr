@@ -67,6 +67,11 @@ describe('demo-portfolio synthetic fixtures', () => {
     }
   });
 
+  it('returns finite points when the quoted change is -100%', () => {
+    const line = getDemoSparkline('sol', 'usd', { sol: { usdPrice: 150, change24h: -100 } });
+    expect(line.every((point) => Number.isFinite(point))).toBe(true);
+  });
+
   it('turns the sparkline down when a live seed reports a falling 24h change', () => {
     const line = getDemoSparkline('sol', 'usd', { sol: { usdPrice: 150, change24h: -3 } });
     expect(line[line.length - 1] ?? 0).toBeLessThan(line[0] ?? 0);

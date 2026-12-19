@@ -159,7 +159,8 @@ export function getDemoSparkline(
   const shape = SPARKLINE_SHAPES[chain];
   const shapeStart = shape[0] ?? 1;
   const shapeEnd = shape[shape.length - 1] ?? 1;
-  const trendStart = 1 / (1 + quote.change24h / 100);
+  const growth = 1 + quote.change24h / 100;
+  const trendStart = growth > 0 ? 1 / growth : 1;
   const last = shape.length - 1;
   return shape.map((factor, i) => {
     const t = last > 0 ? i / last : 1;

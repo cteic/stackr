@@ -115,6 +115,10 @@ describe('formatUtcDateTime', () => {
   it('returns the input when it is not a date', () => {
     expect(formatUtcDateTime('not a date')).toBe('not a date');
   });
+
+  it('keeps a year with more than four digits intact', () => {
+    expect(formatUtcDateTime('+010000-01-01T00:01:00Z')).toBe('1 Jan 10000, 00:01 UTC');
+  });
 });
 
 describe('formatUtcDate', () => {

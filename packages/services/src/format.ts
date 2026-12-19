@@ -75,11 +75,29 @@ function toValidDate(value: string | number | Date): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-// toUTCString has one fixed English layout in every engine,
-// "Tue, 15 Dec 2026 08:00:00 GMT", so slicing it needs no locale data.
+const UTC_MONTHS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
 function utcParts(date: Date): { day: string; time: string } {
-  const text = date.toUTCString();
-  return { day: text.slice(5, 16).replace(/^0/, ''), time: text.slice(17, 22) };
+  const month = UTC_MONTHS[date.getUTCMonth()] ?? '';
+  const hours = String(date.getUTCHours()).padStart(2, '0');
+  const minutes = String(date.getUTCMinutes()).padStart(2, '0');
+  return {
+    day: `${date.getUTCDate()} ${month} ${date.getUTCFullYear()}`,
+    time: `${hours}:${minutes}`,
+  };
 }
 
 /**
