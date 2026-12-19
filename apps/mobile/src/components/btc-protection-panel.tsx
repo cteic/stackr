@@ -116,6 +116,9 @@ interface MoveProtectedCoinFormProps {
   coin: ProtectedBtcCoin;
   recipient: string;
   busy: boolean;
+  /** Set while the move's fee is loading or its review is shown. */
+  locked: boolean;
+  loading: boolean;
   onChangeRecipient: (value: string) => void;
   onSubmit: () => void;
   onCancel: () => void;
@@ -125,6 +128,8 @@ function MoveProtectedCoinForm({
   coin,
   recipient,
   busy,
+  locked,
+  loading,
   onChangeRecipient,
   onSubmit,
   onCancel,
@@ -143,11 +148,17 @@ function MoveProtectedCoinForm({
         placeholder="bc1p…"
         autoCapitalize="none"
         autoCorrect={false}
-        disabled={busy}
+        disabled={busy || locked}
       />
       <Row gap="2">
-        <Button size="sm" variant="primary" disabled={busy || !recipientValid} onPress={onSubmit}>
-          Sign & move coin
+        <Button
+          testID="move-review"
+          size="sm"
+          variant="primary"
+          disabled={busy || locked || !recipientValid}
+          onPress={onSubmit}
+        >
+          {loading ? 'Getting fee…' : 'Review move'}
         </Button>
         <Button size="sm" variant="ghost" disabled={busy} onPress={onCancel}>
           Cancel
@@ -246,6 +257,8 @@ export interface BtcProtectionPanelProps {
   movingCoin: ProtectedBtcCoin | null;
   moveRecipient: string;
   busy: boolean;
+  moveLocked: boolean;
+  moveLoading: boolean;
   /** The asset waiting on the unprotect confirmation, if any. */
   confirmingUnprotect: UnprotectedAsset | null;
   unprotectedAssets: readonly UnprotectedAsset[];
@@ -265,6 +278,8 @@ export function BtcProtectionPanel({
   movingCoin,
   moveRecipient,
   busy,
+  moveLocked,
+  moveLoading,
   confirmingUnprotect,
   unprotectedAssets,
   onStartMove,
@@ -299,6 +314,8 @@ export function BtcProtectionPanel({
           coin={movingCoin}
           recipient={moveRecipient}
           busy={busy}
+          locked={moveLocked}
+          loading={moveLoading}
           onChangeRecipient={onChangeMoveRecipient}
           onSubmit={onSubmitMove}
           onCancel={onCancelMove}

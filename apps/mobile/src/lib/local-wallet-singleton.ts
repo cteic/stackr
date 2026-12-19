@@ -14,6 +14,7 @@ import {
   type LocalWalletState,
 } from './local-wallet-store';
 import { createExpoSecureStorage } from './secure-storage';
+import { UNCERTAIN_PAYMENTS_KEY } from './uncertain-payments';
 import {
   LEGACY_UNPROTECTED_BTC_ASSETS_KEY,
   UNPROTECTED_BTC_ASSETS_KEY,
@@ -46,7 +47,11 @@ export function onLocalKeysChanging(listener: KeysChangingListener): () => void 
 async function handleKeysChanging(reason: KeysChangeReason): Promise<void> {
   // Delete straight from storage as well, so the data goes even when the
   // screen that owns its store was never opened this launch.
-  const keys = [UNPROTECTED_BTC_ASSETS_KEY, LEGACY_UNPROTECTED_BTC_ASSETS_KEY];
+  const keys = [
+    UNPROTECTED_BTC_ASSETS_KEY,
+    LEGACY_UNPROTECTED_BTC_ASSETS_KEY,
+    UNCERTAIN_PAYMENTS_KEY,
+  ];
   if (reason === 'wipe') keys.push(WATCHED_WALLETS_KEY);
   await Promise.all(keys.map((key) => storage.delete(key)));
   await Promise.all([...keysChangingListeners].map((listener) => listener(reason)));

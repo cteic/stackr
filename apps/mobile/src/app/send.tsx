@@ -3,19 +3,32 @@ import { SendResultCard, SendReviewCard } from '@/components/send-review';
 import { authenticateForReveal } from '@/lib/device-auth';
 import { getSigner, useLocalWallet } from '@/lib/local-wallet-singleton';
 import {
+  createQuoteSequencer,
+  runMove,
+  runMoveQuote,
+  runQuote,
+  runRebroadcast,
+  runSend,
+  type SignedRun,
+} from '@/lib/send-controller';
+import {
+  describeMoveQuote,
   describeSendQuote,
-  executeProtectedCoinTransfer,
+  executeProtectedCoinMove,
   executeSend,
   inspectBtcCoins,
   isSendChain,
+  moveKey,
   paymentKey,
   preQuoteError,
+  quoteProtectedCoinMove,
   quoteSend,
   rebroadcast,
   SEND_CHAINS,
   validateSendInput,
   type FeeTier,
   type InspectedBtcCoins,
+  type ProtectedCoinMoveQuote,
   type SendChain,
   type SendQuote,
   type SendResult,
@@ -23,7 +36,7 @@ import {
 import { useUncertainPayments } from '@/lib/uncertain-payments-singleton';
 import { useUnprotectedBtcAssets } from '@/lib/unprotected-assets-singleton';
 import type { UnprotectedAsset } from '@/lib/unprotected-assets-store';
-import { chainMeta, validateAddress } from '@stackr/models';
+import { chainMeta } from '@stackr/models';
 import type { ProtectedBtcCoin } from '@stackr/services';
 import {
   Badge,
@@ -41,7 +54,7 @@ import {
 import * as Clipboard from 'expo-clipboard';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScrollView } from 'tamagui';
@@ -83,7 +96,13 @@ function amountPlaceholder(chain: SendChain): string {
 type QuoteState =
   | { status: 'idle' }
   | { status: 'loading' }
-  | { status: 'ready'; quote: SendQuote; key: string }
+  | { status: 'ready'; quote: SendQuote }
+  | { status: 'error'; message: string };
+
+type MoveQuoteState =
+  | { status: 'idle' }
+  | { status: 'loading' }
+  | { status: 'ready'; quote: ProtectedCoinMoveQuote }
   | { status: 'error'; message: string };
 
 function authErrorMessage(auth: 'failed' | 'unavailable'): string {
@@ -92,8 +111,38 @@ function authErrorMessage(auth: 'failed' | 'unavailable'): string {
     : 'Not confirmed. Nothing was signed or sent.';
 }
 
+function authenticateToSend() {
+  return authenticateForReveal(LocalAuthentication, Platform.OS, SEND_AUTH_PROMPT);
+}
+
 function protectionNoticeFor(quote: SendQuote): string | null {
   return quote.chain === 'btc' ? quote.quote.protectionNotice : null;
+}
+
+interface BlockedPaymentCardProps {
+  busy: boolean;
+  onRebroadcast: () => void;
+  onOverride: () => void;
+}
+
+function BlockedPaymentCard({ busy, onRebroadcast, onOverride }: BlockedPaymentCardProps) {
+  return (
+    <Card borderColor="warning" gap="2">
+      <Badge tone="warning">May already be sent</Badge>
+      <Value fontSize="2">
+        An earlier send of this exact payment got no clear answer. Check your activity, or send the
+        same signed transaction again.
+      </Value>
+      <Row gap="2" flexWrap="wrap">
+        <Button variant="primary" size="sm" disabled={busy} onPress={onRebroadcast}>
+          Send same transaction again
+        </Button>
+        <Button variant="ghost" size="sm" disabled={busy} onPress={onOverride}>
+          I checked: it was not sent
+        </Button>
+      </Row>
+    </Card>
+  );
 }
 
 export default function SendScreen() {
@@ -119,6 +168,9 @@ export default function SendScreen() {
   const [btcCoinsLoading, setBtcCoinsLoading] = useState(false);
   const [movingCoin, setMovingCoin] = useState<ProtectedBtcCoin | null>(null);
   const [moveRecipient, setMoveRecipient] = useState('');
+  const [moveQuote, setMoveQuote] = useState<MoveQuoteState>({ status: 'idle' });
+  const quoteSequencer = useRef(createQuoteSequencer()).current;
+  const moveSequencer = useRef(createQuoteSequencer()).current;
   const [confirmingUnprotect, setConfirmingUnprotect] = useState<UnprotectedAsset | null>(null);
   const { unprotectedAssetIds, unprotectedAssets, unprotectAssets, reprotectAssets } =
     useUnprotectedBtcAssets(localWallet.addresses.btc);
@@ -174,12 +226,33 @@ export default function SendScreen() {
     : null;
   const blockedPayment =
     currentKey === null ? undefined : uncertain.payments.find((p) => p.key === currentKey);
+  const blockedMove =
+    movingCoin === null
+      ? undefined
+      : uncertain.payments.find((p) => p.key === moveKey(movingCoin.outpoint));
+  const fieldsLocked = busy || quoteState.status === 'loading' || quoteState.status === 'ready';
   const btcPaused = chain === 'btc' && btcCoins?.protectionMode === 'unavailable';
 
   const resetQuote = useCallback(() => {
+    quoteSequencer.cancel();
     setQuoteState({ status: 'idle' });
     setHeuristicAck(false);
     setUnprotectedAck(false);
+  }, [quoteSequencer]);
+
+  const resetMove = useCallback(() => {
+    moveSequencer.cancel();
+    setMoveQuote({ status: 'idle' });
+  }, [moveSequencer]);
+
+  const showSigned = useCallback((run: SignedRun): void => {
+    if (run.status === 'auth') {
+      setError(authErrorMessage(run.auth));
+      return;
+    }
+    if (run.status === 'blocked') return;
+    setResult(run.result);
+    setResultKey(run.key);
   }, []);
 
   const copyTxid = useCallback(async (txid: string) => {
@@ -193,8 +266,8 @@ export default function SendScreen() {
     setHeuristicAck(false);
     setUnprotectedAck(false);
     setQuoteState({ status: 'loading' });
-    try {
-      const quote = await quoteSend({
+    const run = await runQuote(quoteSequencer, () =>
+      quoteSend({
         signer: getSigner(),
         chain,
         recipient: validation.recipient,
@@ -202,70 +275,67 @@ export default function SendScreen() {
         feeTier,
         memo,
         unprotectedAssetIds,
-      });
-      setQuoteState({
-        status: 'ready',
-        quote,
-        key: paymentKey(chain, validation.recipient, validation.baseUnits),
-      });
-    } catch (err) {
-      setQuoteState({
-        status: 'error',
-        message: err instanceof Error ? err.message : 'Could not prepare this send.',
-      });
-    }
-  }, [validation, formError, blockedPayment, busy, chain, feeTier, memo, unprotectedAssetIds]);
+      })
+    );
+    if (run.status === 'stale') return;
+    setQuoteState(run);
+  }, [
+    validation,
+    formError,
+    blockedPayment,
+    busy,
+    chain,
+    feeTier,
+    memo,
+    unprotectedAssetIds,
+    quoteSequencer,
+  ]);
 
   const handleSend = useCallback(async (): Promise<void> => {
     if (quoteState.status !== 'ready' || busy) return;
-    if (uncertain.payments.some((p) => p.key === quoteState.key)) return;
     setBusy(true);
     setError(null);
     try {
-      const auth = await authenticateForReveal(LocalAuthentication, Platform.OS, SEND_AUTH_PROMPT);
-      if (auth !== 'passed') {
-        setError(authErrorMessage(auth));
-        return;
-      }
-      const outcome = await executeSend({
-        signer: getSigner(),
+      const run = await runSend({
         quote: quoteState.quote,
-        heuristicAcknowledged: heuristicAck,
-        unprotectedAcknowledged: unprotectedAck,
-        unprotectedAssetIds,
+        blocks: uncertain,
+        authenticate: authenticateToSend,
+        execute: (quote) =>
+          executeSend({
+            signer: getSigner(),
+            quote,
+            heuristicAcknowledged: heuristicAck,
+            unprotectedAcknowledged: unprotectedAck,
+            unprotectedAssetIds,
+          }),
       });
-      if (outcome.status === 'uncertain') {
-        uncertain.record({
-          key: quoteState.key,
-          pending: outcome.pending,
-          feeDisplay: outcome.feeDisplay,
-          reason: outcome.reason,
-        });
-      }
-      setResult(outcome);
-      setResultKey(quoteState.key);
-      resetQuote();
+      showSigned(run);
+      if (run.status !== 'auth') resetQuote();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Signing or preparing the transaction failed.');
       resetQuote();
     } finally {
       setBusy(false);
     }
-  }, [quoteState, busy, uncertain, heuristicAck, unprotectedAck, unprotectedAssetIds, resetQuote]);
+  }, [
+    quoteState,
+    busy,
+    uncertain,
+    heuristicAck,
+    unprotectedAck,
+    unprotectedAssetIds,
+    resetQuote,
+    showSigned,
+  ]);
 
   const handleRebroadcast = useCallback(
     async (key: string): Promise<void> => {
-      const entry = uncertain.payments.find((p) => p.key === key);
-      if (entry === undefined || busy) return;
+      if (busy) return;
       setBusy(true);
       setError(null);
       try {
-        const outcome = await rebroadcast(entry.pending, entry.feeDisplay);
-        if (outcome.status === 'uncertain') {
-          uncertain.record({ ...entry, reason: outcome.reason });
-        } else {
-          uncertain.forget(key);
-        }
+        const outcome = await runRebroadcast({ key, blocks: uncertain, rebroadcast });
+        if (outcome === null) return;
         setResult(outcome);
         setResultKey(key);
       } catch (err) {
@@ -277,47 +347,57 @@ export default function SendScreen() {
     [uncertain, busy]
   );
 
-  const handleMoveProtectedCoin = useCallback(async (): Promise<void> => {
+  const handleReviewMove = useCallback(async (): Promise<void> => {
     if (movingCoin === null || busy) return;
-    const recipientCheck = validateAddress('btc', moveRecipient.trim());
-    if (!recipientCheck.valid) {
-      setError(recipientCheck.error ?? 'Enter a valid destination BTC address.');
+    setError(null);
+    setResult(null);
+    setMoveQuote({ status: 'loading' });
+    const run = await runMoveQuote({
+      outpoint: movingCoin.outpoint,
+      blocks: uncertain,
+      sequencer: moveSequencer,
+      fetchQuote: () =>
+        quoteProtectedCoinMove({
+          signer: getSigner(),
+          protectedCoin: movingCoin.utxo,
+          recipient: moveRecipient,
+          feeTier,
+          unprotectedAssetIds,
+        }),
+    });
+    if (run.status === 'stale') return;
+    if (run.status === 'blocked') {
+      setMoveQuote({ status: 'idle' });
       return;
     }
+    setMoveQuote(run);
+  }, [movingCoin, moveRecipient, busy, feeTier, unprotectedAssetIds, uncertain, moveSequencer]);
+
+  const handleConfirmMove = useCallback(async (): Promise<void> => {
+    if (moveQuote.status !== 'ready' || busy) return;
     setBusy(true);
     setError(null);
     try {
-      const auth = await authenticateForReveal(LocalAuthentication, Platform.OS, SEND_AUTH_PROMPT);
-      if (auth !== 'passed') {
-        setError(authErrorMessage(auth));
-        return;
-      }
-      const outcome = await executeProtectedCoinTransfer({
-        signer: getSigner(),
-        protectedCoin: movingCoin.utxo,
-        recipient: moveRecipient.trim(),
-        feeTier,
-        unprotectedAssetIds,
+      const run = await runMove({
+        quote: moveQuote.quote,
+        blocks: uncertain,
+        authenticate: authenticateToSend,
+        execute: (quote) =>
+          executeProtectedCoinMove({ signer: getSigner(), quote, unprotectedAssetIds }),
       });
-      const moveKey = `btc-move:${movingCoin.outpoint}`;
-      if (outcome.status === 'uncertain') {
-        uncertain.record({
-          key: moveKey,
-          pending: outcome.pending,
-          feeDisplay: outcome.feeDisplay,
-          reason: outcome.reason,
-        });
+      showSigned(run);
+      if (run.status === 'done') {
+        setMovingCoin(null);
+        setMoveRecipient('');
       }
-      setMovingCoin(null);
-      setMoveRecipient('');
-      setResult(outcome);
-      setResultKey(moveKey);
+      if (run.status !== 'auth') resetMove();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Protected coin move failed.');
+      resetMove();
     } finally {
       setBusy(false);
     }
-  }, [movingCoin, moveRecipient, busy, feeTier, unprotectedAssetIds, uncertain]);
+  }, [moveQuote, busy, uncertain, unprotectedAssetIds, showSigned, resetMove]);
 
   const handleConfirmUnprotect = useCallback(async (): Promise<void> => {
     if (confirmingUnprotect === null) return;
@@ -356,7 +436,7 @@ export default function SendScreen() {
               size="sm"
               flexGrow={1}
               variant={chain === option ? 'primary' : 'secondary'}
-              disabled={busy}
+              disabled={fieldsLocked}
               onPress={() => {
                 setChain(option);
                 setError(null);
@@ -411,31 +491,11 @@ export default function SendScreen() {
             )}
 
             {blockedPayment === undefined || failedResult !== null ? null : (
-              <Card borderColor="warning" gap="2">
-                <Badge tone="warning">May already be sent</Badge>
-                <Value fontSize="2">
-                  An earlier send of this exact payment got no clear answer. Check your activity, or
-                  send the same signed transaction again.
-                </Value>
-                <Row gap="2" flexWrap="wrap">
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    disabled={busy}
-                    onPress={() => void handleRebroadcast(blockedPayment.key)}
-                  >
-                    Send same transaction again
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    disabled={busy}
-                    onPress={() => uncertain.forget(blockedPayment.key)}
-                  >
-                    I checked: it was not sent
-                  </Button>
-                </Row>
-              </Card>
+              <BlockedPaymentCard
+                busy={busy}
+                onRebroadcast={() => void handleRebroadcast(blockedPayment.key)}
+                onOverride={() => void uncertain.forget(blockedPayment.key)}
+              />
             )}
 
             <Card title={`Send ${meta.name}`}>
@@ -450,7 +510,7 @@ export default function SendScreen() {
                 autoCapitalize="none"
                 autoCorrect={false}
                 required
-                disabled={busy}
+                disabled={fieldsLocked}
               />
 
               <Field
@@ -463,7 +523,7 @@ export default function SendScreen() {
                 placeholder={amountPlaceholder(chain)}
                 keyboardType="decimal-pad"
                 required
-                disabled={busy}
+                disabled={fieldsLocked}
               />
 
               {chain === 'btc' ? (
@@ -476,7 +536,7 @@ export default function SendScreen() {
                         size="sm"
                         flexGrow={1}
                         variant={feeTier === tier ? 'primary' : 'secondary'}
-                        disabled={busy}
+                        disabled={fieldsLocked}
                         onPress={() => {
                           setFeeTier(tier);
                           resetQuote();
@@ -499,7 +559,7 @@ export default function SendScreen() {
                   }}
                   placeholder="Optional note, up to 34 bytes"
                   maxLength={34}
-                  disabled={busy}
+                  disabled={fieldsLocked}
                 />
               ) : null}
 
@@ -531,6 +591,12 @@ export default function SendScreen() {
                   {quoteState.status === 'loading' ? 'Getting fee…' : 'Review send'}
                 </Button>
               )}
+
+              {quoteState.status === 'loading' ? (
+                <Button variant="ghost" size="sm" onPress={resetQuote}>
+                  Edit
+                </Button>
+              ) : null}
             </Card>
 
             {quoteState.status === 'ready' ? (
@@ -558,9 +624,12 @@ export default function SendScreen() {
                 movingCoin={movingCoin}
                 moveRecipient={moveRecipient}
                 busy={busy}
+                moveLocked={moveQuote.status === 'loading' || moveQuote.status === 'ready'}
+                moveLoading={moveQuote.status === 'loading'}
                 confirmingUnprotect={confirmingUnprotect}
                 unprotectedAssets={unprotectedAssets}
                 onStartMove={(coin) => {
+                  resetMove();
                   setMovingCoin(coin);
                   setError(null);
                 }}
@@ -576,11 +645,43 @@ export default function SendScreen() {
                   });
                 }}
                 onChangeMoveRecipient={setMoveRecipient}
-                onSubmitMove={() => void handleMoveProtectedCoin()}
+                onSubmitMove={() => void handleReviewMove()}
                 onCancelMove={() => {
+                  resetMove();
                   setMovingCoin(null);
                   setMoveRecipient('');
                 }}
+              />
+            ) : null}
+
+            {chain === 'btc' && blockedMove !== undefined && failedResult === null ? (
+              <BlockedPaymentCard
+                busy={busy}
+                onRebroadcast={() => void handleRebroadcast(blockedMove.key)}
+                onOverride={() => void uncertain.forget(blockedMove.key)}
+              />
+            ) : null}
+
+            {chain === 'btc' && moveQuote.status === 'error' ? (
+              <Value tone="negative" fontSize="2">
+                {`Could not prepare this move. ${moveQuote.message}`}
+              </Value>
+            ) : null}
+
+            {chain === 'btc' && moveQuote.status === 'ready' ? (
+              <SendReviewCard
+                title="Review move"
+                rows={describeMoveQuote(moveQuote.quote)}
+                symbol="BTC"
+                busy={busy}
+                protectionNotice={null}
+                heuristicAcknowledged={false}
+                onToggleHeuristicAck={() => undefined}
+                unprotectedSpends={[]}
+                unprotectedAcknowledged={false}
+                onToggleUnprotectedAck={() => undefined}
+                onConfirm={() => void handleConfirmMove()}
+                onEdit={resetMove}
               />
             ) : null}
 

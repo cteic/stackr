@@ -11,15 +11,17 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createSigner } from './contracts/signer';
 import {
   describeSendQuote,
-  executeProtectedCoinTransfer,
+  executeProtectedCoinMove,
   executeSend,
   formatBaseUnitsShort,
   inspectBtcCoins,
   parseDecimalToBaseUnits,
   plainRejectionReason,
   preQuoteError,
+  quoteProtectedCoinMove,
   quoteSend,
   rebroadcast,
+  REBROADCAST_REFUSED_MESSAGE,
   stxMemoError,
   validateSendInput,
   type SendQuote,
@@ -254,6 +256,34 @@ describe('BTC quote, review and send', () => {
     expect(again.status).toBe('uncertain');
     expect(bodies[1]).toBe(bodies[0]);
     expect(signSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a refused re-broadcast uncertain, because the first attempt may have landed', async () => {
+    const signer = await makeInitializedSigner();
+    let posts = 0;
+    stubBtc(() => {
+      posts += 1;
+      if (posts === 1) return new Response('gateway timeout', { status: 504 });
+      return new Response('sendrawtransaction RPC error: bad-txns-inputs-missingorspent', {
+        status: 400,
+      });
+    });
+    const quote = await quoteSend({
+      signer,
+      chain: 'btc',
+      recipient: BTC_RECIPIENT,
+      baseUnits: 50_000n,
+      feeTier: 'medium',
+      indexer: verifiedClean,
+    });
+    const first = await executeSend({ signer, quote, indexer: verifiedClean });
+    if (first.status !== 'uncertain') throw new Error('expected uncertain');
+
+    const again = await rebroadcast(first.pending, first.feeDisplay);
+    expect(again.status).toBe('uncertain');
+    if (again.status !== 'uncertain') return;
+    expect(again.reason).toContain(REBROADCAST_REFUSED_MESSAGE);
+    expect(again.pending).toEqual(first.pending);
   });
 
   it('reports a node refusal as rejected, not uncertain', async () => {
@@ -665,13 +695,19 @@ describe('protected coin move', () => {
       throw new Error(`unexpected url ${url}`);
     });
 
-    const res = await executeProtectedCoinTransfer({
+    const signSpy = vi.spyOn(signer, 'signTransaction');
+    const quote = await quoteProtectedCoinMove({
       signer,
       protectedCoin: { txid: protectedTxid, vout: 0, valueSats: 546n, confirmed: true },
       recipient: BTC_RECIPIENT,
       feeTier: 'medium',
       indexer: verified,
     });
+    // Quoting never signs: the user sees fee and destination first.
+    expect(signSpy).not.toHaveBeenCalled();
+    expect(quote.recipient).toBe(BTC_RECIPIENT);
+    expect(quote.coinValueSats).toBe(546n);
+    const res = await executeProtectedCoinMove({ signer, quote, indexer: verified });
     expect(res).toMatchObject({ status: 'accepted', txid: broadcastTxid });
     // Input 0 must be the protected coin (all-0xaa prevout) before the fee coin (all-0xbb prevout).
     const protectedIdx = broadcastTxHex.toLowerCase().indexOf(protectedTxid);
@@ -679,9 +715,9 @@ describe('protected coin move', () => {
     expect(protectedIdx).toBeGreaterThan(-1);
     expect(feeIdx).toBeGreaterThan(protectedIdx);
 
-    const signSpy = vi.spyOn(signer, 'signTransaction');
+    signSpy.mockClear();
     await expect(
-      executeProtectedCoinTransfer({
+      quoteProtectedCoinMove({
         signer,
         protectedCoin: { txid: 'd'.repeat(64), vout: 0, valueSats: 546n, confirmed: true },
         recipient: BTC_RECIPIENT,

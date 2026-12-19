@@ -131,6 +131,22 @@ export function paymentKey(chain: SendChain, recipient: string, baseUnits: bigin
   return `${chain}:${normalized.trim()}:${baseUnits.toString()}`;
 }
 
+/** The payment key for exactly what a quote will sign, not what the form shows now. */
+export function quotePaymentKey(quote: SendQuote): string {
+  switch (quote.chain) {
+    case 'btc':
+      return paymentKey('btc', quote.quote.recipient, quote.quote.amountSats);
+    case 'stx':
+      return paymentKey('stx', quote.recipient, quote.quote.amountMicroStx);
+    case 'eth':
+      return paymentKey('eth', quote.quote.to, quote.quote.amountWei);
+    case 'sol':
+      return paymentKey('sol', quote.recipient, quote.amountLamports);
+    case 'sui':
+      return paymentKey('sui', quote.recipient, quote.amountMist);
+  }
+}
+
 /** Coins a BTC send would spend that carry an inscription or rune the user unprotected. */
 export interface UnprotectedSpend {
   outpoint: string;
@@ -607,11 +623,15 @@ export function executeSend(params: ExecuteSendParams): Promise<SendResult> {
   }
 }
 
-/** Send the same signed bytes again after an uncertain broadcast. Never re-signs. */
-export async function rebroadcast(
-  pending: PendingBroadcast,
-  feeDisplay: string
-): Promise<SendResult> {
+/**
+ * What a re-broadcast says when the node refuses bytes it may already have
+ * seen. "nonce too low", "Blockhash not found", "inputs-missingorspent" and
+ * "BadNonce" all mean the first broadcast may have landed.
+ */
+export const REBROADCAST_REFUSED_MESSAGE =
+  'This may already have been sent. Check activity before sending again.';
+
+async function rebroadcastOnce(pending: PendingBroadcast, feeDisplay: string): Promise<SendResult> {
   switch (pending.chain) {
     case 'btc':
       return toResult('btc', await broadcastBtcTxOutcome(pending.signed), feeDisplay, (signed) => ({
@@ -642,82 +662,181 @@ export async function rebroadcast(
 }
 
 /**
- * Move one protected coin (Ordinal or Rune UTXO) intact to another address,
- * placing it as Input 0 -> Output 0 with its exact satoshi value while paying
- * the entire network fee from separate verified cardinal coins.
+ * Send the same signed bytes again after an uncertain broadcast. Never
+ * re-signs. A refusal here never means "not sent": the first attempt may
+ * have landed, so it stays uncertain and keeps the same signed bytes.
  */
-export async function executeProtectedCoinTransfer(params: {
+export async function rebroadcast(
+  pending: PendingBroadcast,
+  feeDisplay: string
+): Promise<SendResult> {
+  const result = await rebroadcastOnce(pending, feeDisplay);
+  if (result.status !== 'rejected') return result;
+  return {
+    status: 'uncertain',
+    chain: result.chain,
+    reason: `${REBROADCAST_REFUSED_MESSAGE} The node said: ${result.reason}`,
+    pending,
+    feeDisplay,
+  };
+}
+
+/** Key that blocks a second move of the same protected coin while one is uncertain. */
+export function moveKey(outpoint: string): string {
+  return `btc-move:${outpoint}`;
+}
+
+/** The planned move of one protected coin, shown on the review step before signing. */
+export interface ProtectedCoinMoveQuote {
+  outpoint: string;
+  coinValueSats: bigint;
+  recipient: string;
+  feeRateSatPerVbyte: number;
+  inputs: BtcUtxo[];
+  feeSats: bigint;
+  changeSats: bigint;
+}
+
+export function describeMoveQuote(quote: ProtectedCoinMoveQuote): ReviewRow[] {
+  return [
+    { label: 'Coin moved', value: `${quote.outpoint} (${quote.coinValueSats.toString()} sats)` },
+    { label: 'To', value: quote.recipient },
+    { label: 'Network fee', value: `${btc(quote.feeSats)} (${quote.feeSats.toString()} sats)` },
+    { label: 'Fee rate', value: `${quote.feeRateSatPerVbyte} sat/vB` },
+    { label: 'Fee coins spent', value: String(quote.inputs.length - 1) },
+    { label: 'Change back to you', value: btc(quote.changeSats) },
+  ];
+}
+
+async function readVerifiedCoins(params: {
+  signer: Signer;
+  indexer?: BtcUtxoAssetIndexer;
+}): Promise<{
+  account: { address: string; publicKey: string };
+  utxos: BtcUtxo[];
+  indexResult: Extract<
+    Awaited<ReturnType<BtcUtxoAssetIndexer['fetchAddressUtxoAssets']>>,
+    { status: 'verified' }
+  >;
+}> {
+  const account = await params.signer.getAccount('btc', 0);
+  const indexer = params.indexer ?? resolveMobileBtcAssetIndexer();
+  const [utxos, indexResult] = await Promise.all([
+    fetchBtcUtxos(account.address),
+    indexer.fetchAddressUtxoAssets(account.address),
+  ]);
+  if (indexResult.status !== 'verified') {
+    throw new Error(
+      `Cannot move protected coin while asset verification is unavailable: ${indexResult.reason}`
+    );
+  }
+  return { account, utxos, indexResult };
+}
+
+function findLive(utxos: readonly BtcUtxo[], txid: string, vout: number): BtcUtxo | undefined {
+  const target = formatOutpoint(txid, vout);
+  return utxos.find((u) => formatOutpoint(u.txid, u.vout) === target);
+}
+
+/**
+ * Step one of moving a protected coin (Ordinal or Rune UTXO): plan it as
+ * Input 0 -> Output 0 with its exact satoshi value while separate verified
+ * cardinal coins pay the fee. Nothing is signed.
+ */
+export async function quoteProtectedCoinMove(params: {
   signer: Signer;
   protectedCoin: BtcUtxo;
   recipient: string;
   feeTier: FeeTier;
   indexer?: BtcUtxoAssetIndexer;
   unprotectedAssetIds?: ReadonlySet<string>;
-}): Promise<SendResult> {
-  const recipientCheck = validateAddress('btc', params.recipient.trim());
+}): Promise<ProtectedCoinMoveQuote> {
+  const recipient = params.recipient.trim();
+  const recipientCheck = validateAddress('btc', recipient);
   if (!recipientCheck.valid) {
     throw new Error(recipientCheck.error ?? 'Invalid BTC recipient address.');
   }
-
-  const account = await params.signer.getAccount('btc', 0);
-  const indexer = params.indexer ?? resolveMobileBtcAssetIndexer();
-  const [utxos, rates, indexResult] = await Promise.all([
-    fetchBtcUtxos(account.address),
+  const [{ utxos, indexResult }, rates] = await Promise.all([
+    readVerifiedCoins(params),
     fetchBtcFeeRates(),
-    indexer.fetchAddressUtxoAssets(account.address),
   ]);
-
-  if (indexResult.status !== 'verified') {
+  const live = findLive(utxos, params.protectedCoin.txid, params.protectedCoin.vout);
+  if (live === undefined) {
     throw new Error(
-      `Cannot move protected coin while asset verification is unavailable: ${indexResult.reason}`
+      `Selected protected coin ${formatOutpoint(params.protectedCoin.txid, params.protectedCoin.vout)} is no longer unspent. Refresh and try again.`
     );
   }
-
-  const targetOutpoint = `${params.protectedCoin.txid.toLowerCase()}:${params.protectedCoin.vout}`;
-  const liveProtectedCoin = utxos.find(
-    (u) => `${u.txid.toLowerCase()}:${u.vout}` === targetOutpoint
-  );
-  if (liveProtectedCoin === undefined) {
-    throw new Error(
-      `Selected protected coin ${targetOutpoint} is no longer unspent. Refresh and try again.`
-    );
-  }
-
   const classified = classifyBtcUtxos({
     utxos,
     indexResult,
     unprotectedAssetIds: params.unprotectedAssetIds,
   });
-
   const feeRateSatPerVbyte = rates[params.feeTier];
   const plan = selectProtectedCoinTransferUtxos({
-    protectedCoin: liveProtectedCoin,
+    protectedCoin: live,
     cardinalUtxos: classified.cardinal,
     feeRateSatPerVbyte,
   });
-
-  const { psbtBase64 } = buildUnsignedBtcPsbt({
-    inputs: plan.inputs.map((u) => ({
-      txid: u.txid,
-      vout: u.vout,
-      valueSats: u.valueSats,
-    })),
-    senderXOnlyPublicKeyHex: account.publicKey,
-    recipientAddress: params.recipient.trim(),
-    amountSats: plan.recipientAmountSats,
-    changeAddress: account.address,
+  return {
+    outpoint: formatOutpoint(live.txid, live.vout),
+    coinValueSats: live.valueSats,
+    recipient,
+    feeRateSatPerVbyte,
+    inputs: plan.inputs,
+    feeSats: plan.feeSats,
     changeSats: plan.changeSats,
-    maxFeeSats: plan.feeSats,
+  };
+}
+
+/**
+ * Step two: after a fresh read, sign exactly the quoted inputs and outputs.
+ * Refuses if any quoted coin was spent or changed, if a fee coin now carries
+ * an asset, or if the fee would be above the quoted fee.
+ */
+export async function executeProtectedCoinMove(params: {
+  signer: Signer;
+  quote: ProtectedCoinMoveQuote;
+  indexer?: BtcUtxoAssetIndexer;
+  unprotectedAssetIds?: ReadonlySet<string>;
+}): Promise<SendResult> {
+  const { quote } = params;
+  const { account, utxos, indexResult } = await readVerifiedCoins(params);
+  const cardinal = new Set(
+    classifyBtcUtxos({
+      utxos,
+      indexResult,
+      unprotectedAssetIds: params.unprotectedAssetIds,
+    }).cardinal.map((u) => formatOutpoint(u.txid, u.vout))
+  );
+  quote.inputs.forEach((input, index) => {
+    const outpoint = formatOutpoint(input.txid, input.vout);
+    const live = findLive(utxos, input.txid, input.vout);
+    if (live === undefined || live.valueSats !== input.valueSats) {
+      throw new Error(`Coin ${outpoint} is no longer available. Review the move again.`);
+    }
+    if (index > 0 && !cardinal.has(outpoint)) {
+      throw new Error(`Fee coin ${outpoint} is now protected. Review the move again.`);
+    }
   });
 
+  const { psbtBase64 } = buildUnsignedBtcPsbt({
+    inputs: quote.inputs.map((u) => ({ txid: u.txid, vout: u.vout, valueSats: u.valueSats })),
+    senderXOnlyPublicKeyHex: account.publicKey,
+    recipientAddress: quote.recipient,
+    amountSats: quote.coinValueSats,
+    changeAddress: account.address,
+    changeSats: quote.changeSats,
+    maxFeeSats: quote.feeSats,
+  });
   const signed = await params.signer.signTransaction('btc', 0, { psbtBase64 });
   if (signed.encoding !== 'hex') {
     throw new Error('Bitcoin PSBT was not finalized after signing');
   }
-
   const outcome = await broadcastBtcTxOutcome(signed.signedTransaction);
-  return toResult('btc', outcome, `${btc(plan.feeSats)} (${feeRateSatPerVbyte} sat/vB)`, (hex) => ({
-    chain: 'btc',
-    signed: hex,
-  }));
+  return toResult(
+    'btc',
+    outcome,
+    `${btc(quote.feeSats)} (${quote.feeRateSatPerVbyte} sat/vB)`,
+    (hex) => ({ chain: 'btc', signed: hex })
+  );
 }

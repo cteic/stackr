@@ -103,6 +103,7 @@ export function AcknowledgeButton({
 }
 
 export interface SendReviewCardProps {
+  title?: string;
   rows: readonly ReviewRow[];
   symbol: string;
   busy: boolean;
@@ -130,6 +131,7 @@ export function reviewReady(params: {
 }
 
 export function SendReviewCard({
+  title = 'Review send',
   rows,
   symbol,
   busy,
@@ -151,7 +153,7 @@ export function SendReviewCard({
   const assetLabels = unprotectedSpends.flatMap((spend) => spend.assets.map((a) => a.label));
 
   return (
-    <Card title="Review send" borderColor="primary" gap="3">
+    <Card title={title} borderColor="primary" gap="3">
       <Col gap="2">
         {rows.map((row) => (
           <Row key={row.label} justifyContent="space-between" alignItems="flex-start" gap="3">

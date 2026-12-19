@@ -42,6 +42,8 @@ function props(overrides: Partial<PanelProps> = {}): PanelProps {
     movingCoin: null,
     moveRecipient: '',
     busy: false,
+    moveLocked: false,
+    moveLoading: false,
     confirmingUnprotect: null,
     unprotectedAssets: [],
     onStartMove: vi.fn(),
