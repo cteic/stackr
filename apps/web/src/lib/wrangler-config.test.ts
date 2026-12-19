@@ -10,7 +10,7 @@ function parseWranglerJsonc(raw: string): unknown {
 
 describe('apps/web/wrangler.jsonc', () => {
   it('disables esbuild keep_names so serialized inline scripts do not call __name', () => {
-    const configPath = resolve(process.cwd(), 'wrangler.jsonc');
+    const configPath = resolve(__dirname, '../../wrangler.jsonc');
     const parsed = parseWranglerJsonc(readFileSync(configPath, 'utf8'));
 
     expect(typeof parsed).toBe('object');
