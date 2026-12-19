@@ -20,6 +20,16 @@ describe('mobile Tamagui config', () => {
     expect(Math.min(...sizes.map(Number))).toBeGreaterThanOrEqual(11);
   });
 
+  it('steps every body text size up from the one below', () => {
+    const sizes = Object.entries(config.fonts.body.size)
+      .map(([step, size]) => [Number(step), Number(size)])
+      .sort(([a], [b]) => a - b)
+      .map(([, size]) => size);
+    sizes.slice(1).forEach((size, index) => {
+      expect(size).toBeGreaterThan(sizes[index]);
+    });
+  });
+
   it('gives the theme an accent colour, which Spinner reads by name', () => {
     expect(config.themes.dark.accent).toBe('#ff9f0a');
   });
