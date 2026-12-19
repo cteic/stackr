@@ -163,6 +163,17 @@ export {
   broadcastEthTxOutcome,
   fetchEthFeeData,
   fetchEthNonce,
+  assertEthChainId,
+  estimateEthTransferGas,
+  EthFeeAboveQuoteError,
+  ETH_FEE_QUOTE_TOLERANCE_BPS,
+  ETH_GAS_ESTIMATE_MARGIN_BPS,
+  ETH_MAX_TRANSFER_GAS_LIMIT,
+  fetchEthChainId,
+  prepareEthSendFromQuote,
+  quoteEthSend,
+  type EthSendQuote,
+  type EthSignableFeeParams,
   type EthFeeData,
 } from './eth-send.js';
 export {

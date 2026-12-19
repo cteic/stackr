@@ -52,6 +52,8 @@ const LatestBlockFeeSchema = z.object({
   baseFeePerGas: HexQuantitySchema.optional(),
 });
 
+const EthCodeSchema = z.string().regex(/^0x(?:[0-9a-fA-F]{2})*$/, 'expected 0x-prefixed code');
+
 const EthTxHashSchema = z
   .string()
   .regex(ETH_TX_HASH_REGEX, 'expected a 32-byte 0x transaction hash');
@@ -162,6 +164,158 @@ export async function fetchEthFeeData(
     gasLimit,
     estimatedFeeWei,
     maxFeeWei,
+  };
+}
+
+/** Margin on `eth_estimateGas`: 20% covers state changes between estimate and inclusion. */
+export const ETH_GAS_ESTIMATE_MARGIN_BPS = 2_000n;
+
+/** A plain value transfer, even to a contract wallet, never needs more than this. */
+export const ETH_MAX_TRANSFER_GAS_LIMIT = 500_000n;
+
+/**
+ * How far the network fee may rise between quote and signing (20%) before the
+ * send stops and asks for a fresh quote.
+ */
+export const ETH_FEE_QUOTE_TOLERANCE_BPS = 2_000n;
+
+const BPS = 10_000n;
+
+export interface EthSendQuote {
+  chainId: number;
+  from: string;
+  to: string;
+  amountWei: bigint;
+  gasLimit: bigint;
+  baseFeePerGasWei: bigint;
+  maxFeePerGasWei: bigint;
+  maxPriorityFeePerGasWei: bigint;
+  /** Likely fee at the current base fee. */
+  estimatedFeeWei: bigint;
+  /** Most the fee can be: gasLimit x maxFeePerGas. */
+  maxFeeWei: bigint;
+  /** amount + maxFee: the most this send can take from the account. */
+  totalMaxDebitWei: bigint;
+}
+
+export interface EthSignableFeeParams {
+  chainId: number;
+  gasLimit: bigint;
+  maxFeePerGasWei: bigint;
+  maxPriorityFeePerGasWei: bigint;
+}
+
+export class EthFeeAboveQuoteError extends Error {
+  readonly quotedMaxFeePerGasWei: bigint;
+  readonly currentMaxFeePerGasWei: bigint;
+
+  constructor(quoted: bigint, current: bigint) {
+    super('The network fee rose past the fee you approved. Review the new fee and try again.');
+    this.name = 'EthFeeAboveQuoteError';
+    this.quotedMaxFeePerGasWei = quoted;
+    this.currentMaxFeePerGasWei = current;
+  }
+}
+
+function toHexQuantity(value: bigint): string {
+  return `0x${value.toString(16)}`;
+}
+
+export async function fetchEthChainId(): Promise<number> {
+  const raw = await callEthRpc('eth_chainId', []);
+  const chainId = BigInt(parseOrThrow(HexQuantitySchema, raw, 'eth.chainId(ingress)'));
+  if (chainId > MAX_SAFE_BIGINT) throw new Error('ETH chain ID exceeds safe integer range');
+  return Number(chainId);
+}
+
+/** Refuse to go on when the RPC serves a different chain than the one being signed for. */
+export async function assertEthChainId(expected: number = ETH_MAINNET_CHAIN_ID): Promise<number> {
+  const actual = await fetchEthChainId();
+  if (actual !== expected) {
+    throw new Error(`ETH RPC is on chain ${actual}, expected chain ${expected}. Send stopped.`);
+  }
+  return actual;
+}
+
+/**
+ * Gas for a native transfer. A recipient with no code (`eth_getCode` = `0x`)
+ * is an ordinary account and needs exactly 21,000. A contract recipient, such
+ * as a smart wallet, runs code on receipt, so the RPC estimate plus a 20%
+ * margin is used, capped at 500,000.
+ */
+export async function estimateEthTransferGas(params: {
+  from: string;
+  to: string;
+  amountWei: bigint;
+}): Promise<bigint> {
+  assertValidAddress('eth', params.from);
+  assertValidAddress('eth', params.to);
+  const rawCode = await callEthRpc('eth_getCode', [params.to, 'latest']);
+  const code = parseOrThrow(EthCodeSchema, rawCode, 'eth.getCode(ingress)');
+  if (code === '0x') return ETH_TRANSFER_GAS_LIMIT;
+
+  const rawGas = await callEthRpc('eth_estimateGas', [
+    { from: params.from, to: params.to, value: toHexQuantity(params.amountWei) },
+  ]);
+  const estimate = BigInt(parseOrThrow(HexQuantitySchema, rawGas, 'eth.estimateGas(ingress)'));
+  const withMargin = (estimate * (BPS + ETH_GAS_ESTIMATE_MARGIN_BPS) + BPS - 1n) / BPS;
+  if (withMargin > ETH_MAX_TRANSFER_GAS_LIMIT) {
+    throw new Error('This recipient needs more gas than a transfer should; send stopped.');
+  }
+  return withMargin < ETH_TRANSFER_GAS_LIMIT ? ETH_TRANSFER_GAS_LIMIT : withMargin;
+}
+
+/** Everything the app shows before signing: gas limit, max fee and total debit. */
+export async function quoteEthSend(params: {
+  from: string;
+  to: string;
+  amountWei: bigint;
+  expectedChainId?: number;
+}): Promise<EthSendQuote> {
+  if (params.amountWei <= 0n) throw new Error('ETH send amount must be positive');
+  const chainId = await assertEthChainId(params.expectedChainId ?? ETH_MAINNET_CHAIN_ID);
+  const gasLimit = await estimateEthTransferGas(params);
+  const fee = await fetchEthFeeData(gasLimit);
+  return {
+    chainId,
+    from: params.from,
+    to: params.to,
+    amountWei: params.amountWei,
+    gasLimit,
+    baseFeePerGasWei: fee.baseFeePerGasWei,
+    maxFeePerGasWei: fee.maxFeePerGasWei,
+    maxPriorityFeePerGasWei: fee.maxPriorityFeePerGasWei,
+    estimatedFeeWei: fee.estimatedFeeWei,
+    maxFeeWei: fee.maxFeeWei,
+    totalMaxDebitWei: params.amountWei + fee.maxFeeWei,
+  };
+}
+
+/**
+ * Re-check chain and fee just before signing. Returns the quoted fee fields
+ * to sign with, so the signed fee never exceeds what the user approved. Throws
+ * `EthFeeAboveQuoteError` when the fresh max fee per gas is more than the
+ * tolerance (20% by default) above the quote, or when the current base fee
+ * plus tip no longer fits under the quoted cap.
+ */
+export async function prepareEthSendFromQuote(
+  quote: EthSendQuote,
+  toleranceBps: bigint = ETH_FEE_QUOTE_TOLERANCE_BPS
+): Promise<EthSignableFeeParams> {
+  await assertEthChainId(quote.chainId);
+  const fresh = await fetchEthFeeData(quote.gasLimit);
+  const ceiling = (quote.maxFeePerGasWei * (BPS + toleranceBps)) / BPS;
+  if (
+    fresh.maxFeePerGasWei > ceiling ||
+    fresh.baseFeePerGasWei + fresh.maxPriorityFeePerGasWei > quote.maxFeePerGasWei
+  ) {
+    throw new EthFeeAboveQuoteError(quote.maxFeePerGasWei, fresh.maxFeePerGasWei);
+  }
+  return {
+    chainId: quote.chainId,
+    gasLimit: quote.gasLimit,
+    maxFeePerGasWei: quote.maxFeePerGasWei,
+    maxPriorityFeePerGasWei: quote.maxPriorityFeePerGasWei,
   };
 }
 
