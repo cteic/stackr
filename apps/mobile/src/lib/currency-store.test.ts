@@ -1,7 +1,8 @@
 import { CurrencySchema } from '@stackr/models';
 import { describe, expect, it } from 'vitest';
 
-import { createCurrencyStore, SUPPORTED_CURRENCIES } from './currency-store';
+import type { SecureStorage } from './contracts/signer';
+import { createCurrencyStore, DISPLAY_CURRENCY_KEY, SUPPORTED_CURRENCIES } from './currency-store';
 
 describe('createCurrencyStore', () => {
   it('supports every Currency defined in @stackr/models', () => {
@@ -59,5 +60,41 @@ describe('createCurrencyStore', () => {
     store.cycleCurrency();
     expect(observed).toEqual(['eur']);
     expect(store.getState().currency).toBe('cad');
+  });
+});
+
+describe('display currency persistence', () => {
+  function memoryStorage(): SecureStorage & { map: Map<string, string> } {
+    const map = new Map<string, string>();
+    return {
+      map,
+      get: async (key) => map.get(key) ?? null,
+      set: async (key, value) => {
+        map.set(key, value);
+      },
+      delete: async (key) => {
+        map.delete(key);
+      },
+    };
+  }
+
+  it('saves the chosen currency and restores it in a new session', async () => {
+    const storage = memoryStorage();
+    const first = createCurrencyStore('usd', storage);
+    first.setCurrency('gbp');
+    await Promise.resolve();
+    expect(storage.map.get(DISPLAY_CURRENCY_KEY)).toBe('gbp');
+
+    const next = createCurrencyStore('usd', storage);
+    await next.load();
+    expect(next.getState().currency).toBe('gbp');
+  });
+
+  it('ignores an unknown saved value', async () => {
+    const storage = memoryStorage();
+    storage.map.set(DISPLAY_CURRENCY_KEY, 'doge');
+    const store = createCurrencyStore('usd', storage);
+    await store.load();
+    expect(store.getState().currency).toBe('usd');
   });
 });
