@@ -3,7 +3,7 @@ import type { z } from 'zod';
 import { wipe } from './bytes.js';
 import type { DerivedAccount, SignerChain } from './chains.js';
 import { signBtcMessage, signBtcTransaction } from './chains/btc.js';
-import { signEthMessage, signEthTransaction } from './chains/eth.js';
+import { signEthMessage, signEthTransaction, signEthTypedData } from './chains/eth.js';
 import { signSolMessage, signSolTransaction } from './chains/sol.js';
 import { signStxMessage, signStxTransaction } from './chains/stx.js';
 import { signSuiMessage, signSuiTransaction } from './chains/sui.js';
@@ -18,9 +18,11 @@ import { mnemonicToSeed, validateMnemonic } from './mnemonic.js';
 import {
   BtcTransactionPayloadSchema,
   EthTransactionPayloadSchema,
+  EthTypedDataPayloadSchema,
   SolTransactionPayloadSchema,
   StxTransactionPayloadSchema,
   SuiTransactionPayloadSchema,
+  type EthTypedDataPayload,
   type SignMessageResult,
   type SignTransactionResult,
 } from './payloads.js';
@@ -56,6 +58,11 @@ export interface StackrSigner {
   revealMnemonic(): Promise<string>;
   getAccount(chain: SignerChain, index: number): Promise<DerivedAccount>;
   signMessage(chain: SignerChain, index: number, message: string): Promise<SignMessageResult>;
+  signTypedData(
+    chain: 'eth',
+    accountIndex: number,
+    payload: EthTypedDataPayload
+  ): Promise<SignMessageResult>;
   signTransaction(
     chain: SignerChain,
     index: number,
@@ -182,6 +189,24 @@ export function createSigner(storage: SecureStorage): StackrSigner {
             return signSuiMessage(privateKey, message);
         }
       });
+    },
+
+    async signTypedData(
+      chain: 'eth',
+      accountIndex: number,
+      payload: EthTypedDataPayload
+    ): Promise<SignMessageResult> {
+      if (chain !== 'eth') {
+        throw new SignerError(
+          signerErrorCodes.unsupportedChain,
+          `Typed-data signing is not supported for chain: ${String(chain)}`
+        );
+      }
+      assertAccountIndex(accountIndex);
+      const parsed = parsePayload(EthTypedDataPayloadSchema, payload);
+      return withPrivateKey(chain, accountIndex, (privateKey) =>
+        signEthTypedData(privateKey, parsed)
+      );
     },
 
     async signTransaction(

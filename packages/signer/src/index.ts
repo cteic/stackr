@@ -17,11 +17,17 @@ export {
 export {
   BtcTransactionPayloadSchema,
   EthTransactionPayloadSchema,
+  EthTypedDataDomainSchema,
+  EthTypedDataFieldSchema,
+  EthTypedDataPayloadSchema,
   SolTransactionPayloadSchema,
   StxTransactionPayloadSchema,
   SuiTransactionPayloadSchema,
   type BtcTransactionPayload,
   type EthTransactionPayload,
+  type EthTypedDataDomain,
+  type EthTypedDataField,
+  type EthTypedDataPayload,
   type SignMessageResult,
   type SignTransactionResult,
   type SolTransactionPayload,
@@ -29,3 +35,13 @@ export {
   type SuiTransactionPayload,
 } from './payloads.js';
 export { isSignerError, SignerError, signerErrorCodes, type SignerErrorCode } from './errors.js';
+export { describeBtcPsbt, describeStxTransaction } from './describe-transaction.js';
+export {
+  buildUnsignedBtcPsbt,
+  buildUnsignedStxTransfer,
+  type BuildUnsignedBtcPsbtParams,
+  type BuildUnsignedStxTransferParams,
+  type UnsignedBtcPsbtInput,
+  type UnsignedBtcPsbtResult,
+  type UnsignedStxTransferResult,
+} from './tx-builders.js';

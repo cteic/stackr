@@ -71,6 +71,60 @@ export {
   type KrakenTokenizedAsset,
   type KrakenTokenizedCategory,
 } from './kraken-xstocks.js';
+export {
+  HYPERLIQUID_INFO_URL,
+  HYPERLIQUID_EXCHANGE_URL,
+  HYPERLIQUID_WS_URL,
+  fetchHyperliquidMarkets,
+  fetchHyperliquidCandles,
+  fetchHyperliquidOrderBook,
+  fetchHyperliquidAccount,
+  formatHyperliquidDecimal,
+  buildHyperliquidLimitOrderAction,
+  buildHyperliquidCancelAction,
+  type HyperliquidCandleInterval,
+  type HyperliquidTimeInForce,
+  type HyperliquidMarket,
+  type HyperliquidOrderBookLevel,
+  type HyperliquidOrderBook,
+  type HyperliquidPosition,
+  type HyperliquidAccountState,
+  type HyperliquidLimitOrderInput,
+  type HyperliquidLimitOrderAction,
+  type HyperliquidCancelAction,
+} from './hyperliquid.js';
+export {
+  HYPERLIQUID_TESTNET_EXCHANGE_URL,
+  encodeMsgpack,
+  computeHyperliquidActionHash,
+  buildHyperliquidPhantomAgentTypedData,
+  buildHyperliquidApproveBuilderFeeTypedData,
+  splitEvmSignature,
+  submitHyperliquidExchangeAction,
+  type HyperliquidL1Action,
+  type HyperliquidSplitSignature,
+  type HyperliquidAgentTypedData,
+  type HyperliquidApproveBuilderFeeTypedData,
+  type HyperliquidExchangeResult,
+} from './hyperliquid-signing.js';
+export {
+  BTC_DUST_THRESHOLD_SATS,
+  fetchBtcUtxos,
+  fetchBtcFeeRates,
+  estimateTaprootVbytes,
+  selectBtcUtxos,
+  broadcastBtcTx,
+  type BtcUtxo,
+  type BtcFeeRates,
+  type SelectBtcUtxosParams,
+  type BtcUtxoSelection,
+} from './btc-send.js';
+export {
+  STX_MIN_TRANSFER_FEE_MICRO_STX,
+  fetchStxAccountNonce,
+  fetchStxTransferFeeRate,
+  broadcastStxTx,
+} from './stx-send.js';
 export { fetchGoldPrice, normalizeGoldPrice, type GoldPrice } from './gold.js';
 export { ETH_PROXY_PATH, ethPublicRpcUrl, resolveEthRpcUrl } from './eth-rpc.js';
 export {
