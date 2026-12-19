@@ -78,7 +78,7 @@ test('plays an audio inscription held by a Bitcoin wallet', async ({ page }) => 
 test('renders text and HTML inscriptions safely in card and modal', async ({ page }) => {
   const textId = `${'b'.repeat(64)}i0`;
   const htmlId = `${'c'.repeat(64)}i0`;
-  const htmlUrl = `https://content.example/${htmlId}`;
+  const htmlUrl = `https://ordinals.com/content/${htmlId}`;
 
   await page.route(`**/api/ordinals/${BTC_ADDRESS}*`, (route) =>
     route.fulfill({
