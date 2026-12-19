@@ -80,17 +80,18 @@ export default function DashboardPage() {
   const excludeDemoFromTotal =
     hasDemoEntries && (liveWallets.length > 0 || realHoldings.length > 0);
   const holdings = excludeDemoFromTotal ? realHoldings : allHoldings;
+  const totalWallets = excludeDemoFromTotal ? liveWallets : allWallets;
 
   // Addresses (watched + connected) feed the liquidation-health adapters,
   // grouped by chain: EVM -> Aave, Solana -> Kamino, Stacks -> Zest + Granite.
   const evmAddresses = [
-    ...new Set(allWallets.filter((w) => w.chain === 'eth').map((w) => w.address)),
+    ...new Set(totalWallets.filter((w) => w.chain === 'eth').map((w) => w.address)),
   ];
   const solAddresses = [
-    ...new Set(allWallets.filter((w) => w.chain === 'sol').map((w) => w.address)),
+    ...new Set(totalWallets.filter((w) => w.chain === 'sol').map((w) => w.address)),
   ];
   const stxAddresses = [
-    ...new Set(allWallets.filter((w) => w.chain === 'stx').map((w) => w.address)),
+    ...new Set(totalWallets.filter((w) => w.chain === 'stx').map((w) => w.address)),
   ];
   // Collectibles only query real Stacks addresses — synthetic demo addresses have no SIP-9 NFTs.
   const liveStxAddresses = stxAddresses.filter((addr) => !isDemoAddress('stx', addr));
@@ -102,7 +103,7 @@ export default function DashboardPage() {
   );
 
   const uniqueChains = [
-    ...new Set([...allWallets.map((w) => w.chain), ...cryptoHoldings.map((h) => h.chain)]),
+    ...new Set([...totalWallets.map((w) => w.chain), ...cryptoHoldings.map((h) => h.chain)]),
   ] as Chain[];
 
   const isPureDemoCrypto =
@@ -361,6 +362,10 @@ export default function DashboardPage() {
             <div className="flex flex-col gap-3">
               {allWallets.map((wallet, i) => {
                 const resolved = resolvedBalances[i];
+                const isDemo = isDemoWallet(wallet);
+                const walletPrice = isDemo
+                  ? getDemoPrices([wallet.chain], currency)[0]
+                  : priceMap.get(wallet.chain);
                 const walletSparkline = isDemoWallet(wallet)
                   ? getDemoSparkline(wallet.chain, currency)
                   : uniqueChains.length > 1 && wallet.chain === primaryChain
@@ -373,12 +378,13 @@ export default function DashboardPage() {
                     balance={resolved?.data}
                     isLoading={resolved?.isLoading}
                     isError={
-                      resolved?.isError ||
-                      pricesError ||
-                      (!pricesLoading && !priceMap.has(wallet.chain))
+                      !isDemo &&
+                      (resolved?.isError ||
+                        pricesError ||
+                        (!pricesLoading && !priceMap.has(wallet.chain)))
                     }
                     sparklineData={walletSparkline}
-                    price={priceMap.get(wallet.chain)}
+                    price={walletPrice}
                     currency={currency}
                     connected={isConnectedWallet(connectedKeys, wallet)}
                     hideBalance={hideBalance}
