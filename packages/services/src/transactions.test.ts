@@ -797,30 +797,62 @@ describe('fetchTransactions per chain', () => {
     ]);
   });
 
-  it('merges and dedupes Sui blocks from the sender and recipient queries', async () => {
-    const block = {
-      digest: 'sui1',
-      timestampMs: '1700000000000',
-      transaction: { data: { sender: SUI } },
-      balanceChanges: [],
-    };
-    respondWith(() => Response.json({ result: { data: [block] } }));
+  it('reads Sui activity over GraphQL and maps the long SUI coin type', async () => {
+    respondWith(() =>
+      Response.json({
+        data: {
+          address: {
+            transactions: {
+              nodes: [
+                {
+                  digest: 'sui1',
+                  sender: { address: SUI },
+                  effects: {
+                    timestamp: '2023-11-14T22:13:20.000Z',
+                    balanceChanges: {
+                      nodes: [
+                        {
+                          owner: { address: SUI },
+                          coinType: { repr: `0x${'0'.repeat(63)}2::sui::SUI` },
+                          amount: '-1500000000',
+                        },
+                        {
+                          owner: { address: `0x${'b'.repeat(64)}` },
+                          coinType: { repr: `0x${'0'.repeat(63)}2::sui::SUI` },
+                          amount: '1500000000',
+                        },
+                      ],
+                    },
+                  },
+                },
+              ],
+            },
+          },
+        },
+      })
+    );
 
     const transactions = await fetchTransactions('sui', SUI);
 
     expect(transactions).toHaveLength(1);
-    expect(transactions[0]).toMatchObject({ hash: 'sui1', type: 'send' });
+    expect(transactions[0]).toMatchObject({
+      hash: 'sui1',
+      type: 'send',
+      amount: '1.500000000',
+      counterparty: `0x${'b'.repeat(64)}`,
+      timestamp: '2023-11-14T22:13:20.000Z',
+    });
   });
 
-  it('throws when the Sui sender query fails', async () => {
-    respondWith(new Response('', { status: 500 }), Response.json({ result: { data: [] } }));
+  it('returns no Sui activity for an address the node has never seen', async () => {
+    respondWith(Response.json({ data: { address: null } }));
 
-    await expect(fetchTransactions('sui', SUI)).rejects.toThrow('Sui RPC error: 500');
+    await expect(fetchTransactions('sui', SUI)).resolves.toEqual([]);
   });
 
-  it('throws when the Sui recipient query fails', async () => {
-    respondWith(Response.json({ result: { data: [] } }), new Response('', { status: 504 }));
+  it('throws when the Sui GraphQL query fails', async () => {
+    respondWith(new Response('', { status: 500 }));
 
-    await expect(fetchTransactions('sui', SUI)).rejects.toThrow('Sui RPC error: 504');
+    await expect(fetchTransactions('sui', SUI)).rejects.toThrow('Sui GraphQL error: 500');
   });
 });
