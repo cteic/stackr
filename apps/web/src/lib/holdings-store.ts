@@ -156,6 +156,10 @@ export const onlyDemoGoldAtom = atom((get) => {
   return gold.length > 0 && gold.every(({ id }) => demoIds.includes(id));
 });
 
+export const demoHoldingIdsAtom = atom(
+  (get) => new Set<string>(get(persistedHoldingsAtom).demoIds ?? [])
+);
+
 export const hasDemoHoldingsAtom = atom((get) =>
   Boolean(get(persistedHoldingsAtom).demoIds?.length)
 );

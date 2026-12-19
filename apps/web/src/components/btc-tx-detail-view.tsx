@@ -125,10 +125,11 @@ export function BtcTxContent({ view }: BtcTxContentProps) {
 interface BtcTxDetailViewProps {
   txid: string;
   validTxid: boolean;
+  demo?: boolean;
   children: ReactNode;
 }
 
-export function BtcTxDetailView({ txid, validTxid, children }: BtcTxDetailViewProps) {
+export function BtcTxDetailView({ txid, validTxid, demo = false, children }: BtcTxDetailViewProps) {
   return (
     <>
       <Header />
@@ -141,6 +142,14 @@ export function BtcTxDetailView({ txid, validTxid, children }: BtcTxDetailViewPr
           <span className="break-all font-mono text-xs text-muted-foreground">{txid}</span>
           {validTxid && <CopyButton text={txid} />}
         </div>
+        {demo && (
+          <div role="note" className="mb-4 border-l-2 border-warning bg-warning/5 p-3 text-sm">
+            <span className="font-semibold">Demo transaction: not on chain.</span>{' '}
+            <span className="text-muted-foreground">
+              Sample data from the demo portfolio. No real coins moved.
+            </span>
+          </div>
+        )}
         {children}
         {validTxid && (
           <a

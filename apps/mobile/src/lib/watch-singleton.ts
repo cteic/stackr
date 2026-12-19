@@ -1,7 +1,7 @@
 import * as Crypto from 'expo-crypto';
 import { useEffect, useSyncExternalStore } from 'react';
 
-import { getSignerStorage } from './local-wallet-singleton';
+import { getSignerStorage, onLocalKeysChanging } from './local-wallet-singleton';
 import { createWatchStore } from './watch-store';
 
 const watchStore = createWatchStore({
@@ -10,6 +10,13 @@ const watchStore = createWatchStore({
 });
 
 let loadStarted = false;
+
+onLocalKeysChanging((reason) => (reason === 'wipe' ? watchStore.clear() : undefined));
+
+/** Forget every watched address. Signing out and wiping the wallet both call this. */
+export function clearWatchedWallets(): Promise<void> {
+  return watchStore.clear();
+}
 
 export function ensureWatchedWalletsLoaded(): Promise<void> {
   if (!loadStarted) {

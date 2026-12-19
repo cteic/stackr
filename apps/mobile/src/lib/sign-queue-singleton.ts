@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from 'react';
 
-import { getLinkSignBridge } from './link-singleton';
+import { createLinkKeyReset } from './link-key-reset';
+import { disconnectLink, getLinkSignBridge } from './link-singleton';
+import { onLocalKeysChanging } from './local-wallet-singleton';
 import { createSignRequestQueue, type SignRequestQueueState } from './sign-requests';
 
 /**
@@ -9,6 +11,13 @@ import { createSignRequestQueue, type SignRequestQueueState } from './sign-reque
  * through the same bridge to the encrypted channel.
  */
 const queue = createSignRequestQueue(getLinkSignBridge().transport);
+
+onLocalKeysChanging(
+  createLinkKeyReset({
+    clearQueue: () => queue.getState().clear(),
+    disconnect: disconnectLink,
+  })
+);
 
 export function useSignQueue(): SignRequestQueueState {
   return useSyncExternalStore(queue.subscribe, queue.getState, queue.getState);

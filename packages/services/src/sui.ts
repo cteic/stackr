@@ -5,36 +5,42 @@ import { z } from 'zod';
 import { assertValidAddress } from './address-guard.js';
 import { formatBaseUnits } from './base-units.js';
 import type { BalanceAdapter } from './ports.js';
+import { SUI_GRAPHQL_URL } from './sui-send.js';
 import { parseOrThrow } from './validate.js';
-
-const SUI_RPC = 'https://fullnode.mainnet.sui.io';
 
 /** The native SUI coin type; passing it explicitly keeps us to native balances. */
 const SUI_COIN_TYPE = '0x2::sui::SUI';
 
 /**
- * Ingress schema for a Sui `suix_getBalance` JSON-RPC response. `totalBalance`
- * is the address's aggregate balance for the queried coin type, returned as a
- * decimal **string** because it can exceed 2^53 MIST — so it must stay a string
- * all the way into the BigInt-based formatter, never `Number(...)`.
+ * Ingress schema for the Sui GraphQL `address.balance` read. Sui retired
+ * JSON-RPC on its public full nodes. `totalBalance` is a decimal string because
+ * it can exceed 2^53 MIST, so it stays a string into the BigInt formatter. A
+ * null address or balance means the address holds no SUI.
  */
 const SuiBalanceSchema = z.object({
-  result: z.object({
-    coinType: z.string(),
-    totalBalance: z.string(),
+  data: z.object({
+    address: z
+      .object({
+        balance: z
+          .object({ totalBalance: z.string().regex(/^\d+$/, 'expected integer MIST') })
+          .nullable(),
+      })
+      .nullable(),
   }),
 });
 
+const SUI_BALANCE_QUERY = `query ($owner: SuiAddress!, $coinType: String!) {
+  address(address: $owner) { balance(coinType: $coinType) { totalBalance } }
+}`;
+
 export async function fetchSuiBalance(address: string): Promise<Balance> {
   assertValidAddress('sui', address);
-  const res = await fetch(SUI_RPC, {
+  const res = await fetch(SUI_GRAPHQL_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      jsonrpc: '2.0',
-      id: 1,
-      method: 'suix_getBalance',
-      params: [address, SUI_COIN_TYPE],
+      query: SUI_BALANCE_QUERY,
+      variables: { owner: address, coinType: SUI_COIN_TYPE },
     }),
   });
 
@@ -47,7 +53,7 @@ export async function fetchSuiBalance(address: string): Promise<Balance> {
 
   // `totalBalance` stays a string into `formatBaseUnits`, whose BigInt math is
   // exact at MIST scale — no float ever touches it.
-  const mist = data.result.totalBalance;
+  const mist = data.data.address?.balance?.totalBalance ?? '0';
   const { decimals } = chainMeta.sui;
   const balance = formatBaseUnits(mist, decimals);
 

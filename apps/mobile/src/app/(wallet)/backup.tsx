@@ -177,15 +177,15 @@ export default function BackupScreen() {
 
         {stage === 'intro' ? (
           <Col gap="3">
-            <Card title="Bitcoin, Stacks & Sui phrase">
+            <Card title="Your recovery phrase">
               <Value fontSize="3">
-                Your recovery phrase is the only backup for Bitcoin, Stacks and Sui. Anyone who has
-                it controls those funds; Stackr can never recover it for you, and will never ask for
-                it.
+                Your recovery phrase is the only backup for the Bitcoin, Stacks, Ethereum, Solana
+                and Sui keys on this device. Anyone who has it controls those funds. Stackr cannot
+                recover it for you and will never ask for it.
               </Value>
               <Value tone="muted" fontSize="2">
-                Ethereum and Solana are held by your email sign-in and recover through it: the
-                phrase below does not affect them.
+                If you signed in with email, the Ethereum and Solana accounts from that sign-in
+                recover through your email instead.
               </Value>
               {backup.verified ? (
                 <Value tone="positive" fontSize="2">
@@ -200,17 +200,17 @@ export default function BackupScreen() {
             <Card title="Import / restore recovery phrase">
               <Value tone="muted" fontSize="2">
                 Already have a 12- or 24-word recovery phrase? Restore it onto this device to
-                replace your current Bitcoin, Stacks and Sui keys.
+                replace the keys stored here.
               </Value>
               <Link href="/restore" asChild>
                 <Button variant="secondary">Import / restore recovery phrase</Button>
               </Link>
             </Card>
 
-            <Card title="Ethereum & Solana keys">
+            <Card title="Email sign-in accounts">
               <Value tone="muted" fontSize="2">
-                Those keys are managed by Privy and recover via your email. Key export from the app
-                is coming; until then it is available from Privy directly.
+                Ethereum and Solana accounts made by email sign-in are managed by Privy and recover
+                through your email. Export them from Privy directly.
               </Value>
             </Card>
           </Col>
@@ -283,7 +283,6 @@ export default function BackupScreen() {
                 </Button>
                 <Value tone="muted" fontSize="2">
                   A phrase in a password manager is recoverable, but only as safe as that manager.
-                  Ethereum and Solana are unaffected either way.
                 </Value>
               </Col>
             ) : (
@@ -327,8 +326,7 @@ export default function BackupScreen() {
           <Card title="Backup complete" borderColor="success">
             <Badge tone="success">Verified</Badge>
             <Value fontSize="3">
-              Backup verified. Your Bitcoin, Stacks and Sui keys are now recoverable from your
-              phrase.
+              Backup verified. The keys on this device are now recoverable from your phrase.
             </Value>
             <Button variant="ghost" onPress={leave}>
               Done

@@ -177,13 +177,34 @@ feature('settings — derived atom subscriptions', () => {
     unsubscribe();
   });
 
-  scenario('hiding balances is session-only and never persisted', () => {
+  scenario('hiding balances survives a reload', () => {
     given('a clean storage key', () => localStorage.removeItem('stackr-settings'));
     when('balances are hidden', () => store.set(hideBalanceAtom, true));
 
     then('the flag is set for this session', () => expect(store.get(hideBalanceAtom)).toBe(true));
-    then('nothing about it reaches persisted storage', () =>
-      expect(localStorage.getItem('stackr-settings') ?? '').not.toContain('hideBalance')
+    then('the flag reaches persisted storage', () =>
+      expect(localStorage.getItem('stackr-settings') ?? '').toContain('"hideBalance":true')
     );
+    when('the settings are read back after a reload', () => {
+      store.set(hideBalanceAtom, false);
+      localStorage.setItem(
+        'stackr-settings',
+        JSON.stringify({ state: { currency: 'usd', hideBalance: true }, version: 2 })
+      );
+      rehydrateSettings(store);
+    });
+    then('balances are still hidden', () => expect(store.get(hideBalanceAtom)).toBe(true));
+    store.set(hideBalanceAtom, false);
+  });
+
+  scenario('a tampered hide flag falls back to showing balances', () => {
+    given('a stored non-boolean flag', () =>
+      localStorage.setItem(
+        'stackr-settings',
+        JSON.stringify({ state: { currency: 'usd', hideBalance: 'yes' }, version: 2 })
+      )
+    );
+    when('the settings are rehydrated', () => rehydrateSettings(store));
+    then('balances are shown', () => expect(store.get(hideBalanceAtom)).toBe(false));
   });
 });

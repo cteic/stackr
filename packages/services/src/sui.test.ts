@@ -21,12 +21,8 @@ afterEach(() => {
 const ADDRESS = `0x${'a'.repeat(64)}`;
 
 describe('fetchSuiBalance', () => {
-  it('normalizes a suix_getBalance payload (9 decimals, MIST)', async () => {
-    mockFetchOnce({
-      jsonrpc: '2.0',
-      id: 1,
-      result: { coinType: '0x2::sui::SUI', coinObjectCount: 3, totalBalance: '2500000000' },
-    });
+  it('normalizes a GraphQL balance payload (9 decimals, MIST)', async () => {
+    mockFetchOnce({ data: { address: { balance: { totalBalance: '2500000000' } } } });
 
     const balance = await fetchSuiBalance(ADDRESS);
 
@@ -43,11 +39,7 @@ describe('fetchSuiBalance', () => {
   it('preserves full precision on a MIST balance beyond 2^53 (no float math)', async () => {
     // 1.23e17 MIST is well past Number.MAX_SAFE_INTEGER (~9.0e15); reading it
     // through Number(...) would silently round. The string must survive exact.
-    mockFetchOnce({
-      jsonrpc: '2.0',
-      id: 1,
-      result: { coinType: '0x2::sui::SUI', coinObjectCount: 9, totalBalance: '123456789123456789' },
-    });
+    mockFetchOnce({ data: { address: { balance: { totalBalance: '123456789123456789' } } } });
 
     const balance = await fetchSuiBalance(ADDRESS);
 
@@ -56,7 +48,7 @@ describe('fetchSuiBalance', () => {
   });
 
   it('throws a context-tagged error when the vendor shape is wrong (ingress)', async () => {
-    mockFetchOnce({ jsonrpc: '2.0', id: 1, result: { totalBalance: 42 } });
+    mockFetchOnce({ data: { address: { balance: { totalBalance: 42 } } } });
 
     await expect(fetchSuiBalance(ADDRESS)).rejects.toThrow(/sui\.fetchBalance\(ingress\)/);
   });
@@ -68,17 +60,20 @@ describe('fetchSuiBalance', () => {
   });
 
   it('queries the native SUI coin type explicitly', async () => {
-    const fn = mockFetchOnce({
-      jsonrpc: '2.0',
-      id: 1,
-      result: { coinType: '0x2::sui::SUI', coinObjectCount: 0, totalBalance: '0' },
-    });
+    const fn = mockFetchOnce({ data: { address: { balance: { totalBalance: '0' } } } });
 
     await fetchSuiBalance(ADDRESS);
 
     const body = JSON.parse(
       String(fn.mock.calls[0]?.[1] && (fn.mock.calls[0][1] as RequestInit).body)
     );
-    expect(body).toMatchObject({ method: 'suix_getBalance', params: [ADDRESS, '0x2::sui::SUI'] });
+    expect(fn.mock.calls[0]?.[0]).toBe('https://graphql.mainnet.sui.io/graphql');
+    expect(body).toMatchObject({ variables: { owner: ADDRESS, coinType: '0x2::sui::SUI' } });
+  });
+
+  it('reads an address with no SUI as a zero balance', async () => {
+    mockFetchOnce({ data: { address: null } });
+
+    await expect(fetchSuiBalance(ADDRESS)).resolves.toMatchObject({ rawBalance: '0' });
   });
 });

@@ -94,9 +94,11 @@ export default function PrivacyPage() {
           so provider API keys never reach your browser; Stackr Wallet on mobile reads directly from
           public blockchain and market endpoints, and uses Supabase Realtime as an end-to-end
           encrypted relay when paired with stackr.ie. No private key or recovery phrase is ever sent
-          to Stackr servers; the only time a recovery phrase leaves the app is if you explicitly
-          export it through your device share sheet during backup. Wallet addresses are already
-          public on their blockchains.
+          to Stackr servers. A recovery phrase leaves the app only if you explicitly export it
+          during backup, either through your device share sheet or by copying it to the clipboard.
+          Stackr clears a copied phrase from the clipboard after 60 seconds, but other apps on the
+          device may read the clipboard before then. Wallet addresses are already public on their
+          blockchains.
         </p>
       </LegalSection>
 

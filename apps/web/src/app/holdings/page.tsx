@@ -215,7 +215,7 @@ export default function HoldingsPage() {
                               <span className="text-sm text-muted-foreground">{h.name}</span>
                             </div>
                             <div className="text-xs text-muted-foreground mt-0.5">
-                              {h.shares} shares
+                              {maskFiat(`${h.shares} shares`, hideBalance)}
                               {h.avgCostBasis !== undefined &&
                                 ` \u00B7 Avg cost: ${maskFiat(formatFiat(h.avgCostBasis, currency), hideBalance)}`}
                             </div>
@@ -275,7 +275,10 @@ export default function HoldingsPage() {
                             <div>
                               <div className="font-medium">{h.label ?? meta.name}</div>
                               <div className="text-xs text-muted-foreground mt-0.5">
-                                {formatCrypto(h.quantity, meta.decimals)} {meta.symbol}
+                                {maskFiat(
+                                  `${formatCrypto(h.quantity, meta.decimals)} ${meta.symbol}`,
+                                  hideBalance
+                                )}
                               </div>
                             </div>
                           </div>
@@ -330,7 +333,11 @@ export default function HoldingsPage() {
                           <div>
                             <div className="font-medium">{h.label ?? 'Gold'}</div>
                             <div className="text-xs text-muted-foreground mt-0.5">
-                              {h.quantity} {goldUnitMeta[h.unit].abbrev} · spot via PAXG
+                              {maskFiat(
+                                `${h.quantity} ${goldUnitMeta[h.unit].abbrev}`,
+                                hideBalance
+                              )}{' '}
+                              · spot via PAXG
                             </div>
                           </div>
                           <div className="flex items-center gap-3">

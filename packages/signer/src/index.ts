@@ -43,6 +43,7 @@ export {
   describeStxTransaction,
 } from './describe-transaction.js';
 export {
+  BTC_RBF_SEQUENCE,
   buildUnsignedBtcPsbt,
   buildUnsignedEthTransfer,
   buildUnsignedSolTransfer,

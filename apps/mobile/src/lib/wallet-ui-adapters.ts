@@ -103,3 +103,14 @@ export function derivePortfolioTotal(params: {
     isIncomplete: missingData,
   };
 }
+
+/**
+ * True when any account held by this device's keys has a non-zero balance.
+ * Reads token amounts, not fiat, so a missing price cannot hide real funds.
+ */
+export function hasOwnedFunds(balances: readonly AccountBalance[] | undefined): boolean {
+  return (balances ?? []).some((entry) => {
+    const amount = Number.parseFloat(entry.balance.balance);
+    return Number.isFinite(amount) && amount > 0;
+  });
+}

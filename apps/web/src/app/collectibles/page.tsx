@@ -3,7 +3,8 @@
 import { Collectibles } from '@/components/collectibles';
 import { Header } from '@/components/header';
 import { buildCollectibleAddresses, hasCollectibleAddresses } from '@/lib/collectible-addresses';
-import { isDemoWallet } from '@/lib/demo-portfolio';
+import { hasDemoCollectibles } from '@/lib/demo-collectibles';
+import { liveWallets } from '@/lib/live-wallets';
 import { hideBalanceAtom } from '@/lib/settings-store';
 import { connectedAddressesAtom, walletsAtom } from '@/lib/wallet-store';
 import { useAtomValue } from 'jotai';
@@ -14,11 +15,8 @@ export default function CollectiblesPage() {
   const connectedAddresses = useAtomValue(connectedAddressesAtom);
   const hideBalance = useAtomValue(hideBalanceAtom);
 
-  const addressesByChain = buildCollectibleAddresses(
-    wallets.filter((wallet) => !isDemoWallet(wallet)),
-    connectedAddresses
-  );
-  const hasAddresses = hasCollectibleAddresses(addressesByChain);
+  const addressesByChain = buildCollectibleAddresses(liveWallets(wallets), connectedAddresses);
+  const hasAddresses = hasCollectibleAddresses(addressesByChain) || hasDemoCollectibles(wallets);
 
   return (
     <>
@@ -29,13 +27,17 @@ export default function CollectiblesPage() {
         </div>
 
         {hasAddresses ? (
-          <Collectibles addressesByChain={addressesByChain} hideBalance={hideBalance} />
+          <Collectibles
+            addressesByChain={addressesByChain}
+            demoWallets={wallets}
+            hideBalance={hideBalance}
+          />
         ) : (
-          <div className="flex min-h-[50vh] flex-1 flex-col items-center justify-center">
+          <div>
             <div className="w-full rounded-lg border border-dashed px-6 py-12 text-center text-muted-foreground">
               <p className="mb-2 text-base">No collectibles to show</p>
               <p className="text-sm">
-                Add or connect a Stacks or Bitcoin wallet to see its collectibles here.{' '}
+                Add or connect a Bitcoin or Stacks wallet to see its collectibles here.{' '}
                 <Link
                   href="/wallet/add"
                   className="rounded-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"

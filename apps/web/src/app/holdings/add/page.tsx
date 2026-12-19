@@ -37,7 +37,7 @@ import {
 } from '@stackr/ui';
 import { useSetAtom } from 'jotai';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 const currencies = CurrencySchema.options;
 const chains = ChainSchema.options;
@@ -82,13 +82,16 @@ export default function AddHoldingPage() {
   const [assetNotes, setAssetNotes] = useState('');
 
   const { data: alphaVantageResults } = useStockSearch(stockQuery);
-  const tokenizedMatches = searchKrakenTokenizedAssets(stockQuery);
-  const searchResults = [
-    ...tokenizedMatches,
-    ...(alphaVantageResults ?? []).filter(
-      (r) => !tokenizedMatches.some((t) => t.symbol.toLowerCase() === r.symbol.toLowerCase())
-    ),
-  ];
+  const tokenizedMatches = useMemo(() => searchKrakenTokenizedAssets(stockQuery), [stockQuery]);
+  const searchResults = useMemo(
+    () => [
+      ...tokenizedMatches,
+      ...(alphaVantageResults ?? []).filter(
+        (r) => !tokenizedMatches.some((t) => t.symbol.toLowerCase() === r.symbol.toLowerCase())
+      ),
+    ],
+    [tokenizedMatches, alphaVantageResults]
+  );
 
   const quickPickFunds = KRAKEN_TOKENIZED_ASSETS.slice(0, 8);
 

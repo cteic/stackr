@@ -14,14 +14,19 @@ export function HyperliquidBuilderApproval({
   onApprove,
 }: HyperliquidBuilderApprovalProps) {
   return (
-    <Button
-      size="sm"
-      variant="outline"
-      className="w-full font-mono text-xs"
-      disabled={approving}
-      onClick={onApprove}
-    >
-      {approving ? 'Approving builder fee…' : `Approve Optional Builder Fee (${maxFeeRate})`}
-    </Button>
+    <div className="space-y-1">
+      <Button
+        size="sm"
+        variant="outline"
+        className="w-full font-mono text-xs"
+        disabled={approving}
+        onClick={onApprove}
+      >
+        {approving ? 'Approving builder fee…' : `Approve Optional Builder Fee (${maxFeeRate})`}
+      </Button>
+      <p className="text-[11px] text-muted-foreground">
+        This lets Stackr charge a fee of up to {maxFeeRate} on orders you place here.
+      </p>
+    </div>
   );
 }

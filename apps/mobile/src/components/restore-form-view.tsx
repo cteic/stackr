@@ -12,8 +12,35 @@ import {
   Value,
 } from '@stackr/wallet-ui';
 import { TextArea } from '@tamagui/input';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { ScrollView } from 'tamagui';
+
+/**
+ * Props that stop the keyboard, spellcheck and autofill services from
+ * learning or offering the phrase. `visible-password` is the Android
+ * keyboard type that turns off suggestions and the keyboard's own history.
+ */
+export interface PhraseInputPrivacyProps {
+  autoComplete: 'off';
+  autoCorrect: false;
+  autoCapitalize: 'none';
+  spellCheck: false;
+  importantForAutofill: 'no';
+  textContentType: 'none';
+  keyboardType: 'visible-password' | 'default';
+}
+
+export function phraseInputPrivacyProps(os: string): PhraseInputPrivacyProps {
+  return {
+    autoComplete: 'off',
+    autoCorrect: false,
+    autoCapitalize: 'none',
+    spellCheck: false,
+    importantForAutofill: 'no',
+    textContentType: 'none',
+    keyboardType: os === 'android' ? 'visible-password' : 'default',
+  };
+}
 
 export interface HoldToRestoreButtonProps {
   disabled: boolean;
@@ -73,6 +100,75 @@ export interface RestoreFormViewProps {
   onHoldStart: () => void;
   onHoldCancel: () => void;
   onCancel: () => void;
+  /** False until screenshot blocking has been switched on (or has failed). */
+  inputReady: boolean;
+  /** Set when screenshot blocking could not be switched on. */
+  guardWarning: string | null;
+  /** An unverified phrase would be overwritten: ask for an explicit acknowledgement. */
+  requiresLossAck: boolean;
+  lossAcknowledged: boolean;
+  onToggleLossAck: () => void;
+  /** The device has no passcode or biometrics: ask before going on. */
+  deviceAckNeeded: boolean;
+  onAcknowledgeDevice: () => void;
+  onDismissDeviceAck: () => void;
+}
+
+interface LossAcknowledgementProps {
+  acknowledged: boolean;
+  disabled: boolean;
+  onToggle: () => void;
+}
+
+export function LossAcknowledgement({
+  acknowledged,
+  disabled,
+  onToggle,
+}: LossAcknowledgementProps) {
+  return (
+    <Card title="Current wallet not backed up" borderColor="destructive">
+      <Value fontSize="3">
+        You have not confirmed a backup of the current phrase. If you restore now, the current
+        wallet and any funds in it are gone for good.
+      </Value>
+      <Button
+        testID="restore-loss-ack"
+        variant={acknowledged ? 'danger' : 'secondary'}
+        role="checkbox"
+        aria-checked={acknowledged}
+        accessibilityState={{ checked: acknowledged }}
+        disabled={disabled}
+        onPress={onToggle}
+      >
+        {acknowledged
+          ? 'Confirmed: I will lose the current wallet'
+          : 'I will lose the current wallet'}
+      </Button>
+    </Card>
+  );
+}
+
+interface DeviceAcknowledgementProps {
+  onContinue: () => void;
+  onCancel: () => void;
+}
+
+export function DeviceAcknowledgement({ onContinue, onCancel }: DeviceAcknowledgementProps) {
+  return (
+    <Card title="No device lock detected" borderColor="warning">
+      <Badge tone="warning">Device unprotected</Badge>
+      <Value fontSize="3">
+        This device has no passcode or biometrics, so anyone holding it could replace your keys.
+        Consider turning on a device lock first.
+      </Value>
+      <Button variant="primary" onPress={onContinue}>
+        I understand, restore
+      </Button>
+      <Button variant="ghost" onPress={onCancel}>
+        Cancel
+      </Button>
+    </Card>
+  );
 }
 
 function resolveInputBorderColor(showChecksumError: boolean, valid: boolean): string {
@@ -124,7 +220,16 @@ export function RestoreFormView({
   onHoldStart,
   onHoldCancel,
   onCancel,
+  inputReady,
+  guardWarning,
+  requiresLossAck,
+  lossAcknowledged,
+  onToggleLossAck,
+  deviceAckNeeded,
+  onAcknowledgeDevice,
+  onDismissDeviceAck,
 }: RestoreFormViewProps) {
+  const holdDisabled = !validation.ok || busy || (requiresLossAck && !lossAcknowledged);
   return (
     <ScrollView flex={1} backgroundColor="background" keyboardShouldPersistTaps="handled">
       <Col padding="4" paddingTop={topInset + 16} paddingBottom={bottomInset + 24} gap="4">
@@ -140,13 +245,35 @@ export function RestoreFormView({
         <Card title="Overwrite warning" borderColor="warning">
           <Badge tone="warning">Replaces local keys</Badge>
           <Value fontSize="3">
-            Replacing your current Bitcoin, Stacks and Sui keys on this device. Make sure you backed
-            up the current phrase first.
+            Restoring replaces the Bitcoin, Stacks, Ethereum, Solana and Sui keys stored on this
+            device. Back up the current phrase first.
           </Value>
           <Value tone="muted" fontSize="2">
-            Ethereum and Solana keys are managed by your email sign-in and are not affected.
+            If you signed in with email, the Ethereum and Solana accounts from that sign-in stay as
+            they are.
           </Value>
         </Card>
+
+        {guardWarning === null ? null : (
+          <Card borderColor="warning" gap="1">
+            <Badge tone="warning">Screenshots not blocked</Badge>
+            <Value tone="muted" fontSize="2">
+              {guardWarning}
+            </Value>
+          </Card>
+        )}
+
+        {requiresLossAck ? (
+          <LossAcknowledgement
+            acknowledged={lossAcknowledged}
+            disabled={busy}
+            onToggle={onToggleLossAck}
+          />
+        ) : null}
+
+        {deviceAckNeeded ? (
+          <DeviceAcknowledgement onContinue={onAcknowledgeDevice} onCancel={onDismissDeviceAck} />
+        ) : null}
 
         {restoreError === null ? null : (
           <Card borderColor="destructive" gap="1">
@@ -164,12 +291,15 @@ export function RestoreFormView({
           </Row>
 
           <TextArea
+            testID="restore-phrase-input"
             value={input}
             onChangeText={onChangeInput}
-            placeholder="Enter or paste your recovery phrase separated by spaces"
-            autoCapitalize="none"
-            autoCorrect={false}
-            spellCheck={false}
+            placeholder={
+              inputReady
+                ? 'Enter or paste your recovery phrase separated by spaces'
+                : 'Preparing a private input…'
+            }
+            {...phraseInputPrivacyProps(Platform.OS)}
             numberOfLines={4}
             minHeight={112}
             backgroundColor="card"
@@ -180,7 +310,7 @@ export function RestoreFormView({
             fontSize="3"
             padding="3"
             textAlignVertical="top"
-            disabled={busy}
+            disabled={busy || !inputReady}
           />
 
           <RestorePhraseHint
@@ -190,7 +320,7 @@ export function RestoreFormView({
           />
 
           <HoldToRestoreButton
-            disabled={!validation.ok || busy}
+            disabled={holdDisabled}
             busy={busy}
             progress={holdProgress}
             onPressIn={onHoldStart}

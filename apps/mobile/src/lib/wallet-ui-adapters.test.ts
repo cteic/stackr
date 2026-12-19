@@ -1,9 +1,11 @@
 import type { Transaction } from '@stackr/models';
 import { describe, expect, it } from 'vitest';
 
+import type { AccountBalance } from './queries';
 import type { SignRequest } from './sign-requests';
 import {
   derivePortfolioTotal,
+  hasOwnedFunds,
   toActivityItems,
   toSignRequestSheetData,
 } from './wallet-ui-adapters';
@@ -154,5 +156,38 @@ describe('derivePortfolioTotal', () => {
     expect(result.totalFiat).toBe(4500);
     expect(result.displayText).toBe('$4,500.00');
     expect(result.isIncomplete).toBe(true);
+  });
+});
+
+describe('hasOwnedFunds', () => {
+  function ownedBalance(balance: string): AccountBalance {
+    return {
+      account: {
+        source: 'local',
+        wallet: {
+          id: 'owned-btc',
+          chain: 'btc',
+          address: 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4',
+          label: 'Bitcoin',
+          createdAt: '2026-07-03T00:00:00Z',
+        },
+      },
+      balance: {
+        chain: 'btc',
+        address: 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4',
+        rawBalance: '0',
+        balance,
+        updatedAt: '2026-07-03T00:00:00Z',
+      },
+    };
+  }
+
+  it('turns the banner urgent from owned token amounts alone, with no price loaded', () => {
+    expect(hasOwnedFunds([ownedBalance('0.0001')])).toBe(true);
+  });
+
+  it('reports no funds for zero balances or no data yet', () => {
+    expect(hasOwnedFunds([ownedBalance('0')])).toBe(false);
+    expect(hasOwnedFunds(undefined)).toBe(false);
   });
 });

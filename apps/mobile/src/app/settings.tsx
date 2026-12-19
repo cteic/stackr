@@ -1,4 +1,5 @@
-import { SUPPORTED_CURRENCIES, useCurrency } from '@/lib/currency-store';
+import { useCurrency } from '@/lib/currency-singleton';
+import { SUPPORTED_CURRENCIES } from '@/lib/currency-store';
 import { wipeLocalWallet } from '@/lib/local-wallet-singleton';
 import { usePrivacySettings } from '@/lib/privacy-store';
 import {

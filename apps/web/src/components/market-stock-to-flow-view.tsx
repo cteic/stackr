@@ -4,6 +4,7 @@ import { toDataPoints } from '@/lib/chart-assets';
 import {
   bitcoinSeries,
   chartLabel,
+  closeLagDays,
   coins,
   colors,
   comparisons,
@@ -11,6 +12,7 @@ import {
   formatYear,
   halvings,
   priceWindow,
+  STALE_CLOSE_DAYS,
   type Coin,
 } from '@/lib/price-window';
 import { useBtcLongHistory, usePriceHistory } from '@stackr/queries';
@@ -195,11 +197,16 @@ function PriceSummary({ last }: PriceSummaryProps) {
     <div className="mb-5 flex flex-wrap items-center justify-between gap-4 border-b pb-5">
       <div>
         <p className="text-xs text-muted-foreground">
-          BTC / USD · {formatDay(last.x)} {formatYear(last.x)}
+          BTC / USD · Last close {formatDay(last.x)} {formatYear(last.x)}
         </p>
         <div className="mt-1 text-2xl font-semibold tabular-nums sm:text-3xl">
           {usd.format(last.y)}
         </div>
+        {closeLagDays(last.x) >= STALE_CLOSE_DAYS && (
+          <p className="mt-1 text-xs text-warning">
+            The daily price source has no close after this date yet.
+          </p>
+        )}
       </div>
       <div className="border-l-2 border-chain-btc pl-4">
         <p className="text-xs text-muted-foreground">Stock / annual issuance</p>
