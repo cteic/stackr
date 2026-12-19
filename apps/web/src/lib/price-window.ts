@@ -60,6 +60,22 @@ export function formatYear(ms: number): string {
   return year.format(ms);
 }
 
+const DAY_MS = 86_400_000;
+
+/**
+ * Whole UTC days between the last daily close and today. The keyless daily
+ * source can stop several days short of today, so the page labels its last
+ * point as a close and says when the series is behind.
+ */
+export function closeLagDays(lastCloseMs: number, nowMs: number = Date.now()): number {
+  const lastDay = Math.floor(lastCloseMs / DAY_MS);
+  const today = Math.floor(nowMs / DAY_MS);
+  return Math.max(0, today - lastDay);
+}
+
+/** A daily close older than yesterday means the source is behind. */
+export const STALE_CLOSE_DAYS = 2;
+
 export const halvings = BITCOIN_ERA_STARTS.slice(1).map((x) => ({ x, label: 'Halving' }));
 
 export function bitcoinSeries(prices: DataPoint[]) {
