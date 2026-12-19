@@ -1,10 +1,9 @@
 'use client';
 
 import { CandleIntervalControls } from '@/components/candle-interval-controls';
-import { formatAxisTime } from '@/lib/chart-assets';
 import {
-  candleAxisDays,
   candleChartTitle,
+  formatCandleAxisTime,
   formatCrosshairTime,
   hasEnoughCandleHistory,
   VISIBLE_CANDLES,
@@ -63,7 +62,6 @@ export function CandleChartBody({
       </div>
     );
   }
-  const axisDays = candleAxisDays(interval);
   return (
     <TradingChart
       key={interval}
@@ -74,7 +72,7 @@ export function CandleChartBody({
       paneHeight={PANE_HEIGHT}
       height={CHART_HEIGHT}
       formatValue={formatUsd}
-      formatTime={(ms) => formatAxisTime(ms, axisDays)}
+      formatTime={(ms) => formatCandleAxisTime(ms, interval)}
       formatCrosshairTime={formatCrosshairTime}
     />
   );
