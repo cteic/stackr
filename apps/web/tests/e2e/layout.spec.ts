@@ -55,7 +55,10 @@ test('the price chart card is not stretched to the height of the order book', as
 
   // Header row plus padding is under 100px. Before the fix the card grew to
   // match the order book and left several hundred pixels empty.
-  expect(cardBox.height - chartBox.height).toBeLessThan(100);
+  // The synthetic data badge can wrap the header onto a second row, so measure
+  // the empty space under the chart: only the card's bottom padding.
+  const emptyBelowChart = cardBox.y + cardBox.height - (chartBox.y + chartBox.height);
+  expect(emptyBelowChart).toBeLessThan(40);
 });
 
 test('the full nav shows on a wide screen and the menu button on a narrow one', async ({
