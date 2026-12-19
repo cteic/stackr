@@ -63,6 +63,18 @@ describe('MarketChartGrid synthetic labels', () => {
     expect(screen.getAllByText('Synthetic data')).toHaveLength(1);
   });
 
+  it('puts the price chart badge in the indicator row, not the header with the price', () => {
+    renderGrid({ syntheticChart: true });
+    const indicatorRow = screen.getByRole('group', { name: 'Chart indicators' }).parentElement;
+    if (!indicatorRow) throw new Error('indicator group has no parent row');
+    expect(within(indicatorRow).getByText('Synthetic data')).toBeTruthy();
+  });
+
+  it('still labels synthetic prices when an alternate chart is shown', () => {
+    renderGrid({ syntheticChart: true, alternateChart: <div>candles</div> });
+    expect(screen.getAllByText('Synthetic data')).toHaveLength(1);
+  });
+
   it('says there is no live feed instead of drawing a book', () => {
     renderGrid({ isCrypto: false, noLiveFeed: true, orderbook: null });
     expect(screen.getByText('No live feed for this asset')).toBeTruthy();

@@ -80,6 +80,8 @@ interface StudyControlsProps {
   studies: PriceStudies;
   showHistoryHint: boolean;
   onToggle: (study: keyof PriceStudySelection) => void;
+  /** Drawn at the end of the indicator row, such as the synthetic data badge. */
+  trailing?: ReactNode;
 }
 
 const STUDIES: { key: keyof PriceStudySelection; label: string }[] = [
@@ -88,24 +90,33 @@ const STUDIES: { key: keyof PriceStudySelection; label: string }[] = [
   { key: 'rsi', label: 'RSI 14' },
 ];
 
-function StudyControls({ selection, studies, showHistoryHint, onToggle }: StudyControlsProps) {
+function StudyControls({
+  selection,
+  studies,
+  showHistoryHint,
+  onToggle,
+  trailing,
+}: StudyControlsProps) {
   const needsHistory =
     showHistoryHint && STUDIES.some(({ key }) => selection[key] && (studies[key]?.length ?? 0) < 2);
   return (
     <div className="mb-3 space-y-2">
-      <div role="group" aria-label="Chart indicators" className="flex flex-wrap gap-2">
-        {STUDIES.map(({ key, label }) => (
-          <Button
-            key={key}
-            type="button"
-            size="sm"
-            variant={selection[key] ? 'primary' : 'outline'}
-            aria-pressed={selection[key]}
-            onClick={() => onToggle(key)}
-          >
-            {label}
-          </Button>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div role="group" aria-label="Chart indicators" className="flex flex-wrap gap-2">
+          {STUDIES.map(({ key, label }) => (
+            <Button
+              key={key}
+              type="button"
+              size="sm"
+              variant={selection[key] ? 'primary' : 'outline'}
+              aria-pressed={selection[key]}
+              onClick={() => onToggle(key)}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
+        {trailing}
       </div>
       {needsHistory && (
         <p role="status" className="text-xs text-muted-foreground">
@@ -156,6 +167,9 @@ export function MarketChartGrid({
   viewSwitch,
   alternateChart,
 }: MarketChartGridProps) {
+  // The badge sits below the header so it never pushes the price onto a
+  // second header row.
+  const syntheticChartBadge = syntheticChart ? <SyntheticDataBadge /> : undefined;
   return (
     <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
       <div
@@ -165,7 +179,6 @@ export function MarketChartGrid({
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3">
               <div className="text-sm font-semibold">{assetLabel ?? '—'}</div>
-              {syntheticChart && <SyntheticDataBadge />}
               {viewSwitch}
             </div>
             {last !== undefined && (
@@ -182,13 +195,19 @@ export function MarketChartGrid({
             )}
           </div>
 
-          {alternateChart ?? (
+          {alternateChart ? (
+            <>
+              {syntheticChartBadge && <div className="mb-3">{syntheticChartBadge}</div>}
+              {alternateChart}
+            </>
+          ) : (
             <div data-testid="price-chart" className="w-full">
               <StudyControls
                 selection={selection}
                 studies={chart.studies}
                 onToggle={onToggle}
                 showHistoryHint={!chart.isLoading && !chart.isError}
+                trailing={syntheticChartBadge}
               />
               <ChartBody {...chart} />
             </div>
