@@ -183,22 +183,52 @@ export function normalizeEthTransactions(txs: EtherscanTx[], address: string): T
   return parseOrThrow(TransactionListSchema, normalized, 'eth.fetchTransactions(egress)');
 }
 
-async function fetchEthTransactions(address: string): Promise<Transaction[]> {
-  // Browser → same-origin `/api/etherscan` proxy (appends the server-only key);
-  // else → public Etherscan base keyless.
+const BLOCKSCOUT_ETH_API = 'https://eth.blockscout.com/api';
+
+type EthTxFetchResult = { ok: true; txs: Transaction[] } | { ok: false; error: string };
+
+async function fetchEthTransactionsFromBase(
+  baseUrl: string,
+  address: string
+): Promise<EthTxFetchResult> {
   const res = await fetch(
-    `${resolveEtherscanBase()}?module=account&action=txlist&address=${encodeURIComponent(address)}&startblock=0&endblock=99999999&sort=desc&page=1&offset=20`
+    `${baseUrl}?module=account&action=txlist&address=${encodeURIComponent(address)}&startblock=0&endblock=99999999&sort=desc&page=1&offset=20`
   );
-  if (!res.ok) throw new Error(`Etherscan API error: ${res.status}`);
+  if (!res.ok) {
+    return { ok: false, error: `Etherscan API error: ${res.status}` };
+  }
 
   const data = parseOrThrow(
     EtherscanTxListSchema,
     await res.json(),
     'eth.fetchTransactions(ingress)'
   );
-  if (data.status !== '1' || !Array.isArray(data.result)) return [];
+  if (data.status === '1' && Array.isArray(data.result)) {
+    return { ok: true, txs: normalizeEthTransactions(data.result, address) };
+  }
+  const message = typeof data.result === 'string' ? data.result : '';
+  if (/no transactions found/i.test(message)) {
+    return { ok: true, txs: [] };
+  }
+  return { ok: false, error: message || 'ETH activity upstream returned status 0' };
+}
 
-  return normalizeEthTransactions(data.result, address);
+async function fetchEthTransactions(address: string): Promise<Transaction[]> {
+  // Browser -> same-origin `/api/etherscan` proxy (appends the server-only key);
+  // extension / mobile / SSR -> public Etherscan base, falling back to keyless
+  // Blockscout when Etherscan rejects keyless V1/V2 calls.
+  const primary: EthTxFetchResult = await fetchEthTransactionsFromBase(
+    resolveEtherscanBase(),
+    address
+  ).catch((err: unknown): EthTxFetchResult => ({
+    ok: false,
+    error: err instanceof Error ? err.message : 'ETH activity fetch failed',
+  }));
+  if (primary.ok) return primary.txs;
+
+  const fallback = await fetchEthTransactionsFromBase(BLOCKSCOUT_ETH_API, address);
+  if (fallback.ok) return fallback.txs;
+  throw new Error(primary.error);
 }
 
 // ---------------------------------------------------------------------------

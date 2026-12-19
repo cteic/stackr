@@ -1,8 +1,8 @@
-import { chainMeta, validateAddress } from '@stackr/models';
-import { fetchBalance } from '@stackr/services';
+import { chainMeta, validateAddress, type Transaction } from '@stackr/models';
+import { fetchBalance, fetchTransactions } from '@stackr/services';
 import type { DerivedAccount, SignerChain } from '@stackr/signer';
 import encodeQR from 'qr';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { PopupStateSnapshot } from '../background/index.js';
 import type {
@@ -11,6 +11,7 @@ import type {
   ExtensionStxSendResult,
 } from '../background/send.js';
 import { getChromeApi } from '../chrome-types.js';
+import { ExtensionActivityPanel } from './activity-panel.js';
 import { estimateExtensionTransferPreview, type ExtensionFeePreview } from './send-fee-preview.js';
 
 const CHAIN_ORDER: readonly SignerChain[] = ['btc', 'stx', 'eth', 'sol', 'sui'];
@@ -111,7 +112,12 @@ const styles = {
 
 export function App() {
   const [snapshot, setSnapshot] = useState<PopupStateSnapshot | null>(null);
-  const [tab, setTab] = useState<'accounts' | 'send' | 'approvals' | 'backup'>('accounts');
+  const [tab, setTab] = useState<'accounts' | 'activity' | 'send' | 'approvals' | 'backup'>(
+    'accounts'
+  );
+  const [activity, setActivity] = useState<Transaction[]>([]);
+  const [activityLoading, setActivityLoading] = useState(false);
+  const [activityFilter, setActivityFilter] = useState<'all' | SignerChain>('all');
   const [setupMode, setSetupMode] = useState<'create' | 'import'>('create');
   const [password, setPassword] = useState('');
   const [mnemonicInput, setMnemonicInput] = useState('');
@@ -175,6 +181,46 @@ export function App() {
       cancelled = true;
     };
   }, [snapshot?.unlocked, snapshot?.accounts]);
+
+  const [activityError, setActivityError] = useState<string | null>(null);
+  const activityReqIdRef = useRef(0);
+
+  const loadActivity = useCallback(async (accounts: Record<SignerChain, DerivedAccount>) => {
+    const reqId = activityReqIdRef.current + 1;
+    activityReqIdRef.current = reqId;
+    setActivityLoading(true);
+    setActivityError(null);
+    try {
+      const results = await Promise.allSettled(
+        CHAIN_ORDER.map((chain) => fetchTransactions(chain, accounts[chain].address))
+      );
+      if (activityReqIdRef.current !== reqId) return;
+
+      const merged: Transaction[] = [];
+      let succeededCount = 0;
+      for (const res of results) {
+        if (res.status === 'fulfilled') {
+          succeededCount += 1;
+          merged.push(...res.value);
+        }
+      }
+      if (succeededCount === 0) {
+        setActivityError('Could not load recent activity. Check network connectivity and retry.');
+        return;
+      }
+      merged.sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp));
+      setActivity(merged.slice(0, 30));
+    } finally {
+      if (activityReqIdRef.current === reqId) {
+        setActivityLoading(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (tab !== 'activity' || !snapshot?.unlocked || snapshot.accounts === null) return;
+    void loadActivity(snapshot.accounts);
+  }, [tab, snapshot?.unlocked, snapshot?.accounts, loadActivity]);
 
   async function handleCreate() {
     setBusy(true);
@@ -481,6 +527,12 @@ export function App() {
               onClick={() => setTab('accounts')}
             >
               Accounts
+            </button>
+            <button
+              style={tab === 'activity' ? styles.primaryBtn : styles.secondaryBtn}
+              onClick={() => setTab('activity')}
+            >
+              Activity
             </button>
             <button
               style={tab === 'send' ? styles.primaryBtn : styles.secondaryBtn}
@@ -902,6 +954,21 @@ export function App() {
                 </div>
               ) : null}
             </div>
+          ) : null}
+
+          {tab === 'activity' && snapshot.accounts !== null ? (
+            <ExtensionActivityPanel
+              activity={activity}
+              filter={activityFilter}
+              loading={activityLoading}
+              error={activityError}
+              onSelectFilter={setActivityFilter}
+              onRefresh={() => {
+                if (snapshot.accounts !== null) {
+                  void loadActivity(snapshot.accounts);
+                }
+              }}
+            />
           ) : null}
 
           {tab === 'backup' ? (

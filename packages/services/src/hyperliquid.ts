@@ -82,6 +82,7 @@ const AssetPositionSchema = z.object({
     liquidationPx: DecimalStringSchema.nullable().optional(),
     marginUsed: DecimalStringSchema,
     leverage: LeverageSchema,
+    maxLeverage: z.number().positive().optional(),
   }),
 });
 
@@ -91,6 +92,8 @@ const ClearinghouseStateSchema = z.object({
     totalNtlPos: DecimalStringSchema,
     totalMarginUsed: DecimalStringSchema,
   }),
+  crossMarginSummary: z.object({ accountValue: DecimalStringSchema }).optional(),
+  crossMaintenanceMarginUsed: DecimalStringSchema.optional(),
   withdrawable: DecimalStringSchema,
   assetPositions: z.array(AssetPositionSchema),
 });
@@ -151,6 +154,8 @@ export interface HyperliquidPosition {
   liquidationPx: number | null;
   leverageValue: number;
   leverageType: 'cross' | 'isolated';
+  /** The asset's leverage cap, which sets its maintenance margin. */
+  maxLeverage?: number;
   marginUsedUsd: number;
 }
 
@@ -160,6 +165,9 @@ export interface HyperliquidAccountState {
   totalMarginUsedUsd: number;
   totalNtlPosUsd: number;
   withdrawableUsd: number;
+  /** Equity backing the cross positions only, without isolated margin. */
+  crossAccountValueUsd?: number;
+  crossMaintenanceMarginUsedUsd?: number;
   positions: HyperliquidPosition[];
 }
 
@@ -173,6 +181,13 @@ export interface HyperliquidOpenOrder {
   timestamp: number;
 }
 
+export interface HyperliquidBuilderConfig {
+  /** Lowercase 0x builder address receiving the fee. */
+  b: string;
+  /** Fee in tenths of a basis point (e.g. 50 = 5 bps = 0.05%). */
+  f: number;
+}
+
 export interface HyperliquidLimitOrderInput {
   assetIndex: number;
   isBuy: boolean;
@@ -180,6 +195,7 @@ export interface HyperliquidLimitOrderInput {
   size: number;
   reduceOnly?: boolean;
   tif?: HyperliquidTimeInForce;
+  builder?: HyperliquidBuilderConfig;
 }
 
 export interface HyperliquidLimitOrderAction {
@@ -195,6 +211,7 @@ export interface HyperliquidLimitOrderAction {
     },
   ];
   grouping: 'na';
+  builder?: HyperliquidBuilderConfig;
 }
 
 export interface HyperliquidCancelAction {
@@ -400,6 +417,7 @@ export async function fetchHyperliquidAccount(
           : null,
       leverageValue: pos.leverage.value,
       leverageType: pos.leverage.type,
+      ...(pos.maxLeverage !== undefined ? { maxLeverage: pos.maxLeverage } : {}),
       marginUsedUsd: Number.parseFloat(pos.marginUsed),
     });
   }
@@ -410,6 +428,12 @@ export async function fetchHyperliquidAccount(
     totalMarginUsedUsd: Number.parseFloat(parsed.marginSummary.totalMarginUsed),
     totalNtlPosUsd: Number.parseFloat(parsed.marginSummary.totalNtlPos),
     withdrawableUsd: Number.parseFloat(parsed.withdrawable),
+    ...(parsed.crossMarginSummary !== undefined
+      ? { crossAccountValueUsd: Number.parseFloat(parsed.crossMarginSummary.accountValue) }
+      : {}),
+    ...(parsed.crossMaintenanceMarginUsed !== undefined
+      ? { crossMaintenanceMarginUsedUsd: Number.parseFloat(parsed.crossMaintenanceMarginUsed) }
+      : {}),
     positions,
   };
 }
@@ -467,7 +491,7 @@ export function buildHyperliquidLimitOrderAction(
     throw new Error('Hyperliquid assetIndex must be a non-negative integer');
   }
 
-  return {
+  const action: HyperliquidLimitOrderAction = {
     type: 'order',
     orders: [
       {
@@ -481,6 +505,21 @@ export function buildHyperliquidLimitOrderAction(
     ],
     grouping: 'na',
   };
+
+  if (input.builder !== undefined) {
+    const addr = input.builder.b.trim();
+    if (!EVM_ADDRESS_RE.test(addr)) {
+      throw new Error('Hyperliquid builder address must be a valid 0x EVM address');
+    }
+    if (!Number.isInteger(input.builder.f) || input.builder.f < 0 || input.builder.f > 100) {
+      throw new Error(
+        'Hyperliquid builder fee must be an integer between 0 and 100 tenths of a bp'
+      );
+    }
+    action.builder = { b: addr.toLowerCase(), f: input.builder.f };
+  }
+
+  return action;
 }
 
 export function buildHyperliquidCancelAction(input: {

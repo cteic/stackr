@@ -1,8 +1,10 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   parsePositiveDecimalInput,
+  resolveConfiguredHyperliquidBuilder,
   resolveLimitPriceInput,
+  signAndApproveHyperliquidBuilderFee,
   subscribeEvmAccountChanges,
   type Eip1193Provider,
 } from './hyperliquid-wallet';
@@ -72,5 +74,103 @@ describe('subscribeEvmAccountChanges', () => {
     unsubscribe();
     for (const fn of handlers.get('accountsChanged') ?? []) fn([addr1]);
     expect(seen).toEqual([addr1, addr2, null]);
+  });
+});
+
+describe('resolveConfiguredHyperliquidBuilder', () => {
+  const builder = '0xABCDEF1234567890abcdef1234567890ABCDEF12';
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('stays off unless a valid builder address is configured', () => {
+    vi.stubEnv('NEXT_PUBLIC_HYPERLIQUID_BUILDER_ADDRESS', '');
+    expect(resolveConfiguredHyperliquidBuilder()).toBeNull();
+    vi.stubEnv('NEXT_PUBLIC_HYPERLIQUID_BUILDER_ADDRESS', '0x123');
+    expect(resolveConfiguredHyperliquidBuilder()).toBeNull();
+  });
+
+  it.each([
+    ['50', 50, '0.05%'],
+    ['100', 100, '0.1%'],
+    ['0', 0, '0%'],
+    ['101', 50, '0.05%'],
+    ['-1', 50, '0.05%'],
+    ['abc', 50, '0.05%'],
+  ])('asks approval for exactly the fee it charges: %s', (configured, fee, maxFeeRate) => {
+    vi.stubEnv('NEXT_PUBLIC_HYPERLIQUID_BUILDER_ADDRESS', builder);
+    vi.stubEnv('NEXT_PUBLIC_HYPERLIQUID_BUILDER_FEE_TENTHS_BPS', configured);
+    expect(resolveConfiguredHyperliquidBuilder()).toEqual({
+      config: { b: builder.toLowerCase(), f: fee },
+      maxFeeRate,
+    });
+  });
+});
+
+describe('signAndApproveHyperliquidBuilderFee', () => {
+  const account = '0x1111111111111111111111111111111111111111';
+  const builder = '0xabcdef1234567890abcdef1234567890abcdef12';
+  afterEach(() => vi.restoreAllMocks());
+
+  it('signs and submits the same fee terms', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ status: 'ok', response: { type: 'default' } }), {
+        headers: { 'content-type': 'application/json' },
+      })
+    );
+    const request = vi.fn(async (args: { method: string; params?: unknown[] }) => {
+      if (args.method === 'eth_chainId') return '0x66eee';
+      return `0x${'aa'.repeat(32)}${'bb'.repeat(32)}1b`;
+    });
+    await signAndApproveHyperliquidBuilderFee({
+      provider: { request },
+      account,
+      builder,
+      maxFeeRate: '0.05%',
+      isTestnet: true,
+      nonce: 1_700_000_000_000,
+    });
+    const terms = { maxFeeRate: '0.05%', builder, hyperliquidChain: 'Testnet' };
+    const signCall = request.mock.calls.find(([req]) => req.method === 'eth_signTypedData_v4');
+    const [signer, payload] = signCall?.[0].params ?? [];
+    expect(signer).toBe(account);
+    expect(JSON.parse(String(payload))).toMatchObject({ message: terms });
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toMatchObject({ action: terms });
+  });
+
+  it('switches chain or fails cleanly when wallet network does not match builder approval chain', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch');
+    const request = vi.fn(async (args: { method: string; params?: unknown[] }) => {
+      if (args.method === 'eth_chainId') return '0x1';
+      if (args.method === 'wallet_switchEthereumChain') {
+        throw new Error('user rejected switch');
+      }
+      return null;
+    });
+
+    await expect(
+      signAndApproveHyperliquidBuilderFee({
+        provider: { request },
+        account,
+        builder,
+        maxFeeRate: '0.05%',
+        isTestnet: true,
+      })
+    ).rejects.toThrow(/Arbitrum Sepolia/);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('submits nothing when the wallet returns no signature', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch');
+    await expect(
+      signAndApproveHyperliquidBuilderFee({
+        provider: {
+          request: ({ method }) => Promise.resolve(method === 'eth_chainId' ? '0x66eee' : null),
+        },
+        account,
+        builder,
+        maxFeeRate: '0.05%',
+        isTestnet: true,
+      })
+    ).rejects.toThrow('did not return a signature');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

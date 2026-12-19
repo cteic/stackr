@@ -1,12 +1,15 @@
 'use client';
 
 import { Header } from '@/components/header';
+import { HyperliquidBuilderApproval } from '@/components/hyperliquid-builder-approval';
 import { CandleChartBody } from '@/components/market-candle-view';
 import {
   connectInjectedEvmAccount,
   parsePositiveDecimalInput,
+  resolveConfiguredHyperliquidBuilder,
   resolveInjectedEvmProvider,
   resolveLimitPriceInput,
+  signAndApproveHyperliquidBuilderFee,
   signAndSubmitHyperliquidAction,
   subscribeEvmAccountChanges,
 } from '@/lib/hyperliquid-wallet';
@@ -75,7 +78,10 @@ export default function TradePage() {
     kind: 'ok' | 'err';
     message: string;
   } | null>(null);
+  const [approvingBuilder, setApprovingBuilder] = useState<boolean>(false);
+  const [builderApprovedFor, setBuilderApprovedFor] = useState<string | null>(null);
   const [accountAddressInput, setAccountAddressInput] = useState<string>('');
+  const configuredBuilder = useMemo(() => resolveConfiguredHyperliquidBuilder(), []);
 
   const effectiveAccountAddress = (
     accountAddressInput.trim() ||
@@ -85,6 +91,9 @@ export default function TradePage() {
   const isValidEthAddress = /^0x[0-9a-fA-F]{40}$/.test(effectiveAccountAddress);
 
   const network = isTestnet ? 'testnet' : 'mainnet';
+  // An approval counts only for the network and account that signed it.
+  const builderApprovalKey = `${network}:${connectedSigner ?? ''}`;
+  const builderApproved = builderApprovedFor === builderApprovalKey;
 
   const marketsQuery = useQuery({
     queryKey: ['hyperliquid', network, 'markets'],
@@ -182,11 +191,24 @@ export default function TradePage() {
         size: resolvedSize,
         reduceOnly,
         tif,
+        ...(configuredBuilder !== null && builderApproved
+          ? { builder: configuredBuilder.config }
+          : {}),
       });
     } catch {
       return null;
     }
-  }, [activeMarket, limitPriceState.valid, resolvedPrice, resolvedSize, side, reduceOnly, tif]);
+  }, [
+    activeMarket,
+    limitPriceState.valid,
+    resolvedPrice,
+    resolvedSize,
+    side,
+    reduceOnly,
+    tif,
+    configuredBuilder,
+    builderApproved,
+  ]);
 
   const notionalUsd = resolvedPrice * resolvedSize;
 
@@ -245,6 +267,45 @@ export default function TradePage() {
       });
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleApproveBuilderFee() {
+    if (configuredBuilder === null || connectedSigner === null || approvingBuilder) return;
+    const provider = resolveInjectedEvmProvider();
+    if (provider === null) {
+      setOrderStatus({ kind: 'err', message: 'Browser wallet provider is no longer available.' });
+      return;
+    }
+    setApprovingBuilder(true);
+    setOrderStatus(null);
+    try {
+      const result = await signAndApproveHyperliquidBuilderFee({
+        provider,
+        account: connectedSigner,
+        builder: configuredBuilder.config.b,
+        maxFeeRate: configuredBuilder.maxFeeRate,
+        isTestnet,
+      });
+      if (result.status === 'ok') {
+        setBuilderApprovedFor(builderApprovalKey);
+        setOrderStatus({
+          kind: 'ok',
+          message: `Approved optional Stackr builder fee (max ${configuredBuilder.maxFeeRate}).`,
+        });
+      } else {
+        setOrderStatus({
+          kind: 'err',
+          message: `Builder approval rejected: ${JSON.stringify(result.response)}`,
+        });
+      }
+    } catch (err) {
+      setOrderStatus({
+        kind: 'err',
+        message: err instanceof Error ? err.message : 'Builder approval failed.',
+      });
+    } finally {
+      setApprovingBuilder(false);
     }
   }
 
@@ -583,6 +644,14 @@ export default function TradePage() {
                       : `Sign & Submit ${side === 'buy' ? 'Long' : 'Short'} (${isTestnet ? 'Testnet' : 'Mainnet'})`}
                   </Button>
                 )}
+
+                {connectedSigner !== null && configuredBuilder !== null && !builderApproved ? (
+                  <HyperliquidBuilderApproval
+                    maxFeeRate={configuredBuilder.maxFeeRate}
+                    approving={approvingBuilder}
+                    onApprove={() => void handleApproveBuilderFee()}
+                  />
+                ) : null}
 
                 {orderStatus !== null ? (
                   <Callout variant={orderStatus.kind === 'ok' ? 'info' : 'error'}>
