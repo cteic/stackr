@@ -1,6 +1,11 @@
 'use client';
 
-import { Orderbook, SyntheticDataBadge } from '@/components/orderbook';
+import {
+  isThinOrderBook,
+  Orderbook,
+  SyntheticDataBadge,
+  ThinOrderBookNote,
+} from '@/components/orderbook';
 import { formatAxisTime, getMarketChangeClass, getMarketChartColumnSpan } from '@/lib/chart-assets';
 import type { DataPoint, PriceStudies, PriceStudySelection } from '@stackr/charts/core';
 import { DepthChart, PriceChart } from '@stackr/charts/react';
@@ -198,6 +203,11 @@ export function MarketChartGrid({
               </h2>
               {syntheticBook && <SyntheticDataBadge />}
             </div>
+            {orderbook && !syntheticBook && isThinOrderBook(orderbook) && (
+              <div className="mb-2">
+                <ThinOrderBookNote />
+              </div>
+            )}
             {orderbook ? (
               <DepthChart
                 key={pair}

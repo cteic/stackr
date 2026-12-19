@@ -69,3 +69,39 @@ describe('MarketChartGrid synthetic labels', () => {
     expect(screen.queryByText(/Order Book/)).toBeNull();
   });
 });
+
+describe('MarketChartGrid thin live book', () => {
+  const thinBook: OrderBook = {
+    pair: 'VTx/USD',
+    bids: [
+      { price: 148, amount: 2, cumulativeAmount: 2 },
+      { price: 137.23, amount: 0.1457, cumulativeAmount: 2.1457 },
+    ],
+    asks: [],
+    updatedAt: '2026-12-19T00:00:00Z',
+  };
+  const deepBook: OrderBook = {
+    pair: 'BTC/USD',
+    bids: [99, 98, 97].map((price, i) => ({ price, amount: 1, cumulativeAmount: i + 1 })),
+    asks: [101, 102, 103].map((price, i) => ({ price, amount: 1, cumulativeAmount: i + 1 })),
+    updatedAt: '2026-12-19T00:00:00Z',
+  };
+  const note = 'Thin order book: the venue has few resting orders right now.';
+
+  it('notes a thin live book on the depth chart and the book, and names the empty side', () => {
+    renderGrid({ orderbook: thinBook, pair: 'VTx/USD' });
+    const depth = screen.getByRole('region', { name: /Depth Chart/ });
+    expect(within(depth).getByText(note)).toBeTruthy();
+    expect(screen.getAllByText(note)).toHaveLength(2);
+    expect(screen.getByText('No asks right now')).toBeTruthy();
+    expect(screen.queryByText('No bids right now')).toBeNull();
+  });
+
+  it('shows no thin note for a deep book or a synthetic one', () => {
+    renderGrid({ orderbook: deepBook });
+    expect(screen.queryByText(note)).toBeNull();
+    cleanup();
+    renderGrid({ orderbook: thinBook, syntheticBook: true });
+    expect(screen.queryByText(note)).toBeNull();
+  });
+});

@@ -14,6 +14,33 @@ export function SyntheticDataBadge() {
   return <Badge variant="warning">Synthetic data</Badge>;
 }
 
+/** Fewer resting levels than this on either side reads as a thin book. */
+const THIN_BOOK_LEVELS = 3;
+
+export function isThinOrderBook(orderbook: Pick<OrderBook, 'bids' | 'asks'>): boolean {
+  return orderbook.bids.length < THIN_BOOK_LEVELS || orderbook.asks.length < THIN_BOOK_LEVELS;
+}
+
+export function ThinOrderBookNote() {
+  return (
+    <p role="note" className="text-xs text-muted-foreground">
+      Thin order book: the venue has few resting orders right now.
+    </p>
+  );
+}
+
+interface EmptySideProps {
+  side: 'bid' | 'ask';
+}
+
+function EmptySide({ side }: EmptySideProps) {
+  return (
+    <div className="px-3 py-1 font-mono text-xs text-muted-foreground">
+      {side === 'ask' ? 'No asks right now' : 'No bids right now'}
+    </div>
+  );
+}
+
 export function Orderbook({ orderbook, synthetic = false }: OrderbookProps) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const [hoveredSide, setHoveredSide] = useState<'bid' | 'ask' | null>(null);
@@ -25,6 +52,7 @@ export function Orderbook({ orderbook, synthetic = false }: OrderbookProps) {
 
   const displayBids = orderbook.bids.slice(0, 15);
   const displayAsks = orderbook.asks.slice(0, 15);
+  const thin = isThinOrderBook(orderbook);
 
   return (
     <Card className="overflow-hidden">
@@ -32,6 +60,11 @@ export function Orderbook({ orderbook, synthetic = false }: OrderbookProps) {
         <span>Order Book — {orderbook.pair}</span>
         {synthetic && <SyntheticDataBadge />}
       </div>
+      {thin && !synthetic && (
+        <div className="border-b px-3 py-2">
+          <ThinOrderBookNote />
+        </div>
+      )}
 
       {/* Asks (reversed so lowest ask is at bottom) */}
       <div>
@@ -40,6 +73,7 @@ export function Orderbook({ orderbook, synthetic = false }: OrderbookProps) {
           <span className="text-right">Amount</span>
           <span className="text-right">Total</span>
         </div>
+        {displayAsks.length === 0 && <EmptySide side="ask" />}
         {[...displayAsks].reverse().map((order, i) => {
           const fillPct = (order.cumulativeAmount / maxCumulative) * 100;
           const isHovered = hoveredSide === 'ask' && hoveredIndex === i;
@@ -82,6 +116,7 @@ export function Orderbook({ orderbook, synthetic = false }: OrderbookProps) {
 
       {/* Bids */}
       <div>
+        {displayBids.length === 0 && <EmptySide side="bid" />}
         {displayBids.map((order, i) => {
           const fillPct = (order.cumulativeAmount / maxCumulative) * 100;
           const isHovered = hoveredSide === 'bid' && hoveredIndex === i;
