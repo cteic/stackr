@@ -18,6 +18,7 @@ import {
 import { approveLiveBuilderFee, submitLiveHyperliquidAction } from '@/lib/live-trade-actions';
 import {
   canCancelLiveOrders,
+  isBuilderFeeApproved,
   isLiveTradeMode,
   marketDataNetwork,
   PAPER_BANNER_TEXT,
@@ -41,6 +42,7 @@ import {
   fetchHyperliquidAccount,
   fetchHyperliquidCandles,
   fetchHyperliquidMarkets,
+  fetchHyperliquidMaxBuilderFee,
   fetchHyperliquidOpenOrders,
   fetchHyperliquidOrderBook,
   formatFiat,
@@ -134,7 +136,25 @@ export default function TradePage() {
   });
   // An approval counts only for the network and account that signed it.
   const builderApprovalKey = `${network}:${connectedSigner ?? ''}`;
-  const builderApproved = builderApprovedFor === builderApprovalKey;
+  const builderFeeQuery = useQuery({
+    queryKey: [
+      'hyperliquid',
+      network,
+      'maxBuilderFee',
+      connectedSigner,
+      configuredBuilder?.config.b ?? '',
+    ],
+    queryFn: () =>
+      fetchHyperliquidMaxBuilderFee(connectedSigner ?? '', configuredBuilder?.config.b ?? '', {
+        isTestnet,
+      }),
+    enabled: isLiveMode && connectedSigner !== null && configuredBuilder !== null,
+    staleTime: 60_000,
+  });
+  const builderApproved =
+    builderApprovedFor === builderApprovalKey ||
+    (configuredBuilder !== null &&
+      isBuilderFeeApproved(builderFeeQuery.data, configuredBuilder.config.f));
 
   const marketsQuery = useQuery({
     queryKey: ['hyperliquid', network, 'markets'],
@@ -503,6 +523,7 @@ export default function TradePage() {
       if (result === null) return;
       if (result.status === 'ok') {
         setBuilderApprovedFor(builderApprovalKey);
+        void builderFeeQuery.refetch();
         setOrderStatus({
           mode: executionMode,
           kind: 'ok',
@@ -951,6 +972,7 @@ export default function TradePage() {
                 {isLiveMode &&
                 connectedSigner !== null &&
                 configuredBuilder !== null &&
+                !builderFeeQuery.isFetching &&
                 !builderApproved ? (
                   <HyperliquidBuilderApproval
                     maxFeeRate={configuredBuilder.maxFeeRate}

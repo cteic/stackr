@@ -11,6 +11,11 @@ import TradePage from './page';
 const SIGNER = '0xAbCdEf0000000000000000000000000000000001';
 const PAPER_STORAGE_KEY = 'stackr.hyperliquid.paper.v1';
 
+const builderFee = vi.hoisted(() => ({
+  value: 0,
+  lookup: vi.fn((_user: string, _builder: string, _options: object) => {}),
+}));
+
 const wallet = vi.hoisted(() => ({
   request: vi.fn(async () => null),
   signAndSubmit: vi.fn(async (_params: object): Promise<{ status: string; response: object }> => ({
@@ -79,6 +84,10 @@ vi.mock('@stackr/services', async (importOriginal) => {
       withdrawableUsd: 1_000,
       positions: [],
     }),
+    fetchHyperliquidMaxBuilderFee: async (user: string, builder: string, options: object) => {
+      builderFee.lookup(user, builder, options);
+      return builderFee.value;
+    },
     fetchHyperliquidOpenOrders: async () => [
       {
         oid: 7,
@@ -113,6 +122,8 @@ beforeEach(() => {
   wallet.request.mockClear();
   wallet.signAndSubmit.mockClear();
   wallet.approveBuilder.mockClear();
+  builderFee.value = 0;
+  builderFee.lookup.mockClear();
 });
 afterEach(() => cleanup());
 
@@ -174,6 +185,40 @@ describe('TradePage live order ticket', () => {
     expect(
       screen.getByRole('button', { name: 'Sign & Submit Long (Testnet)' }).hasAttribute('disabled')
     ).toBe(true);
+  });
+});
+
+describe('TradePage builder fee approval', () => {
+  it('does not ask an already approved signer again, and routes orders through the builder', async () => {
+    builderFee.value = 50;
+    renderTradePage();
+    await connectSignerInTestnet();
+    await waitFor(() =>
+      expect(builderFee.lookup).toHaveBeenCalledWith(
+        SIGNER,
+        '0x1111111111111111111111111111111111111111',
+        { isTestnet: true }
+      )
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /Approve Optional Builder Fee/ })).toBeNull()
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign & Submit Long (Testnet)' }));
+    await waitFor(() => expect(wallet.signAndSubmit).toHaveBeenCalledTimes(1));
+    expect(wallet.signAndSubmit.mock.calls[0]?.[0]).toMatchObject({
+      action: { builder: { b: '0x1111111111111111111111111111111111111111', f: 50 } },
+    });
+  });
+
+  it('asks for approval when the recorded approval is below the fee', async () => {
+    builderFee.value = 10;
+    renderTradePage();
+    await connectSignerInTestnet();
+    await waitFor(() => expect(builderFee.lookup).toHaveBeenCalled());
+    expect(
+      await screen.findByRole('button', { name: /Approve Optional Builder Fee/ })
+    ).toBeTruthy();
   });
 });
 

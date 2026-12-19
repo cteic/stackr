@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   canCancelLiveOrders,
+  isBuilderFeeApproved,
   isLiveTradeMode,
   marketDataNetwork,
   runLiveSignerAction,
@@ -69,5 +70,15 @@ describe('mode helpers', () => {
 
   it('marks paper messages', () => {
     expect(withPaperMarker('Cancelled order #1')).toBe('Cancelled order #1 (paper)');
+  });
+});
+
+describe('isBuilderFeeApproved', () => {
+  it('needs a recorded approval at least as high as the fee charged', () => {
+    expect(isBuilderFeeApproved(undefined, 50)).toBe(false);
+    expect(isBuilderFeeApproved(0, 0)).toBe(false);
+    expect(isBuilderFeeApproved(40, 50)).toBe(false);
+    expect(isBuilderFeeApproved(50, 50)).toBe(true);
+    expect(isBuilderFeeApproved(100, 50)).toBe(true);
   });
 });

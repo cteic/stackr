@@ -44,3 +44,14 @@ export function canCancelLiveOrders(params: {
 export function withPaperMarker(message: string): string {
   return `${message} (paper)`;
 }
+
+/**
+ * Whether Hyperliquid's recorded builder-fee approval covers the fee Stackr
+ * charges. Both values are in tenths of a basis point; 0 means no approval.
+ */
+export function isBuilderFeeApproved(
+  maxBuilderFee: number | undefined,
+  feeTenthsBps: number
+): boolean {
+  return maxBuilderFee !== undefined && maxBuilderFee > 0 && maxBuilderFee >= feeTenthsBps;
+}
