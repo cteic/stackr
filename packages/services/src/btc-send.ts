@@ -1,6 +1,13 @@
 import { z } from 'zod';
 
 import { assertValidAddress } from './address-guard.js';
+import {
+  ALREADY_KNOWN_PATTERN,
+  isUncertainHttpStatus,
+  postForBroadcast,
+  unwrapBroadcastOutcome,
+  type BroadcastOutcome,
+} from './broadcast-outcome.js';
 import { parseOrThrow } from './validate.js';
 
 const BLOCKSTREAM_API = 'https://blockstream.info/api';
@@ -214,27 +221,45 @@ export function selectBtcUtxos(params: SelectBtcUtxosParams): BtcUtxoSelection {
   throw new Error('Insufficient BTC balance');
 }
 
-export async function broadcastBtcTx(rawTxHex: string): Promise<{ txid: string }> {
+/**
+ * Broadcast a signed BTC transaction and say what happened. Never throws for a
+ * node or network failure: see `BroadcastOutcome`. The signed hex comes back
+ * on an uncertain result so the same bytes can be sent again.
+ */
+export async function broadcastBtcTxOutcome(rawTxHex: string): Promise<BroadcastOutcome<string>> {
   const normalizedHex = rawTxHex.trim();
   if (!EVEN_HEX_REGEX.test(normalizedHex)) {
     throw new Error('Invalid raw BTC transaction hex');
   }
 
-  const res = await fetch(`${BLOCKSTREAM_API}/tx`, {
-    method: 'POST',
+  const res = await postForBroadcast(`${BLOCKSTREAM_API}/tx`, {
     headers: { 'content-type': 'text/plain' },
     body: normalizedHex,
   });
-
-  if (!res.ok) {
-    const detail = (await res.text().catch(() => '')).trim();
-    throw new Error(
-      `Failed to broadcast BTC transaction: ${res.status} ${res.statusText}${detail ? ` — ${detail}` : ''}`
-    );
+  if (res.kind === 'network') {
+    return { status: 'uncertain', reason: `BTC broadcast: ${res.reason}`, signed: normalizedHex };
   }
 
-  const rawTxid = (await res.text()).trim();
-  const txid = parseOrThrow(BtcBroadcastTxidSchema, rawTxid, 'btc.broadcastTx(ingress)');
+  const detail = res.text.trim();
+  if (!res.ok) {
+    const reason = `Failed to broadcast BTC transaction: ${res.status} ${res.statusText}${detail ? ` — ${detail}` : ''}`;
+    if (isUncertainHttpStatus(res.status) || ALREADY_KNOWN_PATTERN.test(detail)) {
+      return { status: 'uncertain', reason, signed: normalizedHex };
+    }
+    return { status: 'rejected', reason, httpStatus: res.status };
+  }
 
-  return { txid: txid.toLowerCase() };
+  const parsed = BtcBroadcastTxidSchema.safeParse(detail);
+  if (!parsed.success) {
+    return {
+      status: 'uncertain',
+      reason: `btc.broadcastTx(ingress) failed validation: ${parsed.error.message}`,
+      signed: normalizedHex,
+    };
+  }
+  return { status: 'accepted', txid: parsed.data.toLowerCase() };
+}
+
+export async function broadcastBtcTx(rawTxHex: string): Promise<{ txid: string }> {
+  return unwrapBroadcastOutcome(await broadcastBtcTxOutcome(rawTxHex));
 }

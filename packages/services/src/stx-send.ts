@@ -1,6 +1,13 @@
 import { z } from 'zod';
 
 import { assertValidAddress } from './address-guard.js';
+import {
+  ALREADY_KNOWN_PATTERN,
+  isUncertainHttpStatus,
+  postForBroadcast,
+  unwrapBroadcastOutcome,
+  type BroadcastOutcome,
+} from './broadcast-outcome.js';
 import { resolveHiroBase } from './hiro-config.js';
 import { parseOrThrow } from './validate.js';
 
@@ -63,28 +70,88 @@ export async function fetchStxTransferFeeRate(): Promise<bigint> {
   return fee < STX_MIN_TRANSFER_FEE_MICRO_STX ? STX_MIN_TRANSFER_FEE_MICRO_STX : fee;
 }
 
-export async function broadcastStxTx(signedTxHex: string): Promise<{ txid: string }> {
+/**
+ * Highest fee a plain STX transfer may pay: 1 STX, over 5,000 times the
+ * 180 microSTX floor. A transfer fee above it means a broken fee feed.
+ */
+export const STX_MAX_TRANSFER_FEE_MICRO_STX = 1_000_000n;
+
+/** Fee may be at most half of the amount sent; above that the send is refused. */
+export const STX_MAX_FEE_SHARE_BPS = 5_000n;
+
+export interface StxSendQuote {
+  amountMicroStx: bigint;
+  feeMicroStx: bigint;
+  /** amount + fee: what leaves the wallet. */
+  totalDebitMicroStx: bigint;
+}
+
+/** Check a fee against the absolute cap and the share-of-amount cap. */
+export function assertStxTransferFee(amountMicroStx: bigint, feeMicroStx: bigint): void {
+  if (amountMicroStx <= 0n) throw new Error('STX send amount must be positive');
+  if (feeMicroStx > STX_MAX_TRANSFER_FEE_MICRO_STX) {
+    throw new Error(
+      `STX fee of ${feeMicroStx} microSTX is above the ${STX_MAX_TRANSFER_FEE_MICRO_STX} microSTX safety cap`
+    );
+  }
+  if (feeMicroStx * 10_000n > amountMicroStx * STX_MAX_FEE_SHARE_BPS) {
+    throw new Error('The STX network fee is more than half of the amount');
+  }
+}
+
+/**
+ * Fee and total debit to show before signing. Sign with `quote.feeMicroStx`
+ * and pass it as `maxFeeMicroStx` to `buildUnsignedStxTransfer`, so the
+ * signed fee is exactly the previewed one.
+ */
+export async function quoteStxSend(params: { amountMicroStx: bigint }): Promise<StxSendQuote> {
+  const feeMicroStx = await fetchStxTransferFeeRate();
+  assertStxTransferFee(params.amountMicroStx, feeMicroStx);
+  return {
+    amountMicroStx: params.amountMicroStx,
+    feeMicroStx,
+    totalDebitMicroStx: params.amountMicroStx + feeMicroStx,
+  };
+}
+
+/** Broadcast a signed STX transaction and say what happened; see `BroadcastOutcome`. */
+export async function broadcastStxTxOutcome(
+  signedTxHex: string
+): Promise<BroadcastOutcome<string>> {
   const normalizedHex = signedTxHex.trim().replace(/^0[xX]/, '');
   if (!EVEN_HEX_REGEX.test(normalizedHex)) {
     throw new Error('Invalid signed STX transaction hex');
   }
 
-  const res = await fetch(`${resolveHiroBase()}/v2/transactions`, {
-    method: 'POST',
+  const res = await postForBroadcast(`${resolveHiroBase()}/v2/transactions`, {
     headers: { 'content-type': 'application/octet-stream' },
     body: hexToUint8Array(normalizedHex),
   });
-
-  if (!res.ok) {
-    const detail = (await res.text().catch(() => '')).trim();
-    throw new Error(
-      `Failed to broadcast STX transaction: ${res.status} ${res.statusText}${detail ? ` — ${detail}` : ''}`
-    );
+  if (res.kind === 'network') {
+    return { status: 'uncertain', reason: `STX broadcast: ${res.reason}`, signed: normalizedHex };
   }
 
-  const rawBody = (await res.text()).trim();
-  const unquoted = rawBody.replace(/^"|"$/g, '').trim();
-  const txid = parseOrThrow(HiroBroadcastTxidSchema, unquoted, 'stx.broadcastTx(ingress)');
+  const detail = res.text.trim();
+  if (!res.ok) {
+    const reason = `Failed to broadcast STX transaction: ${res.status} ${res.statusText}${detail ? ` — ${detail}` : ''}`;
+    if (isUncertainHttpStatus(res.status) || ALREADY_KNOWN_PATTERN.test(detail)) {
+      return { status: 'uncertain', reason, signed: normalizedHex };
+    }
+    return { status: 'rejected', reason, httpStatus: res.status };
+  }
 
-  return { txid };
+  const unquoted = detail.replace(/^"|"$/g, '').trim();
+  const parsed = HiroBroadcastTxidSchema.safeParse(unquoted);
+  if (!parsed.success) {
+    return {
+      status: 'uncertain',
+      reason: `stx.broadcastTx(ingress) failed validation: ${parsed.error.message}`,
+      signed: normalizedHex,
+    };
+  }
+  return { status: 'accepted', txid: parsed.data };
+}
+
+export async function broadcastStxTx(signedTxHex: string): Promise<{ txid: string }> {
+  return unwrapBroadcastOutcome(await broadcastStxTxOutcome(signedTxHex));
 }

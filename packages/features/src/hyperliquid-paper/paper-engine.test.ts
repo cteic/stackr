@@ -217,4 +217,118 @@ describe('headless Hyperliquid paper trading engine', () => {
     expect(gappedDown.positions).toEqual([]);
     expect(gappedDown.fills[0]?.kind).toBe('liquidation');
   });
+
+  describe('release fixes', () => {
+    const T0 = '2026-12-16T12:00:00.000Z';
+
+    function openLong(size: number, leverage: number, markPx: number) {
+      const placed = placePaperOrder(
+        createInitialPaperAccount(100_000),
+        { coin: 'ETH', side: 'buy', orderType: 'market', size, leverage, maxLeverage: 25 },
+        markPx,
+        T0
+      );
+      if (!placed.ok || placed.status !== 'filled') throw new Error('expected fill');
+      return placed.state;
+    }
+
+    it('flips a long into a short when a sell is larger than the position', () => {
+      const long = openLong(1, 5, 2_000);
+      const flipped = placePaperOrder(
+        long,
+        { coin: 'ETH', side: 'sell', orderType: 'market', size: 3, leverage: 5, maxLeverage: 25 },
+        2_000,
+        T0
+      );
+      if (!flipped.ok) throw new Error(flipped.error);
+      expect(flipped.state.positions).toEqual([
+        expect.objectContaining({ coin: 'ETH', side: 'short', size: 2, entryPx: 2_000 }),
+      ]);
+      expect(flipped.state.positions[0]?.marginUsd).toBeCloseTo(800, 6);
+    });
+
+    it('partially closes a position and keeps the rest with its margin share', () => {
+      const long = openLong(2, 4, 2_000);
+      const reduced = placePaperOrder(
+        long,
+        { coin: 'ETH', side: 'sell', orderType: 'market', size: 0.5, leverage: 4 },
+        2_200,
+        T0
+      );
+      if (!reduced.ok || reduced.status !== 'filled') throw new Error('expected fill');
+      expect(reduced.state.positions[0]).toMatchObject({ side: 'long', size: 1.5 });
+      expect(reduced.state.positions[0]?.marginUsd).toBeCloseTo(750, 6);
+      // +$100 price PnL on 0.5 ETH, less the 3.5 bp taker fee on $1,100.
+      expect(reduced.fill.realizedPnlUsd).toBeCloseTo(100 - 1_100 * 0.00035, 6);
+    });
+
+    it('caps a reduce-only order at the open position size', () => {
+      const long = openLong(1, 5, 2_000);
+      const capped = placePaperOrder(
+        long,
+        { coin: 'ETH', side: 'sell', orderType: 'market', size: 5, leverage: 5, reduceOnly: true },
+        2_000,
+        T0
+      );
+      if (!capped.ok || capped.status !== 'filled') throw new Error('expected fill');
+      expect(capped.fill.size).toBe(1);
+      expect(capped.state.positions).toHaveLength(0);
+    });
+
+    it('records a resting order that cannot fill for margin as a visible cancelled entry', () => {
+      const start = createInitialPaperAccount(1_000);
+      const rested = placePaperOrder(
+        start,
+        { coin: 'ETH', side: 'buy', orderType: 'limit', size: 1, limitPx: 1_900, leverage: 2 },
+        2_000,
+        T0
+      );
+      if (!rested.ok || rested.status !== 'resting') throw new Error('expected resting');
+      // Cash is spent elsewhere before the limit price is reached.
+      const drained = { ...rested.state, cashBalanceUsd: 10 };
+      const ticked = tickPaperAccount(drained, new Map([['ETH', 1_850]]), T0);
+
+      expect(ticked.openOrders).toHaveLength(0);
+      expect(ticked.positions).toHaveLength(0);
+      expect(ticked.fills[0]).toMatchObject({
+        kind: 'cancelled',
+        coin: 'ETH',
+        size: 1,
+        price: 1_900,
+        realizedPnlUsd: 0,
+        note: 'cancelled: insufficient margin',
+      });
+      expect(ticked.cashBalanceUsd).toBe(10);
+    });
+
+    it('flags a position with no mark price as stale instead of showing a silent zero', () => {
+      const long = openLong(1, 5, 2_000);
+      const summary = derivePaperAccountSummary(long, new Map());
+      expect(summary.positions[0]).toMatchObject({ markUnavailable: true, unrealizedPnlUsd: 0 });
+      expect(summary.markPricesStale).toBe(true);
+      expect(summary.markUnavailableCoins).toEqual(['ETH']);
+
+      const live = derivePaperAccountSummary(long, new Map([['ETH', 2_100]]));
+      expect(live.markPricesStale).toBe(false);
+      expect(live.positions[0]?.markUnavailable).toBe(false);
+    });
+
+    it('uses the asset maintenance margin of 1 / (2 x max leverage)', () => {
+      // 1 ETH at $2,000, 5x: $400 margin. Max 25x: 2% maintenance = $40.
+      const long = openLong(1, 5, 2_000);
+      const [position] = long.positions;
+      if (position === undefined) throw new Error('expected position');
+      expect(position.maxLeverage).toBe(25);
+      const view = derivePaperAccountSummary(long, new Map([['ETH', 2_000]])).positions[0];
+      expect(view?.liquidationPx).toBeCloseTo(2_000 - 360, 6);
+    });
+
+    it('stores cash to the cent and refuses a saved account with negative cash', () => {
+      const long = openLong(0.333, 3, 1_234.567);
+      expect(Math.round(long.cashBalanceUsd * 100)).toBe(long.cashBalanceUsd * 100);
+
+      const negative = JSON.stringify({ ...createInitialPaperAccount(), cashBalanceUsd: -5 });
+      expect(parsePaperAccountState(negative).cashBalanceUsd).toBe(100_000);
+    });
+  });
 });

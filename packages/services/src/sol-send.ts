@@ -1,5 +1,12 @@
 import { z } from 'zod';
 
+import {
+  ALREADY_KNOWN_PATTERN,
+  isUncertainHttpStatus,
+  postForBroadcast,
+  unwrapBroadcastOutcome,
+  type BroadcastOutcome,
+} from './broadcast-outcome.js';
 import { resolveSolanaRpcUrl } from './sol-rpc.js';
 import { parseOrThrow } from './validate.js';
 
@@ -81,16 +88,69 @@ export async function fetchSolLatestBlockhash(): Promise<SolBlockhashInfo> {
   };
 }
 
-export async function broadcastSolTx(signedTxBase64: string): Promise<{ txid: string }> {
+/** Broadcast a signed SOL transaction and say what happened; see `BroadcastOutcome`. */
+export async function broadcastSolTxOutcome(
+  signedTxBase64: string
+): Promise<BroadcastOutcome<string>> {
   const normalized = signedTxBase64.trim();
   if (normalized.length === 0 || normalized.length % 4 !== 0 || !BASE64_REGEX.test(normalized)) {
     throw new Error('Invalid signed SOL transaction base64');
   }
 
-  const rawSig = await callSolRpc('sendTransaction', [
-    normalized,
-    { encoding: 'base64', preflightCommitment: 'confirmed' },
-  ]);
-  const signature = parseOrThrow(SolBroadcastSignatureSchema, rawSig, 'sol.broadcastTx(ingress)');
-  return { txid: signature };
+  const res = await postForBroadcast(resolveSolanaRpcUrl(), {
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'sendTransaction',
+      params: [normalized, { encoding: 'base64', preflightCommitment: 'confirmed' }],
+    }),
+  });
+  if (res.kind === 'network') {
+    return { status: 'uncertain', reason: `SOL broadcast: ${res.reason}`, signed: normalized };
+  }
+  if (!res.ok) {
+    const reason = `SOL RPC sendTransaction failed: ${res.status} ${res.statusText}`;
+    return isUncertainHttpStatus(res.status)
+      ? { status: 'uncertain', reason, signed: normalized }
+      : { status: 'rejected', reason, httpStatus: res.status };
+  }
+
+  let body: unknown;
+  try {
+    body = JSON.parse(res.text);
+  } catch {
+    return {
+      status: 'uncertain',
+      reason: 'sol.broadcastTx(ingress) failed validation: not JSON',
+      signed: normalized,
+    };
+  }
+  const envelope = SolJsonRpcEnvelopeSchema.safeParse(body);
+  if (!envelope.success) {
+    return {
+      status: 'uncertain',
+      reason: `sol.broadcastTx(ingress) failed validation: ${envelope.error.message}`,
+      signed: normalized,
+    };
+  }
+  if (envelope.data.error !== undefined) {
+    const reason = `SOL RPC sendTransaction error: ${envelope.data.error.message}`;
+    return ALREADY_KNOWN_PATTERN.test(envelope.data.error.message)
+      ? { status: 'uncertain', reason, signed: normalized }
+      : { status: 'rejected', reason };
+  }
+  const parsed = SolBroadcastSignatureSchema.safeParse(envelope.data.result);
+  if (!parsed.success) {
+    return {
+      status: 'uncertain',
+      reason: `sol.broadcastTx(ingress) failed validation: ${parsed.error.message}`,
+      signed: normalized,
+    };
+  }
+  return { status: 'accepted', txid: parsed.data };
+}
+
+export async function broadcastSolTx(signedTxBase64: string): Promise<{ txid: string }> {
+  return unwrapBroadcastOutcome(await broadcastSolTxOutcome(signedTxBase64));
 }

@@ -1,4 +1,4 @@
-import { bytesToHex, concatBytes, keccak256, toBytes, type Hex } from 'viem';
+import { bytesToHex, concatBytes, isAddress, isHex, keccak256, toBytes, type Hex } from 'viem';
 import { z } from 'zod';
 
 import { safeFetch } from './fetch-wrapper.js';
@@ -26,6 +26,26 @@ const EVM_ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
 const SIGNATURE_HEX_RE = /^0x[0-9a-fA-F]{130}$/;
 
 export type HyperliquidL1Action = HyperliquidLimitOrderAction | HyperliquidCancelAction;
+
+/** Any L1 action shape Hyperliquid hashes the same way, such as `scheduleCancel`. */
+export interface HyperliquidGenericL1Action {
+  type: string;
+  [key: string]: unknown;
+}
+
+export type HyperliquidHashableAction = HyperliquidL1Action | HyperliquidGenericL1Action;
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function toLowerAddressHex(address: string, message: string): Hex {
+  const lower = address.trim().toLowerCase();
+  if (!isAddress(lower, { strict: false }) || !isHex(lower)) {
+    throw new Error(message);
+  }
+  return lower;
+}
 
 export interface HyperliquidSplitSignature {
   r: Hex;
@@ -156,10 +176,8 @@ export function encodeMsgpack(value: unknown): Uint8Array {
       for (const item of val) write(item);
       return;
     }
-    if (typeof val === 'object') {
-      const entries = Object.entries(val as Record<string, unknown>).filter(
-        ([, v]) => v !== undefined
-      );
+    if (isPlainRecord(val)) {
+      const entries = Object.entries(val).filter(([, v]) => v !== undefined);
       const len = entries.length;
       if (len <= 15) {
         chunks.push(new Uint8Array([0x80 | len]));
@@ -192,12 +210,12 @@ export function encodeMsgpack(value: unknown): Uint8Array {
  * `keccak256(msgpack(action) || uint64_be(nonce) || (vaultAddress ? 0x01 || address20 : 0x00))`.
  */
 export function computeHyperliquidActionHash(
-  action: HyperliquidL1Action,
+  action: HyperliquidHashableAction,
   nonce: number,
   vaultAddress?: string
 ): Hex {
-  if (!Number.isInteger(nonce) || nonce <= 0) {
-    throw new Error('Hyperliquid nonce must be a positive integer timestamp in milliseconds');
+  if (!Number.isSafeInteger(nonce) || nonce < 0) {
+    throw new Error('Hyperliquid nonce must be a non-negative integer timestamp in milliseconds');
   }
 
   const actionBytes = encodeMsgpack(action);
@@ -205,11 +223,9 @@ export function computeHyperliquidActionHash(
   new DataView(nonceBytes.buffer).setBigUint64(0, BigInt(nonce), false);
 
   if (vaultAddress !== undefined && vaultAddress !== '') {
-    const trimmed = vaultAddress.trim();
-    if (!EVM_ADDRESS_RE.test(trimmed)) {
-      throw new Error('Hyperliquid vaultAddress must be a valid 0x EVM address');
-    }
-    const addrBytes = toBytes(trimmed.toLowerCase() as Hex);
+    const addrBytes = toBytes(
+      toLowerAddressHex(vaultAddress, 'Hyperliquid vaultAddress must be a valid 0x EVM address')
+    );
     return keccak256(concatBytes([actionBytes, nonceBytes, new Uint8Array([0x01]), addrBytes]));
   }
 
@@ -217,7 +233,7 @@ export function computeHyperliquidActionHash(
 }
 
 export function buildHyperliquidPhantomAgentTypedData(
-  action: HyperliquidL1Action,
+  action: HyperliquidHashableAction,
   nonce: number,
   options?: { isTestnet?: boolean; vaultAddress?: string }
 ): HyperliquidAgentTypedData {
@@ -280,7 +296,7 @@ export function buildHyperliquidApproveBuilderFeeTypedData(params: {
     message: {
       hyperliquidChain: isTestnet ? 'Testnet' : 'Mainnet',
       maxFeeRate: params.maxFeeRate.trim(),
-      builder: builder.toLowerCase() as Hex,
+      builder: toLowerAddressHex(builder, 'Builder address must be a valid 0x EVM address'),
       nonce: params.nonce,
     },
   };
@@ -292,10 +308,10 @@ export function buildHyperliquidApproveBuilderFeeTypedData(params: {
  */
 export function splitEvmSignature(signatureHex: string): HyperliquidSplitSignature {
   const trimmed = signatureHex.trim();
-  if (!SIGNATURE_HEX_RE.test(trimmed)) {
+  if (!SIGNATURE_HEX_RE.test(trimmed) || !isHex(trimmed)) {
     throw new Error('Expected a 65-byte 0x-prefixed ECDSA signature');
   }
-  const bytes = toBytes(trimmed as Hex);
+  const bytes = toBytes(trimmed);
   const r = bytesToHex(bytes.slice(0, 32));
   const s = bytesToHex(bytes.slice(32, 64));
   const rawV = bytes[64];
@@ -340,6 +356,9 @@ export async function submitHyperliquidExchangeAction(params: {
   isTestnet?: boolean;
   vaultAddress?: string;
 }): Promise<HyperliquidExchangeResult> {
+  if (!Number.isSafeInteger(params.nonce) || params.nonce <= 0) {
+    throw new Error('Hyperliquid nonce must be a positive integer timestamp in milliseconds');
+  }
   const signature = splitEvmSignature(params.signatureHex);
   const endpoint =
     params.isTestnet === true ? HYPERLIQUID_TESTNET_EXCHANGE_URL : HYPERLIQUID_EXCHANGE_URL;

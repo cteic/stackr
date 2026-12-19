@@ -2,6 +2,7 @@ import { ed25519 } from '@noble/curves/ed25519';
 import { hexToBytes } from '@noble/hashes/utils';
 import { base58, base64, hex } from '@scure/base';
 import * as btc from '@scure/btc-signer';
+import { PublicKey, SystemProgram, Transaction } from '@solana/web3.js';
 import { deserializeTransaction, PayloadType } from '@stacks/transactions';
 import { parseTransaction, recoverTransactionAddress } from 'viem';
 import { describe, expect, it } from 'vitest';
@@ -79,6 +80,42 @@ describe('buildUnsignedBtcPsbt', () => {
       expect(finalized.getOutput(0).amount).toBe(60_000n);
       expect(finalized.getOutput(1).amount).toBe(18_500n);
     }
+  });
+
+  it('signals replace-by-fee on every input so a stuck send can be bumped', async () => {
+    const signer = await initializedSigner();
+    const sender = await signer.getAccount('btc', 0);
+    const { psbtBase64 } = buildUnsignedBtcPsbt({
+      inputs: [
+        { txid: SAMPLE_TXID, vout: 0, valueSats: 50_000n },
+        { txid: SAMPLE_TXID_2, vout: 1, valueSats: 30_000n },
+      ],
+      senderXOnlyPublicKeyHex: sender.publicKey,
+      recipientAddress: sender.address,
+      amountSats: 60_000n,
+      changeAddress: sender.address,
+      changeSats: 18_500n,
+    });
+    const tx = btc.Transaction.fromPSBT(base64.decode(psbtBase64));
+    expect(tx.getInput(0).sequence).toBe(0xfffffffd);
+    expect(tx.getInput(1).sequence).toBe(0xfffffffd);
+  });
+
+  it('refuses to build when the implied fee is above the approved maximum', async () => {
+    const signer = await initializedSigner();
+    const sender = await signer.getAccount('btc', 0);
+    const params = {
+      inputs: [{ txid: SAMPLE_TXID, vout: 0, valueSats: 50_000n }],
+      senderXOnlyPublicKeyHex: sender.publicKey,
+      recipientAddress: sender.address,
+      amountSats: 40_000n,
+      changeAddress: sender.address,
+      changeSats: 8_000n,
+    };
+    expect(() => buildUnsignedBtcPsbt({ ...params, maxFeeSats: 1_999n })).toThrow(
+      /above the approved maximum/
+    );
+    expect(() => buildUnsignedBtcPsbt({ ...params, maxFeeSats: 2_000n })).not.toThrow();
   });
 
   it('omits the change output when changeSats is zero', async () => {
@@ -416,6 +453,26 @@ describe('buildUnsignedEthTransfer', () => {
   });
 });
 
+describe('buildUnsignedStxTransfer max fee', () => {
+  it('refuses a fee above the approved maximum', async () => {
+    const signer = await initializedSigner();
+    const sender = await signer.getAccount('stx', 0);
+    const params = {
+      senderPublicKeyHex: sender.publicKey,
+      recipientAddress: 'SP2J6ZY48GV1EZ5V2V5RB9MP66SW86PYKKNRV9EJ7',
+      amountMicroStx: 1_000_000n,
+      feeMicroStx: 500n,
+      nonce: 0n,
+    };
+    await expect(buildUnsignedStxTransfer({ ...params, maxFeeMicroStx: 499n })).rejects.toThrow(
+      /above the approved maximum/
+    );
+    await expect(
+      buildUnsignedStxTransfer({ ...params, maxFeeMicroStx: 500n })
+    ).resolves.toHaveProperty('transactionHex');
+  });
+});
+
 describe('buildUnsignedSolTransfer', () => {
   it('builds exact legacy SystemProgram Transfer bytes and signs into a 215-byte wire transaction', async () => {
     const signer = await initializedSigner();
@@ -464,6 +521,32 @@ describe('buildUnsignedSolTransfer', () => {
       expect(wireMessage).toEqual(msg);
       expect(ed25519.verify(signature, wireMessage, hexToBytes(sender.publicKey))).toBe(true);
     }
+  });
+
+  it('matches the message bytes @solana/web3.js builds for the same transfer', async () => {
+    const signer = await initializedSigner();
+    const sender = await signer.getAccount('sol', 0);
+    const recipient = await signer.getAccount('sol', 1);
+    const payer = new PublicKey(sender.address);
+    const reference = new Transaction({
+      feePayer: payer,
+      recentBlockhash: SAMPLE_SOL_BLOCKHASH,
+    }).add(
+      SystemProgram.transfer({
+        fromPubkey: payer,
+        toPubkey: new PublicKey(recipient.address),
+        lamports: 1_500_000_000n,
+      })
+    );
+
+    const { messageBase64 } = buildUnsignedSolTransfer({
+      senderAddress: sender.address,
+      recipientAddress: recipient.address,
+      amountLamports: 1_500_000_000n,
+      recentBlockhash: SAMPLE_SOL_BLOCKHASH,
+    });
+
+    expect(messageBase64).toBe(base64.encode(reference.serializeMessage()));
   });
 
   it('deduplicates account keys on a self-transfer', async () => {

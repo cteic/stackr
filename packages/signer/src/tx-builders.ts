@@ -14,6 +14,11 @@ const SOL_TRANSFER_INSTRUCTION_INDEX = 2;
 const ETH_MAINNET_CHAIN_ID = 1;
 const ETH_MIN_TRANSFER_GAS_LIMIT = 21_000n;
 const MAX_UINT64 = (1n << 64n) - 1n;
+/**
+ * BIP-125 opt-in replace-by-fee. @scure/btc-signer defaults every input to
+ * 0xffffffff (final, not replaceable), so a stuck send could never be bumped.
+ */
+export const BTC_RBF_SEQUENCE = 0xfffffffd;
 
 export interface UnsignedBtcPsbtInput {
   txid: string;
@@ -28,6 +33,8 @@ export interface BuildUnsignedBtcPsbtParams {
   amountSats: bigint;
   changeAddress: string;
   changeSats: bigint;
+  /** Refuse to build when inputs minus outputs (the miner fee) is above this. */
+  maxFeeSats?: bigint;
 }
 
 export interface UnsignedBtcPsbtResult {
@@ -41,6 +48,8 @@ export interface BuildUnsignedStxTransferParams {
   feeMicroStx: bigint;
   nonce: bigint;
   memo?: string;
+  /** Refuse to build when the fee is above this, such as the fee the user approved. */
+  maxFeeMicroStx?: bigint;
 }
 
 export interface UnsignedStxTransferResult {
@@ -135,6 +144,13 @@ export function buildUnsignedBtcPsbt(params: BuildUnsignedBtcPsbtParams): Unsign
       'BTC total input value cannot be less than output amounts'
     );
   }
+  const feeSats = totalInputSats - params.amountSats - params.changeSats;
+  if (params.maxFeeSats !== undefined && feeSats > params.maxFeeSats) {
+    throw new SignerError(
+      signerErrorCodes.invalidPayload,
+      `BTC fee of ${feeSats} sats is above the approved maximum of ${params.maxFeeSats} sats`
+    );
+  }
 
   let p2tr: { script: Uint8Array; tapInternalKey: Uint8Array };
   try {
@@ -157,6 +173,7 @@ export function buildUnsignedBtcPsbt(params: BuildUnsignedBtcPsbtParams): Unsign
         amount: input.valueSats,
       },
       tapInternalKey: p2tr.tapInternalKey,
+      sequence: BTC_RBF_SEQUENCE,
     });
   }
 
@@ -201,6 +218,12 @@ export async function buildUnsignedStxTransfer(
   }
   if (params.nonce < 0n) {
     throw new SignerError(signerErrorCodes.invalidPayload, 'STX nonce must be non-negative');
+  }
+  if (params.maxFeeMicroStx !== undefined && params.feeMicroStx > params.maxFeeMicroStx) {
+    throw new SignerError(
+      signerErrorCodes.invalidPayload,
+      `STX fee of ${params.feeMicroStx} microSTX is above the approved maximum of ${params.maxFeeMicroStx}`
+    );
   }
 
   try {

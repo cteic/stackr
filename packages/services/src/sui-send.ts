@@ -1,15 +1,37 @@
+import { base64 } from '@scure/base';
 import { z } from 'zod';
 
 import { assertValidAddress } from './address-guard.js';
+import {
+  BROADCAST_TIMEOUT_MS,
+  postForBroadcast,
+  unwrapBroadcastOutcome,
+  type BroadcastOutcome,
+} from './broadcast-outcome.js';
+import {
+  encodeSuiTransferTransactionData,
+  verifySuiTransferTransactionData,
+} from './sui-transaction-data.js';
 import { parseOrThrow } from './validate.js';
 
+/**
+ * Sui retired JSON-RPC on its public full nodes (every method now answers
+ * "Method not found"), so reads and execution go through the public GraphQL
+ * endpoint and the transfer is built locally.
+ */
+export const SUI_GRAPHQL_URL = 'https://graphql.mainnet.sui.io/graphql';
+
+/** @deprecated Public JSON-RPC is retired; kept so existing imports compile. */
 export const SUI_PUBLIC_RPC_URL = 'https://fullnode.mainnet.sui.io';
 
-const SUI_COIN_TYPE = '0x2::sui::SUI';
+const SUI_COIN_OBJECT_TYPE = '0x2::coin::Coin<0x2::sui::SUI>';
 const SUI_OBJECT_ID_REGEX = /^0x[0-9a-fA-F]{1,64}$/;
 const DECIMAL_UINT_REGEX = /^\d+$/;
 const BASE64_REGEX = /^[A-Za-z0-9+/]+={0,2}$/;
 const SUI_DIGEST_REGEX = /^[1-9A-HJ-NP-Za-km-z]{32,64}$/;
+/** 50 coins a page, 5 pages: 250 coins, inside Sui's 256-coin gas payment cap. */
+const SUI_COIN_PAGE_SIZE = 50;
+const SUI_MAX_COIN_PAGES = 5;
 
 /** Conservative gas budget ceiling for a native SUI transfer (0.01 SUI). */
 export const SUI_DEFAULT_GAS_BUDGET_MIST = 10_000_000n;
@@ -37,6 +59,8 @@ export interface BuildSuiTransferParams {
   recipient: string;
   amountMist: bigint;
   gasBudgetMist?: bigint;
+  /** Reference gas price from `estimateSuiTransferFee`; fetched when left out. */
+  gasPriceMist?: bigint;
 }
 
 export interface BuiltSuiTransfer {
@@ -49,99 +73,137 @@ export interface BroadcastSuiTxParams {
   signatureBase64: string;
 }
 
-const SuiJsonRpcEnvelopeSchema = z.object({
-  result: z.unknown().optional(),
-  error: z
+const GraphQlErrorSchema = z.object({
+  message: z.string(),
+  extensions: z.object({ code: z.string().optional() }).optional(),
+});
+
+const GraphQlEnvelopeSchema = z.object({
+  data: z.unknown().optional(),
+  errors: z.array(GraphQlErrorSchema).optional(),
+});
+
+const SuiCoinPageSchema = z.object({
+  address: z
     .object({
-      code: z.number().optional(),
-      message: z.string(),
+      objects: z.object({
+        pageInfo: z.object({
+          hasNextPage: z.boolean(),
+          endCursor: z.string().nullable(),
+        }),
+        nodes: z.array(
+          z.object({
+            address: z.string().regex(SUI_OBJECT_ID_REGEX, 'expected a Sui object ID'),
+            version: z.number().int().nonnegative(),
+            digest: z.string().regex(SUI_DIGEST_REGEX, 'expected a base58 object digest'),
+            contents: z.object({
+              json: z.object({
+                balance: z.string().regex(DECIMAL_UINT_REGEX, 'expected an integer MIST string'),
+              }),
+            }),
+          })
+        ),
+      }),
     })
-    .optional(),
+    .nullable(),
 });
 
-const SuiCoinSchema = z.object({
-  coinObjectId: z.string().regex(SUI_OBJECT_ID_REGEX, 'expected a Sui object ID'),
-  version: z.string().min(1),
-  digest: z.string().min(1),
-  balance: z.string().regex(DECIMAL_UINT_REGEX, 'expected a non-negative integer MIST string'),
-});
-
-const SuiGetCoinsResultSchema = z.object({
-  data: z.array(SuiCoinSchema),
-});
-
-const SuiRefGasPriceSchema = z
-  .string()
-  .regex(DECIMAL_UINT_REGEX, 'expected a non-negative integer gas price');
-
-const SuiUnsignedTxResultSchema = z.object({
-  txBytes: z.string().regex(BASE64_REGEX, 'expected base64 Sui txBytes'),
+const SuiGasPriceSchema = z.object({
+  epoch: z.object({
+    referenceGasPrice: z.string().regex(DECIMAL_UINT_REGEX, 'expected an integer gas price'),
+  }),
 });
 
 const SuiExecuteResultSchema = z.object({
-  digest: z.string().regex(SUI_DIGEST_REGEX, 'expected a base58 Sui transaction digest'),
-  effects: z
-    .object({
-      status: z.object({
-        status: z.string(),
-        error: z.string().optional(),
-      }),
-    })
-    .optional(),
+  executeTransaction: z.object({
+    effects: z.object({
+      digest: z.string().regex(SUI_DIGEST_REGEX, 'expected a base58 Sui transaction digest'),
+      status: z.string(),
+      executionError: z.object({ message: z.string() }).nullable().optional(),
+    }),
+  }),
 });
+
+const COINS_QUERY = `query ($owner: SuiAddress!, $after: String) {
+  address(address: $owner) {
+    objects(first: ${SUI_COIN_PAGE_SIZE}, after: $after, filter: { type: "${SUI_COIN_OBJECT_TYPE}" }) {
+      pageInfo { hasNextPage endCursor }
+      nodes { address version digest contents { json } }
+    }
+  }
+}`;
+
+const GAS_PRICE_QUERY = '{ epoch { referenceGasPrice } }';
+
+const EXECUTE_MUTATION = `mutation ($tx: Base64!, $sigs: [Base64!]!) {
+  executeTransaction(transactionDataBcs: $tx, signatures: $sigs) {
+    effects { digest status executionError { message } }
+  }
+}`;
 
 function isValidBase64(value: string): boolean {
   return value.length > 0 && value.length % 4 === 0 && BASE64_REGEX.test(value);
 }
 
-async function callSuiRpc(method: string, params: readonly unknown[]): Promise<unknown> {
-  const res = await fetch(SUI_PUBLIC_RPC_URL, {
+async function callSuiGraphQl(
+  query: string,
+  variables: Record<string, unknown>,
+  context: string
+): Promise<unknown> {
+  const res = await fetch(SUI_GRAPHQL_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      jsonrpc: '2.0',
-      id: 1,
-      method,
-      params,
-    }),
+    body: JSON.stringify({ query, variables }),
   });
-
   if (!res.ok) {
-    throw new Error(`SUI RPC ${method} failed: ${res.status} ${res.statusText}`);
+    throw new Error(`SUI GraphQL ${context} failed: ${res.status} ${res.statusText}`);
   }
-
-  const envelope = parseOrThrow(
-    SuiJsonRpcEnvelopeSchema,
-    await res.json(),
-    `sui.${method}(ingress)`
-  );
-
-  if (envelope.error !== undefined) {
-    throw new Error(`SUI RPC ${method} error: ${envelope.error.message}`);
+  const envelope = parseOrThrow(GraphQlEnvelopeSchema, await res.json(), `sui.${context}(ingress)`);
+  const [firstError] = envelope.errors ?? [];
+  if (firstError !== undefined) {
+    throw new Error(`SUI GraphQL ${context} error: ${firstError.message}`);
   }
-  if (envelope.result === undefined) {
-    throw new Error(`SUI RPC ${method} returned no result`);
+  if (envelope.data === undefined || envelope.data === null) {
+    throw new Error(`SUI GraphQL ${context} returned no data`);
   }
+  return envelope.data;
+}
 
-  return envelope.result;
+function normalizeSuiObjectId(id: string): string {
+  return `0x${id.slice(2).toLowerCase().padStart(64, '0')}`;
 }
 
 export async function fetchSuiGasCoins(address: string): Promise<SuiCoinObject[]> {
   assertValidAddress('sui', address);
-  const raw = await callSuiRpc('suix_getCoins', [address, SUI_COIN_TYPE, null, 50]);
-  const data = parseOrThrow(SuiGetCoinsResultSchema, raw, 'sui.fetchGasCoins(ingress)');
-  return data.data.map((coin) => ({
-    coinObjectId: coin.coinObjectId,
-    version: coin.version,
-    digest: coin.digest,
-    balanceMist: BigInt(coin.balance),
-  }));
+  const coins: SuiCoinObject[] = [];
+  let after: string | null = null;
+  for (let page = 0; page < SUI_MAX_COIN_PAGES; page += 1) {
+    const raw = await callSuiGraphQl(COINS_QUERY, { owner: address, after }, 'fetchGasCoins');
+    const data = parseOrThrow(SuiCoinPageSchema, raw, 'sui.fetchGasCoins(ingress)');
+    if (data.address === null) return coins;
+    for (const node of data.address.objects.nodes) {
+      coins.push({
+        coinObjectId: normalizeSuiObjectId(node.address),
+        version: String(node.version),
+        digest: node.digest,
+        balanceMist: BigInt(node.contents.json.balance),
+      });
+    }
+    const { hasNextPage, endCursor } = data.address.objects.pageInfo;
+    if (!hasNextPage || endCursor === null) return coins;
+    after = endCursor;
+  }
+  return coins;
+}
+
+export async function fetchSuiReferenceGasPrice(): Promise<bigint> {
+  const raw = await callSuiGraphQl(GAS_PRICE_QUERY, {}, 'referenceGasPrice');
+  const data = parseOrThrow(SuiGasPriceSchema, raw, 'sui.referenceGasPrice(ingress)');
+  return BigInt(data.epoch.referenceGasPrice);
 }
 
 export async function estimateSuiTransferFee(): Promise<SuiFeeEstimate> {
-  const raw = await callSuiRpc('suix_getReferenceGasPrice', []);
-  const rawPrice = parseOrThrow(SuiRefGasPriceSchema, raw, 'sui.referenceGasPrice(ingress)');
-  const referenceGasPriceMist = BigInt(rawPrice);
+  const referenceGasPriceMist = await fetchSuiReferenceGasPrice();
   const computed = referenceGasPriceMist * SUI_TRANSFER_GAS_UNITS;
   const estimatedFeeMist =
     computed > SUI_MIN_TRANSFER_FEE_MIST ? computed : SUI_MIN_TRANSFER_FEE_MIST;
@@ -156,7 +218,7 @@ export async function estimateSuiTransferFee(): Promise<SuiFeeEstimate> {
   };
 }
 
-function selectSuiCoins(coins: readonly SuiCoinObject[], requiredMist: bigint): string[] {
+function selectSuiCoins(coins: readonly SuiCoinObject[], requiredMist: bigint): SuiCoinObject[] {
   const sorted = [...coins]
     .filter((coin) => coin.balanceMist > 0n)
     .sort((a, b) => {
@@ -165,10 +227,10 @@ function selectSuiCoins(coins: readonly SuiCoinObject[], requiredMist: bigint): 
       return 0;
     });
 
-  const selected: string[] = [];
+  const selected: SuiCoinObject[] = [];
   let total = 0n;
   for (const coin of sorted) {
-    selected.push(coin.coinObjectId);
+    selected.push(coin);
     total += coin.balanceMist;
     if (total >= requiredMist) {
       return selected;
@@ -178,6 +240,11 @@ function selectSuiCoins(coins: readonly SuiCoinObject[], requiredMist: bigint): 
   throw new Error('Insufficient SUI balance to cover transfer amount and gas budget');
 }
 
+/**
+ * Build the transfer locally from the sender's coins and the reference gas
+ * price, then decode the bytes and check sender, recipient, amount and gas
+ * budget before they are handed to a signer.
+ */
 export async function buildSuiTransferTxBytes(
   params: BuildSuiTransferParams
 ): Promise<BuiltSuiTransfer> {
@@ -191,29 +258,53 @@ export async function buildSuiTransferTxBytes(
     throw new Error('SUI gas budget must be positive');
   }
 
-  const coins = await fetchSuiGasCoins(params.sender);
-  const inputCoinIds = selectSuiCoins(coins, params.amountMist + gasBudgetMist);
-
-  const raw = await callSuiRpc('unsafe_paySui', [
-    params.sender,
-    inputCoinIds,
-    [params.recipient],
-    [params.amountMist.toString()],
-    gasBudgetMist.toString(),
+  const [coins, gasPriceMist] = await Promise.all([
+    fetchSuiGasCoins(params.sender),
+    params.gasPriceMist !== undefined
+      ? Promise.resolve(params.gasPriceMist)
+      : fetchSuiReferenceGasPrice(),
   ]);
-
-  const built = parseOrThrow(SuiUnsignedTxResultSchema, raw, 'sui.buildTransferTxBytes(ingress)');
-  if (!isValidBase64(built.txBytes)) {
-    throw new Error('SUI RPC returned invalid base64 transaction bytes');
+  if (gasPriceMist <= 0n || gasPriceMist * SUI_TRANSFER_GAS_UNITS > gasBudgetMist) {
+    throw new Error('SUI gas price is outside the gas budget for a transfer');
   }
+  const inputCoins = selectSuiCoins(coins, params.amountMist + gasBudgetMist);
+
+  const bytes = encodeSuiTransferTransactionData({
+    sender: params.sender.toLowerCase(),
+    recipient: params.recipient.toLowerCase(),
+    amountMist: params.amountMist,
+    gasPayment: inputCoins.map((coin) => ({
+      objectId: coin.coinObjectId,
+      version: BigInt(coin.version),
+      digest: coin.digest,
+    })),
+    gasPriceMist,
+    gasBudgetMist,
+  });
+
+  verifySuiTransferTransactionData(bytes, {
+    sender: params.sender,
+    recipient: params.recipient,
+    amountMist: params.amountMist,
+    gasBudgetMist,
+    gasPriceMist,
+    gasPaymentObjectIds: inputCoins.map((coin) => coin.coinObjectId),
+  });
 
   return {
-    txBytesBase64: built.txBytes,
+    txBytesBase64: base64.encode(bytes),
     gasBudgetMist,
   };
 }
 
-export async function broadcastSuiTx(params: BroadcastSuiTxParams): Promise<{ txid: string }> {
+/**
+ * Execute a signed SUI transaction and say what happened; see
+ * `BroadcastOutcome`. An uncertain result carries the tx bytes and the
+ * signature, so the same transaction can be executed again.
+ */
+export async function broadcastSuiTxOutcome(
+  params: BroadcastSuiTxParams
+): Promise<BroadcastOutcome<BroadcastSuiTxParams>> {
   const txBytesBase64 = params.txBytesBase64.trim();
   const signatureBase64 = params.signatureBase64.trim();
   if (!isValidBase64(txBytesBase64)) {
@@ -222,19 +313,69 @@ export async function broadcastSuiTx(params: BroadcastSuiTxParams): Promise<{ tx
   if (!isValidBase64(signatureBase64)) {
     throw new Error('Invalid SUI signature base64');
   }
+  const signed = { txBytesBase64, signatureBase64 };
 
-  const raw = await callSuiRpc('sui_executeTransactionBlock', [
-    txBytesBase64,
-    [signatureBase64],
-    { showEffects: true },
-    'WaitForLocalExecution',
-  ]);
-
-  const parsed = parseOrThrow(SuiExecuteResultSchema, raw, 'sui.broadcastTx(ingress)');
-  if (parsed.effects !== undefined && parsed.effects.status.status !== 'success') {
-    const detail = parsed.effects.status.error ?? parsed.effects.status.status;
-    throw new Error(`SUI transaction execution failed: ${detail}`);
+  const res = await postForBroadcast(
+    SUI_GRAPHQL_URL,
+    {
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        query: EXECUTE_MUTATION,
+        variables: { tx: txBytesBase64, sigs: [signatureBase64] },
+      }),
+    },
+    BROADCAST_TIMEOUT_MS
+  );
+  if (res.kind === 'network') {
+    return { status: 'uncertain', reason: `SUI broadcast: ${res.reason}`, signed };
+  }
+  if (!res.ok) {
+    const reason = `SUI GraphQL executeTransaction failed: ${res.status} ${res.statusText}`;
+    return res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429
+      ? { status: 'rejected', reason, httpStatus: res.status }
+      : { status: 'uncertain', reason, signed };
   }
 
-  return { txid: parsed.digest };
+  let body: unknown;
+  try {
+    body = JSON.parse(res.text);
+  } catch {
+    return { status: 'uncertain', reason: 'sui.broadcastTx(ingress) failed validation', signed };
+  }
+  const envelope = GraphQlEnvelopeSchema.safeParse(body);
+  if (!envelope.success) {
+    return { status: 'uncertain', reason: 'sui.broadcastTx(ingress) failed validation', signed };
+  }
+  const [firstError] = envelope.data.errors ?? [];
+  if (firstError !== undefined) {
+    const reason = `SUI transaction rejected: ${firstError.message}`;
+    // The node checked the input and refused it; any other error code may mean
+    // the request never reached a validator.
+    return firstError.extensions?.code === 'BAD_USER_INPUT'
+      ? { status: 'rejected', reason }
+      : { status: 'uncertain', reason, signed };
+  }
+
+  const parsed = SuiExecuteResultSchema.safeParse(envelope.data.data);
+  if (!parsed.success) {
+    return {
+      status: 'uncertain',
+      reason: `sui.broadcastTx(ingress) failed validation: ${parsed.error.message}`,
+      signed,
+    };
+  }
+  const { effects } = parsed.data.executeTransaction;
+  if (effects.status !== 'SUCCESS') {
+    const detail = effects.executionError?.message ?? effects.status;
+    return {
+      status: 'rejected',
+      reason: `SUI transaction execution failed: ${detail}`,
+      txid: effects.digest,
+    };
+  }
+  return { status: 'accepted', txid: effects.digest };
+}
+
+export async function broadcastSuiTx(params: BroadcastSuiTxParams): Promise<{ txid: string }> {
+  return unwrapBroadcastOutcome(await broadcastSuiTxOutcome(params));
 }

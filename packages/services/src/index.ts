@@ -81,6 +81,8 @@ export {
   fetchHyperliquidAccount,
   fetchHyperliquidOpenOrders,
   formatHyperliquidDecimal,
+  formatHyperliquidPrice,
+  formatHyperliquidSize,
   buildHyperliquidLimitOrderAction,
   buildHyperliquidCancelAction,
   type HyperliquidCandleInterval,
@@ -92,6 +94,7 @@ export {
   type HyperliquidAccountState,
   type HyperliquidOpenOrder,
   type HyperliquidLimitOrderInput,
+  type HyperliquidMarketKind,
   type HyperliquidBuilderConfig,
   type HyperliquidLimitOrderAction,
   type HyperliquidCancelAction,
@@ -118,6 +121,7 @@ export {
   estimateTaprootVbytes,
   selectBtcUtxos,
   broadcastBtcTx,
+  broadcastBtcTxOutcome,
   type BtcUtxo,
   type BtcFeeRates,
   type SelectBtcUtxosParams,
@@ -145,23 +149,58 @@ export {
   type UtxoIndexResult,
 } from './btc-utxo-protection.js';
 export {
+  BTC_HEURISTIC_PROTECTION_NOTICE,
+  BTC_MAX_FEE_RATE_SAT_PER_VBYTE,
+  BTC_MAX_FEE_SHARE_BPS,
+  BTC_P2TR_DUST_SATS,
+  BtcFeeGuardError,
+  btcRecipientDustLimitSats,
+  classifyBtcUtxosBySizeRule,
+  classifyBtcUtxosForSend,
+  planBtcSendFromQuote,
+  quoteBtcSend,
+  resolveBtcProtectionMode,
+  type BtcProtectionMode,
+  type BtcSendPlan,
+  type BtcSendQuote,
+} from './btc-send-quote.js';
+export {
   STX_MIN_TRANSFER_FEE_MICRO_STX,
   fetchStxAccountNonce,
   fetchStxTransferFeeRate,
+  assertStxTransferFee,
+  quoteStxSend,
+  STX_MAX_FEE_SHARE_BPS,
+  STX_MAX_TRANSFER_FEE_MICRO_STX,
+  type StxSendQuote,
   broadcastStxTx,
+  broadcastStxTxOutcome,
 } from './stx-send.js';
 export {
   ETH_DEFAULT_PRIORITY_FEE_WEI,
   ETH_MAINNET_CHAIN_ID,
   ETH_TRANSFER_GAS_LIMIT,
   broadcastEthTx,
+  broadcastEthTxOutcome,
   fetchEthFeeData,
   fetchEthNonce,
+  assertEthChainId,
+  estimateEthTransferGas,
+  EthFeeAboveQuoteError,
+  ETH_FEE_QUOTE_TOLERANCE_BPS,
+  ETH_GAS_ESTIMATE_MARGIN_BPS,
+  ETH_MAX_TRANSFER_GAS_LIMIT,
+  fetchEthChainId,
+  prepareEthSendFromQuote,
+  quoteEthSend,
+  type EthSendQuote,
+  type EthSignableFeeParams,
   type EthFeeData,
 } from './eth-send.js';
 export {
   SOL_BASE_FEE_LAMPORTS,
   broadcastSolTx,
+  broadcastSolTxOutcome,
   fetchSolLatestBlockhash,
   type SolBlockhashInfo,
 } from './sol-send.js';
@@ -170,6 +209,9 @@ export {
   SUI_MIN_TRANSFER_FEE_MIST,
   SUI_PUBLIC_RPC_URL,
   broadcastSuiTx,
+  broadcastSuiTxOutcome,
+  fetchSuiReferenceGasPrice,
+  SUI_GRAPHQL_URL,
   buildSuiTransferTxBytes,
   estimateSuiTransferFee,
   fetchSuiGasCoins,
@@ -378,3 +420,19 @@ export async function fetchTokenPositions(chain: Chain, address: string): Promis
   if (!adapter) return [];
   return adapter.fetchTokenPositions(address);
 }
+export {
+  BROADCAST_TIMEOUT_MS,
+  BroadcastOutcomeError,
+  isBroadcastOutcomeError,
+  type BroadcastOutcome,
+} from './broadcast-outcome.js';
+export {
+  decodeSuiTransactionData,
+  encodeSuiTransferTransactionData,
+  SuiTransactionMismatchError,
+  verifySuiTransferTransactionData,
+  type DecodedSuiTransactionData,
+  type SuiObjectRef,
+  type SuiTransferExpectation,
+  type SuiTransferTransactionParams,
+} from './sui-transaction-data.js';
