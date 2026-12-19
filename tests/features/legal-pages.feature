@@ -9,7 +9,7 @@ Feature: Legal and support pages
     When they open the dashboard
     And they follow the "Privacy" footer link
     Then the "Privacy Policy" page heading is visible
-    And the "Last updated 17 December 2026" text is shown
+    And the "Last updated 19 December 2026" text is shown
 
   @web
   Scenario: The footer reaches the terms of service
@@ -17,7 +17,7 @@ Feature: Legal and support pages
     When they open the dashboard
     And they follow the "Terms" footer link
     Then the "Terms of Service" page heading is visible
-    And the "Last updated 17 December 2026" text is shown
+    And the "Last updated 19 December 2026" text is shown
 
   @web
   Scenario: The footer reaches support with a way to get in touch
