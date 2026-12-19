@@ -217,6 +217,7 @@ export function WalletDetailView({
             <TransactionList
               transactions={transactions}
               chain={chain}
+              demo={isDemo}
               isLoading={txLoading}
               hideBalance={hideBalance}
             />

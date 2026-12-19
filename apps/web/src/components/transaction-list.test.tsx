@@ -26,4 +26,10 @@ describe('TransactionList', () => {
     expect(row.className).toContain('focus-visible:ring-2');
     expect(row.className).toContain('focus-visible:ring-ring');
   });
+
+  it('renders demo rows as plain rows marked Demo, never as explorer links', () => {
+    render(<TransactionList transactions={[TX]} chain="eth" isLoading={false} demo />);
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByText('Demo')).toBeTruthy();
+  });
 });
