@@ -70,15 +70,16 @@ export function formatChange(change: number): string {
   return `${sign}${change.toFixed(2)}%`;
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
 function toValidDate(value: string | number | Date): Date | null {
   const date = value instanceof Date ? value : new Date(value);
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-function utcDay(date: Date): string {
-  return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
+// toUTCString has one fixed English layout in every engine,
+// "Tue, 15 Dec 2026 08:00:00 GMT", so slicing it needs no locale data.
+function utcParts(date: Date): { day: string; time: string } {
+  const text = date.toUTCString();
+  return { day: text.slice(5, 16).replace(/^0/, ''), time: text.slice(17, 22) };
 }
 
 /**
@@ -87,16 +88,15 @@ function utcDay(date: Date): string {
  */
 export function formatUtcDate(value: string | number | Date): string {
   const date = toValidDate(value);
-  return date === null ? String(value) : utcDay(date);
+  return date === null ? String(value) : utcParts(date).day;
 }
 
 /** An unambiguous date and 24-hour time in UTC, such as "15 Dec 2026, 14:32 UTC". */
 export function formatUtcDateTime(value: string | number | Date): string {
   const date = toValidDate(value);
   if (date === null) return String(value);
-  const hh = String(date.getUTCHours()).padStart(2, '0');
-  const mm = String(date.getUTCMinutes()).padStart(2, '0');
-  return `${utcDay(date)}, ${hh}:${mm} UTC`;
+  const { day, time } = utcParts(date);
+  return `${day}, ${time} UTC`;
 }
 
 /**
