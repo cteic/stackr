@@ -1,4 +1,10 @@
-import { chainMeta, NftAssetSchema, type Money, type NftAsset } from '@stackr/models';
+import {
+  chainMeta,
+  NftAssetSchema,
+  type Money,
+  type NftAsset,
+  type NftProtocol,
+} from '@stackr/models';
 import { z } from 'zod';
 
 import { assertValidAddress } from '../address-guard.js';
@@ -19,11 +25,11 @@ const INSCRIPTION_ID_PATTERN = /^[0-9a-f]{64}i\d+$/i;
 
 const InscriptionSchema = z.object({
   id: z.string().min(1),
-  number: z.number().int(),
+  number: z.number().int().optional(),
   name: z.string().optional(),
   contentType: z.string().optional(),
   effectiveContentType: z.string().optional(),
-  contentUrl: z.string(),
+  contentUrl: z.string().optional(),
   collectionId: z.string().optional(),
   collectionName: z.string().optional(),
   collectionFloorPrice: z.object({ valueInSats: z.string().optional() }).optional(),
@@ -38,6 +44,24 @@ const InscriptionListSchema = z.object({
   limit: z.number().int().positive().optional(),
   configured: z.boolean().optional(),
 });
+
+/**
+ * Thrown when no Ordinals indexer is configured on the server. This is a known,
+ * quiet state, not a failed read: the UI shows a neutral note instead of an error.
+ */
+export class NftSourceUnavailableError extends Error {
+  readonly protocol: NftProtocol;
+
+  constructor(protocol: NftProtocol, message: string) {
+    super(message);
+    this.name = 'NftSourceUnavailableError';
+    this.protocol = protocol;
+  }
+}
+
+export function isNftSourceUnavailableError(error: unknown): error is NftSourceUnavailableError {
+  return error instanceof NftSourceUnavailableError;
+}
 
 export function isOrdinalInscriptionId(value: string): boolean {
   return INSCRIPTION_ID_PATTERN.test(value);
@@ -64,19 +88,32 @@ export function isTextPreviewContentType(contentType: string | undefined): boole
   return type === 'application/json' || (type.startsWith('application/') && type.endsWith('+json'));
 }
 
+function inscriptionName(inscription: Inscription): string {
+  if (inscription.name !== undefined) return inscription.name;
+  if (inscription.number !== undefined) return `Inscription ${inscription.number}`;
+  return `Inscription ${inscription.id.slice(0, 8)}…${inscription.id.slice(-4)}`;
+}
+
 function toNftAsset(inscription: Inscription, owner: string): NftAsset {
   const { collectionName } = inscription;
   // A delegate inscription shows another inscription's content, so its own type can differ.
   const contentType = bareContentType(inscription.effectiveContentType ?? inscription.contentType);
-  const isHttps = inscription.contentUrl.startsWith('https://');
-  // Anything but https gets no type, so the card shows "No preview".
-  const resolvedContentType = isHttps ? contentType : undefined;
+  const contentUrl = inscription.contentUrl?.startsWith('https://')
+    ? inscription.contentUrl
+    : undefined;
+  const sameOriginContentPath = isOrdinalInscriptionId(inscription.id)
+    ? `${ORDINALS_PROXY_PATH}/content/${encodeURIComponent(inscription.id)}`
+    : undefined;
   const previewUrl =
-    resolvedContentType !== undefined &&
-    isTextPreviewContentType(resolvedContentType) &&
-    isOrdinalInscriptionId(inscription.id)
-      ? `${ORDINALS_PROXY_PATH}/content/${encodeURIComponent(inscription.id)}`
+    contentType !== undefined && isTextPreviewContentType(contentType)
+      ? sameOriginContentPath
       : undefined;
+  // Without a public https link only text previews (read through the
+  // same-origin route) can render; everything else gets no type, so the card
+  // shows "No preview".
+  const resolvedContentType =
+    contentUrl !== undefined || previewUrl !== undefined ? contentType : undefined;
+  const mediaUrl = contentUrl ?? sameOriginContentPath ?? ORDINALS_PROXY_PATH;
 
   return parseOrThrow(
     NftAssetSchema,
@@ -85,11 +122,11 @@ function toNftAsset(inscription: Inscription, owner: string): NftAsset {
       protocol: 'ordinal',
       contractId: inscription.collectionId ?? 'ordinals',
       tokenId: inscription.id,
-      name: inscription.name ?? `Inscription ${inscription.number}`,
+      name: inscriptionName(inscription),
       media:
         previewUrl === undefined
-          ? { url: inscription.contentUrl, contentType: resolvedContentType }
-          : { url: inscription.contentUrl, contentType: resolvedContentType, previewUrl },
+          ? { url: mediaUrl, contentType: resolvedContentType }
+          : { url: mediaUrl, contentType: resolvedContentType, previewUrl },
       collection:
         collectionName === undefined
           ? undefined
@@ -126,7 +163,7 @@ export async function fetchOrdinals(
       'ordinals.fetchNfts(ingress)'
     );
     if (configured === false) {
-      throw new Error('Bitcoin Ordinals indexer is not configured');
+      throw new NftSourceUnavailableError('ordinal', 'Bitcoin Ordinals indexer is not configured');
     }
     if (items.length === 0) break;
 

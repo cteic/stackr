@@ -183,7 +183,9 @@ export {
 } from './nft/stacks.js';
 export {
   fetchOrdinals,
+  isNftSourceUnavailableError,
   isOrdinalInscriptionId,
+  NftSourceUnavailableError,
   isTextPreviewContentType,
   ordinalsNftAdapter,
   ORDINALS_MAX_PAGES,

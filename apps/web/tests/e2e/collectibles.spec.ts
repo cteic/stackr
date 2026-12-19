@@ -163,6 +163,8 @@ test('distinguishes unavailable Bitcoin Ordinals from an empty collection', asyn
 
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Collectibles' })).toBeVisible();
-  await expect(page.getByText('No collectibles confirmed.')).toBeVisible({ timeout: 12_000 });
-  await expect(page.getByText('No collectibles found')).not.toBeVisible();
+  await expect(
+    page.getByText('Bitcoin Ordinals are not shown: no indexer is configured.')
+  ).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
 });

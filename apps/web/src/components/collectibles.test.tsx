@@ -43,12 +43,14 @@ feature('collectibles', () => {
         isLoading: false,
         isFetching: false,
         isError: true,
+        failedProtocols: ['ordinal'],
+        unavailableProtocols: [],
         refresh: vi.fn(),
       });
     });
     when('the card renders', () => render(<Collectibles addressesByChain={{}} />));
     then('it surfaces the failure instead of "No collectibles found"', () => {
-      expect(screen.getByRole('alert').textContent).toMatch(/couldn't load collectibles/i);
+      expect(screen.getByRole('alert').textContent).toMatch(/couldn't load bitcoin ordinals/i);
       expect(screen.queryByText('No collectibles found')).toBeNull();
     });
   });
@@ -60,6 +62,8 @@ feature('collectibles', () => {
         isLoading: false,
         isFetching: false,
         isError: true,
+        failedProtocols: ['ordinal'],
+        unavailableProtocols: [],
         refresh: vi.fn(),
       });
     });
@@ -70,6 +74,28 @@ feature('collectibles', () => {
     });
   });
 
+  scenario('an unconfigured Ordinals indexer is a quiet note, not an error', () => {
+    given('Stacks NFTs loaded and no Ordinals indexer is configured', () => {
+      useNftHoldingsMock.mockReturnValue({
+        assets: [ASSET],
+        isLoading: false,
+        isFetching: false,
+        isError: false,
+        failedProtocols: [],
+        unavailableProtocols: ['ordinal'],
+        refresh: vi.fn(),
+      });
+    });
+    when('the card renders', () => render(<Collectibles addressesByChain={{}} />));
+    then('the Stacks NFT shows with a neutral note and no error callout', () => {
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.getByText('Explorer Guild #42')).toBeTruthy();
+      expect(
+        screen.getByText('Bitcoin Ordinals are not shown: no indexer is configured.')
+      ).toBeTruthy();
+    });
+  });
+
   scenario('no error and no assets still reads as genuinely empty', () => {
     given('every chain read succeeded and found nothing', () => {
       useNftHoldingsMock.mockReturnValue({
@@ -77,6 +103,8 @@ feature('collectibles', () => {
         isLoading: false,
         isFetching: false,
         isError: false,
+        failedProtocols: [],
+        unavailableProtocols: [],
         refresh: vi.fn(),
       });
     });
@@ -102,6 +130,8 @@ feature('collectibles', () => {
         isLoading: false,
         isFetching: false,
         isError: false,
+        failedProtocols: [],
+        unavailableProtocols: [],
         refresh: vi.fn(),
       });
       render(<Collectibles addressesByChain={{}} />);
@@ -151,6 +181,8 @@ feature('collectibles', () => {
           isLoading: false,
           isFetching: false,
           isError: false,
+          failedProtocols: [],
+          unavailableProtocols: [],
           refresh: vi.fn(),
         });
         renderWithQuery(<Collectibles addressesByChain={{}} />);
@@ -187,6 +219,8 @@ feature('collectibles', () => {
         isLoading: false,
         isFetching: false,
         isError: false,
+        failedProtocols: [],
+        unavailableProtocols: [],
         refresh: vi.fn(),
       });
       render(<Collectibles addressesByChain={{}} />);

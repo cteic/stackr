@@ -1,6 +1,7 @@
 'use client';
 
 import { createNftCardView, type NftCardView } from '@stackr/features';
+import type { NftProtocol } from '@stackr/models';
 import { useNftHoldings, type NftAddressesByChain } from '@stackr/queries';
 import {
   Button,
@@ -26,9 +27,20 @@ interface CollectiblesProps {
   hideBalance?: boolean;
 }
 
+const PROTOCOL_LABELS: Record<NftProtocol, string> = {
+  sip9: 'Stacks NFTs',
+  ordinal: 'Bitcoin Ordinals',
+};
+
+function protocolList(protocols: NftProtocol[]): string {
+  return protocols.map((protocol) => PROTOCOL_LABELS[protocol]).join(' and ');
+}
+
 export function Collectibles({ addressesByChain, hideBalance = false }: CollectiblesProps) {
-  const { assets, isLoading, isFetching, isError, refresh } = useNftHoldings(addressesByChain);
+  const { assets, isLoading, isFetching, isError, failedProtocols, unavailableProtocols, refresh } =
+    useNftHoldings(addressesByChain);
   const cards = assets.map((asset) => createNftCardView(asset, { hideBalance }));
+  const failedLabel = protocolList(failedProtocols);
 
   return (
     <Card className="mt-4 p-4">
@@ -45,9 +57,15 @@ export function Collectibles({ addressesByChain, hideBalance = false }: Collecti
       {isError && (
         <Callout variant="error" className="mb-3">
           {cards.length === 0
-            ? "Couldn't load collectibles — one or more chain reads failed."
-            : 'Some chain reads failed — collectibles below may be incomplete.'}
+            ? `Couldn't load ${failedLabel}: the read failed.`
+            : `Couldn't load ${failedLabel}. Collectibles below may be incomplete.`}
         </Callout>
+      )}
+
+      {unavailableProtocols.length > 0 && (
+        <p className="mb-3 text-xs text-muted-foreground">
+          {protocolList(unavailableProtocols)} are not shown: no indexer is configured.
+        </p>
       )}
 
       {isLoading ? (

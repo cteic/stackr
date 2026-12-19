@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   fetchOrdinals,
+  isNftSourceUnavailableError,
   isOrdinalInscriptionId,
   isTextPreviewContentType,
   ORDINALS_MAX_PAGES,
@@ -13,11 +14,11 @@ const ID = `${'a'.repeat(64)}i0`;
 
 interface InscriptionFixture {
   id: string;
-  number: number;
+  number?: number;
   name?: string;
   contentType?: string;
   effectiveContentType?: string;
-  contentUrl: string;
+  contentUrl?: string;
   collectionId?: string;
   collectionName?: string;
   collectionFloorPrice?: { valueInSats?: string };
@@ -182,15 +183,40 @@ describe('fetchOrdinals', () => {
     expect(htmlAsset?.media.previewUrl).toBeUndefined();
   });
 
-  it('gives a link that is not https no preview', async () => {
+  it('gives a link that is not https no preview and never passes it on', async () => {
     const [asset] = await fetchOrdinals(
       ADDRESS,
       respondWith({
-        items: [{ ...inscription, contentType: 'text/plain', contentUrl: 'javascript:alert(1)' }],
+        items: [{ ...inscription, contentType: 'image/png', contentUrl: 'javascript:alert(1)' }],
       })
     );
     expect(asset?.media.contentType).toBeUndefined();
     expect(asset?.media.previewUrl).toBeUndefined();
+    expect(asset?.media.url).not.toContain('javascript:');
+  });
+
+  it('still previews text through the same-origin route when no content link is given', async () => {
+    const [textAsset, imageAsset] = await fetchOrdinals(
+      ADDRESS,
+      respondWith({
+        items: [
+          makeInscription(1, { contentType: 'text/plain', contentUrl: undefined }),
+          makeInscription(2, { contentType: 'image/png', contentUrl: undefined }),
+        ],
+      })
+    );
+    expect(textAsset?.media.contentType).toBe('text/plain');
+    expect(textAsset?.media.previewUrl).toBe(`/api/ordinals/content/${textAsset?.tokenId}`);
+    expect(imageAsset?.media.contentType).toBeUndefined();
+    expect(imageAsset?.media.url.startsWith('/api/ordinals/')).toBe(true);
+  });
+
+  it('names an inscription by its id when the number is unknown', async () => {
+    const [asset] = await fetchOrdinals(
+      ADDRESS,
+      respondWith({ items: [{ ...inscription, number: undefined }] })
+    );
+    expect(asset?.name).toBe(`Inscription ${ID.slice(0, 8)}…${ID.slice(-4)}`);
   });
 
   it('paginates across multiple pages until offset reaches total', async () => {
@@ -262,9 +288,13 @@ describe('fetchOrdinals', () => {
     const unavailable = respondWith({ items: [], configured: false });
     const empty = respondWith({ items: [], configured: true });
 
-    await expect(fetchOrdinals(ADDRESS, unavailable)).rejects.toThrow(
-      'Bitcoin Ordinals indexer is not configured'
+    const error = await fetchOrdinals(ADDRESS, unavailable).catch((caught: unknown) => caught);
+    expect(isNftSourceUnavailableError(error)).toBe(true);
+    expect(error).toMatchObject({ protocol: 'ordinal' });
+    const failed = await fetchOrdinals(ADDRESS, respondWith({}, 503)).catch(
+      (caught: unknown) => caught
     );
+    expect(isNftSourceUnavailableError(failed)).toBe(false);
     await expect(fetchOrdinals(ADDRESS, empty)).resolves.toEqual([]);
     expect(unavailable).toHaveBeenCalledTimes(1);
     expect(empty).toHaveBeenCalledTimes(1);

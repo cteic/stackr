@@ -25,6 +25,8 @@ const feeds = vi.hoisted(() => ({
     isLoading: false,
     isFetching: false,
     isError: false,
+    failedProtocols: [],
+    unavailableProtocols: [],
     refresh: vi.fn(),
   })),
   health: {
@@ -32,6 +34,8 @@ const feeds = vi.hoisted(() => ({
     isLoading: false,
     isFetching: false,
     isError: false,
+    failedProtocols: [],
+    unavailableProtocols: [],
     refresh: vi.fn(),
   },
 }));
@@ -66,6 +70,8 @@ afterEach(() => {
     isLoading: false,
     isFetching: false,
     isError: false,
+    failedProtocols: [],
+    unavailableProtocols: [],
     refresh: vi.fn(),
   });
   vi.clearAllMocks();
@@ -135,6 +141,8 @@ it('shows Bitcoin Ordinals alongside Stacks NFTs on the dashboard', () => {
     isLoading: false,
     isFetching: false,
     isError: false,
+    failedProtocols: [],
+    unavailableProtocols: [],
     refresh: vi.fn(),
   });
 
@@ -160,6 +168,8 @@ it('keeps the dashboard silent with no error warning when a BTC wallet has uncon
     isLoading: false,
     isFetching: false,
     isError: false,
+    failedProtocols: [],
+    unavailableProtocols: ['ordinal'],
     refresh: vi.fn(),
   });
 
@@ -169,4 +179,7 @@ it('keeps the dashboard silent with no error warning when a BTC wallet has uncon
   expect(screen.getByText('Collectibles')).toBeTruthy();
   expect(screen.getByText('No collectibles found')).toBeTruthy();
   expect(screen.queryByRole('alert')).toBeNull();
+  expect(
+    screen.getByText('Bitcoin Ordinals are not shown: no indexer is configured.')
+  ).toBeTruthy();
 });

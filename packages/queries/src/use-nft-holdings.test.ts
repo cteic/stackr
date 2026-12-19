@@ -1,7 +1,13 @@
 import type { NftAsset } from '@stackr/models';
+import { NftSourceUnavailableError } from '@stackr/services';
 import { describe, expect, it } from 'vitest';
 
-import { mergeNftAssets, nftQueryPairs } from './use-nft-holdings.js';
+import {
+  classifyNftErrors,
+  mergeNftAssets,
+  nftQueryPairs,
+  shouldRetryNftRead,
+} from './use-nft-holdings.js';
 
 function asset(tokenId: string, owner: string): NftAsset {
   return {
@@ -45,5 +51,32 @@ describe('mergeNftAssets', () => {
 
   it('returns an empty array when every query is a miss', () => {
     expect(mergeNftAssets([undefined, undefined])).toEqual([]);
+  });
+});
+
+describe('classifyNftErrors', () => {
+  it('treats an unconfigured source as unavailable, not as a failed read', () => {
+    const result = classifyNftErrors([
+      { protocol: 'sip9', error: null },
+      { protocol: 'ordinal', error: new NftSourceUnavailableError('ordinal', 'not configured') },
+    ]);
+    expect(result).toEqual({ failedProtocols: [], unavailableProtocols: ['ordinal'] });
+  });
+
+  it('keeps a real failure scoped to the protocol that failed', () => {
+    const result = classifyNftErrors([
+      { protocol: 'sip9', error: undefined },
+      { protocol: 'ordinal', error: new Error('Failed to fetch Ordinals: 502') },
+      { protocol: 'ordinal', error: new Error('Failed to fetch Ordinals: 502') },
+    ]);
+    expect(result).toEqual({ failedProtocols: ['ordinal'], unavailableProtocols: [] });
+  });
+});
+
+describe('shouldRetryNftRead', () => {
+  it('never retries an unconfigured source but retries real failures up to the cap', () => {
+    expect(shouldRetryNftRead(0, new NftSourceUnavailableError('ordinal', 'x'))).toBe(false);
+    expect(shouldRetryNftRead(0, new Error('boom'))).toBe(true);
+    expect(shouldRetryNftRead(3, new Error('boom'))).toBe(false);
   });
 });
