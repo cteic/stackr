@@ -753,6 +753,9 @@ importers:
 
   packages/services:
     dependencies:
+      '@scure/base':
+        specifier: ^1.2.6
+        version: 1.2.6
       '@stackr/models':
         specifier: workspace:*
         version: link:../models

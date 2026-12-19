@@ -177,6 +177,9 @@ export {
   SUI_MIN_TRANSFER_FEE_MIST,
   SUI_PUBLIC_RPC_URL,
   broadcastSuiTx,
+  broadcastSuiTxOutcome,
+  fetchSuiReferenceGasPrice,
+  SUI_GRAPHQL_URL,
   buildSuiTransferTxBytes,
   estimateSuiTransferFee,
   fetchSuiGasCoins,
@@ -391,3 +394,13 @@ export {
   isBroadcastOutcomeError,
   type BroadcastOutcome,
 } from './broadcast-outcome.js';
+export {
+  decodeSuiTransactionData,
+  encodeSuiTransferTransactionData,
+  SuiTransactionMismatchError,
+  verifySuiTransferTransactionData,
+  type DecodedSuiTransactionData,
+  type SuiObjectRef,
+  type SuiTransferExpectation,
+  type SuiTransferTransactionParams,
+} from './sui-transaction-data.js';
