@@ -57,6 +57,27 @@ describe('shared headless send-input helpers', () => {
     expect(formatBaseUnitsShort(5_000n, 9)).toBe('0.000005');
   });
 
+  it('accepts an amount typed with no leading zero, such as .5', () => {
+    expect(
+      validateSendInput({
+        chain: 'stx',
+        recipient: 'SP2J6ZY48GV1EZ5V2V5RB9MP66SW86PYKKNRV9EJ7',
+        amountText: '.5',
+      })
+    ).toEqual({
+      ok: true,
+      recipient: 'SP2J6ZY48GV1EZ5V2V5RB9MP66SW86PYKKNRV9EJ7',
+      baseUnits: 500_000n,
+    });
+    expect(
+      validateSendInput({
+        chain: 'stx',
+        recipient: 'SP2J6ZY48GV1EZ5V2V5RB9MP66SW86PYKKNRV9EJ7',
+        amountText: '.',
+      }).ok
+    ).toBe(false);
+  });
+
   it('validates BTC, STX, ETH, SOL, and SUI recipients and amounts', () => {
     expect(
       validateSendInput({

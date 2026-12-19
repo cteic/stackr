@@ -27,6 +27,8 @@ const stxAccount = deriveAccount(MNEMONIC, 'stx', 0);
 const solAccount = deriveAccount(MNEMONIC, 'sol', 0);
 const solRecipientAccount = deriveAccount(MNEMONIC, 'sol', 1);
 const stranger = 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4';
+const TOKEN_PROGRAM = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
+const TOKEN_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 
 describe('describeBtcPsbt', () => {
   it('shows every recipient, the amounts, the change and the fee', () => {
@@ -128,6 +130,24 @@ describe('describeStxTransaction', () => {
   it('refuses bytes it cannot read', () => {
     expect(() => describeStxTransaction('00ff')).toThrow(/cannot be shown/);
   });
+
+  it.each([
+    ['mainnet', 'Network: Stacks mainnet'],
+    ['testnet', 'Network: Stacks testnet'],
+  ] as const)('names the %s network the transaction is for', async (network, expected) => {
+    const transaction = await makeUnsignedContractCall({
+      contractAddress: 'SP2J6ZY48GV1EZ5V2V5RB9MP66SW86PYKKNRV9EJ7',
+      contractName: 'vault',
+      functionName: 'withdraw',
+      functionArgs: [uintCV(42)],
+      postConditionMode: 'deny',
+      publicKey: stxAccount.publicKey,
+      network,
+      fee: 1000n,
+      nonce: 0n,
+    });
+    expect(describeStxTransaction(serializeTransaction(transaction)).split('\n')[0]).toBe(expected);
+  });
 });
 
 describe('describeSolTransaction', () => {
@@ -181,6 +201,54 @@ describe('describeSolTransaction', () => {
       `2. Send 1.25 SOL from ${solAccount.address} (you) to ${solRecipientAccount.address}`
     );
     expect(text).toContain('3. Memo: invoice-42');
+  });
+
+  it('adds no warning to a plain SOL transfer', () => {
+    const payer = new PublicKey(solAccount.address);
+    const recipient = new PublicKey(solRecipientAccount.address);
+    const tx = new Transaction({ feePayer: payer, recentBlockhash: sampleBlockhash }).add(
+      SystemProgram.transfer({ fromPubkey: payer, toPubkey: recipient, lamports: 1000 })
+    );
+    const text = describeSolTransaction(base64.encode(tx.serializeMessage()), solAccount.address);
+    expect(text).not.toContain('WARNING');
+  });
+
+  it.each([
+    [
+      'SetAuthority',
+      TOKEN_PROGRAM,
+      Uint8Array.from([6, 2, 1, ...new PublicKey(solRecipientAccount.address).toBytes()]),
+      'changes the authority of a token account or mint',
+    ],
+    ['Revoke', TOKEN_PROGRAM, Uint8Array.from([5]), 'changes who may move your tokens'],
+    ['Burn', TOKEN_PROGRAM, Uint8Array.from([8, 0x10, 0x27, 0, 0, 0, 0, 0, 0]), 'destroys tokens'],
+    [
+      'an unknown token instruction',
+      TOKEN_PROGRAM,
+      Uint8Array.from([99]),
+      'is a token instruction this wallet does not recognise',
+    ],
+    [
+      'an unknown program',
+      'BPFLoaderUpgradeab1e11111111111111111111111',
+      Uint8Array.from([1, 2, 3]),
+      'calls a program this wallet cannot read',
+    ],
+  ])('warns on %s', (_name, programId, data, warning) => {
+    const payer = new PublicKey(solAccount.address);
+    const tx = new Transaction({ feePayer: payer, recentBlockhash: sampleBlockhash }).add(
+      new TransactionInstruction({
+        programId: new PublicKey(programId),
+        keys: [
+          { pubkey: new PublicKey(solRecipientAccount.address), isSigner: false, isWritable: true },
+          { pubkey: new PublicKey(TOKEN_MINT), isSigner: false, isWritable: true },
+          { pubkey: payer, isSigner: true, isWritable: false },
+        ],
+        data: Buffer.from(data),
+      })
+    );
+    const text = describeSolTransaction(base64.encode(tx.serializeMessage()), solAccount.address);
+    expect(text).toContain(`WARNING: instruction 1 ${warning}`);
   });
 
   it('refuses arbitrary text, truncated bytes, trailing bytes, ALTs, and wrong signer', () => {

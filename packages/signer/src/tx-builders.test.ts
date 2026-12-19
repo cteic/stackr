@@ -2,6 +2,7 @@ import { ed25519 } from '@noble/curves/ed25519';
 import { hexToBytes } from '@noble/hashes/utils';
 import { base58, base64, hex } from '@scure/base';
 import * as btc from '@scure/btc-signer';
+import { PublicKey, SystemProgram, Transaction } from '@solana/web3.js';
 import { deserializeTransaction, PayloadType } from '@stacks/transactions';
 import { parseTransaction, recoverTransactionAddress } from 'viem';
 import { describe, expect, it } from 'vitest';
@@ -464,6 +465,32 @@ describe('buildUnsignedSolTransfer', () => {
       expect(wireMessage).toEqual(msg);
       expect(ed25519.verify(signature, wireMessage, hexToBytes(sender.publicKey))).toBe(true);
     }
+  });
+
+  it('matches the message bytes @solana/web3.js builds for the same transfer', async () => {
+    const signer = await initializedSigner();
+    const sender = await signer.getAccount('sol', 0);
+    const recipient = await signer.getAccount('sol', 1);
+    const payer = new PublicKey(sender.address);
+    const reference = new Transaction({
+      feePayer: payer,
+      recentBlockhash: SAMPLE_SOL_BLOCKHASH,
+    }).add(
+      SystemProgram.transfer({
+        fromPubkey: payer,
+        toPubkey: new PublicKey(recipient.address),
+        lamports: 1_500_000_000n,
+      })
+    );
+
+    const { messageBase64 } = buildUnsignedSolTransfer({
+      senderAddress: sender.address,
+      recipientAddress: recipient.address,
+      amountLamports: 1_500_000_000n,
+      recentBlockhash: SAMPLE_SOL_BLOCKHASH,
+    });
+
+    expect(messageBase64).toBe(base64.encode(reference.serializeMessage()));
   });
 
   it('deduplicates account keys on a self-transfer', async () => {
