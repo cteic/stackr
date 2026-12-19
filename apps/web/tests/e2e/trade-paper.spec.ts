@@ -252,6 +252,16 @@ test('paper tables and the candle legend stay readable at 375px', async ({ page 
   expect(shownLabels.length).toBeLessThan(await timeLabels.count());
   expect(new Set(shownLabels).size).toBe(shownLabels.length);
 
+  // The venue pill stays on one line.
+  const pill = page.getByText('Non-custodial L1 DEX');
+  const pillLines = await pill.evaluate((node) => {
+    const lineHeight = parseFloat(getComputedStyle(node).lineHeight);
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    return Math.round(range.getBoundingClientRect().height / lineHeight);
+  });
+  expect(pillLines).toBe(1);
+
   await page.getByRole('button', { name: 'Submit Paper Long (market)' }).click();
   await expect(page.getByText('Recent Paper Fills (1)')).toBeVisible();
   await expect(page.getByText('Simulated', { exact: true })).toBeVisible();
