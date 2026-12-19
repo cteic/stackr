@@ -52,7 +52,7 @@ export function ActivityList({ transactions, emptyText }: ActivityListProps) {
             <Text
               fontFamily="mono"
               fontSize="4"
-              color={`${unknown ? 'textMuted' : received ? 'positive' : 'negative'}`}
+              color={unknown ? 'textMuted' : received ? 'positive' : 'negative'}
             >
               {unknown ? '?' : received ? '↓' : '↑'}
             </Text>

@@ -59,7 +59,7 @@ export function BalanceCard({ totalFiatText, rows, pendingChains }: BalanceCardP
                   <Text
                     fontFamily="mono"
                     fontSize="2"
-                    color={`${row.changeDirection === 'positive' ? 'positive' : 'negative'}`}
+                    color={row.changeDirection === 'positive' ? 'positive' : 'negative'}
                   >
                     {row.changeText}
                   </Text>

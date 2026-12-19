@@ -20,13 +20,13 @@ export function BackupBanner({ variant, onDismiss }: BackupBannerProps) {
   return (
     <YStack
       backgroundColor="surface"
-      borderColor={`${urgent ? 'negative' : 'border'}`}
+      borderColor={urgent ? 'negative' : 'border'}
       borderWidth={1}
       borderRadius="2"
       padding="3"
       gap="2"
     >
-      <Text color={`${urgent ? 'negative' : 'text'}`} fontSize="3" fontWeight="700">
+      <Text color={urgent ? 'negative' : 'text'} fontSize="3" fontWeight="700">
         {urgent ? 'Back up your wallet — you have funds at risk' : 'Back up your wallet'}
       </Text>
       <Text color="textMuted" fontSize="2">
