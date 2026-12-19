@@ -1,3 +1,5 @@
+import { computePositionLiquidationPx } from '../hyperliquid-paper/paper-engine.js';
+
 const POSITIVE_DECIMAL_RE = /^(?:\d+(?:\.\d+)?|\.\d+)$/;
 
 export interface ResolvedLimitPrice {
@@ -59,10 +61,10 @@ export function computeOrderTicketMetrics(params: {
   size: number;
   leverage: number;
   side: 'buy' | 'sell';
-  maintenanceMarginFraction?: number;
+  /** The market's max leverage; sets the maintenance margin exactly as the paper engine does. */
+  maxLeverage?: number;
 }): OrderTicketMetrics {
-  const { price, size, leverage, side } = params;
-  const maintFrac = params.maintenanceMarginFraction ?? 0.005;
+  const { price, size, leverage, side, maxLeverage } = params;
 
   if (
     !Number.isFinite(price) ||
@@ -77,9 +79,15 @@ export function computeOrderTicketMetrics(params: {
 
   const notionalUsd = price * size;
   const initialMarginUsd = notionalUsd / leverage;
-  const moveFraction = Math.max(0, 1 / leverage - maintFrac);
-  const rawLiq = side === 'buy' ? price * (1 - moveFraction) : price * (1 + moveFraction);
-  const estLiquidationPx = rawLiq > 0 ? rawLiq : null;
+  const estLiquidationPx = computePositionLiquidationPx({
+    coin: '',
+    side: side === 'buy' ? 'long' : 'short',
+    size,
+    entryPx: price,
+    leverage,
+    marginUsd: initialMarginUsd,
+    ...(maxLeverage !== undefined ? { maxLeverage } : {}),
+  });
 
   return { notionalUsd, initialMarginUsd, estLiquidationPx };
 }

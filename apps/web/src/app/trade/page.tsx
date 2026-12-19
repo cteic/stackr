@@ -359,11 +359,13 @@ export default function TradePage() {
         size: resolvedSize,
         leverage: effectiveLeverage,
         side,
+        maxLeverage: activeMarket?.maxLeverage,
       }),
     [
       isPaperMode,
       orderType,
       activeMarket?.markPx,
+      activeMarket?.maxLeverage,
       resolvedPrice,
       resolvedSize,
       effectiveLeverage,
