@@ -2,8 +2,11 @@
 
 import { Header } from '@/components/header';
 import { HyperliquidBuilderApproval } from '@/components/hyperliquid-builder-approval';
+import { HyperliquidPaperControls } from '@/components/hyperliquid-paper-controls';
+import { HyperliquidPaperPanel } from '@/components/hyperliquid-paper-panel';
 import { CandleChartBody } from '@/components/market-candle-view';
 import {
+  computeOrderTicketMetrics,
   connectInjectedEvmAccount,
   parsePositiveDecimalInput,
   resolveConfiguredHyperliquidBuilder,
@@ -14,6 +17,16 @@ import {
   subscribeEvmAccountChanges,
 } from '@/lib/hyperliquid-wallet';
 import { walletsAtom } from '@/lib/wallet-store';
+import {
+  cancelPaperOrder,
+  closePaperPosition,
+  createInitialPaperAccount,
+  derivePaperAccountSummary,
+  parsePaperAccountState,
+  placePaperOrder,
+  tickPaperAccount,
+  type PaperAccountState,
+} from '@stackr/features';
 import {
   buildHyperliquidCancelAction,
   buildHyperliquidLimitOrderAction,
@@ -44,6 +57,10 @@ import { useEffect, useMemo, useState } from 'react';
 
 const FEATURED_COINS = ['BTC', 'ETH', 'SOL', 'STX', 'SUI', 'HYPE'] as const;
 const INTERVALS: readonly HyperliquidCandleInterval[] = ['15m', '1h', '4h', '1d'];
+const LEVERAGE_PRESETS = [1, 2, 5, 10, 20] as const;
+const PAPER_STORAGE_KEY = 'stackr.hyperliquid.paper.v1';
+
+type TradeExecutionMode = 'paper' | 'testnet' | 'mainnet';
 
 function formatCompactUsd(value: number): string {
   if (value >= 1_000_000_000) return `$${(value / 1_000_000_000).toFixed(2)}B`;
@@ -62,11 +79,19 @@ export default function TradePage() {
   const [selectedCoin, setSelectedCoin] = useState<string>('BTC');
   const [interval, setInterval] = useState<HyperliquidCandleInterval>('1h');
   const [side, setSide] = useState<'buy' | 'sell'>('buy');
+  const [orderType, setOrderType] = useState<'market' | 'limit'>('market');
+  const [leverage, setLeverage] = useState<number>(5);
   const [limitPriceInput, setLimitPriceInput] = useState<string>('');
-  const [sizeInput, setSizeInput] = useState<string>('0.01');
+  const [sizeInput, setSizeInput] = useState<string>('0.05');
   const [tif, setTif] = useState<HyperliquidTimeInForce>('Gtc');
   const [reduceOnly, setReduceOnly] = useState<boolean>(false);
-  const [isTestnet, setIsTestnet] = useState<boolean>(true);
+  const [executionMode, setExecutionMode] = useState<TradeExecutionMode>('paper');
+  const [paperState, setPaperState] = useState<PaperAccountState>(() =>
+    createInitialPaperAccount()
+  );
+  const [paperHydrated, setPaperHydrated] = useState<boolean>(false);
+  const isPaperMode = executionMode === 'paper';
+  const isTestnet = executionMode === 'testnet';
   const [connectedSigner, setConnectedSigner] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [orderStatus, setOrderStatus] = useState<{
@@ -210,7 +235,124 @@ export default function TradePage() {
     builderApproved,
   ]);
 
-  const notionalUsd = resolvedPrice * resolvedSize;
+  const markPricesByCoin = useMemo(
+    () => new Map<string, number>((marketsQuery.data ?? []).map((m) => [m.coin, m.markPx])),
+    [marketsQuery.data]
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      setPaperState(parsePaperAccountState(window.localStorage.getItem(PAPER_STORAGE_KEY)));
+    } catch {
+      // Storage blocked (e.g. private browsing); continue with in-memory synthetic account.
+    }
+    setPaperHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (!paperHydrated || typeof window === 'undefined') return;
+    try {
+      window.localStorage.setItem(PAPER_STORAGE_KEY, JSON.stringify(paperState));
+    } catch {
+      // Quota exceeded or storage blocked; keep in-memory state working.
+    }
+  }, [paperState, paperHydrated]);
+
+  useEffect(() => {
+    if (!isPaperMode || !paperHydrated || markPricesByCoin.size === 0) return;
+    setPaperState((prev) => tickPaperAccount(prev, markPricesByCoin));
+  }, [isPaperMode, markPricesByCoin, paperHydrated]);
+
+  const paperSummary = useMemo(
+    () => derivePaperAccountSummary(paperState, markPricesByCoin),
+    [paperState, markPricesByCoin]
+  );
+
+  const effectiveLeverage = useMemo(
+    () => Math.min(leverage, activeMarket?.maxLeverage ?? 20),
+    [leverage, activeMarket?.maxLeverage]
+  );
+
+  const ticketMetrics = useMemo(
+    () =>
+      computeOrderTicketMetrics({
+        price: isPaperMode && orderType === 'market' ? (activeMarket?.markPx ?? 0) : resolvedPrice,
+        size: resolvedSize,
+        leverage: effectiveLeverage,
+        side,
+      }),
+    [
+      isPaperMode,
+      orderType,
+      activeMarket?.markPx,
+      resolvedPrice,
+      resolvedSize,
+      effectiveLeverage,
+      side,
+    ]
+  );
+
+  const notionalUsd = ticketMetrics.notionalUsd;
+
+  function handleSubmitPaperOrder() {
+    if (activeMarket === null || resolvedSize <= 0) return;
+    const outcome = placePaperOrder(
+      paperState,
+      {
+        coin: activeMarket.coin,
+        side,
+        orderType,
+        size: resolvedSize,
+        limitPx: orderType === 'limit' ? resolvedPrice : undefined,
+        leverage: effectiveLeverage,
+        maxLeverage: activeMarket.maxLeverage,
+        reduceOnly,
+        tif,
+      },
+      activeMarket.markPx
+    );
+    if (!outcome.ok) {
+      setOrderStatus({ kind: 'err', message: outcome.error });
+      return;
+    }
+    setPaperState(outcome.state);
+    setOrderStatus({
+      kind: 'ok',
+      message:
+        outcome.status === 'filled'
+          ? `Paper ${side.toUpperCase()} filled ${outcome.fill.size} ${activeMarket.coin} at ${formatFiat(outcome.fill.price, 'usd')} (synthetic).`
+          : `Paper ${side.toUpperCase()} limit order resting for ${outcome.order.size} ${activeMarket.coin} at ${formatFiat(outcome.order.limitPx, 'usd')}.`,
+    });
+  }
+
+  function handleClosePaperPosition(coin: string) {
+    const markPx = markPricesByCoin.get(coin);
+    if (markPx === undefined) return;
+    const closed = closePaperPosition(paperState, coin, markPx);
+    if (!closed.ok) {
+      setOrderStatus({ kind: 'err', message: closed.error });
+      return;
+    }
+    setPaperState(closed.state);
+    setOrderStatus({
+      kind: 'ok',
+      message: `Closed paper ${coin} position at ${formatFiat(markPx, 'usd')} (Realized PnL ${closed.fill.realizedPnlUsd >= 0 ? '+' : ''}${formatFiat(closed.fill.realizedPnlUsd, 'usd')}).`,
+    });
+  }
+
+  function handleCancelPaperOrder(oid: number) {
+    setPaperState((prev) => cancelPaperOrder(prev, oid));
+    setOrderStatus({ kind: 'ok', message: `Cancelled paper order #${oid}.` });
+  }
+
+  function handleResetPaperAccount() {
+    setPaperState(createInitialPaperAccount());
+    setOrderStatus({
+      kind: 'ok',
+      message: 'Paper demo account reset to $100,000.00 synthetic USDC.',
+    });
+  }
 
   async function handleConnectSigner() {
     setOrderStatus(null);
@@ -513,7 +655,7 @@ export default function TradePage() {
             <Card>
               <CardHeader className="pb-2">
                 <CardTitle className="font-mono text-sm uppercase tracking-wider">
-                  Order Ticket (EIP-712 Preview)
+                  {isPaperMode ? 'Order Ticket (Paper Demo)' : 'Order Ticket (EIP-712 Preview)'}
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
@@ -534,23 +676,36 @@ export default function TradePage() {
                   </Button>
                 </div>
 
-                <div className="space-y-1">
-                  <label className="text-xs text-muted-foreground" htmlFor="hl-limit-price">
-                    Limit Price (USD)
-                  </label>
-                  <Input
-                    id="hl-limit-price"
-                    type="number"
-                    step="any"
-                    value={limitPriceInput}
-                    placeholder={activeMarket ? String(activeMarket.markPx) : '0.00'}
-                    onChange={(e) => setLimitPriceInput(e.target.value)}
-                    className="font-mono"
+                {isPaperMode ? (
+                  <HyperliquidPaperControls
+                    orderType={orderType}
+                    leverage={effectiveLeverage}
+                    leveragePresets={LEVERAGE_PRESETS}
+                    maxLeverage={activeMarket?.maxLeverage ?? 20}
+                    onSelectOrderType={setOrderType}
+                    onSelectLeverage={setLeverage}
                   />
-                  {limitPriceState.error !== null ? (
-                    <p className="text-[11px] text-rose-400">{limitPriceState.error}</p>
-                  ) : null}
-                </div>
+                ) : null}
+
+                {!isPaperMode || orderType === 'limit' ? (
+                  <div className="space-y-1">
+                    <label className="text-xs text-muted-foreground" htmlFor="hl-limit-price">
+                      Limit Price (USD)
+                    </label>
+                    <Input
+                      id="hl-limit-price"
+                      type="number"
+                      step="any"
+                      value={limitPriceInput}
+                      placeholder={activeMarket ? String(activeMarket.markPx) : '0.00'}
+                      onChange={(e) => setLimitPriceInput(e.target.value)}
+                      className="font-mono"
+                    />
+                    {limitPriceState.error !== null ? (
+                      <p className="text-[11px] text-rose-400">{limitPriceState.error}</p>
+                    ) : null}
+                  </div>
+                ) : null}
 
                 <div className="space-y-1">
                   <label className="text-xs text-muted-foreground" htmlFor="hl-size">
@@ -593,36 +748,91 @@ export default function TradePage() {
                   </Button>
                 </div>
 
-                <div className="flex items-center justify-between border-t pt-2 text-xs">
-                  <span className="text-muted-foreground">Est. Notional</span>
-                  <span className="font-mono font-semibold">
-                    {notionalUsd > 0 ? formatFiat(notionalUsd, 'usd') : '—'}
-                  </span>
+                <div className="space-y-1 border-t pt-2 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">Est. Notional</span>
+                    <span className="font-mono font-semibold">
+                      {notionalUsd > 0 ? formatFiat(notionalUsd, 'usd') : '-'}
+                    </span>
+                  </div>
+                  {isPaperMode ? (
+                    <>
+                      <div className="flex items-center justify-between">
+                        <span className="text-muted-foreground">
+                          Est. Margin ({effectiveLeverage}x)
+                        </span>
+                        <span className="font-mono">
+                          {ticketMetrics.initialMarginUsd > 0
+                            ? formatFiat(ticketMetrics.initialMarginUsd, 'usd')
+                            : '-'}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-muted-foreground">Est. Liq. Price</span>
+                        <span className="font-mono text-amber-400">
+                          {ticketMetrics.estLiquidationPx !== null
+                            ? formatFiat(ticketMetrics.estLiquidationPx, 'usd')
+                            : '-'}
+                        </span>
+                      </div>
+                    </>
+                  ) : null}
                 </div>
 
                 <div className="flex items-center justify-between gap-2 border-t pt-2">
-                  <span className="text-xs text-muted-foreground">Execution Network</span>
+                  <span className="text-xs text-muted-foreground">Mode</span>
                   <div className="flex gap-1">
                     <Button
                       size="sm"
-                      variant={isTestnet ? 'primary' : 'ghost'}
+                      variant={executionMode === 'paper' ? 'primary' : 'ghost'}
                       className="h-7 px-2 font-mono text-xs"
-                      onClick={() => setIsTestnet(true)}
+                      onClick={() => {
+                        setExecutionMode('paper');
+                        setOrderStatus(null);
+                      }}
+                    >
+                      Paper Demo
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant={executionMode === 'testnet' ? 'secondary' : 'ghost'}
+                      className="h-7 px-2 font-mono text-xs"
+                      onClick={() => {
+                        setExecutionMode('testnet');
+                        setOrderStatus(null);
+                      }}
                     >
                       Testnet
                     </Button>
                     <Button
                       size="sm"
-                      variant={!isTestnet ? 'danger' : 'ghost'}
+                      variant={executionMode === 'mainnet' ? 'danger' : 'ghost'}
                       className="h-7 px-2 font-mono text-xs"
-                      onClick={() => setIsTestnet(false)}
+                      onClick={() => {
+                        setExecutionMode('mainnet');
+                        setOrderStatus(null);
+                      }}
                     >
                       Mainnet
                     </Button>
                   </div>
                 </div>
 
-                {connectedSigner === null ? (
+                {isPaperMode ? (
+                  <Button
+                    size="sm"
+                    variant={side === 'buy' ? 'primary' : 'danger'}
+                    className="w-full font-mono text-xs uppercase"
+                    disabled={
+                      activeMarket === null ||
+                      resolvedSize <= 0 ||
+                      (orderType === 'limit' && !limitPriceState.valid)
+                    }
+                    onClick={handleSubmitPaperOrder}
+                  >
+                    {`Submit Paper ${side === 'buy' ? 'Long' : 'Short'} (${orderType})`}
+                  </Button>
+                ) : connectedSigner === null ? (
                   <Button
                     size="sm"
                     variant="primary"
@@ -699,7 +909,10 @@ export default function TradePage() {
                           <button
                             key={`ask-${level.price}`}
                             type="button"
-                            onClick={() => setLimitPriceInput(String(level.price))}
+                            onClick={() => {
+                              setOrderType('limit');
+                              setLimitPriceInput(String(level.price));
+                            }}
                             className="flex w-full justify-between rounded px-1 py-0.5 text-rose-400 transition-colors hover:bg-muted/60 cursor-pointer"
                             title={`Fill limit price ${level.price}`}
                           >
@@ -719,7 +932,10 @@ export default function TradePage() {
                         <button
                           key={`bid-${level.price}`}
                           type="button"
-                          onClick={() => setLimitPriceInput(String(level.price))}
+                          onClick={() => {
+                            setOrderType('limit');
+                            setLimitPriceInput(String(level.price));
+                          }}
                           className="flex w-full justify-between rounded px-1 py-0.5 text-emerald-400 transition-colors hover:bg-muted/60 cursor-pointer"
                           title={`Fill limit price ${level.price}`}
                         >
@@ -736,6 +952,17 @@ export default function TradePage() {
             </Card>
           </div>
         </div>
+
+        {isPaperMode ? (
+          <HyperliquidPaperPanel
+            summary={paperSummary}
+            openOrders={paperState.openOrders}
+            fills={paperState.fills}
+            onClosePosition={handleClosePaperPosition}
+            onCancelOrder={handleCancelPaperOrder}
+            onResetAccount={handleResetPaperAccount}
+          />
+        ) : null}
 
         <Card>
           <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

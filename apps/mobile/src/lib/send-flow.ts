@@ -1,3 +1,10 @@
+import {
+  formatBaseUnitsShort,
+  parseDecimalToBaseUnits,
+  validateSendInput,
+  type FeeTier,
+  type SendChain,
+} from '@stackr/features';
 import { validateAddress } from '@stackr/models';
 import {
   broadcastBtcTx,
@@ -49,57 +56,8 @@ export async function inspectBtcCoins(params: {
   });
 }
 
-export type SendChain = 'btc' | 'stx';
-export type FeeTier = 'slow' | 'medium' | 'fast';
-
-/**
- * Exact decimal-string to base-unit BigInt parser (no float precision loss).
- * `decimals = 8` for BTC (satoshis), `decimals = 6` for STX (microSTX).
- */
-export function parseDecimalToBaseUnits(input: string, decimals: number): bigint | null {
-  const trimmed = input.trim();
-  if (!/^\d+(\.\d+)?$/.test(trimmed)) return null;
-  const [whole = '0', frac = ''] = trimmed.split('.');
-  if (frac.length > decimals) return null;
-  const paddedFrac = frac.padEnd(decimals, '0');
-  const combined = `${whole}${paddedFrac}`.replace(/^0+(?=\d)/, '');
-  const value = BigInt(combined);
-  return value > 0n ? value : null;
-}
-
-export function formatBaseUnitsShort(amount: bigint, decimals: number): string {
-  const divisor = 10n ** BigInt(decimals);
-  const whole = amount / divisor;
-  const frac = (amount % divisor).toString().padStart(decimals, '0').replace(/0+$/, '');
-  return frac === '' ? whole.toString() : `${whole.toString()}.${frac}`;
-}
-
-export function validateSendInput(params: {
-  chain: SendChain;
-  recipient: string;
-  amountText: string;
-}): { ok: true; recipient: string; baseUnits: bigint } | { ok: false; error: string } {
-  const recipient = params.recipient.trim();
-  if (recipient === '') {
-    return { ok: false, error: 'Enter a recipient address.' };
-  }
-  const addrCheck = validateAddress(params.chain, recipient);
-  if (!addrCheck.valid) {
-    return {
-      ok: false,
-      error: addrCheck.error ?? `Invalid ${params.chain.toUpperCase()} recipient address.`,
-    };
-  }
-  const decimals = params.chain === 'btc' ? 8 : 6;
-  const baseUnits = parseDecimalToBaseUnits(params.amountText, decimals);
-  if (baseUnits === null) {
-    return {
-      ok: false,
-      error: `Enter a positive amount (up to ${decimals} decimal places).`,
-    };
-  }
-  return { ok: true, recipient, baseUnits };
-}
+export { formatBaseUnitsShort, parseDecimalToBaseUnits, validateSendInput };
+export type { FeeTier, SendChain };
 
 export interface SendTxOutcome {
   chain: SendChain;

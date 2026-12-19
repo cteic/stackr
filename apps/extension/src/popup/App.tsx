@@ -278,6 +278,7 @@ export function App() {
     setSnapshot(res.state);
     setRevealedMnemonic(null);
     setReceiveAccount(null);
+    setTab('accounts');
     setSendStep('form');
     setSendError(null);
     setSendResult(null);
