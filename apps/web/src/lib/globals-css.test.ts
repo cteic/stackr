@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 describe('apps/web/src/app/globals.css scrollbar theme tokens', () => {
   it('defines theme-token scrollbar rules for standard and WebKit engines', () => {
-    const css = readFileSync(resolve(process.cwd(), 'src/app/globals.css'), 'utf8');
+    const css = readFileSync(resolve(import.meta.dirname, '../app/globals.css'), 'utf8');
 
     expect(css).toContain('scrollbar-width: thin');
     expect(css).toContain('scrollbar-color: var(--color-input) transparent');
