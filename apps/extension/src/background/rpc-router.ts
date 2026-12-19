@@ -8,6 +8,17 @@ import {
   type StackrSigner,
 } from '@stackr/signer';
 
+import type { ChromeStorageArea } from '../chrome-types.js';
+import {
+  CHAIN_LABELS,
+  GRANTS_STORAGE_KEY,
+  parseGrants,
+  WALLET_CHAINS,
+  type Grants,
+} from '../grants.js';
+import { ProviderRpcError, RPC_ERROR_CODES } from '../rpc-errors.js';
+import { PENDING_STORAGE_KEY } from '../storage-keys.js';
+
 /**
  * Multi-chain RPC router for the Stackr MV3 extension background service worker.
  *
@@ -39,14 +50,24 @@ export type SupportedRpcMethod =
   | 'sui_getAddress'
   | 'sui_signMessage';
 
+export type ApprovalKind = 'connect' | 'sign';
+
 export interface PendingApproval {
   id: string;
   origin: string;
+  kind: ApprovalKind;
   chain: SignerChain;
+  /** Chains a connect request would share; the single chain for a signing request. */
+  chains: SignerChain[];
   method: SupportedRpcMethod;
   summary: string;
   payloadDisplay: string;
   createdAt: string;
+}
+
+export interface ApprovedOrigin {
+  origin: string;
+  chains: SignerChain[];
 }
 
 interface QueuedEntry {
@@ -56,15 +77,29 @@ interface QueuedEntry {
   reject: (reason: Error) => void;
 }
 
+export interface RpcRouterStorage {
+  /** Persistent: site grants. */
+  local: ChromeStorageArea;
+  /** Cleared when the browser closes: the pending request list. */
+  session: ChromeStorageArea;
+}
+
 export interface RpcRouter {
-  isOriginApproved(origin: string): boolean;
-  approveOrigin(origin: string): void;
-  revokeOrigin(origin: string): void;
-  listApprovedOrigins(): string[];
+  /** Settles once stored grants are loaded and stale requests are cleared. */
+  readonly ready: Promise<void>;
+  isOriginApproved(origin: string, chain?: SignerChain): boolean;
+  approveOrigin(origin: string, chains?: readonly SignerChain[]): Promise<void>;
+  revokeOrigin(origin: string): Promise<void>;
+  rejectAllPending(error: ProviderRpcError): Promise<void>;
+  listApprovedOrigins(): ApprovedOrigin[];
   listPendingApprovals(): PendingApproval[];
   resolveApproval(id: string, approved: boolean): Promise<void>;
   handleRpc(input: { origin: string; method: string; params?: unknown }): Promise<unknown>;
 }
+
+export { PENDING_STORAGE_KEY };
+/** A site may have this many requests waiting; more are refused until it gets answers. */
+export const MAX_PENDING_PER_ORIGIN = 5;
 
 const DEFAULT_ETH_CHAIN_ID = '0x1';
 
@@ -109,23 +144,48 @@ function asRecord(value: unknown): Record<string, unknown> {
   return isRecord(value) ? value : {};
 }
 
-function resolveConnectChain(method: ConnectMethod): SignerChain {
+function connectChains(method: ConnectMethod): SignerChain[] {
   switch (method) {
     case 'eth_requestAccounts':
-      return 'eth';
+      return ['eth'];
     case 'stx_getAddresses':
-      return 'stx';
+      return ['stx'];
     case 'sol_connect':
     case 'sol_getAddress':
-      return 'sol';
+      return ['sol'];
     case 'sui_getAddress':
-      return 'sui';
+      return ['sui'];
+    case 'btc_getAddresses':
+      return ['btc'];
     case 'getAddresses':
     case 'leather_getAddresses':
-    case 'btc_getAddresses':
-      return 'btc';
+      return ['btc', 'stx'];
   }
 }
+
+/** Plain words for a connect prompt: exactly what the site gets. */
+export function describeConnectGrant(origin: string, chains: readonly SignerChain[]): string {
+  const names = chains.map((chain) => CHAIN_LABELS[chain]).join(', ');
+  return [
+    `${origin} will see your public address on: ${names}.`,
+    `It can then ask you to sign ${names} messages and transactions. Each request asks you first.`,
+    'Other chains stay hidden from this site.',
+  ].join('\n');
+}
+
+/** Chain each signing method needs; Leather `signMessage` picks its chain from params. */
+const SIGNING_METHOD_CHAINS: ReadonlyMap<string, SignerChain> = new Map<string, SignerChain>([
+  ['btc_signMessage', 'btc'],
+  ['signPsbt', 'btc'],
+  ['leather_signPsbt', 'btc'],
+  ['stx_signMessage', 'stx'],
+  ['stx_signTransaction', 'stx'],
+  ['personal_sign', 'eth'],
+  ['eth_signTypedData_v4', 'eth'],
+  ['sol_signMessage', 'sol'],
+  ['sol_signTransaction', 'sol'],
+  ['sui_signMessage', 'sui'],
+]);
 
 function isConnectMethod(method: string): method is ConnectMethod {
   return (
@@ -250,6 +310,15 @@ function toHexDecodeUtf8(maybeHex: string): string {
   }
 }
 
+function parseJsonText(text: string): unknown {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return parsed;
+  } catch {
+    throw new ProviderRpcError(RPC_ERROR_CODES.invalidParams, 'Typed data is not valid JSON');
+  }
+}
+
 function hexToBase64(value: string): string {
   if (!/^(?:[0-9a-fA-F]{2})+$/.test(value)) return '';
   let binary = '';
@@ -261,12 +330,16 @@ function hexToBase64(value: string): string {
 
 export function createRpcRouter(deps: {
   signer: StackrSigner;
-  isUnlocked: () => boolean;
+  isUnlocked: () => boolean | Promise<boolean>;
   makeId?: () => string;
   /** Called once per queued request, so the caller can open the prompt. */
   onApprovalQueued?: () => void;
+  /** Called after any request leaves the queue, with how many remain. */
+  onQueueChanged?: (remaining: number) => void;
+  /** Leave out for an in-memory router (tests). */
+  storage?: RpcRouterStorage;
 }): RpcRouter {
-  const approvedOrigins = new Set<string>();
+  let grants: Grants = {};
   const pending = new Map<string, QueuedEntry>();
   let seq = 0;
 
@@ -277,24 +350,97 @@ export function createRpcRouter(deps: {
       return `req-${Date.now()}-${seq}`;
     });
 
-  function requireUnlocked(): void {
-    if (!deps.isUnlocked()) {
-      throw new Error('Stackr Wallet is locked. Unlock the extension to continue.');
+  async function load(): Promise<void> {
+    if (deps.storage === undefined) return;
+    const stored = await deps.storage.local.get(GRANTS_STORAGE_KEY);
+    // Merge so a grant made before loading finished is kept.
+    grants = { ...parseGrants(stored[GRANTS_STORAGE_KEY]), ...grants };
+    // Requests left from a stopped worker have lost their caller; drop them.
+    await deps.storage.session.remove(PENDING_STORAGE_KEY);
+  }
+
+  const ready = load();
+
+  async function persistGrants(): Promise<void> {
+    if (deps.storage === undefined) return;
+    await deps.storage.local.set({ [GRANTS_STORAGE_KEY]: grants });
+  }
+
+  async function persistPending(): Promise<void> {
+    if (deps.storage === undefined) return;
+    await deps.storage.session.set({
+      [PENDING_STORAGE_KEY]: [...pending.values()].map((entry) => entry.approval),
+    });
+  }
+
+  function hasGrant(origin: string, chain?: SignerChain): boolean {
+    const chains = grants[origin];
+    if (chains === undefined || chains.length === 0) return false;
+    return chain === undefined || chains.includes(chain);
+  }
+
+  async function addGrant(origin: string, chains: readonly SignerChain[]): Promise<void> {
+    const current = grants[origin] ?? [];
+    const merged = [...current];
+    for (const chain of chains) {
+      if (!merged.includes(chain)) merged.push(chain);
+    }
+    grants = { ...grants, [origin]: merged };
+    await persistGrants();
+  }
+
+  async function requireUnlocked(): Promise<void> {
+    if (!(await deps.isUnlocked())) {
+      throw new ProviderRpcError(
+        RPC_ERROR_CODES.unauthorized,
+        'Stackr Wallet is locked. Unlock the extension to continue.'
+      );
     }
   }
 
   async function requireOwnEthAccount(requested: unknown): Promise<string> {
     const { address } = await deps.signer.getAccount('eth', 0);
     if (typeof requested !== 'string' || requested.toLowerCase() !== address.toLowerCase()) {
-      throw new Error('The requested account does not belong to this wallet');
+      throw new ProviderRpcError(
+        RPC_ERROR_CODES.unauthorized,
+        'The requested account does not belong to this wallet'
+      );
     }
     return address;
   }
 
-  function enqueue(
+  function settle(id: string): QueuedEntry | undefined {
+    const entry = pending.get(id);
+    if (entry === undefined) return undefined;
+    pending.delete(id);
+    void persistPending();
+    deps.onQueueChanged?.(pending.size);
+    return entry;
+  }
+
+  function rejectWhere(predicate: (approval: PendingApproval) => boolean, error: Error): void {
+    for (const [id, entry] of [...pending.entries()]) {
+      if (!predicate(entry.approval)) continue;
+      settle(id);
+      entry.reject(error);
+    }
+  }
+
+  function queue(
     approval: Omit<PendingApproval, 'id' | 'createdAt'>,
     execute: () => Promise<unknown>
   ): Promise<unknown> {
+    const waiting = [...pending.values()].filter(
+      (entry) => entry.approval.origin === approval.origin
+    ).length;
+    if (waiting >= MAX_PENDING_PER_ORIGIN) {
+      return Promise.reject(
+        new ProviderRpcError(
+          RPC_ERROR_CODES.resourceUnavailable,
+          'Too many requests are waiting from this site. Answer them in Stackr Wallet first.'
+        )
+      );
+    }
     const id = makeId();
     const fullApproval: PendingApproval = {
       ...approval,
@@ -303,29 +449,75 @@ export function createRpcRouter(deps: {
     };
     return new Promise((resolve, reject) => {
       pending.set(id, { approval: fullApproval, execute, resolve, reject });
+      void persistPending();
       deps.onApprovalQueued?.();
     });
   }
 
+  /** Queue a signing request; the origin must hold a grant for its chain. */
+  function enqueue(
+    approval: Omit<PendingApproval, 'id' | 'createdAt' | 'kind' | 'chains'>,
+    execute: () => Promise<unknown>
+  ): Promise<unknown> {
+    if (!hasGrant(approval.origin, approval.chain)) {
+      return Promise.reject(
+        new ProviderRpcError(
+          RPC_ERROR_CODES.unauthorized,
+          `${approval.origin} is not connected to ${CHAIN_LABELS[approval.chain]}. Call a connect method first.`
+        )
+      );
+    }
+    return queue({ ...approval, kind: 'sign', chains: [approval.chain] }, execute);
+  }
+
   return {
-    isOriginApproved: (origin) => approvedOrigins.has(origin),
-    approveOrigin(origin) {
-      approvedOrigins.add(requireOrigin(origin));
+    ready,
+    isOriginApproved: (origin, chain) => hasGrant(origin, chain),
+    async approveOrigin(origin, chains = WALLET_CHAINS) {
+      await addGrant(requireOrigin(origin), chains);
     },
-    revokeOrigin(origin) {
-      approvedOrigins.delete(origin);
+    async revokeOrigin(origin) {
+      await ready;
+      const { [origin]: _removed, ...rest } = grants;
+      grants = rest;
+      rejectWhere(
+        (approval) => approval.origin === origin,
+        new ProviderRpcError(RPC_ERROR_CODES.unauthorized, 'Access for this site was removed')
+      );
+      await persistGrants();
     },
-    listApprovedOrigins: () => [...approvedOrigins],
+    async rejectAllPending(error) {
+      rejectWhere(() => true, error);
+      await persistPending();
+    },
+    listApprovedOrigins: () =>
+      Object.entries(grants)
+        .filter(([, chains]) => chains.length > 0)
+        .map(([origin, chains]) => ({ origin, chains: [...chains] })),
     listPendingApprovals: () => [...pending.values()].map((entry) => entry.approval),
 
     async resolveApproval(id, approved) {
       const entry = pending.get(id);
-      if (entry === undefined) return;
-      pending.delete(id);
+      if (entry === undefined) {
+        throw new Error('This request is no longer waiting. It may have been answered or expired.');
+      }
       if (!approved) {
-        entry.reject(new Error('User rejected request'));
+        settle(id);
+        entry.reject(new ProviderRpcError(RPC_ERROR_CODES.userRejected, 'User rejected request'));
         return;
       }
+      if (!(await deps.isUnlocked())) {
+        throw new Error('Unlock Stackr Wallet before approving this request.');
+      }
+      const { approval } = entry;
+      if (approval.kind === 'sign' && !hasGrant(approval.origin, approval.chain)) {
+        settle(id);
+        entry.reject(
+          new ProviderRpcError(RPC_ERROR_CODES.unauthorized, 'Access for this site was removed')
+        );
+        throw new Error('This site is no longer connected, so the request was rejected.');
+      }
+      settle(id);
       try {
         const result = await entry.execute();
         entry.resolve(result);
@@ -336,26 +528,28 @@ export function createRpcRouter(deps: {
 
     async handleRpc({ origin: rawOrigin, method, params }) {
       const origin = requireOrigin(rawOrigin);
+      await ready;
 
       if (method === 'eth_chainId') {
         return DEFAULT_ETH_CHAIN_ID;
       }
 
       if (method === 'eth_accounts') {
-        if (!deps.isUnlocked() || !approvedOrigins.has(origin)) return [];
+        if (!(await deps.isUnlocked()) || !hasGrant(origin, 'eth')) return [];
         const eth = await deps.signer.getAccount('eth', 0);
         return [eth.address];
       }
 
       if (method === 'sol_connect' && asRecord(params).onlyIfTrusted === true) {
-        if (!deps.isUnlocked() || !approvedOrigins.has(origin)) {
-          throw new Error('Origin is not trusted for silent Solana connection');
+        if (!(await deps.isUnlocked()) || !hasGrant(origin, 'sol')) {
+          throw new ProviderRpcError(
+            RPC_ERROR_CODES.unauthorized,
+            'Origin is not trusted for silent Solana connection'
+          );
         }
         const sol = await deps.signer.getAccount('sol', 0);
         return { address: sol.address, publicKey: sol.publicKey };
       }
-
-      requireUnlocked();
 
       // Connection / address discovery methods
       if (isConnectMethod(method)) {
@@ -428,30 +622,43 @@ export function createRpcRouter(deps: {
           }
         };
 
-        if (approvedOrigins.has(origin)) {
+        const chains = connectChains(method);
+        const unlocked = await deps.isUnlocked();
+        if (unlocked && chains.every((chain) => hasGrant(origin, chain))) {
           return returnForMethod();
         }
 
-        const chain = resolveConnectChain(method);
-
-        return enqueue(
+        // A locked wallet queues the request too: the prompt opens on the
+        // unlock screen and shows the request once the user unlocks.
+        const [firstChain = 'eth'] = chains;
+        return queue(
           {
             origin,
-            chain,
+            kind: 'connect',
+            chain: firstChain,
+            chains,
             method,
-            summary: `Connect ${origin} to view your wallet addresses`,
-            payloadDisplay: `Allow ${origin} to read public addresses`,
+            summary: `Connect ${origin}`,
+            payloadDisplay: describeConnectGrant(origin, chains),
           },
           async () => {
-            approvedOrigins.add(origin);
-            return returnForMethod();
+            // Derive first: a failed derivation must not leave a grant behind.
+            const result = await returnForMethod();
+            await addGrant(origin, chains);
+            return result;
           }
         );
       }
 
-      if (!approvedOrigins.has(origin)) {
-        throw new Error(`Origin ${origin} is not connected. Call a connect method first.`);
+      const requiredChain = SIGNING_METHOD_CHAINS.get(method);
+      if (!hasGrant(origin, requiredChain)) {
+        throw new ProviderRpcError(
+          RPC_ERROR_CODES.unauthorized,
+          `Origin ${origin} is not connected. Call a connect method first.`
+        );
       }
+
+      await requireUnlocked();
 
       // Signing methods ALWAYS require explicit user approval in the queue
       switch (method) {
@@ -632,7 +839,7 @@ export function createRpcRouter(deps: {
           const arr = asArray(params);
           const rawData = arr[1];
           const parsedJson: unknown =
-            typeof rawData === 'string' ? (JSON.parse(rawData) as unknown) : rawData;
+            typeof rawData === 'string' ? parseJsonText(rawData) : rawData;
           const typedData = EthTypedDataPayloadSchema.parse(parsedJson);
           const account = await requireOwnEthAccount(arr[0]);
           return enqueue(
@@ -729,7 +936,10 @@ export function createRpcRouter(deps: {
         }
 
         default:
-          throw new Error(`Unsupported RPC method: ${method}`);
+          throw new ProviderRpcError(
+            RPC_ERROR_CODES.unsupportedMethod,
+            `Unsupported RPC method: ${method}`
+          );
       }
     },
   };
