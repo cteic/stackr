@@ -16,7 +16,6 @@ import {
   subscribeEvmAccountChanges,
 } from '@/lib/hyperliquid-wallet';
 import { approveLiveBuilderFee, submitLiveHyperliquidAction } from '@/lib/live-trade-actions';
-import { readStoredPaperAccount } from '@/lib/paper-account-storage';
 import {
   canCancelLiveOrders,
   isLiveTradeMode,
@@ -31,6 +30,7 @@ import {
   closePaperPosition,
   createInitialPaperAccount,
   derivePaperAccountSummary,
+  parsePaperAccountStateResult,
   placePaperOrder,
   tickPaperAccount,
   type PaperAccountState,
@@ -271,9 +271,9 @@ export default function TradePage() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     try {
-      const stored = readStoredPaperAccount(window.localStorage.getItem(PAPER_STORAGE_KEY));
+      const stored = parsePaperAccountStateResult(window.localStorage.getItem(PAPER_STORAGE_KEY));
       setPaperState(stored.state);
-      setPaperResetNotice(stored.wasReset);
+      setPaperResetNotice(stored.reset);
     } catch {
       // Storage blocked (e.g. private browsing); continue with in-memory synthetic account.
     }
@@ -284,8 +284,8 @@ export default function TradePage() {
     if (typeof window === 'undefined') return;
     function handleStorage(event: StorageEvent) {
       if (event.key !== PAPER_STORAGE_KEY || event.newValue === null) return;
-      const stored = readStoredPaperAccount(event.newValue);
-      if (stored.wasReset) return;
+      const stored = parsePaperAccountStateResult(event.newValue);
+      if (stored.reset) return;
       setPaperState(stored.state);
     }
     window.addEventListener('storage', handleStorage);

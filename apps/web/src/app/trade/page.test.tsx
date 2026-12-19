@@ -1,4 +1,5 @@
 import type * as HyperliquidWalletModule from '@/lib/hyperliquid-wallet';
+import { createInitialPaperAccount } from '@stackr/features';
 import type * as ServicesModule from '@stackr/services';
 import { formatFiat, formatHyperliquidPrice, formatHyperliquidSize } from '@stackr/services';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -273,6 +274,13 @@ describe('TradePage paper storage', () => {
     expect(
       await screen.findByText('Saved paper account could not be read, so it was reset to $100,000.')
     ).toBeTruthy();
+  });
+
+  it('does not flag a stored account that is valid', async () => {
+    localStorage.setItem(PAPER_STORAGE_KEY, JSON.stringify(createInitialPaperAccount()));
+    renderTradePage();
+    await screen.findByText('Paper Trading Portfolio');
+    expect(screen.queryByText(/Saved paper account could not be read/)).toBeNull();
   });
 
   it('follows paper account changes made in another tab', async () => {
