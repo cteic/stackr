@@ -6,13 +6,17 @@ import { z } from 'zod';
  * popups, and Node 24 Vitest tests via `globalThis.crypto.subtle`.
  */
 export const DEFAULT_PBKDF2_ITERATIONS = 600_000;
+/** OWASP's 2023 floor for PBKDF2-HMAC-SHA256; a stored vault below it is refused. */
+export const MIN_PBKDF2_ITERATIONS = 600_000;
+/** Above this, unlock would hang the worker for minutes: a corrupt or hostile vault. */
+export const MAX_PBKDF2_ITERATIONS = 10_000_000;
 const SALT_BYTES = 16;
 const IV_BYTES = 12;
 
 export const EncryptedVaultSchema = z.object({
   version: z.literal(1),
   kdf: z.literal('PBKDF2-SHA256'),
-  iterations: z.number().int().positive(),
+  iterations: z.number().int().min(MIN_PBKDF2_ITERATIONS).max(MAX_PBKDF2_ITERATIONS),
   saltBase64: z.string().min(1),
   ivBase64: z.string().min(1),
   ciphertextBase64: z.string().min(1),
@@ -71,6 +75,15 @@ export async function encryptVault(
 ): Promise<EncryptedVault> {
   if (password.length < 8) {
     throw new Error('Vault password must be at least 8 characters');
+  }
+  if (
+    !Number.isInteger(iterations) ||
+    iterations < MIN_PBKDF2_ITERATIONS ||
+    iterations > MAX_PBKDF2_ITERATIONS
+  ) {
+    throw new Error(
+      `PBKDF2 iterations must be a whole number from ${MIN_PBKDF2_ITERATIONS} to ${MAX_PBKDF2_ITERATIONS}`
+    );
   }
 
   const salt = new Uint8Array(new ArrayBuffer(SALT_BYTES));
