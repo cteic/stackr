@@ -20,7 +20,7 @@ import {
   isDemoWallet,
 } from '@/lib/demo-portfolio';
 import { useGoldPrice } from '@/lib/gold-price-queries';
-import { holdingsAtom, onlyDemoGoldAtom } from '@/lib/holdings-store';
+import { demoHoldingIdsAtom, holdingsAtom, onlyDemoGoldAtom } from '@/lib/holdings-store';
 import { maskFiat } from '@/lib/mask-fiat';
 import {
   aggregateCryptoPositions,
@@ -58,7 +58,8 @@ export default function DashboardPage() {
   const connectedAddresses = useAtomValue(connectedAddressesAtom);
   const currency = useAtomValue(currencyAtom);
   const hideBalance = useAtomValue(hideBalanceAtom);
-  const holdings = useAtomValue(holdingsAtom);
+  const allHoldings = useAtomValue(holdingsAtom);
+  const demoHoldingIds = useAtomValue(demoHoldingIdsAtom);
 
   // Connected addresses that are not already watch-listed become virtual
   // wallets, so an ETH or SOL account reached through a wallet renders through
@@ -71,6 +72,14 @@ export default function DashboardPage() {
   // deterministically so the demo never fails on keyless or rate-limited APIs.
   const liveWallets = allWallets.filter((w) => !isDemoWallet(w));
   const liveWalletIndexById = new Map(liveWallets.map((w, idx) => [w.id, idx]));
+
+  // Demo entries are never summed with real ones: once any live wallet or real
+  // holding exists, totals count only the real entries.
+  const realHoldings = allHoldings.filter(({ id }) => !demoHoldingIds.has(id));
+  const hasDemoEntries = liveWallets.length < allWallets.length || demoHoldingIds.size > 0;
+  const excludeDemoFromTotal =
+    hasDemoEntries && (liveWallets.length > 0 || realHoldings.length > 0);
+  const holdings = excludeDemoFromTotal ? realHoldings : allHoldings;
 
   // Addresses (watched + connected) feed the liquidation-health adapters,
   // grouped by chain: EVM -> Aave, Solana -> Kamino, Stacks -> Zest + Granite.
@@ -149,6 +158,7 @@ export default function DashboardPage() {
   // Wallet balances and manual holdings collapse to the same priced shape, so
   // a manual position is indistinguishable from a watched balance downstream.
   const walletPositions = allWallets.flatMap<CryptoPosition>((wallet, i) => {
+    if (excludeDemoFromTotal && isDemoWallet(wallet)) return [];
     const balance = resolvedBalances[i]?.data;
     return balance ? [{ chain: wallet.chain, quantity: parseFloat(balance.balance) }] : [];
   });
@@ -237,7 +247,7 @@ export default function DashboardPage() {
       ? getDemoSparkline(primaryChain, currency)
       : undefined
     : livePriceHistory?.map((p) => p.price);
-  const hasAnything = allWallets.length > 0 || holdings.length > 0;
+  const hasAnything = allWallets.length > 0 || allHoldings.length > 0;
   const hasNonCryptoSummary = cashTotal > 0 || stockTotal > 0 || goldTotal > 0 || assetTotal > 0;
 
   return (
@@ -260,7 +270,7 @@ export default function DashboardPage() {
           <FirstRunHero />
         ) : (
           <>
-            <DemoNotice />
+            <DemoNotice excludedFromTotal={excludeDemoFromTotal} />
             {incomplete && (
               <div
                 role="status"

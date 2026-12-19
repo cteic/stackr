@@ -9,7 +9,12 @@ import { useAtomValue, useSetAtom } from 'jotai';
  * Lets a visitor clear only the synthetic demo entries in one click without
  * disturbing any personal addresses or holdings they added alongside them.
  */
-export function DemoNotice() {
+export interface DemoNoticeProps {
+  /** True when real wallets or holdings exist, so the total leaves the demo entries out. */
+  excludedFromTotal?: boolean;
+}
+
+export function DemoNotice({ excludedFromTotal = false }: DemoNoticeProps) {
   const hasWallets = useAtomValue(hasDemoWalletsAtom);
   const hasHoldings = useAtomValue(hasDemoHoldingsAtom);
   const removeWallets = useSetAtom(removeDemoWalletsAtom);
@@ -29,6 +34,7 @@ export function DemoNotice() {
       <p className="text-muted-foreground">
         <strong className="text-foreground">Synthetic demo portfolio</strong> · Sample balances,
         lending health and activity run locally with no live keys.
+        {excludedFromTotal && ' Demo wallets and holdings are not included in your total.'}
       </p>
       <button
         type="button"
