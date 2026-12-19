@@ -13,5 +13,7 @@ appId: ie.stackr.wallet
 - assertVisible: 'Send'
 - assertVisible: 'Bitcoin'
 - assertVisible: 'Ordinals & Runes protection'
+- assertVisible: 'Review send'
+- assertNotVisible: 'Hold to sign & send BTC'
 - tapOn: 'Cancel'
 - assertVisible: 'Self-custody accounts'
