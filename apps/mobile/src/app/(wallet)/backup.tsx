@@ -232,10 +232,18 @@ export default function BackupScreen() {
                 paddingVertical={visual.space[2]}
                 gap={visual.space[2]}
               >
-                <Text color={visual.colour.textMuted} fontSize={8} fontFamily={visual.family.mono}>
+                <Text
+                  color={visual.colour.textMuted}
+                  fontSize={visual.typeSize[1]}
+                  fontFamily={visual.family.mono}
+                >
                   {index + 1}
                 </Text>
-                <Text color={visual.colour.text} fontSize={12} fontFamily={visual.family.mono}>
+                <Text
+                  color={visual.colour.text}
+                  fontSize={visual.typeSize[3]}
+                  fontFamily={visual.family.mono}
+                >
                   {word}
                 </Text>
               </XStack>

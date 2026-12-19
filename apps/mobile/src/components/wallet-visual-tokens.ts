@@ -28,6 +28,7 @@ export const walletVisualTokens = {
     5: '5',
   },
   typeSize: {
+    1: '1',
     2: '2',
     3: '3',
     4: '4',
