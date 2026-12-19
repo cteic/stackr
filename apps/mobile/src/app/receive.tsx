@@ -1,6 +1,7 @@
 import { ReceiveView } from '@/components/receive-view';
 import { resolveReceiveRequest } from '@/lib/receive-request';
 import { useWalletState } from '@/lib/use-wallet-state';
+import { useWatchedWallets } from '@/lib/watch-singleton';
 import { chainMeta } from '@stackr/models';
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -10,9 +11,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export default function ReceiveScreen() {
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ chain?: string }>();
+  const params = useLocalSearchParams<{ chain?: string; watched?: string }>();
   const { accountsView } = useWalletState();
-  const request = resolveReceiveRequest(params.chain, accountsView.accounts);
+  const { watchedWallets } = useWatchedWallets();
+  const request = resolveReceiveRequest(params.chain, accountsView.accounts, {
+    id: params.watched,
+    wallets: watchedWallets,
+  });
   const validChain = request.ok ? request.chain : null;
   const validAddress = request.ok ? request.address : null;
 

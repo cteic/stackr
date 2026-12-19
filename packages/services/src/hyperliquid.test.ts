@@ -6,6 +6,7 @@ import {
   fetchHyperliquidAccount,
   fetchHyperliquidCandles,
   fetchHyperliquidMarkets,
+  fetchHyperliquidOpenOrders,
   fetchHyperliquidOrderBook,
   formatHyperliquidDecimal,
   HYPERLIQUID_INFO_URL,
@@ -221,6 +222,64 @@ describe('hyperliquid services', () => {
     expect(() => buildHyperliquidCancelAction({ assetIndex: -1, orderId: 1 })).toThrow();
   });
 
+  it('rejects invalid EVM addresses and parses open orders', async () => {
+    await expect(
+      fetchHyperliquidOpenOrders('SP2J6ZY48GV1EZ5V2V5RB9MP66SW86PYKKNRV9EJ7')
+    ).rejects.toThrow('valid 0x EVM address');
+
+    const userAddress = '0x2222222222222222222222222222222222222222';
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      mockJsonResponse([
+        {
+          coin: 'BTC',
+          side: 'B',
+          limitPx: '61250.5',
+          sz: '0.25',
+          origSz: '0.5',
+          oid: 987654321,
+          timestamp: 1710000000000,
+        },
+        {
+          coin: 'ETH',
+          side: 'A',
+          limitPx: '3400.0',
+          sz: '1.5',
+          oid: 987654322,
+          timestamp: 1710000005000,
+        },
+      ])
+    );
+
+    const orders = await fetchHyperliquidOpenOrders(`  ${userAddress}  `);
+    expect(fetchMock).toHaveBeenCalledWith(
+      HYPERLIQUID_INFO_URL,
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ type: 'openOrders', user: userAddress }),
+      })
+    );
+    expect(orders).toEqual([
+      {
+        oid: 987654321,
+        coin: 'BTC',
+        side: 'buy',
+        limitPx: 61250.5,
+        size: 0.25,
+        origSize: 0.5,
+        timestamp: 1710000000000,
+      },
+      {
+        oid: 987654322,
+        coin: 'ETH',
+        side: 'sell',
+        limitPx: 3400,
+        size: 1.5,
+        origSize: 1.5,
+        timestamp: 1710000005000,
+      },
+    ]);
+  });
+
   it('reads every market input from Testnet when asked to', async () => {
     const fetchMock = vi
       .spyOn(globalThis, 'fetch')
@@ -231,9 +290,10 @@ describe('hyperliquid services', () => {
       fetchHyperliquidCandles('BTC', '1h', undefined, options),
       fetchHyperliquidOrderBook('BTC', options),
       fetchHyperliquidAccount('0x1111111111111111111111111111111111111111', options),
+      fetchHyperliquidOpenOrders('0x1111111111111111111111111111111111111111', options),
     ]);
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(
-      Array.from({ length: 4 }, () => HYPERLIQUID_TESTNET_INFO_URL)
+      Array.from({ length: 5 }, () => HYPERLIQUID_TESTNET_INFO_URL)
     );
   });
 });

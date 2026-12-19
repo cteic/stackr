@@ -1,4 +1,5 @@
 import { BackupBanner } from '@/components/backup-banner';
+import type { WalletAccount } from '@/lib/accounts';
 import { useCurrency } from '@/lib/currency-store';
 import { useLinkSession } from '@/lib/link-singleton';
 import { bootstrapLocalWallet } from '@/lib/local-wallet-singleton';
@@ -8,6 +9,7 @@ import { useSignQueue } from '@/lib/sign-queue-singleton';
 import { useBackupStatus } from '@/lib/use-backup-status';
 import { useWalletState } from '@/lib/use-wallet-state';
 import { derivePortfolioTotal } from '@/lib/wallet-ui-adapters';
+import { useWatchedWallets } from '@/lib/watch-singleton';
 import { createPortfolioRowView } from '@stackr/features';
 import { chainMeta } from '@stackr/models';
 import {
@@ -32,46 +34,66 @@ import { ScrollView } from 'tamagui';
 export default function BalanceScreen() {
   const insets = useSafeAreaInsets();
   const { accountsView, localWallet, logout } = useWalletState();
+  const { watchedWallets } = useWatchedWallets();
   const { queue } = useSignQueue();
   const { link } = useLinkSession();
   const { hideBalances, toggleHideBalances } = usePrivacySettings();
   const { currency, cycleCurrency } = useCurrency();
 
-  const balances = useAccountBalances(accountsView.accounts);
+  const watchedAccounts: WalletAccount[] = useMemo(
+    () => watchedWallets.map((wallet) => ({ wallet, source: 'local' as const })),
+    [watchedWallets]
+  );
+
+  const allAccounts = useMemo(
+    () => [...accountsView.accounts, ...watchedAccounts],
+    [accountsView.accounts, watchedAccounts]
+  );
+
+  const balances = useAccountBalances(allAccounts);
   const chains = useMemo(
-    () => [...new Set(accountsView.accounts.map((account) => account.wallet.chain))],
-    [accountsView.accounts]
+    () => [...new Set(allAccounts.map((account) => account.wallet.chain))],
+    [allAccounts]
   );
   const prices = usePrices(chains, currency);
 
-  const accountRows = useMemo(() => {
-    return accountsView.accounts.map((account) => {
-      const balance = balances.data?.find(
-        (entry) => entry.account.wallet.id === account.wallet.id
-      )?.balance;
-      const price = prices.data?.find((entry) => entry.chain === account.wallet.chain);
-      const view = createPortfolioRowView({
-        wallet: account.wallet,
-        balance,
-        price,
-        settings: { currency, hideBalance: hideBalances },
-      });
-      return {
-        id: account.wallet.id,
-        chain: account.wallet.chain,
-        address: account.wallet.address,
-        balanceText: balance?.balance ?? '-',
-        fiatText: view.fiatText ?? undefined,
-        changeText: view.changeText ?? undefined,
-        changeDirection: view.changeDirection ?? undefined,
-      };
-    });
-  }, [accountsView.accounts, balances.data, prices.data, currency, hideBalances]);
+  const buildRows = useCallback(
+    (sourceAccounts: WalletAccount[]) =>
+      sourceAccounts.map((account) => {
+        const balance = balances.data?.find(
+          (entry) => entry.account.wallet.id === account.wallet.id
+        )?.balance;
+        const price = prices.data?.find((entry) => entry.chain === account.wallet.chain);
+        const view = createPortfolioRowView({
+          wallet: account.wallet,
+          balance,
+          price,
+          settings: { currency, hideBalance: hideBalances },
+        });
+        return {
+          id: account.wallet.id,
+          chain: account.wallet.chain,
+          label: account.wallet.label,
+          address: account.wallet.address,
+          balanceText: balance?.balance ?? '-',
+          fiatText: view.fiatText ?? undefined,
+          changeText: view.changeText ?? undefined,
+          changeDirection: view.changeDirection ?? undefined,
+        };
+      }),
+    [balances.data, prices.data, currency, hideBalances]
+  );
+
+  const selfCustodyRows = useMemo(
+    () => buildRows(accountsView.accounts),
+    [buildRows, accountsView.accounts]
+  );
+  const watchedRows = useMemo(() => buildRows(watchedAccounts), [buildRows, watchedAccounts]);
 
   const portfolio = useMemo(
     () =>
       derivePortfolioTotal({
-        accountCount: accountsView.accounts.length,
+        accountCount: allAccounts.length,
         balances: balances.data,
         prices: prices.data,
         currency,
@@ -80,7 +102,7 @@ export default function BalanceScreen() {
         hasError: balances.isError || prices.isError,
       }),
     [
-      accountsView.accounts.length,
+      allAccounts.length,
       balances.data,
       balances.isPending,
       balances.isError,
@@ -91,10 +113,37 @@ export default function BalanceScreen() {
     ]
   );
 
-  const backup = useBackupStatus(portfolio.totalFiat > 0);
+  const selfCustodyBalances = useMemo(() => {
+    const ownedIds = new Set(accountsView.accounts.map((a) => a.wallet.id));
+    return balances.data?.filter((entry) => ownedIds.has(entry.account.wallet.id));
+  }, [accountsView.accounts, balances.data]);
+
+  const selfCustodyTotal = useMemo(
+    () =>
+      derivePortfolioTotal({
+        accountCount: accountsView.accounts.length,
+        balances: selfCustodyBalances,
+        prices: prices.data,
+        currency,
+        balancesPending: balances.isPending,
+        pricesPending: prices.isPending,
+        hasError: balances.isError || prices.isError,
+      }),
+    [
+      accountsView.accounts.length,
+      selfCustodyBalances,
+      prices.data,
+      currency,
+      balances.isPending,
+      prices.isPending,
+      balances.isError,
+      prices.isError,
+    ]
+  );
+
+  // Urgent backup banner tracks only funds held by keys on this device (not watch-only cold vaults).
+  const backup = useBackupStatus(selfCustodyTotal.totalFiat > 0);
   const { refresh: refreshBackup } = backup;
-  // Re-read the persisted flags when the tab regains focus (e.g. returning
-  // from a just-verified backup ceremony).
   useFocusEffect(
     useCallback(() => {
       void refreshBackup();
@@ -144,6 +193,11 @@ export default function BalanceScreen() {
             <Button variant="secondary" size="sm" onPress={toggleHideBalances}>
               {hideBalances ? 'Show' : 'Hide'}
             </Button>
+            <Link href="/watch" asChild>
+              <Button variant="secondary" size="sm">
+                + Watch
+              </Button>
+            </Link>
             <Link href="/link" asChild>
               <Button variant="ghost" size="sm">
                 Link web
@@ -165,7 +219,7 @@ export default function BalanceScreen() {
         <BackupBanner variant={backup.banner} onDismiss={backup.dismissBanner} />
 
         <Col gap="1">
-          <Label>Total balance</Label>
+          <Label>{watchedRows.length > 0 ? 'Total portfolio balance' : 'Total balance'}</Label>
           <Value fontSize="9" fontWeight="600">
             {hideBalances ? HIDDEN_VALUE : portfolio.displayText}
           </Value>
@@ -184,7 +238,8 @@ export default function BalanceScreen() {
         ) : null}
 
         <Col gap="3">
-          {accountRows.map((row) => (
+          <Label>Self-custody accounts</Label>
+          {selfCustodyRows.map((row) => (
             <BalanceCard
               key={row.id}
               chain={row.chain}
@@ -213,6 +268,43 @@ export default function BalanceScreen() {
             />
           ))}
         </Col>
+
+        {watchedRows.length > 0 ? (
+          <Col gap="3">
+            <Row justifyContent="space-between">
+              <Label>Watched portfolio</Label>
+              <Link href="/watch" asChild>
+                <Button variant="ghost" size="sm">
+                  Manage
+                </Button>
+              </Link>
+            </Row>
+            {watchedRows.map((row) => (
+              <Col key={row.id} gap="1">
+                <Row justifyContent="space-between">
+                  <Label>{row.label}</Label>
+                  <Badge tone="neutral">Watch-only</Badge>
+                </Row>
+                <BalanceCard
+                  chain={row.chain}
+                  balance={row.balanceText}
+                  fiatValue={row.fiatText}
+                  changeText={row.changeText}
+                  changeDirection={row.changeDirection}
+                  address={row.address}
+                  onCopyAddress={copyAddress}
+                  onReceive={() =>
+                    router.push({
+                      pathname: '/receive',
+                      params: { chain: row.chain, watched: row.id },
+                    })
+                  }
+                  hidden={hideBalances}
+                />
+              </Col>
+            ))}
+          </Col>
+        ) : null}
 
         {localWallet.status === 'error' ? (
           <Card borderColor="destructive" gap="2">

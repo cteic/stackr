@@ -1,7 +1,9 @@
+import type { WalletAccount } from '@/lib/accounts';
 import { usePrivacySettings } from '@/lib/privacy-store';
 import { useActivity } from '@/lib/queries';
 import { useWalletState } from '@/lib/use-wallet-state';
 import { toActivityItems } from '@/lib/wallet-ui-adapters';
+import { useWatchedWallets } from '@/lib/watch-singleton';
 import {
   ActivityList,
   Badge,
@@ -20,8 +22,16 @@ import { ScrollView } from 'tamagui';
 export default function ActivityScreen() {
   const insets = useSafeAreaInsets();
   const { accountsView } = useWalletState();
+  const { watchedWallets } = useWatchedWallets();
   const { hideBalances, toggleHideBalances } = usePrivacySettings();
-  const activity = useActivity(accountsView.accounts);
+  const allAccounts: WalletAccount[] = useMemo(
+    () => [
+      ...accountsView.accounts,
+      ...watchedWallets.map((wallet) => ({ wallet, source: 'local' as const })),
+    ],
+    [accountsView.accounts, watchedWallets]
+  );
+  const activity = useActivity(allAccounts);
 
   const items = useMemo(() => toActivityItems(activity.data ?? []), [activity.data]);
   const now = useMemo(
@@ -68,7 +78,7 @@ export default function ActivityScreen() {
           emptyMessage={
             activity.isPending
               ? 'Loading activity…'
-              : 'No activity yet — transactions across your chains land here.'
+              : 'No activity yet. Transactions across your chains land here.'
           }
         />
       </Col>
