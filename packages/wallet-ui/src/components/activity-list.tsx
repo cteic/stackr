@@ -49,12 +49,12 @@ export function ActivityRow({ item, now, hidden = false }: ActivityRowProps) {
   return (
     <Row
       justifyContent="space-between"
-      paddingVertical="$3"
-      gap="$3"
+      paddingVertical="3"
+      gap="3"
       borderBottomWidth={1}
-      borderBottomColor="$border"
+      borderBottomColor="border"
     >
-      <Col gap="$1" flexShrink={1}>
+      <Col gap="1" flexShrink={1}>
         <ChainBadge chain={item.chain} />
         {item.counterparty !== undefined && item.counterparty !== '' ? (
           <Label>
@@ -63,7 +63,7 @@ export function ActivityRow({ item, now, hidden = false }: ActivityRowProps) {
           </Label>
         ) : null}
       </Col>
-      <Col gap="$1" alignItems="flex-end">
+      <Col gap="1" alignItems="flex-end">
         <Value tone={statusTone(item.status, item.direction)}>
           {formatActivityAmount(item, hidden)}
         </Value>
@@ -93,14 +93,14 @@ export function ActivityList({
 }: ActivityListProps) {
   if (items.length === 0) {
     return (
-      <Panel alignItems="center" paddingVertical="$8">
+      <Panel alignItems="center" paddingVertical="8">
         <Label>{emptyMessage}</Label>
       </Panel>
     );
   }
 
   return (
-    <Panel paddingVertical="$1">
+    <Panel paddingVertical="1">
       {items.map((item) => (
         <ActivityRow key={item.id} item={item} now={now} hidden={hidden} />
       ))}

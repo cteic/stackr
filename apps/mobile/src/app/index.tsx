@@ -13,12 +13,12 @@ function CenteredScreen({ children }: { children: React.ReactNode }) {
   return (
     <YStack
       flex={1}
-      backgroundColor="$background"
+      backgroundColor="background"
       justifyContent="center"
-      padding="$6"
+      padding="6"
       paddingTop={insets.top + 24}
       paddingBottom={insets.bottom + 24}
-      gap="$4"
+      gap="4"
     >
       {children}
     </YStack>
@@ -40,10 +40,10 @@ function LocalWelcome() {
 
   return (
     <CenteredScreen>
-      <Col gap="$2">
+      <Col gap="2">
         <Badge tone="success">Self-custody · Local BIP-39</Badge>
         <Value emphasis>Stackr Wallet</Value>
-        <Value tone="muted" fontSize="$3">
+        <Value tone="muted" fontSize="3">
           One recovery phrase for Bitcoin, Stacks, Ethereum, Solana and Sui. Keys are generated on
           your phone and never leave it.
         </Value>
@@ -84,7 +84,7 @@ function EmailLogin() {
       await sendCode({ email: email.trim() });
       setStage('code');
     } catch {
-      setError('Could not send the code — check the address and try again.');
+      setError('Could not send the code. Check the address and try again.');
     } finally {
       setSubmitting(false);
     }
@@ -97,7 +97,7 @@ function EmailLogin() {
     try {
       await loginWithCode({ code: code.trim(), email: email.trim() });
     } catch {
-      setError('That code did not match — try again.');
+      setError('That code did not match. Try again.');
     } finally {
       setSubmitting(false);
     }
@@ -117,17 +117,17 @@ function EmailLogin() {
 
   return (
     <CenteredScreen>
-      <Col gap="$2">
+      <Col gap="2">
         <Badge tone="info">Multi-chain signer</Badge>
         <Value emphasis>Stackr Wallet</Value>
-        <Value tone="muted" fontSize="$3">
+        <Value tone="muted" fontSize="3">
           One signer for BTC, STX, ETH, SOL and SUI. Start immediately with local keys or sign in
           with email.
         </Value>
       </Col>
 
       {stage === 'email' ? (
-        <Col gap="$3">
+        <Col gap="3">
           <Field
             testID="login-email"
             label="Email address"
@@ -164,7 +164,7 @@ function EmailLogin() {
           </Link>
         </Col>
       ) : (
-        <Col gap="$3">
+        <Col gap="3">
           <Field
             testID="login-code"
             label="Verification code"
@@ -224,11 +224,9 @@ function PreparingWallets() {
 
   return (
     <CenteredScreen>
-      <Spinner size="large" color="$primary" />
-      <Value tone="muted" fontSize="$3" textAlign="center">
-        {failed
-          ? 'Wallet setup hit a snag — it will retry automatically.'
-          : 'Creating your wallet…'}
+      <Spinner size="large" color="primary" />
+      <Value tone="muted" fontSize="3" textAlign="center">
+        {failed ? 'Wallet setup hit a snag. It will retry automatically.' : 'Creating your wallet…'}
       </Value>
     </CenteredScreen>
   );
@@ -242,7 +240,7 @@ function Gate() {
     case 'booting':
       return (
         <CenteredScreen>
-          <Spinner size="large" color="$primary" />
+          <Spinner size="large" color="primary" />
         </CenteredScreen>
       );
     case 'signed-out':

@@ -44,7 +44,7 @@ function HoldToWipe({ busy, onConfirm }: { busy: boolean; onConfirm: () => void 
   useEffect(() => hold.dispose, [hold]);
 
   return (
-    <Col gap="$2">
+    <Col gap="2">
       <ActionButton
         tone="danger"
         disabled={busy}
@@ -94,94 +94,87 @@ export default function SettingsScreen() {
   }
 
   return (
-    <ScrollView
-      flex={1}
-      backgroundColor="$background"
-      contentContainerStyle={{
-        padding: 16,
-        paddingTop: insets.top + 16,
-        paddingBottom: insets.bottom + 24,
-        gap: 16,
-      }}
-    >
-      <Row justifyContent="space-between" gap="$2">
-        <Value emphasis>Settings</Value>
-        <Button variant="ghost" size="sm" onPress={() => router.back()}>
-          Back
-        </Button>
-      </Row>
-
-      <Card title="Display currency">
-        <Row gap="$2" flexWrap="wrap">
-          {SUPPORTED_CURRENCIES.map((code) => (
-            <Button
-              key={code}
-              size="sm"
-              variant={currency === code ? 'primary' : 'secondary'}
-              onPress={() => setCurrency(code)}
-            >
-              {code.toUpperCase()}
-            </Button>
-          ))}
-        </Row>
-      </Card>
-
-      <Card title="Privacy & security">
-        <Row justifyContent="space-between" gap="$2">
-          <Col flexShrink={1} gap="$1">
-            <Label>Hide balances</Label>
-            <Value tone="muted" fontSize="$2">
-              Mask amounts on Balance and Activity screens.
-            </Value>
-          </Col>
-          <Button variant="secondary" size="sm" onPress={toggleHideBalances}>
-            {hideBalances ? 'Hidden' : 'Visible'}
+    <ScrollView flex={1} backgroundColor="background">
+      <Col padding="4" paddingTop={insets.top + 16} paddingBottom={insets.bottom + 24} gap="4">
+        <Row justifyContent="space-between" gap="2">
+          <Value emphasis>Settings</Value>
+          <Button variant="ghost" size="sm" onPress={() => router.back()}>
+            Back
           </Button>
         </Row>
-        <Row gap="$2" flexWrap="wrap">
-          <Link href="/(wallet)/backup" asChild>
-            <Button variant="secondary" size="sm">
-              Backup phrase
-            </Button>
-          </Link>
-          <Link href="/restore" asChild>
-            <Button variant="secondary" size="sm">
-              Restore phrase
-            </Button>
-          </Link>
-        </Row>
-      </Card>
 
-      <Card title="About & legal">
-        <Badge tone="neutral">Non-custodial · keys stay on device</Badge>
-        <Col gap="$2">
-          {LEGAL_LINKS.map((item) => (
-            <Button
-              key={item.url}
-              variant="ghost"
-              size="sm"
-              justifyContent="flex-start"
-              onPress={() => void Linking.openURL(item.url)}
-            >
-              {item.label}
-            </Button>
-          ))}
-        </Col>
-      </Card>
+        <Card title="Display currency">
+          <Row gap="2" flexWrap="wrap">
+            {SUPPORTED_CURRENCIES.map((code) => (
+              <Button
+                key={code}
+                size="sm"
+                variant={currency === code ? 'primary' : 'secondary'}
+                onPress={() => setCurrency(code)}
+              >
+                {code.toUpperCase()}
+              </Button>
+            ))}
+          </Row>
+        </Card>
 
-      <Card title="Danger zone" borderColor="$destructive">
-        <Badge tone="danger">Irreversible</Badge>
-        <Value tone="muted" fontSize="$2">
-          Removes your local BIP-39 recovery phrase from this device. Make sure your phrase is
-          backed up offline before wiping.
-        </Value>
-        {error === null ? null : (
-          <Value tone="negative" fontSize="$2">
-            {error}
+        <Card title="Privacy & security">
+          <Row justifyContent="space-between" gap="2">
+            <Col flexShrink={1} gap="1">
+              <Label>Hide balances</Label>
+              <Value tone="muted" fontSize="2">
+                Mask amounts on Balance and Activity screens.
+              </Value>
+            </Col>
+            <Button variant="secondary" size="sm" onPress={toggleHideBalances}>
+              {hideBalances ? 'Hidden' : 'Visible'}
+            </Button>
+          </Row>
+          <Row gap="2" flexWrap="wrap">
+            <Link href="/(wallet)/backup" asChild>
+              <Button variant="secondary" size="sm">
+                Backup phrase
+              </Button>
+            </Link>
+            <Link href="/restore" asChild>
+              <Button variant="secondary" size="sm">
+                Restore phrase
+              </Button>
+            </Link>
+          </Row>
+        </Card>
+
+        <Card title="About & legal">
+          <Badge tone="neutral">Non-custodial · keys stay on device</Badge>
+          <Col gap="2">
+            {LEGAL_LINKS.map((item) => (
+              <Button
+                key={item.url}
+                variant="ghost"
+                size="sm"
+                justifyContent="flex-start"
+                onPress={() => void Linking.openURL(item.url)}
+              >
+                {item.label}
+              </Button>
+            ))}
+          </Col>
+        </Card>
+
+        <Card title="Danger zone" borderColor="destructive">
+          <Badge tone="danger">Irreversible</Badge>
+          <Value tone="muted" fontSize="2">
+            Removes your local BIP-39 recovery phrase from this device. Make sure your phrase is
+            backed up offline before wiping.
           </Value>
-        )}
-        <HoldToWipe busy={wiping} onConfirm={() => void handleWipe()} />
-      </Card>
+          {error === null ? null : (
+            <Value tone="negative" fontSize="2">
+              {error}
+            </Value>
+          )}
+          <HoldToWipe busy={wiping} onConfirm={() => void handleWipe()} />
+        </Card>
+      </Col>
     </ScrollView>
   );
 }
