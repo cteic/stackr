@@ -6,6 +6,7 @@ import {
   createInitialPaperAccount,
   derivePaperAccountSummary,
   parsePaperAccountState,
+  parsePaperAccountStateResult,
   placePaperOrder,
   tickPaperAccount,
 } from './paper-engine.js';
@@ -323,12 +324,52 @@ describe('headless Hyperliquid paper trading engine', () => {
       expect(view?.liquidationPx).toBeCloseTo(2_000 - 360, 6);
     });
 
-    it('stores cash to the cent and refuses a saved account with negative cash', () => {
+    it('stores cash to the cent and clamps saved negative cash to zero without a reset', () => {
       const long = openLong(0.333, 3, 1_234.567);
       expect(Math.round(long.cashBalanceUsd * 100)).toBe(long.cashBalanceUsd * 100);
 
-      const negative = JSON.stringify({ ...createInitialPaperAccount(), cashBalanceUsd: -5 });
-      expect(parsePaperAccountState(negative).cashBalanceUsd).toBe(100_000);
+      const negative = JSON.stringify({ ...long, cashBalanceUsd: -0.53 });
+      const parsed = parsePaperAccountStateResult(negative);
+      expect(parsed.reset).toBe(false);
+      expect(parsed.state.cashBalanceUsd).toBe(0);
+      expect(parsed.state.positions).toEqual(long.positions);
+    });
+
+    it('keeps maxLeverage when adding to a position', () => {
+      const long = openLong(1, 5, 2_000);
+      const added = placePaperOrder(
+        long,
+        { coin: 'ETH', side: 'buy', orderType: 'market', size: 1, leverage: 5 },
+        2_100,
+        T0
+      );
+      if (!added.ok || added.status !== 'filled') throw new Error('expected fill');
+      expect(added.state.positions[0]).toMatchObject({ size: 2, maxLeverage: 25 });
+    });
+
+    it('lets the fee take only the cash that is left when a loss wipes the margin', () => {
+      // $400 margin at 5x; closing at $1,500 loses the whole margin.
+      const long = { ...openLong(1, 5, 2_000), cashBalanceUsd: 0 };
+      const closed = placePaperOrder(
+        long,
+        { coin: 'ETH', side: 'sell', orderType: 'market', size: 1, leverage: 5 },
+        1_500,
+        T0
+      );
+      if (!closed.ok || closed.status !== 'filled') throw new Error('expected fill');
+      expect(closed.state.cashBalanceUsd).toBe(0);
+      expect(closed.fill.feeUsd).toBe(0);
+      expect(closed.fill.realizedPnlUsd).toBeCloseTo(-400, 6);
+
+      const reloaded = parsePaperAccountStateResult(JSON.stringify(closed.state));
+      expect(reloaded.reset).toBe(false);
+      expect(reloaded.state.fills).toHaveLength(closed.state.fills.length);
+    });
+
+    it('says when stored state was unreadable and had to be reset', () => {
+      expect(parsePaperAccountStateResult(null).reset).toBe(false);
+      expect(parsePaperAccountStateResult('{"version":2}')).toMatchObject({ reset: true });
+      expect(parsePaperAccountState('not json').cashBalanceUsd).toBe(100_000);
     });
   });
 });
