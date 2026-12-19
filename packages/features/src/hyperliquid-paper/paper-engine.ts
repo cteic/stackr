@@ -11,6 +11,26 @@ export const PAPER_TAKER_FEE_RATE = 0.00035; // 3.5 bps
 export const PAPER_MAKER_FEE_RATE = 0.0001; // 1.0 bp
 export const PAPER_MAINTENANCE_MARGIN_RATE = 0.005; // 0.5%
 
+/** Max leverage assumed when a position predates per-asset tracking: Hyperliquid's highest tier. */
+export const PAPER_DEFAULT_MAX_LEVERAGE = 50;
+
+/**
+ * Hyperliquid sets maintenance margin to half the initial margin at max
+ * leverage, so 1 / (2 x maxLeverage): 1% at 50x, 2.5% at 20x, 16.7% at 3x.
+ */
+export function paperMaintenanceMarginRate(maxLeverage: number | undefined): number {
+  const lev =
+    maxLeverage !== undefined && Number.isFinite(maxLeverage) && maxLeverage >= 1
+      ? maxLeverage
+      : PAPER_DEFAULT_MAX_LEVERAGE;
+  return 1 / (2 * lev);
+}
+
+/** Cash is money, so it is stored to the cent. */
+function roundCents(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
 export interface PaperPosition {
   coin: string;
   side: 'long' | 'short';
@@ -18,6 +38,8 @@ export interface PaperPosition {
   entryPx: number;
   leverage: number;
   marginUsd: number;
+  /** The market's max leverage at open; sets the maintenance margin. */
+  maxLeverage?: number;
 }
 
 export interface PaperOpenOrder {
@@ -29,18 +51,22 @@ export interface PaperOpenOrder {
   leverage: number;
   reduceOnly: boolean;
   createdAt: string;
+  maxLeverage?: number;
 }
 
 export interface PaperFill {
   id: string;
   coin: string;
   side: 'buy' | 'sell';
-  kind: 'market' | 'limit' | 'close' | 'liquidation';
+  /** `cancelled` records a resting order that could not fill; it moves no money. */
+  kind: 'market' | 'limit' | 'close' | 'liquidation' | 'cancelled';
   price: number;
   size: number;
   feeUsd: number;
   realizedPnlUsd: number;
   timestamp: string;
+  /** Why the order was cancelled, such as `cancelled: insufficient margin`. */
+  note?: string;
 }
 
 export interface PaperAccountState {
@@ -66,9 +92,16 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
+function parseOptionalMaxLeverage(value: unknown): { ok: true; value?: number } | { ok: false } {
+  if (value === undefined) return { ok: true };
+  return isPositiveFinite(value) && value >= 1 ? { ok: true, value } : { ok: false };
+}
+
 function parsePosition(value: unknown): PaperPosition | null {
   if (!isObjectRecord(value)) return null;
   const { coin, side, size, entryPx, leverage, marginUsd } = value;
+  const maxLeverage = parseOptionalMaxLeverage(value.maxLeverage);
+  if (!maxLeverage.ok) return null;
   if (
     typeof coin !== 'string' ||
     coin === '' ||
@@ -81,12 +114,22 @@ function parsePosition(value: unknown): PaperPosition | null {
   ) {
     return null;
   }
-  return { coin, side, size, entryPx, leverage, marginUsd };
+  return {
+    coin,
+    side,
+    size,
+    entryPx,
+    leverage,
+    marginUsd,
+    ...(maxLeverage.value !== undefined ? { maxLeverage: maxLeverage.value } : {}),
+  };
 }
 
 function parseOpenOrder(value: unknown): PaperOpenOrder | null {
   if (!isObjectRecord(value)) return null;
   const { oid, coin, side, limitPx, size, leverage, reduceOnly, createdAt } = value;
+  const maxLeverage = parseOptionalMaxLeverage(value.maxLeverage);
+  if (!maxLeverage.ok) return null;
   if (
     !isPositiveFinite(oid) ||
     !Number.isInteger(oid) ||
@@ -101,19 +144,34 @@ function parseOpenOrder(value: unknown): PaperOpenOrder | null {
   ) {
     return null;
   }
-  return { oid, coin, side, limitPx, size, leverage, reduceOnly, createdAt };
+  return {
+    oid,
+    coin,
+    side,
+    limitPx,
+    size,
+    leverage,
+    reduceOnly,
+    createdAt,
+    ...(maxLeverage.value !== undefined ? { maxLeverage: maxLeverage.value } : {}),
+  };
 }
 
 function parseFill(value: unknown): PaperFill | null {
   if (!isObjectRecord(value)) return null;
-  const { id, coin, side, kind, price, size, feeUsd, realizedPnlUsd, timestamp } = value;
+  const { id, coin, side, kind, price, size, feeUsd, realizedPnlUsd, timestamp, note } = value;
+  if (note !== undefined && typeof note !== 'string') return null;
   if (
     typeof id !== 'string' ||
     id === '' ||
     typeof coin !== 'string' ||
     coin === '' ||
     (side !== 'buy' && side !== 'sell') ||
-    (kind !== 'market' && kind !== 'limit' && kind !== 'close' && kind !== 'liquidation') ||
+    (kind !== 'market' &&
+      kind !== 'limit' &&
+      kind !== 'close' &&
+      kind !== 'liquidation' &&
+      kind !== 'cancelled') ||
     !isPositiveFinite(price) ||
     !isPositiveFinite(size) ||
     !isFiniteNumber(feeUsd) ||
@@ -123,7 +181,18 @@ function parseFill(value: unknown): PaperFill | null {
   ) {
     return null;
   }
-  return { id, coin, side, kind, price, size, feeUsd, realizedPnlUsd, timestamp };
+  return {
+    id,
+    coin,
+    side,
+    kind,
+    price,
+    size,
+    feeUsd,
+    realizedPnlUsd,
+    timestamp,
+    ...(note !== undefined ? { note } : {}),
+  };
 }
 
 export interface PaperOrderRequest {
@@ -150,6 +219,11 @@ export interface PaperPositionView {
   unrealizedPnlUsd: number;
   roePct: number;
   liquidationPx: number | null;
+  /**
+   * True when no live mark price was available: markPx falls back to entry,
+   * unrealised P&L reads 0 and liquidation is not checked.
+   */
+  markUnavailable: boolean;
 }
 
 export interface PaperAccountSummary {
@@ -161,6 +235,9 @@ export interface PaperAccountSummary {
   totalUnrealizedPnlUsd: number;
   totalRealizedPnlUsd: number;
   positions: PaperPositionView[];
+  /** True when any position is valued without a live mark; show a stale-price notice. */
+  markPricesStale: boolean;
+  markUnavailableCoins: string[];
 }
 
 export type PaperOrderOutcome =
@@ -178,7 +255,7 @@ export function createInitialPaperAccount(
   return {
     version: 1,
     startingEquityUsd: safeStart,
-    cashBalanceUsd: safeStart,
+    cashBalanceUsd: roundCents(safeStart),
     realizedPnlUsd: 0,
     nextOid: 1,
     positions: [],
@@ -208,6 +285,7 @@ export function parsePaperAccountState(raw: string | null): PaperAccountState {
       version !== 1 ||
       !isPositiveFinite(startingEquityUsd) ||
       !isFiniteNumber(cashBalanceUsd) ||
+      cashBalanceUsd < 0 ||
       !isFiniteNumber(realizedPnlUsd) ||
       !isPositiveFinite(nextOid) ||
       !Number.isInteger(nextOid) ||
@@ -261,7 +339,8 @@ export function computePositionUnrealizedPnl(position: PaperPosition, markPx: nu
 
 export function computePositionLiquidationPx(position: PaperPosition): number | null {
   if (position.size <= 0 || position.entryPx <= 0) return null;
-  const maintenanceMarginUsd = position.entryPx * position.size * PAPER_MAINTENANCE_MARGIN_RATE;
+  const maintenanceMarginUsd =
+    position.entryPx * position.size * paperMaintenanceMarginRate(position.maxLeverage);
   const bufferUsd = Math.max(0, position.marginUsd - maintenanceMarginUsd);
   const priceMove = bufferUsd / position.size;
   const liq =
@@ -277,8 +356,12 @@ export function derivePaperAccountSummary(
   let totalNotionalUsd = 0;
   let totalUnrealizedPnlUsd = 0;
 
+  const markUnavailableCoins: string[] = [];
   const positions: PaperPositionView[] = state.positions.map((pos) => {
-    const markPx = markPricesByCoin.get(pos.coin) ?? pos.entryPx;
+    const liveMark = markPricesByCoin.get(pos.coin);
+    const markUnavailable = liveMark === undefined || !Number.isFinite(liveMark) || liveMark <= 0;
+    if (markUnavailable) markUnavailableCoins.push(pos.coin);
+    const markPx = markUnavailable ? pos.entryPx : liveMark;
     const notionalUsd = pos.size * markPx;
     const unrealizedPnlUsd = computePositionUnrealizedPnl(pos, markPx);
     const roePct = pos.marginUsd > 0 ? (unrealizedPnlUsd / pos.marginUsd) * 100 : 0;
@@ -299,6 +382,7 @@ export function derivePaperAccountSummary(
       unrealizedPnlUsd,
       roePct,
       liquidationPx: computePositionLiquidationPx(pos),
+      markUnavailable,
     };
   });
 
@@ -314,6 +398,8 @@ export function derivePaperAccountSummary(
     totalUnrealizedPnlUsd,
     totalRealizedPnlUsd: state.realizedPnlUsd,
     positions,
+    markPricesStale: markUnavailableCoins.length > 0,
+    markUnavailableCoins,
   };
 }
 
@@ -324,12 +410,17 @@ function executeFill(params: {
   size: number;
   fillPx: number;
   leverage: number;
+  maxLeverage?: number;
   kind: PaperFill['kind'];
   feeRate: number;
   reduceOnly: boolean;
   nowIso: string;
-}): { ok: true; state: PaperAccountState; fill: PaperFill } | { ok: false; error: string } {
+}):
+  | { ok: true; state: PaperAccountState; fill: PaperFill }
+  | { ok: false; error: string; reason: 'insufficient-margin' | 'reduce-only' } {
   const { state, coin, side, size, fillPx, leverage, kind, feeRate, reduceOnly, nowIso } = params;
+  const maxLeverageField =
+    params.maxLeverage !== undefined ? { maxLeverage: params.maxLeverage } : {};
   const incomingDirection: 'long' | 'short' = side === 'buy' ? 'long' : 'short';
   const existingIndex = state.positions.findIndex((p) => p.coin === coin);
   const existing = existingIndex >= 0 ? state.positions[existingIndex] : undefined;
@@ -339,6 +430,7 @@ function executeFill(params: {
       return {
         ok: false,
         error: `Reduce-only ${side} order rejected: no opposing ${coin} position to reduce.`,
+        reason: 'reduce-only',
       };
     }
   }
@@ -358,6 +450,7 @@ function executeFill(params: {
       return {
         ok: false,
         error: `Insufficient paper margin (need $${(requiredMargin + feeUsd).toFixed(2)}, available $${cashBalanceUsd.toFixed(2)}).`,
+        reason: 'insufficient-margin',
       };
     }
     cashBalanceUsd -= requiredMargin + feeUsd;
@@ -370,6 +463,7 @@ function executeFill(params: {
       entryPx: fillPx,
       leverage,
       marginUsd: requiredMargin,
+      ...maxLeverageField,
     });
   } else if (existing.side === incomingDirection) {
     const addedMargin = notionalUsd / leverage;
@@ -377,6 +471,7 @@ function executeFill(params: {
       return {
         ok: false,
         error: `Insufficient paper margin (need $${(addedMargin + feeUsd).toFixed(2)}, available $${cashBalanceUsd.toFixed(2)}).`,
+        reason: 'insufficient-margin',
       };
     }
     cashBalanceUsd -= addedMargin + feeUsd;
@@ -428,6 +523,7 @@ function executeFill(params: {
         return {
           ok: false,
           error: `Insufficient paper margin to flip position (need $${flipMargin.toFixed(2)}).`,
+          reason: 'insufficient-margin',
         };
       }
       cashBalanceUsd -= flipMargin;
@@ -438,6 +534,7 @@ function executeFill(params: {
         entryPx: fillPx,
         leverage,
         marginUsd: flipMargin,
+        ...maxLeverageField,
       };
     } else {
       nextPositions.splice(existingIndex, 1);
@@ -458,7 +555,7 @@ function executeFill(params: {
 
   const nextState: PaperAccountState = {
     ...state,
-    cashBalanceUsd,
+    cashBalanceUsd: roundCents(cashBalanceUsd),
     realizedPnlUsd,
     nextOid: state.nextOid + 1,
     positions: nextPositions,
@@ -495,6 +592,7 @@ export function placePaperOrder(
       size: req.size,
       fillPx: markPx,
       leverage: req.leverage,
+      maxLeverage: req.maxLeverage,
       kind: 'market',
       feeRate: PAPER_TAKER_FEE_RATE,
       reduceOnly,
@@ -527,6 +625,7 @@ export function placePaperOrder(
       size: req.size,
       fillPx: markPx,
       leverage: req.leverage,
+      maxLeverage: req.maxLeverage,
       kind: 'limit',
       feeRate: PAPER_TAKER_FEE_RATE,
       reduceOnly,
@@ -565,6 +664,7 @@ export function placePaperOrder(
     leverage: req.leverage,
     reduceOnly,
     createdAt: nowIso,
+    ...(req.maxLeverage !== undefined ? { maxLeverage: req.maxLeverage } : {}),
   };
 
   return {
@@ -606,6 +706,7 @@ export function closePaperPosition(
     size: existing.size,
     fillPx: markPx,
     leverage: existing.leverage,
+    maxLeverage: existing.maxLeverage,
     kind: 'close',
     feeRate: PAPER_TAKER_FEE_RATE,
     reduceOnly: true,
@@ -633,6 +734,7 @@ function applyLiquidations(
         size: pos.size,
         fillPx: markPx,
         leverage: pos.leverage,
+        maxLeverage: pos.maxLeverage,
         kind: 'liquidation',
         feeRate: PAPER_TAKER_FEE_RATE,
         reduceOnly: true,
@@ -644,6 +746,27 @@ function applyLiquidations(
     }
   }
   return current;
+}
+
+function recordCancelledOrder(
+  state: PaperAccountState,
+  order: PaperOpenOrder,
+  note: string,
+  nowIso: string
+): PaperAccountState {
+  const fill: PaperFill = {
+    id: `paper-fill-${state.nextOid}`,
+    coin: order.coin,
+    side: order.side,
+    kind: 'cancelled',
+    price: order.limitPx,
+    size: order.size,
+    feeUsd: 0,
+    realizedPnlUsd: 0,
+    timestamp: nowIso,
+    note,
+  };
+  return { ...state, nextOid: state.nextOid + 1, fills: [fill, ...state.fills].slice(0, 50) };
 }
 
 /**
@@ -678,6 +801,7 @@ export function tickPaperAccount(
       size: order.size,
       fillPx: order.limitPx,
       leverage: order.leverage,
+      maxLeverage: order.maxLeverage,
       kind: 'limit',
       feeRate: PAPER_MAKER_FEE_RATE,
       reduceOnly: order.reduceOnly,
@@ -685,6 +809,15 @@ export function tickPaperAccount(
     });
     if (filled.ok) {
       current = filled.state;
+    } else {
+      current = recordCancelledOrder(
+        current,
+        order,
+        filled.reason === 'insufficient-margin'
+          ? 'cancelled: insufficient margin'
+          : 'cancelled: no position left to reduce',
+        nowIso
+      );
     }
     // Triggered orders that fail margin/reduce-only checks on fill are cancelled explicitly (not re-queued).
   }
