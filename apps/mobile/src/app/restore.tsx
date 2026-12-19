@@ -4,7 +4,7 @@ import { restoreLocalWallet } from '@/lib/local-wallet-singleton';
 import { countMnemonicWords, validateRestorePhrase } from '@/lib/restore-flow';
 import { createScreenGuard } from '@/lib/screen-guard';
 import { useBackupStatus } from '@/lib/use-backup-status';
-import { createHoldToConfirm } from '@stackr/wallet-ui';
+import { createHoldToConfirm } from '@stackr/wallet-ui/hold-to-confirm';
 import { router, useFocusEffect } from 'expo-router';
 import * as ScreenCapture from 'expo-screen-capture';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';

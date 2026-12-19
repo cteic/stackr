@@ -14,35 +14,35 @@ const ButtonFrame = styled(View, {
   borderWidth: 1,
   borderColor: 'transparent',
   cursor: 'pointer',
-  pressStyle: { opacity: 0.85 },
+  opacity: { default: 1, press: 0.85 },
 
   variants: {
     variant: {
       primary: {
-        backgroundColor: '$primary',
-        borderColor: '$primary',
+        backgroundColor: 'primary',
+        borderColor: 'primary',
       },
       secondary: {
-        backgroundColor: '$secondary',
-        borderColor: '$border',
+        backgroundColor: 'secondary',
+        borderColor: 'border',
       },
       ghost: {
         backgroundColor: 'transparent',
         borderColor: 'transparent',
       },
       danger: {
-        backgroundColor: '$background',
-        borderColor: '$destructive',
+        backgroundColor: 'background',
+        borderColor: 'destructive',
       },
     },
     size: {
-      sm: { minHeight: '$controlSm', paddingHorizontal: '$3', paddingVertical: '$1' },
-      md: { minHeight: '$controlMd', paddingHorizontal: '$4', paddingVertical: '$2' },
+      sm: { minHeight: 'controlSm', paddingHorizontal: '3', paddingVertical: '1' },
+      md: { minHeight: 'controlMd', paddingHorizontal: '4', paddingVertical: '2' },
     },
     disabled: {
       true: {
-        backgroundColor: '$muted',
-        borderColor: '$border',
+        backgroundColor: 'muted',
+        borderColor: 'border',
         borderStyle: 'dashed',
         opacity: 0.7,
         pointerEvents: 'none',
@@ -58,24 +58,24 @@ const ButtonFrame = styled(View, {
 
 const ButtonLabel = styled(Text, {
   name: 'ButtonLabel',
-  fontFamily: '$mono',
+  fontFamily: 'mono',
   fontWeight: '600',
   letterSpacing: 0.5,
   textTransform: 'uppercase',
 
   variants: {
     variant: {
-      primary: { color: '$primaryForeground' },
-      secondary: { color: '$secondaryForeground' },
-      ghost: { color: '$mutedForeground' },
-      danger: { color: '$destructive' },
+      primary: { color: 'primaryForeground' },
+      secondary: { color: 'secondaryForeground' },
+      ghost: { color: 'mutedForeground' },
+      danger: { color: 'destructive' },
     },
     size: {
-      sm: { fontSize: '$2' },
-      md: { fontSize: '$3' },
+      sm: { fontSize: '2' },
+      md: { fontSize: '3' },
     },
     disabled: {
-      true: { color: '$mutedForeground' },
+      true: { color: 'mutedForeground' },
     },
   } as const,
 
