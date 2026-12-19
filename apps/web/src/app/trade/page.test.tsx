@@ -1,7 +1,7 @@
 import type * as HyperliquidWalletModule from '@/lib/hyperliquid-wallet';
 import type * as ServicesModule from '@stackr/services';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import TradePage from './page';
@@ -154,5 +154,39 @@ describe('TradePage paper mode isolation', () => {
     expect(await screen.findByText(/Paper BUY filled/i)).toBeTruthy();
     expect(mocks.signAndSubmit).not.toHaveBeenCalled();
     expect(mocks.approveBuilder).not.toHaveBeenCalled();
+  });
+
+  it('skips stale live status writes and refetches if mode switches to Paper Demo during signing', async () => {
+    let resolveSubmit: ((value: { status: 'ok' | 'err'; response: object }) => void) | undefined;
+    mocks.signAndSubmit.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveSubmit = resolve;
+        })
+    );
+
+    renderTradePage();
+    await screen.findByText('Paper Trading Portfolio');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Testnet' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect EVM Wallet to Sign' }));
+    const submitBtn = await screen.findByRole('button', {
+      name: /Sign & Submit Long \(Testnet\)/i,
+    });
+
+    mocks.fetchAccount.mockClear();
+    mocks.fetchOpenOrders.mockClear();
+
+    fireEvent.click(submitBtn);
+    fireEvent.click(screen.getByRole('button', { name: 'Paper Demo' }));
+    await screen.findByText('Paper Trading Portfolio');
+
+    await act(async () => {
+      resolveSubmit?.({ status: 'ok', response: {} });
+    });
+
+    expect(screen.queryByText(/Order accepted on Hyperliquid Testnet/i)).toBeNull();
+    expect(mocks.fetchAccount).not.toHaveBeenCalled();
+    expect(mocks.fetchOpenOrders).not.toHaveBeenCalled();
   });
 });

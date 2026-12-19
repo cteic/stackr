@@ -53,7 +53,7 @@ import {
 } from '@stackr/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useAtomValue } from 'jotai';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 const FEATURED_COINS = ['BTC', 'ETH', 'SOL', 'STX', 'SUI', 'HYPE'] as const;
 const INTERVALS: readonly HyperliquidCandleInterval[] = ['15m', '1h', '4h', '1d'];
@@ -86,6 +86,7 @@ export default function TradePage() {
   const [tif, setTif] = useState<HyperliquidTimeInForce>('Gtc');
   const [reduceOnly, setReduceOnly] = useState<boolean>(false);
   const [executionMode, setExecutionMode] = useState<TradeExecutionMode>('paper');
+  const executionModeRef = useRef<TradeExecutionMode>(executionMode);
   const [paperState, setPaperState] = useState<PaperAccountState>(() =>
     createInitialPaperAccount()
   );
@@ -93,6 +94,13 @@ export default function TradePage() {
   const isPaperMode = executionMode === 'paper';
   const isLiveMode = !isPaperMode;
   const isTestnet = executionMode === 'testnet';
+
+  function selectExecutionMode(next: TradeExecutionMode) {
+    executionModeRef.current = next;
+    setExecutionMode(next);
+    setOrderStatus(null);
+    setCancelStatus(null);
+  }
   const [connectedSigner, setConnectedSigner] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [orderStatus, setOrderStatus] = useState<{
@@ -378,6 +386,7 @@ export default function TradePage() {
 
   async function handleSignAndSubmit() {
     if (!isLiveMode || orderPreview === null || connectedSigner === null || submitting) return;
+    const startMode = executionMode;
     const provider = resolveInjectedEvmProvider();
     if (provider === null) {
       setOrderStatus({ kind: 'err', message: 'Browser wallet provider is no longer available.' });
@@ -392,6 +401,7 @@ export default function TradePage() {
         action: orderPreview,
         isTestnet,
       });
+      if (executionModeRef.current !== startMode) return;
       setOrderStatus({
         kind: result.status,
         message:
@@ -404,6 +414,7 @@ export default function TradePage() {
         void accountQuery.refetch();
       }
     } catch (err) {
+      if (executionModeRef.current !== startMode) return;
       setOrderStatus({
         kind: 'err',
         message: err instanceof Error ? err.message : 'Signing or submission failed.',
@@ -417,6 +428,7 @@ export default function TradePage() {
     if (!isLiveMode || configuredBuilder === null || connectedSigner === null || approvingBuilder) {
       return;
     }
+    const startMode = executionMode;
     const provider = resolveInjectedEvmProvider();
     if (provider === null) {
       setOrderStatus({ kind: 'err', message: 'Browser wallet provider is no longer available.' });
@@ -432,6 +444,7 @@ export default function TradePage() {
         maxFeeRate: configuredBuilder.maxFeeRate,
         isTestnet,
       });
+      if (executionModeRef.current !== startMode) return;
       if (result.status === 'ok') {
         setBuilderApprovedFor(builderApprovalKey);
         setOrderStatus({
@@ -445,6 +458,7 @@ export default function TradePage() {
         });
       }
     } catch (err) {
+      if (executionModeRef.current !== startMode) return;
       setOrderStatus({
         kind: 'err',
         message: err instanceof Error ? err.message : 'Builder approval failed.',
@@ -456,6 +470,7 @@ export default function TradePage() {
 
   async function handleCancelOrder(order: HyperliquidOpenOrder) {
     if (!isLiveMode || connectedSigner === null || cancellingOid !== null) return;
+    const startMode = executionMode;
     const market = marketsByCoin.get(order.coin);
     if (market === undefined) {
       setCancelStatus({
@@ -486,6 +501,7 @@ export default function TradePage() {
         action,
         isTestnet,
       });
+      if (executionModeRef.current !== startMode) return;
       setCancelStatus({
         kind: result.status,
         message:
@@ -498,6 +514,7 @@ export default function TradePage() {
         void accountQuery.refetch();
       }
     } catch (err) {
+      if (executionModeRef.current !== startMode) return;
       setCancelStatus({
         kind: 'err',
         message: err instanceof Error ? err.message : 'Order cancellation failed.',
@@ -797,11 +814,7 @@ export default function TradePage() {
                       size="sm"
                       variant={executionMode === 'paper' ? 'primary' : 'ghost'}
                       className="h-7 px-2 font-mono text-xs"
-                      onClick={() => {
-                        setExecutionMode('paper');
-                        setOrderStatus(null);
-                        setCancelStatus(null);
-                      }}
+                      onClick={() => selectExecutionMode('paper')}
                     >
                       Paper Demo
                     </Button>
@@ -809,11 +822,7 @@ export default function TradePage() {
                       size="sm"
                       variant={executionMode === 'testnet' ? 'secondary' : 'ghost'}
                       className="h-7 px-2 font-mono text-xs"
-                      onClick={() => {
-                        setExecutionMode('testnet');
-                        setOrderStatus(null);
-                        setCancelStatus(null);
-                      }}
+                      onClick={() => selectExecutionMode('testnet')}
                     >
                       Testnet
                     </Button>
@@ -821,11 +830,7 @@ export default function TradePage() {
                       size="sm"
                       variant={executionMode === 'mainnet' ? 'danger' : 'ghost'}
                       className="h-7 px-2 font-mono text-xs"
-                      onClick={() => {
-                        setExecutionMode('mainnet');
-                        setOrderStatus(null);
-                        setCancelStatus(null);
-                      }}
+                      onClick={() => selectExecutionMode('mainnet')}
                     >
                       Mainnet
                     </Button>
