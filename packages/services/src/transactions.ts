@@ -206,6 +206,11 @@ async function fetchEthTransactionsFromBase(
   if (data.status === '1' && Array.isArray(data.result)) {
     return { ok: true, txs: normalizeEthTransactions(data.result, address) };
   }
+  // Blockscout answers an address with no history as `status: '0'` with an
+  // empty array result, not a message string.
+  if (Array.isArray(data.result) && data.result.length === 0) {
+    return { ok: true, txs: [] };
+  }
   const message = typeof data.result === 'string' ? data.result : '';
   if (/no transactions found/i.test(message)) {
     return { ok: true, txs: [] };

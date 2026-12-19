@@ -709,6 +709,19 @@ describe('fetchTransactions per chain', () => {
     expect(tx).toMatchObject({ hash: '0xbs1', type: 'receive', amount: '1.00000000' });
   });
 
+  it('returns no Ethereum activity when Blockscout answers a fresh address with an empty list', async () => {
+    respondWith(
+      Response.json({
+        status: '0',
+        message: 'NOTOK',
+        result: 'You are using a deprecated V1 endpoint',
+      }),
+      Response.json({ status: '0', message: 'No transactions found', result: [] })
+    );
+
+    await expect(fetchTransactions('eth', ETH)).resolves.toEqual([]);
+  });
+
   it('normalizes Stacks activity from Hiro', async () => {
     respondWith(
       Response.json({
