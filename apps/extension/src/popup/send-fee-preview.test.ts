@@ -34,7 +34,46 @@ describe('estimateExtensionTransferPreview', () => {
     expect(preview.totalDebitLabel).toBe('12.545 STX');
   });
 
-  it('rejects invalid amounts and unavailable fee estimators', async () => {
+  it('computes estimated ETH, SOL, and SUI fees and total debit before confirmation', async () => {
+    const ethPreview = await estimateExtensionTransferPreview({
+      chain: 'eth',
+      amountText: '0.5',
+      feeTier: 'medium',
+      getEthFeeData: async () => ({
+        baseFeePerGasWei: 20_000_000_000n,
+        maxPriorityFeePerGasWei: 2_000_000_000n,
+        maxFeePerGasWei: 42_000_000_000n,
+        gasLimit: 21_000n,
+        estimatedFeeWei: 462_000_000_000_000n,
+        maxFeeWei: 882_000_000_000_000n,
+      }),
+    });
+    expect(ethPreview.feeLabel).toBe('0.000462 ETH (max 0.000882 ETH)');
+    expect(ethPreview.totalDebitLabel).toBe('0.500462 ETH');
+
+    const solPreview = await estimateExtensionTransferPreview({
+      chain: 'sol',
+      amountText: '2.5',
+      feeTier: 'medium',
+    });
+    expect(solPreview.feeLabel).toBe('0.000005 SOL (5000 lamports)');
+    expect(solPreview.totalDebitLabel).toBe('2.500005 SOL');
+
+    const suiPreview = await estimateExtensionTransferPreview({
+      chain: 'sui',
+      amountText: '4',
+      feeTier: 'medium',
+      getSuiFeeEstimate: async () => ({
+        referenceGasPriceMist: 750n,
+        estimatedFeeMist: 2_000_000n,
+        gasBudgetMist: 10_000_000n,
+      }),
+    });
+    expect(suiPreview.feeLabel).toBe('~0.002 SUI (max 0.01 SUI)');
+    expect(suiPreview.totalDebitLabel).toBe('~4.002 SUI');
+  });
+
+  it('rejects invalid amounts and unavailable fee estimators across all chains', async () => {
     await expect(
       estimateExtensionTransferPreview({
         chain: 'btc',
@@ -54,5 +93,43 @@ describe('estimateExtensionTransferPreview', () => {
         },
       })
     ).rejects.toThrow('hiro offline');
+
+    await expect(
+      estimateExtensionTransferPreview({
+        chain: 'eth',
+        amountText: '1',
+        feeTier: 'medium',
+        getEthFeeData: async () => ({
+          baseFeePerGasWei: 0n,
+          maxPriorityFeePerGasWei: 0n,
+          maxFeePerGasWei: 0n,
+          gasLimit: 21_000n,
+          estimatedFeeWei: -1n,
+          maxFeeWei: 0n,
+        }),
+      })
+    ).rejects.toThrow(/valid ETH gas fee/);
+
+    await expect(
+      estimateExtensionTransferPreview({
+        chain: 'sol',
+        amountText: '1',
+        feeTier: 'medium',
+        getSolFeeLamports: async () => -1n,
+      })
+    ).rejects.toThrow(/valid SOL transfer fee/);
+
+    await expect(
+      estimateExtensionTransferPreview({
+        chain: 'sui',
+        amountText: '1',
+        feeTier: 'medium',
+        getSuiFeeEstimate: async () => ({
+          referenceGasPriceMist: 0n,
+          estimatedFeeMist: -1n,
+          gasBudgetMist: 10n,
+        }),
+      })
+    ).rejects.toThrow(/valid SUI gas estimate/);
   });
 });

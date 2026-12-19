@@ -1,6 +1,8 @@
 import {
   formatBaseUnitsShort,
+  isSendChain,
   parseDecimalToBaseUnits,
+  SEND_CHAINS,
   validateSendInput,
   type FeeTier,
   type SendChain,
@@ -8,21 +10,35 @@ import {
 import { validateAddress } from '@stackr/models';
 import {
   broadcastBtcTx,
+  broadcastEthTx,
+  broadcastSolTx,
   broadcastStxTx,
+  broadcastSuiTx,
+  buildSuiTransferTxBytes,
   classifyBtcUtxos,
   createOrdUtxoAssetIndexer,
+  estimateSuiTransferFee,
   fetchBtcFeeRates,
   fetchBtcUtxos,
+  fetchEthFeeData,
+  fetchEthNonce,
+  fetchSolLatestBlockhash,
   fetchStxAccountNonce,
   fetchStxTransferFeeRate,
   selectProtectedCoinTransferUtxos,
   selectVerifiedBtcUtxos,
+  SOL_BASE_FEE_LAMPORTS,
   unconfiguredUtxoAssetIndexer,
   type BtcUtxo,
   type BtcUtxoAssetIndexer,
   type ClassifiedBtcUtxos,
 } from '@stackr/services';
-import { buildUnsignedBtcPsbt, buildUnsignedStxTransfer } from '@stackr/signer';
+import {
+  buildUnsignedBtcPsbt,
+  buildUnsignedEthTransfer,
+  buildUnsignedSolTransfer,
+  buildUnsignedStxTransfer,
+} from '@stackr/signer';
 
 import type { Signer } from './contracts/signer';
 
@@ -56,7 +72,13 @@ export async function inspectBtcCoins(params: {
   });
 }
 
-export { formatBaseUnitsShort, parseDecimalToBaseUnits, validateSendInput };
+export {
+  SEND_CHAINS,
+  formatBaseUnitsShort,
+  isSendChain,
+  parseDecimalToBaseUnits,
+  validateSendInput,
+};
 export type { FeeTier, SendChain };
 
 export interface SendTxOutcome {
@@ -267,5 +289,133 @@ export async function executeStxSend(params: {
     chain: 'stx',
     txid,
     feeDisplay: `${formatBaseUnitsShort(feeMicroStx, 6)} STX`,
+  };
+}
+
+export interface ExecuteEthSendParams {
+  signer: Signer;
+  recipient: string;
+  amountWei: bigint;
+  accountIndex?: number;
+}
+
+export async function executeEthSend(params: ExecuteEthSendParams): Promise<SendTxOutcome> {
+  const accountIndex = params.accountIndex ?? 0;
+  const account = await params.signer.getAccount('eth', accountIndex);
+  const [nonce, feeData] = await Promise.all([fetchEthNonce(account.address), fetchEthFeeData()]);
+
+  const unsigned = buildUnsignedEthTransfer({
+    nonce,
+    recipientAddress: params.recipient,
+    amountWei: params.amountWei,
+    gasLimit: feeData.gasLimit,
+    maxFeePerGasWei: feeData.maxFeePerGasWei,
+    maxPriorityFeePerGasWei: feeData.maxPriorityFeePerGasWei,
+  });
+
+  const signed = await params.signer.signTransaction('eth', accountIndex, unsigned.payload);
+  if (signed.kind !== 'transaction' || signed.encoding !== 'hex') {
+    throw new Error('Ethereum signer did not return a serialized hex transaction');
+  }
+
+  let txid: string;
+  try {
+    const res = await broadcastEthTx(signed.signedTransaction);
+    txid = res.txid;
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : 'network error';
+    throw new BroadcastUncertainError('eth', signed.signedTransaction, detail);
+  }
+
+  return {
+    chain: 'eth',
+    txid,
+    feeDisplay: `${formatBaseUnitsShort(feeData.estimatedFeeWei, 18)} ETH (max ${formatBaseUnitsShort(feeData.maxFeeWei, 18)} ETH)`,
+  };
+}
+
+export interface ExecuteSolSendParams {
+  signer: Signer;
+  recipient: string;
+  amountLamports: bigint;
+  accountIndex?: number;
+}
+
+export async function executeSolSend(params: ExecuteSolSendParams): Promise<SendTxOutcome> {
+  const accountIndex = params.accountIndex ?? 0;
+  const account = await params.signer.getAccount('sol', accountIndex);
+  const { blockhash } = await fetchSolLatestBlockhash();
+
+  const { messageBase64 } = buildUnsignedSolTransfer({
+    senderAddress: account.address,
+    recipientAddress: params.recipient,
+    amountLamports: params.amountLamports,
+    recentBlockhash: blockhash,
+  });
+
+  const signed = await params.signer.signTransaction('sol', accountIndex, {
+    messageBase64,
+    serializeTransaction: true,
+  });
+  if (signed.kind !== 'transaction' || signed.encoding !== 'base64') {
+    throw new Error('Solana signer did not return a serialized base64 transaction');
+  }
+
+  let txid: string;
+  try {
+    const res = await broadcastSolTx(signed.signedTransaction);
+    txid = res.txid;
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : 'network error';
+    throw new BroadcastUncertainError('sol', signed.signedTransaction, detail);
+  }
+
+  return {
+    chain: 'sol',
+    txid,
+    feeDisplay: `${formatBaseUnitsShort(SOL_BASE_FEE_LAMPORTS, 9)} SOL`,
+  };
+}
+
+export interface ExecuteSuiSendParams {
+  signer: Signer;
+  recipient: string;
+  amountMist: bigint;
+  accountIndex?: number;
+}
+
+export async function executeSuiSend(params: ExecuteSuiSendParams): Promise<SendTxOutcome> {
+  const accountIndex = params.accountIndex ?? 0;
+  const account = await params.signer.getAccount('sui', accountIndex);
+  const feeEstimate = await estimateSuiTransferFee();
+
+  const { txBytesBase64 } = await buildSuiTransferTxBytes({
+    sender: account.address,
+    recipient: params.recipient,
+    amountMist: params.amountMist,
+    gasBudgetMist: feeEstimate.gasBudgetMist,
+  });
+
+  const signed = await params.signer.signTransaction('sui', accountIndex, { txBytesBase64 });
+  if (signed.kind !== 'signature' || signed.encoding !== 'sui-base64') {
+    throw new Error('Sui signer did not return a wallet-format signature');
+  }
+
+  let txid: string;
+  try {
+    const res = await broadcastSuiTx({
+      txBytesBase64,
+      signatureBase64: signed.signature,
+    });
+    txid = res.txid;
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : 'network error';
+    throw new BroadcastUncertainError('sui', txBytesBase64, detail);
+  }
+
+  return {
+    chain: 'sui',
+    txid,
+    feeDisplay: `~${formatBaseUnitsShort(feeEstimate.estimatedFeeMist, 9)} SUI`,
   };
 }

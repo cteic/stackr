@@ -151,8 +151,38 @@ export {
   fetchStxTransferFeeRate,
   broadcastStxTx,
 } from './stx-send.js';
+export {
+  ETH_DEFAULT_PRIORITY_FEE_WEI,
+  ETH_MAINNET_CHAIN_ID,
+  ETH_TRANSFER_GAS_LIMIT,
+  broadcastEthTx,
+  fetchEthFeeData,
+  fetchEthNonce,
+  type EthFeeData,
+} from './eth-send.js';
+export {
+  SOL_BASE_FEE_LAMPORTS,
+  broadcastSolTx,
+  fetchSolLatestBlockhash,
+  type SolBlockhashInfo,
+} from './sol-send.js';
+export {
+  SUI_DEFAULT_GAS_BUDGET_MIST,
+  SUI_MIN_TRANSFER_FEE_MIST,
+  SUI_PUBLIC_RPC_URL,
+  broadcastSuiTx,
+  buildSuiTransferTxBytes,
+  estimateSuiTransferFee,
+  fetchSuiGasCoins,
+  type BroadcastSuiTxParams,
+  type BuildSuiTransferParams,
+  type BuiltSuiTransfer,
+  type SuiCoinObject,
+  type SuiFeeEstimate,
+} from './sui-send.js';
 export { fetchGoldPrice, normalizeGoldPrice, type GoldPrice } from './gold.js';
 export { ETH_PROXY_PATH, ethPublicRpcUrl, resolveEthRpcUrl } from './eth-rpc.js';
+export { SOLANA_PROXY_PATH, solanaPublicRpcUrl, resolveSolanaRpcUrl } from './sol-rpc.js';
 export {
   BTC_HISTORY_PROXY_PATH,
   btcHistoryPublicUrl,

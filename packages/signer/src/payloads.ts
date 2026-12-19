@@ -85,10 +85,21 @@ export const EthTransactionPayloadSchema = z
   .strict();
 
 /** A PSBT with the inputs this wallet should sign (taproot key-path). */
-export const BtcTransactionPayloadSchema = z.object({ psbtBase64: base64String }).strict();
+export const BtcTransactionPayloadSchema = z
+  .object({
+    psbtBase64: base64String,
+    signAtIndex: z.array(z.number().int().nonnegative()).min(1).optional(),
+    finalize: z.boolean().optional(),
+  })
+  .strict();
 
 /** The serialized Solana transaction *message* bytes to sign. */
-export const SolTransactionPayloadSchema = z.object({ messageBase64: base64String }).strict();
+export const SolTransactionPayloadSchema = z
+  .object({
+    messageBase64: base64String,
+    serializeTransaction: z.boolean().optional(),
+  })
+  .strict();
 
 /** A serialized unsigned Stacks transaction (wire format hex). */
 export const StxTransactionPayloadSchema = z.object({ transactionHex: hexString }).strict();
@@ -107,11 +118,15 @@ export type SuiTransactionPayload = z.infer<typeof SuiTransactionPayloadSchema>;
 
 /** What signing produced: a full broadcastable transaction, or a detached signature. */
 export type SignTransactionResult =
-  | { kind: 'transaction'; encoding: 'hex' | 'psbt-base64'; signedTransaction: string }
+  | { kind: 'transaction'; encoding: 'hex' | 'psbt-base64' | 'base64'; signedTransaction: string }
   | { kind: 'signature'; encoding: 'base58' | 'sui-base64'; signature: string; publicKey: string };
 
+export interface BtcSignMessageOptions {
+  format?: 'bip340' | 'bip322';
+}
+
 export interface SignMessageResult {
-  /** Chain-idiomatic encoding: eth 0x-hex (EIP-191 / EIP-712), btc hex (BIP-340), sol base58, stx RSV hex, sui base64 wallet signature. */
+  /** Chain-idiomatic encoding: eth 0x-hex (EIP-191 / EIP-712), btc hex (BIP-340) or base64 (BIP-322), sol base58, stx RSV hex, sui base64 wallet signature. */
   signature: string;
   /** Same encoding as `DerivedAccount.publicKey` (lowercase hex). */
   publicKey: string;
