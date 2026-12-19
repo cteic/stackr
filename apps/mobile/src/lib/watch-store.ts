@@ -64,14 +64,16 @@ export function excludeOwnedAddresses<T extends Pick<Wallet, 'chain' | 'address'
   return watched.filter((wallet) => !isOwnedAddress(owned, wallet.chain, wallet.address));
 }
 
-type ParsedWatchList = { ok: true; wallets: Wallet[] } | { ok: false };
+type ParsedWatchList = { ok: true; wallets: Wallet[]; unparsed: unknown[] } | { ok: false };
 
 /**
- * Read each saved entry on its own: one bad entry is dropped and the rest
- * kept. Only a value that is not a JSON array at all counts as unreadable.
+ * Read each saved entry on its own: one bad entry is left out of the list
+ * and the rest kept. Bad entries come back in `unparsed` so a later write
+ * keeps them unchanged. Only a value that is not a JSON array at all counts
+ * as unreadable.
  */
 export function parseStoredWallets(raw: string | null): ParsedWatchList {
-  if (raw === null || raw.trim() === '') return { ok: true, wallets: [] };
+  if (raw === null || raw.trim() === '') return { ok: true, wallets: [], unparsed: [] };
   let json: unknown;
   try {
     json = JSON.parse(raw);
@@ -81,13 +83,16 @@ export function parseStoredWallets(raw: string | null): ParsedWatchList {
   const list = StoredListSchema.safeParse(json);
   if (!list.success) return { ok: false };
   const wallets: Wallet[] = [];
+  const unparsed: unknown[] = [];
   for (const entry of list.data) {
     const parsed = StoredWalletSchema.safeParse(entry);
     if (parsed.success && validateAddress(parsed.data.chain, parsed.data.address).valid) {
       wallets.push(parsed.data);
+    } else {
+      unparsed.push(entry);
     }
   }
-  return { ok: true, wallets };
+  return { ok: true, wallets, unparsed };
 }
 
 export function createWatchStore(deps: {
@@ -107,6 +112,8 @@ export function createWatchStore(deps: {
   // False until the saved list has been read. Writing before then would replace
   // a list we never saw with whatever is in memory.
   let synced = false;
+  // Saved entries this version cannot read; written back untouched.
+  let unparsed: unknown[] = [];
   let queue: Promise<void> = Promise.resolve();
 
   function serialize<T>(work: () => Promise<T>): Promise<T> {
@@ -126,11 +133,12 @@ export function createWatchStore(deps: {
       throw new WatchListUnreadableError();
     }
     synced = true;
+    unparsed = parsed.unparsed;
     emit({ wallets: parsed.wallets, loaded: true });
   }
 
   async function persist(wallets: Wallet[]): Promise<void> {
-    await deps.storage.set(WATCHED_WALLETS_KEY, JSON.stringify(wallets));
+    await deps.storage.set(WATCHED_WALLETS_KEY, JSON.stringify([...wallets, ...unparsed]));
   }
 
   return {
@@ -190,6 +198,7 @@ export function createWatchStore(deps: {
       return serialize(async () => {
         await deps.storage.delete(WATCHED_WALLETS_KEY);
         synced = true;
+        unparsed = [];
         emit({ wallets: [], loaded: true });
       });
     },

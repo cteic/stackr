@@ -166,7 +166,10 @@ describe('createWatchStore', () => {
 
     await store.add({ chain: 'eth', address: CHECKSUMMED_ETH });
     const persisted: unknown = JSON.parse((await storage.get(WATCHED_WALLETS_KEY)) ?? '[]');
-    expect(Array.isArray(persisted) ? persisted.length : 0).toBe(3);
+    // The two unreadable entries are written back unchanged, not dropped.
+    expect(Array.isArray(persisted) ? persisted.length : 0).toBe(5);
+    expect(JSON.stringify(persisted)).toContain('"chain":"doge"');
+    expect(JSON.stringify(persisted)).toContain('Bad checksum');
   });
 
   it('never writes over a saved list that cannot be parsed', async () => {

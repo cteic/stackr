@@ -10,13 +10,16 @@ export function resolveSignOut(authenticated: boolean, endSession: SignOut): Sig
 }
 
 /**
- * End the session, then forget what belonged to it on this device. The watch
- * list is the user's own data, so the next person to sign in on this phone
- * must not see it.
+ * End the session, then forget what belonged to it on this device, even when
+ * ending the session fails. The watch list is the user's own data, so the
+ * next person to sign in on this phone must not see it.
  */
 export function withSignOutCleanup(endSession: SignOut, cleanup: () => Promise<void>): SignOut {
   return async () => {
-    await endSession();
-    await cleanup();
+    try {
+      await endSession();
+    } finally {
+      await cleanup();
+    }
   };
 }

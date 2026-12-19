@@ -28,10 +28,10 @@ describe('withSignOutCleanup', () => {
     expect(calls).toEqual(['end-session', 'clear-watch-list']);
   });
 
-  it('keeps the data when the session could not be ended', async () => {
+  it('still clears device data when ending the session fails', async () => {
     const cleanup = vi.fn(() => Promise.resolve());
     const signOut = withSignOutCleanup(() => Promise.reject(new Error('offline')), cleanup);
     await expect(signOut()).rejects.toThrow('offline');
-    expect(cleanup).not.toHaveBeenCalled();
+    expect(cleanup).toHaveBeenCalledTimes(1);
   });
 });
