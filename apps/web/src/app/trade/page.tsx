@@ -18,6 +18,11 @@ import {
 import { approveLiveBuilderFee, submitLiveHyperliquidAction } from '@/lib/live-trade-actions';
 import { firstLiveAddress } from '@/lib/live-wallets';
 import {
+  formatHyperliquidUsdPrice,
+  formatOrderBookSpread,
+  orderBookPriceDecimals,
+} from '@/lib/orderbook-format';
+import {
   canCancelLiveOrders,
   isBuilderFeeApproved,
   isLiveTradeMode,
@@ -193,6 +198,19 @@ export default function TradePage() {
     staleTime: 5_000,
     refetchInterval: 10_000,
   });
+
+  // Book rows are not tied to a loaded market, so 0 size decimals (the widest
+  // perp tick) stands in until the market metadata arrives.
+  const bookSzDecimals = activeMarket?.szDecimals ?? 0;
+  const bookDecimals = useMemo(() => {
+    const book = bookQuery.data;
+    if (book === undefined) return 0;
+    const shown = [...book.asks.slice(0, 6), ...book.bids.slice(0, 6)];
+    return orderBookPriceDecimals(
+      shown.map((level) => level.price),
+      bookSzDecimals
+    );
+  }, [bookQuery.data, bookSzDecimals]);
 
   const accountQuery = useQuery({
     queryKey: ['hyperliquid', network, 'account', effectiveAccountAddress],
@@ -655,7 +673,7 @@ export default function TradePage() {
                   Mark Price
                 </div>
                 <div className="font-mono text-base font-semibold mt-0.5">
-                  {formatFiat(activeMarket.markPx, 'usd')}
+                  {formatHyperliquidUsdPrice(activeMarket.markPx, activeMarket.szDecimals)}
                 </div>
               </CardContent>
             </Card>
@@ -1044,16 +1062,15 @@ export default function TradePage() {
                             className="flex w-full justify-between rounded px-1 py-0.5 text-rose-400 transition-colors hover:bg-muted/60 cursor-pointer"
                             title={`Fill limit price ${level.price}`}
                           >
-                            <span>{formatFiat(level.price, 'usd')}</span>
+                            <span>
+                              {formatHyperliquidUsdPrice(level.price, bookSzDecimals, bookDecimals)}
+                            </span>
                             <span>{level.size.toFixed(4)}</span>
                           </button>
                         ))}
                     </div>
                     <div className="border-y py-1 text-center text-[11px] text-muted-foreground">
-                      Spread:{' '}
-                      {bookQuery.data.spread !== null
-                        ? formatFiat(bookQuery.data.spread, 'usd')
-                        : '—'}
+                      Spread: {formatOrderBookSpread(bookQuery.data.spread, bookDecimals)}
                     </div>
                     <div className="space-y-0.5">
                       {bookQuery.data.bids.slice(0, 6).map((level) => (
@@ -1067,7 +1084,9 @@ export default function TradePage() {
                           className="flex w-full justify-between rounded px-1 py-0.5 text-emerald-400 transition-colors hover:bg-muted/60 cursor-pointer"
                           title={`Fill limit price ${level.price}`}
                         >
-                          <span>{formatFiat(level.price, 'usd')}</span>
+                          <span>
+                            {formatHyperliquidUsdPrice(level.price, bookSzDecimals, bookDecimals)}
+                          </span>
                           <span>{level.size.toFixed(4)}</span>
                         </button>
                       ))}
