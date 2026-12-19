@@ -23,8 +23,8 @@ export function BackupBanner({ variant, onDismiss }: BackupBannerProps) {
       </Badge>
       <Value tone="muted" fontSize="2">
         {urgent
-          ? 'Your Bitcoin, Stacks and Sui keys exist only on this phone. If it is lost before you back up, those funds are gone.'
-          : 'Your Bitcoin, Stacks and Sui keys live only on this device until you save the recovery phrase.'}
+          ? 'Your keys exist only on this phone. If it is lost before you back up, those funds are gone.'
+          : 'Your keys live only on this device until you save the recovery phrase.'}
       </Value>
       <Row gap="2">
         <Link href="/(wallet)/backup" asChild>

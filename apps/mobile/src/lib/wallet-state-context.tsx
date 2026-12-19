@@ -6,8 +6,9 @@ import { buildAccountsView, type AccountsView } from './accounts';
 import { bootstrapLocalWallet, hydrateLocalWallet, useLocalWallet } from './local-wallet-singleton';
 import type { LocalWalletState } from './local-wallet-store';
 import { deriveOnboarding, type OnboardingView } from './onboarding';
-import { resolveSignOut, type SignOut } from './sign-out';
+import { resolveSignOut, withSignOutCleanup, type SignOut } from './sign-out';
 import { isLocalOnlyMode } from './wallet-mode';
+import { clearWatchedWallets } from './watch-singleton';
 
 /**
  * Unified wallet state surface (ADR 0024).
@@ -150,10 +151,13 @@ export function PrivyWalletStateProvider({ children }: { children: ReactNode }) 
       setExplicitLocalMode(true);
       await bootstrapLocalWallet();
     },
-    logout: resolveSignOut(authenticated, async () => {
-      setExplicitLocalMode(false);
-      await logout();
-    }),
+    logout: resolveSignOut(
+      authenticated,
+      withSignOutCleanup(async () => {
+        setExplicitLocalMode(false);
+        await logout();
+      }, clearWatchedWallets)
+    ),
   };
 
   return <WalletStateContext.Provider value={value}>{children}</WalletStateContext.Provider>;

@@ -16,8 +16,14 @@ export function computeAxisTicks(
   formatTick: (value: number) => string = (v) => v.toLocaleString()
 ): TickData[] {
   const ticks = niceTicks(domain[0], domain[1], tickCount);
+  // Nice ticks round outwards past the domain; a tick outside it would sit
+  // beyond the plot edge and its label would be clipped.
+  const low = Math.min(domain[0], domain[1]);
+  const high = Math.max(domain[0], domain[1]);
+  const slack = (high - low) * 1e-9;
+  const inside = ticks.filter((value) => value >= low - slack && value <= high + slack);
 
-  return ticks.map((value) => ({
+  return inside.map((value) => ({
     value,
     position: scale(value),
     label: formatTick(value),

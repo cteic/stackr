@@ -1,46 +1,35 @@
-import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
-import { homedir, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /**
  * Real unpacked MV3 browser extension E2E runner.
  *
- * Loads `apps/extension/dist` into a real Chromium for Testing profile,
+ * Loads the development build (`apps/extension/dist-dev`, which also runs on
+ * http://127.0.0.1) into a real Chromium profile,
  * discovers the live extension service worker ID, opens `popup.html`, and
  * exercises vault creation, recovery phrase backup, 5-chain account derivation,
  * QR display, Activity filtering, Send validation, and Lock/Unlock end to end.
  */
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const distDir = resolve(root, 'dist');
+const distDir = resolve(root, 'dist-dev');
 const requireFromWeb = createRequire(resolve(root, '../web/package.json'));
 const { chromium } = requireFromWeb('@playwright/test');
 const userDataDir = mkdtempSync(resolve(tmpdir(), 'stackr-ext-e2e-'));
 
+/**
+ * Browser to run: `STACKR_E2E_CHROMIUM` (or Playwright's own
+ * `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`) when set, else Playwright's bundled
+ * Chromium. Run `pnpm --filter @stackr/web exec playwright install chromium`
+ * once if it is missing.
+ */
 function resolveChromiumExecutable() {
-  if (process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH) {
-    return process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
-  }
-  const defaultPath = chromium.executablePath();
-  if (existsSync(defaultPath)) return defaultPath;
-
-  const cacheDir = resolve(homedir(), 'Library/Caches/ms-playwright');
-  if (existsSync(cacheDir)) {
-    const dirs = readdirSync(cacheDir)
-      .filter((name) => /^chromium-\d+$/.test(name))
-      .sort()
-      .reverse();
-    for (const dir of dirs) {
-      const candidate = resolve(
-        cacheDir,
-        dir,
-        'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing'
-      );
-      if (existsSync(candidate)) return candidate;
-    }
-  }
+  const fromEnv =
+    process.env.STACKR_E2E_CHROMIUM ?? process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
+  if (fromEnv) return fromEnv;
   return undefined;
 }
 
@@ -101,11 +90,15 @@ function startTestDappServer() {
 async function run() {
   const executablePath = resolveChromiumExecutable();
   const dappServer = await startTestDappServer();
+  if (!existsSync(resolve(distDir, 'manifest.json'))) {
+    throw new Error('Build the dev extension first: pnpm --filter @stackr/extension build:dev');
+  }
+  // The full Chromium build runs extensions in headless mode; the headless
+  // shell does not. STACKR_E2E_HEADED=1 shows the window.
   const context = await chromium.launchPersistentContext(userDataDir, {
-    ...(executablePath ? { executablePath } : {}),
-    headless: false,
+    ...(executablePath ? { executablePath } : { channel: 'chromium' }),
+    headless: process.env.STACKR_E2E_HEADED !== '1',
     args: [
-      '--headless=new',
       `--disable-extensions-except=${distDir}`,
       `--load-extension=${distDir}`,
       '--no-first-run',
@@ -122,11 +115,22 @@ async function run() {
     assert(match !== null && match[1] !== undefined, `Unexpected service worker URL: ${swUrl}`);
     const extensionId = match[1];
 
+    // Local storage holds the vault and site grants: this browser must keep
+    // it away from content scripts.
+    const localRestricted = await worker.evaluate(() =>
+      chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' }).then(
+        () => true,
+        () => false
+      )
+    );
+    assert(localRestricted, 'chrome.storage.local.setAccessLevel(TRUSTED_CONTEXTS) failed');
+
     const page = await context.newPage();
     const pageErrors = [];
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
-    await page.route('https://**/*', (route) =>
+    // Every page, the prompt window included, stays off the real network.
+    await context.route('https://**/*', (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
     );
 
@@ -169,7 +173,7 @@ async function run() {
 
     await page.getByPlaceholder('Enter vault password').fill('wrong-password');
     await page.getByRole('button', { name: 'Unlock' }).click();
-    await page.getByText(/incorrect|failed|decrypt/i).waitFor({ timeout: 5_000 });
+    await page.getByText('Incorrect vault password', { exact: true }).waitFor({ timeout: 5_000 });
 
     await page.getByPlaceholder('Enter vault password').fill('correct-horse-99');
     await page.getByRole('button', { name: 'Unlock' }).click();
@@ -272,6 +276,84 @@ async function run() {
       providerCheck.chainId === '0x1',
       `Expected live MV3 eth_chainId roundtrip to return '0x1', got ${String(providerCheck.chainId)}`
     );
+    // An unconnected site cannot ask for a signature: 4100 unauthorized.
+    const unconnectedSign = await dappPage.evaluate(async () => {
+      try {
+        await window.stackr.ethereum.request({
+          method: 'personal_sign',
+          params: ['0x68656c6c6f', '0x0000000000000000000000000000000000000000'],
+        });
+        return { code: null };
+      } catch (err) {
+        return { code: err.code, message: err.message };
+      }
+    });
+    assert(
+      unconnectedSign.code === 4100,
+      `Expected unconnected personal_sign to reject with 4100, got ${JSON.stringify(unconnectedSign)}`
+    );
+
+    async function connectAndAnswer(button) {
+      const promptOpened = context.waitForEvent('page', {
+        predicate: (candidate) => candidate.url().includes('popup.html'),
+        timeout: 10_000,
+      });
+      await dappPage.evaluate(() => {
+        window.__connect = window.stackr.ethereum.request({ method: 'eth_requestAccounts' }).then(
+          (accounts) => ({ ok: true, accounts }),
+          (err) => ({ ok: false, code: err.code, message: err.message })
+        );
+      });
+      const prompt = await promptOpened;
+      await prompt.getByRole('button', { name: button, exact: true }).click({ timeout: 10_000 });
+      return dappPage.evaluate(() => window.__connect);
+    }
+
+    // Connect, then Reject in the prompt window: 4001 user rejected.
+    const rejected = await connectAndAnswer('Reject');
+    assert(
+      rejected.ok === false && rejected.code === 4001,
+      `Expected rejected connect to return 4001, got ${JSON.stringify(rejected)}`
+    );
+
+    const approved = await connectAndAnswer('Approve');
+    assert(
+      approved.ok === true && approved.accounts.length === 1,
+      `Expected approved connect to return one account, got ${JSON.stringify(approved)}`
+    );
+    const connectedAccounts = await dappPage.evaluate(() =>
+      window.stackr.ethereum.request({ method: 'eth_accounts' })
+    );
+    assert(
+      connectedAccounts.length === 1 && connectedAccounts[0] === approved.accounts[0],
+      `Expected eth_accounts to return the approved account, got ${JSON.stringify(connectedAccounts)}`
+    );
+
+    await dappPage.evaluate(() => {
+      window.__accountsChanged = [];
+      window.stackr.ethereum.on('accountsChanged', (accounts) =>
+        window.__accountsChanged.push(accounts)
+      );
+    });
+
+    // A locked wallet shares no accounts, even with a connected site.
+    await page.bringToFront();
+    await page.getByRole('button', { name: 'Lock' }).click();
+    await page.getByText('Unlock Stackr Wallet').waitFor({ timeout: 5_000 });
+    // The worker tells the connected tab, so the page drops its accounts.
+    await dappPage.waitForFunction(
+      () => window.__accountsChanged.some((accounts) => accounts.length === 0),
+      undefined,
+      { timeout: 5_000 }
+    );
+    const lockedAccounts = await dappPage.evaluate(() =>
+      window.stackr.ethereum.request({ method: 'eth_accounts' })
+    );
+    assert(
+      Array.isArray(lockedAccounts) && lockedAccounts.length === 0,
+      `Expected locked eth_accounts to return [], got ${JSON.stringify(lockedAccounts)}`
+    );
+
     assert(dappPageErrors.length === 0, `Uncaught dApp page errors: ${dappPageErrors.join('; ')}`);
 
     console.log(

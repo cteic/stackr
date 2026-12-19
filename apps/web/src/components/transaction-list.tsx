@@ -1,6 +1,6 @@
 'use client';
 
-import { TxRowLink } from '@/components/tx-row-link';
+import { DemoTxMarker, TxRowLink } from '@/components/tx-row-link';
 import { maskFiat } from '@/lib/mask-fiat';
 import type { Chain, Transaction } from '@stackr/models';
 import { chainMeta } from '@stackr/models';
@@ -11,6 +11,7 @@ interface TransactionListProps {
   chain: Chain;
   isLoading: boolean;
   hideBalance?: boolean;
+  demo?: boolean;
 }
 
 function formatRelativeTime(isoDate: string): string {
@@ -36,6 +37,7 @@ export function TransactionList({
   chain,
   isLoading,
   hideBalance = false,
+  demo = false,
 }: TransactionListProps) {
   const meta = chainMeta[chain];
 
@@ -62,6 +64,7 @@ export function TransactionList({
           key={tx.hash}
           chain={chain}
           hash={tx.hash}
+          demo={demo}
           className="block rounded-md p-3 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
           <ItemLayout
@@ -82,6 +85,7 @@ export function TransactionList({
                     Pending
                   </span>
                 )}
+                {demo && <DemoTxMarker />}
               </div>
             }
             captionLeft={

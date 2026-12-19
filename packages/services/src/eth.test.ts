@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { fetchEthBalance } from './eth.js';
 
-const ADDRESS = '0xDe00000000000000000000000000000000000001';
+const ADDRESS = '0xDE00000000000000000000000000000000000001';
 
 afterEach(() => {
   vi.restoreAllMocks();

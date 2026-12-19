@@ -333,7 +333,10 @@ describe('Leather-compatible BTC + STX provider', () => {
       'valueOf',
       'hasOwnProperty',
     ]) {
-      await expect(leather.request(badMethod)).rejects.toThrow('Unsupported Leather RPC method');
+      await expect(leather.request(badMethod)).rejects.toMatchObject({
+        jsonrpc: '2.0',
+        error: { code: 4200, message: expect.stringContaining('Unsupported Leather RPC method') },
+      });
     }
     expect(router.listPendingApprovals()).toEqual([]);
   });
@@ -501,8 +504,7 @@ describe('Phantom-compatible Solana provider', () => {
 
     // Start interactive connect, then disconnect before the user approves.
     const staleConnect = solana.connect();
-    const pending = router.listPendingApprovals()[0];
-    if (pending === undefined) throw new Error('expected pending sol_connect approval');
+    const pending = await vi.waitUntil(() => router.listPendingApprovals()[0]);
 
     await solana.disconnect();
     await router.resolveApproval(pending.id, true);

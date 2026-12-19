@@ -8,3 +8,18 @@ export type SignOut = () => Promise<void>;
 export function resolveSignOut(authenticated: boolean, endSession: SignOut): SignOut | null {
   return authenticated ? endSession : null;
 }
+
+/**
+ * End the session, then forget what belonged to it on this device, even when
+ * ending the session fails. The watch list is the user's own data, so the
+ * next person to sign in on this phone must not see it.
+ */
+export function withSignOutCleanup(endSession: SignOut, cleanup: () => Promise<void>): SignOut {
+  return async () => {
+    try {
+      await endSession();
+    } finally {
+      await cleanup();
+    }
+  };
+}

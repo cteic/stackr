@@ -35,6 +35,12 @@ describe('mobile Tamagui config', () => {
     });
   });
 
+  it('keeps the recovery phrase word number and word readable', () => {
+    // Backup screen: the word number is a Label (mono size 2), the word a Value at size 3.
+    expect(Number(config.fonts.mono.size[2])).toBeGreaterThanOrEqual(11);
+    expect(Number(config.fonts.mono.size[3])).toBeGreaterThanOrEqual(13);
+  });
+
   it('gives the dark theme primary and accent colours for Spinner and actions', () => {
     expect(config.themes.dark.primary).toBe('#00d68f');
     expect(config.themes.dark.accent).toBeTruthy();

@@ -34,11 +34,11 @@ export function BackupInterstitial({ onBackupNow, onLater }: BackupInterstitialP
       <Value emphasis>Your wallet is ready</Value>
       <Col gap="3">
         <Value fontSize="3">
-          One thing to know: the keys for Bitcoin, Stacks and Sui live only on this device until you
-          back them up. If this phone is lost, they cannot be recovered.
+          One thing to know: your keys live only on this device until you back them up. If this
+          phone is lost, they cannot be recovered.
         </Value>
         <Value tone="muted" fontSize="3">
-          Ethereum and Solana are different — those recover through your email sign-in.
+          Accounts made by email sign-in recover through your email instead.
         </Value>
       </Col>
       <Col gap="2">

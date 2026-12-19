@@ -1,3 +1,4 @@
+import { DEMO_ETH_ADDRESS } from '@/lib/demo-portfolio';
 import type { Activity, Wallet } from '@stackr/models';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -87,5 +88,15 @@ describe('RecentActivity row links', () => {
     const row = screen.getByRole('link');
     expect(row.getAttribute('href')).toBe('https://etherscan.io/tx/0xabc');
     expect(row.getAttribute('target')).toBe('_blank');
+  });
+
+  it('shows demo wallet activity as plain rows marked Demo, without explorer links', () => {
+    mockUseActivityState.mockReturnValue({ items: [], status: 'ready' });
+    const demoWallet: Wallet = { ...WALLET, address: DEMO_ETH_ADDRESS };
+
+    render(<RecentActivity wallets={[demoWallet]} />);
+
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getAllByText('Demo').length).toBeGreaterThan(0);
   });
 });

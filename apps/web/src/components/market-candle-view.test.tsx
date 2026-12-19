@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import type { Candle, CandleInterval } from '@stackr/models';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -54,6 +56,22 @@ describe('CandleChartBody', () => {
     expect(container.querySelectorAll('[data-pane="awesome"] rect').length).toBeGreaterThan(0);
     expect(container.querySelector('[data-pane="rsi"] path[d^="M"]')).not.toBeNull();
     expect(screen.getByText('BTC/USD · Heikin Ashi')).toBeTruthy();
+  });
+
+  it('marks the chart so narrow screens can hide the OHLC readout but keep the title', () => {
+    const { container } = render(<CandleChartBody {...idle} candles={waveCandles(200)} />);
+    const readout = container.querySelectorAll(
+      '.candle-chart [data-layer="legend"] text:first-child > tspan:not(:first-child)'
+    );
+    expect(readout.length).toBeGreaterThan(0);
+    const title = container.querySelector(
+      '.candle-chart [data-layer="legend"] text:first-child > tspan:first-child'
+    );
+    expect(title?.textContent).toBe('BTC/USD · Heikin Ashi');
+    const css = readFileSync(path.join(__dirname, '../app/globals.css'), 'utf8');
+    expect(css).toContain(
+      ".candle-chart [data-layer='legend'] text:first-child > tspan:not(:first-child)"
+    );
   });
 
   it('offers zoom controls', () => {
