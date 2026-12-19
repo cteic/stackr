@@ -75,7 +75,64 @@ export function isUncertainHttpStatus(status: number): boolean {
 
 /** Node replies that mean the transaction is already known: it was probably sent. */
 export const ALREADY_KNOWN_PATTERN =
-  /already known|already in (?:the )?block ?chain|txn-already|already been processed|known transaction/i;
+  /already known|already in (?:the )?(?:mempool|utxo set|block ?chain)|txn-already|already been processed|\bknown transaction/i;
+
+/**
+ * The result of sending the same signed bytes a second time. It is never
+ * `rejected`: a node that refuses a repeat may be refusing it because the
+ * first one landed (a spent input, a used nonce, an expired blockhash), so a
+ * refusal here must never lead the app to build and sign a new transaction.
+ */
+export type RebroadcastOutcome<TSigned> = Exclude<
+  BroadcastOutcome<TSigned>,
+  { status: 'rejected' }
+>;
+
+export const REBROADCAST_CHECK_ACTIVITY =
+  'The first send may already have gone through. Check your activity before sending again.';
+
+/** Turn a refusal of a repeated broadcast into an uncertain result. */
+export function toRebroadcastOutcome<TSigned>(
+  outcome: BroadcastOutcome<TSigned>,
+  signed: TSigned
+): RebroadcastOutcome<TSigned> {
+  if (outcome.status !== 'rejected') return outcome;
+  return {
+    status: 'uncertain',
+    reason: `${outcome.reason}. ${REBROADCAST_CHECK_ACTIVITY}`,
+    signed,
+  };
+}
+
+/** GET once with a deadline. Never throws: a failure is reported as `network`. */
+export async function getForBroadcastCheck(
+  url: string,
+  timeoutMs: number = BROADCAST_TIMEOUT_MS
+): Promise<BroadcastHttpResult> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    const text = await res.text();
+    return { kind: 'response', ok: res.ok, status: res.status, statusText: res.statusText, text };
+  } catch (err) {
+    if (controller.signal.aborted) {
+      return { kind: 'network', reason: `no reply within ${timeoutMs / 1000}s` };
+    }
+    return { kind: 'network', reason: err instanceof Error ? err.message : 'network error' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Parse a reply body as JSON without throwing. */
+export function parseJsonText(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
 
 export function unwrapBroadcastOutcome<TSigned>(outcome: BroadcastOutcome<TSigned>): {
   txid: string;

@@ -3,11 +3,15 @@ import { z } from 'zod';
 import { assertValidAddress } from './address-guard.js';
 import {
   ALREADY_KNOWN_PATTERN,
+  getForBroadcastCheck,
   isUncertainHttpStatus,
   postForBroadcast,
+  toRebroadcastOutcome,
   unwrapBroadcastOutcome,
   type BroadcastOutcome,
+  type RebroadcastOutcome,
 } from './broadcast-outcome.js';
+import { tryBtcTxidFromRawHex } from './btc-txid.js';
 import { parseOrThrow } from './validate.js';
 
 const BLOCKSTREAM_API = 'https://blockstream.info/api';
@@ -243,7 +247,12 @@ export async function broadcastBtcTxOutcome(rawTxHex: string): Promise<Broadcast
   const detail = res.text.trim();
   if (!res.ok) {
     const reason = `Failed to broadcast BTC transaction: ${res.status} ${res.statusText}${detail ? ` — ${detail}` : ''}`;
-    if (isUncertainHttpStatus(res.status) || ALREADY_KNOWN_PATTERN.test(detail)) {
+    if (ALREADY_KNOWN_PATTERN.test(detail)) {
+      const txid = tryBtcTxidFromRawHex(normalizedHex);
+      if (txid !== undefined) return { status: 'accepted', txid };
+      return { status: 'uncertain', reason, signed: normalizedHex };
+    }
+    if (isUncertainHttpStatus(res.status)) {
       return { status: 'uncertain', reason, signed: normalizedHex };
     }
     return { status: 'rejected', reason, httpStatus: res.status };
@@ -258,6 +267,26 @@ export async function broadcastBtcTxOutcome(rawTxHex: string): Promise<Broadcast
     };
   }
   return { status: 'accepted', txid: parsed.data.toLowerCase() };
+}
+
+/**
+ * Send the same signed BTC transaction again after an uncertain result. A
+ * refusal is never final here: if the node refuses, the txid is looked up, and
+ * a transaction the indexer knows counts as accepted. Anything else is
+ * uncertain, so the app never signs a second payment.
+ */
+export async function rebroadcastBtcTxOutcome(
+  rawTxHex: string
+): Promise<RebroadcastOutcome<string>> {
+  const outcome = await broadcastBtcTxOutcome(rawTxHex);
+  if (outcome.status !== 'rejected') return outcome;
+  const normalizedHex = rawTxHex.trim();
+  const txid = tryBtcTxidFromRawHex(normalizedHex);
+  if (txid !== undefined) {
+    const status = await getForBroadcastCheck(`${BLOCKSTREAM_API}/tx/${txid}/status`);
+    if (status.kind === 'response' && status.ok) return { status: 'accepted', txid };
+  }
+  return toRebroadcastOutcome(outcome, normalizedHex);
 }
 
 export async function broadcastBtcTx(rawTxHex: string): Promise<{ txid: string }> {

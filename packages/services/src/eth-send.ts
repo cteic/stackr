@@ -1,12 +1,16 @@
+import { keccak256 } from 'viem';
 import { z } from 'zod';
 
 import { assertValidAddress } from './address-guard.js';
 import {
   ALREADY_KNOWN_PATTERN,
   isUncertainHttpStatus,
+  parseJsonText,
   postForBroadcast,
+  toRebroadcastOutcome,
   unwrapBroadcastOutcome,
   type BroadcastOutcome,
+  type RebroadcastOutcome,
 } from './broadcast-outcome.js';
 import { resolveEthRpcUrl } from './eth-rpc.js';
 import { parseOrThrow } from './validate.js';
@@ -53,6 +57,8 @@ const LatestBlockFeeSchema = z.object({
 });
 
 const EthCodeSchema = z.string().regex(/^0x(?:[0-9a-fA-F]{2})*$/, 'expected 0x-prefixed code');
+
+const EthKnownTxSchema = z.object({ hash: z.string() });
 
 const EthTxHashSchema = z
   .string()
@@ -368,7 +374,7 @@ export async function broadcastEthTxOutcome(
   if (envelope.data.error !== undefined) {
     const reason = `ETH RPC eth_sendRawTransaction error: ${envelope.data.error.message}`;
     return ALREADY_KNOWN_PATTERN.test(envelope.data.error.message)
-      ? { status: 'uncertain', reason, signed: normalizedHex }
+      ? { status: 'accepted', txid: ethTxHashOf(normalizedHex) }
       : { status: 'rejected', reason };
   }
   const parsed = EthTxHashSchema.safeParse(envelope.data.result);
@@ -380,6 +386,42 @@ export async function broadcastEthTxOutcome(
     };
   }
   return { status: 'accepted', txid: parsed.data.toLowerCase() };
+}
+
+function ethTxHashOf(signedTxHex: string): string {
+  return keccak256(`0x${signedTxHex.slice(2)}`).toLowerCase();
+}
+
+/**
+ * Send the same signed ETH transaction again after an uncertain result. A
+ * repeat that already landed is refused with "nonce too low", so a refusal is
+ * never final here: the hash is looked up, and a transaction the node knows
+ * counts as accepted. Anything else is uncertain, so the app never signs a
+ * second payment.
+ */
+export async function rebroadcastEthTxOutcome(
+  signedTxHex: string
+): Promise<RebroadcastOutcome<string>> {
+  const outcome = await broadcastEthTxOutcome(signedTxHex);
+  if (outcome.status !== 'rejected') return outcome;
+  const normalizedHex = signedTxHex.trim();
+  const txid = ethTxHashOf(normalizedHex);
+  const res = await postForBroadcast(resolveEthRpcUrl(), {
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'eth_getTransactionByHash',
+      params: [txid],
+    }),
+  });
+  if (res.kind === 'response' && res.ok) {
+    const envelope = EthJsonRpcEnvelopeSchema.safeParse(parseJsonText(res.text));
+    if (envelope.success && EthKnownTxSchema.safeParse(envelope.data.result).success) {
+      return { status: 'accepted', txid };
+    }
+  }
+  return toRebroadcastOutcome(outcome, normalizedHex);
 }
 
 export async function broadcastEthTx(signedTxHex: string): Promise<{ txid: string }> {

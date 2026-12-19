@@ -5,8 +5,10 @@ import { assertValidAddress } from './address-guard.js';
 import {
   BROADCAST_TIMEOUT_MS,
   postForBroadcast,
+  toRebroadcastOutcome,
   unwrapBroadcastOutcome,
   type BroadcastOutcome,
+  type RebroadcastOutcome,
 } from './broadcast-outcome.js';
 import {
   encodeSuiTransferTransactionData,
@@ -374,6 +376,23 @@ export async function broadcastSuiTxOutcome(
     };
   }
   return { status: 'accepted', txid: effects.digest };
+}
+
+/**
+ * Execute the same signed SUI transaction again after an uncertain result.
+ * Sui returns the stored effects when the digest already ran. A refusal is
+ * never final here: a repeat can be refused because its gas coin version was
+ * used by the first execution, so it is reported as uncertain and the app
+ * never signs a second payment.
+ */
+export async function rebroadcastSuiTxOutcome(
+  params: BroadcastSuiTxParams
+): Promise<RebroadcastOutcome<BroadcastSuiTxParams>> {
+  const outcome = await broadcastSuiTxOutcome(params);
+  return toRebroadcastOutcome(outcome, {
+    txBytesBase64: params.txBytesBase64.trim(),
+    signatureBase64: params.signatureBase64.trim(),
+  });
 }
 
 export async function broadcastSuiTx(params: BroadcastSuiTxParams): Promise<{ txid: string }> {
