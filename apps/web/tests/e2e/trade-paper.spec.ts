@@ -232,6 +232,26 @@ test('paper tables and the candle legend stay readable at 375px', async ({ page 
   await expect(legend.locator(':scope > tspan').first()).toBeVisible();
   await expect(legend.locator(':scope > tspan').nth(1)).toBeHidden();
 
+  // The band legend stops short of the price axis, and the time axis shows
+  // fewer labels with no day repeated.
+  const chart = page.locator('.candle-chart').first();
+  const legendRight = await chart
+    .locator('[data-layer="legend"] text')
+    .nth(1)
+    .evaluate((node) => node.getBoundingClientRect().right);
+  const axisLeft = await chart
+    .locator('[data-layer="axes"] text:not([text-anchor])')
+    .first()
+    .evaluate((node) => node.getBoundingClientRect().left);
+  expect(legendRight).toBeLessThan(axisLeft);
+  const timeLabels = chart.locator('[data-layer="axes"] text[text-anchor="middle"]');
+  const shownLabels = await timeLabels.evaluateAll((nodes) =>
+    nodes.filter((node) => getComputedStyle(node).display !== 'none').map((n) => n.textContent)
+  );
+  expect(shownLabels.length).toBeGreaterThan(1);
+  expect(shownLabels.length).toBeLessThan(await timeLabels.count());
+  expect(new Set(shownLabels).size).toBe(shownLabels.length);
+
   await page.getByRole('button', { name: 'Submit Paper Long (market)' }).click();
   await expect(page.getByText('Recent Paper Fills (1)')).toBeVisible();
   await expect(page.getByText('Simulated', { exact: true })).toBeVisible();

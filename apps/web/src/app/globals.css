@@ -410,11 +410,20 @@
 .candle-chart [data-layer='pane-legends'] text {
   paint-order: stroke;
   stroke: var(--color-background, #000);
-  stroke-width: 3px;
+  stroke-width: 5px;
   stroke-linejoin: round;
 }
 @media (max-width: 639px) {
   .candle-chart [data-layer='legend'] text:first-child > tspan:not(:first-child) {
+    display: none;
+  }
+  /* The band line keeps its label and middle value; the upper and lower values
+     would run into the price axis, and the crosshair still shows them. */
+  .candle-chart [data-layer='legend'] text:nth-of-type(2) > tspan:last-child {
+    display: none;
+  }
+  /* Six time labels do not fit a phone-width chart: show every other one. */
+  .candle-chart [data-layer='axes'] text[text-anchor='middle']:nth-of-type(even) {
     display: none;
   }
 }

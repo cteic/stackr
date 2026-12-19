@@ -74,6 +74,28 @@ describe('CandleChartBody', () => {
     );
   });
 
+  it('keeps the band legend and time axis inside a phone-width chart', () => {
+    const { container } = render(
+      <CandleChartBody {...idle} interval="1h" candles={waveCandles(200)} />
+    );
+    const bandValues = container.querySelector(
+      '.candle-chart [data-layer="legend"] text:nth-of-type(2) > tspan:last-child'
+    );
+    expect(bandValues?.textContent).toMatch(/\$.*\$/);
+    const timeLabels = [
+      ...container.querySelectorAll('.candle-chart [data-layer="axes"] text[text-anchor="middle"]'),
+    ].map((label) => label.textContent);
+    expect(timeLabels.length).toBeGreaterThan(1);
+    expect(new Set(timeLabels).size).toBe(timeLabels.length);
+    const css = readFileSync(path.join(__dirname, '../app/globals.css'), 'utf8');
+    expect(css).toContain(
+      ".candle-chart [data-layer='legend'] text:nth-of-type(2) > tspan:last-child"
+    );
+    expect(css).toContain(
+      ".candle-chart [data-layer='axes'] text[text-anchor='middle']:nth-of-type(even)"
+    );
+  });
+
   it('offers zoom controls', () => {
     render(<CandleChartBody {...idle} candles={waveCandles(200)} />);
     for (const name of ['Zoom in', 'Zoom out', 'Back to latest']) {
