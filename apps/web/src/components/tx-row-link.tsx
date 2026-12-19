@@ -1,3 +1,4 @@
+import { isDemoBtcTxid } from '@/lib/demo-portfolio';
 import { getTransactionRowDestination } from '@/lib/transaction-row-destination';
 import type { Chain } from '@stackr/models';
 import Link from 'next/link';
@@ -22,6 +23,13 @@ export function DemoTxMarker() {
  */
 export function TxRowLink({ chain, hash, className, children, demo = false }: TxRowLinkProps) {
   if (demo) {
+    if (chain === 'btc' && isDemoBtcTxid(hash)) {
+      return (
+        <Link href={`/tx/btc/${hash}`} className={className}>
+          {children}
+        </Link>
+      );
+    }
     return <div className={className}>{children}</div>;
   }
   const destination = getTransactionRowDestination(chain, hash);
