@@ -1,0 +1,19 @@
+# Local onboarding -> Settings -> Restore over an unverified wallet asks for the loss acknowledgement.
+appId: ie.stackr.wallet
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: 'local-create-wallet'
+- tapOn:
+    id: 'interstitial-later'
+    optional: true
+- tapOn: 'Settings'
+- tapOn: 'Restore phrase'
+- assertVisible: 'Current wallet not backed up'
+- assertVisible: 'I will lose the current wallet'
+- tapOn:
+    id: 'restore-loss-ack'
+- assertVisible: 'Confirmed: I will lose the current wallet'
+- tapOn: 'Cancel'
+- assertVisible: 'Settings'

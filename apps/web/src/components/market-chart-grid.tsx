@@ -1,6 +1,11 @@
 'use client';
 
-import { Orderbook } from '@/components/orderbook';
+import {
+  isThinOrderBook,
+  Orderbook,
+  SyntheticDataBadge,
+  ThinOrderBookNote,
+} from '@/components/orderbook';
 import { formatAxisTime, getMarketChangeClass, getMarketChartColumnSpan } from '@/lib/chart-assets';
 import type { DataPoint, PriceStudies, PriceStudySelection } from '@stackr/charts/core';
 import { DepthChart, PriceChart } from '@stackr/charts/react';
@@ -75,6 +80,8 @@ interface StudyControlsProps {
   studies: PriceStudies;
   showHistoryHint: boolean;
   onToggle: (study: keyof PriceStudySelection) => void;
+  /** Drawn at the end of the indicator row, such as the synthetic data badge. */
+  trailing?: ReactNode;
 }
 
 const STUDIES: { key: keyof PriceStudySelection; label: string }[] = [
@@ -83,24 +90,33 @@ const STUDIES: { key: keyof PriceStudySelection; label: string }[] = [
   { key: 'rsi', label: 'RSI 14' },
 ];
 
-function StudyControls({ selection, studies, showHistoryHint, onToggle }: StudyControlsProps) {
+function StudyControls({
+  selection,
+  studies,
+  showHistoryHint,
+  onToggle,
+  trailing,
+}: StudyControlsProps) {
   const needsHistory =
     showHistoryHint && STUDIES.some(({ key }) => selection[key] && (studies[key]?.length ?? 0) < 2);
   return (
     <div className="mb-3 space-y-2">
-      <div role="group" aria-label="Chart indicators" className="flex flex-wrap gap-2">
-        {STUDIES.map(({ key, label }) => (
-          <Button
-            key={key}
-            type="button"
-            size="sm"
-            variant={selection[key] ? 'primary' : 'outline'}
-            aria-pressed={selection[key]}
-            onClick={() => onToggle(key)}
-          >
-            {label}
-          </Button>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div role="group" aria-label="Chart indicators" className="flex flex-wrap gap-2">
+          {STUDIES.map(({ key, label }) => (
+            <Button
+              key={key}
+              type="button"
+              size="sm"
+              variant={selection[key] ? 'primary' : 'outline'}
+              aria-pressed={selection[key]}
+              onClick={() => onToggle(key)}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
+        {trailing}
       </div>
       {needsHistory && (
         <p role="status" className="text-xs text-muted-foreground">
@@ -122,6 +138,12 @@ interface MarketChartGridProps {
   last?: number;
   changePct?: number;
   orderbook: OrderBook | null;
+  /** The price line is generated, not fetched. */
+  syntheticChart?: boolean;
+  /** The order book and depth chart are generated, not live. */
+  syntheticBook?: boolean;
+  /** The asset has no known live feed, so no order book is drawn. */
+  noLiveFeed?: boolean;
   /** Buttons that pick the chart view, drawn above the chart. */
   viewSwitch?: ReactNode;
   /** A chart to draw in place of the price line and its indicator controls. */
@@ -139,12 +161,20 @@ export function MarketChartGrid({
   last,
   changePct,
   orderbook,
+  syntheticChart = false,
+  syntheticBook = false,
+  noLiveFeed = false,
   viewSwitch,
   alternateChart,
 }: MarketChartGridProps) {
+  // The badge sits below the header so it never pushes the price onto a
+  // second header row.
+  const syntheticChartBadge = syntheticChart ? <SyntheticDataBadge /> : undefined;
   return (
     <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
-      <div className={`flex min-w-0 flex-col gap-4 ${getMarketChartColumnSpan(isCrypto)}`}>
+      <div
+        className={`flex min-w-0 flex-col gap-4 ${getMarketChartColumnSpan(isCrypto || noLiveFeed)}`}
+      >
         <Card className="p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3">
@@ -165,13 +195,19 @@ export function MarketChartGrid({
             )}
           </div>
 
-          {alternateChart ?? (
+          {alternateChart ? (
+            <>
+              {syntheticChartBadge && <div className="mb-3">{syntheticChartBadge}</div>}
+              {alternateChart}
+            </>
+          ) : (
             <div data-testid="price-chart" className="w-full">
               <StudyControls
                 selection={selection}
                 studies={chart.studies}
                 onToggle={onToggle}
                 showHistoryHint={!chart.isLoading && !chart.isError}
+                trailing={syntheticChartBadge}
               />
               <ChartBody {...chart} />
             </div>
@@ -180,9 +216,17 @@ export function MarketChartGrid({
 
         {isCrypto && (
           <Card className="p-4" role="region" aria-labelledby="depth-chart-title">
-            <h2 id="depth-chart-title" className="mb-3 text-sm font-semibold">
-              Depth Chart — {assetLabel}
-            </h2>
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h2 id="depth-chart-title" className="text-sm font-semibold">
+                Depth Chart — {assetLabel}
+              </h2>
+              {syntheticBook && <SyntheticDataBadge />}
+            </div>
+            {orderbook && !syntheticBook && isThinOrderBook(orderbook) && (
+              <div className="mb-2">
+                <ThinOrderBookNote />
+              </div>
+            )}
             {orderbook ? (
               <DepthChart
                 key={pair}
@@ -200,7 +244,7 @@ export function MarketChartGrid({
       {isCrypto && (
         <div className="min-w-0">
           {orderbook ? (
-            <Orderbook orderbook={orderbook} />
+            <Orderbook orderbook={orderbook} synthetic={syntheticBook} />
           ) : (
             <Card className="p-4">
               <div className="mb-3 text-sm font-semibold">Order Book — {pair}</div>
@@ -208,6 +252,12 @@ export function MarketChartGrid({
             </Card>
           )}
         </div>
+      )}
+
+      {!isCrypto && noLiveFeed && (
+        <Card className="min-w-0 p-4">
+          <p className="text-sm text-muted-foreground">No live feed for this asset</p>
+        </Card>
       )}
     </div>
   );

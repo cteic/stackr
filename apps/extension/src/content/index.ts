@@ -1,4 +1,12 @@
+import {
+  CONTENT_SOURCE,
+  DAPP_RPC_CHANNEL,
+  parseDappRpcResponse,
+  parseInpageRequest,
+  parseWalletEvent,
+} from '../bridge-messages.js';
 import { getChromeApi } from '../chrome-types.js';
+import { RPC_ERROR_CODES } from '../rpc-errors.js';
 
 /**
  * Isolated-world MV3 content script.
@@ -6,9 +14,6 @@ import { getChromeApi } from '../chrome-types.js';
  * bridges framed `window.postMessage` RPC requests to the background worker.
  */
 const chromeApi = getChromeApi();
-
-const REQUEST_SOURCE = 'stackr-inpage';
-const RESPONSE_SOURCE = 'stackr-content';
 
 function injectInpageProvider(): void {
   const container = document.head ?? document.documentElement;
@@ -22,47 +27,52 @@ function injectInpageProvider(): void {
 
 injectInpageProvider();
 
+function reply(message: Record<string, unknown>): void {
+  window.postMessage({ source: CONTENT_SOURCE, ...message }, window.location.origin);
+}
+
 window.addEventListener('message', (event: MessageEvent) => {
   if (event.source !== window) return;
-  const data = event.data as Record<string, unknown> | null;
-  if (
-    data === null ||
-    typeof data !== 'object' ||
-    data.source !== REQUEST_SOURCE ||
-    typeof data.id !== 'string' ||
-    typeof data.method !== 'string'
-  ) {
-    return;
-  }
+  const request = parseInpageRequest(event.data);
+  if (request === null) return;
 
-  const requestId = data.id;
+  const { id, method, params } = request;
   void chromeApi.runtime
-    .sendMessage<{ ok: boolean; result?: unknown; error?: string }>({
-      channel: 'stackr:dapp-rpc',
-      method: data.method,
-      params: data.params,
-    })
-    .then((response) => {
-      window.postMessage(
-        {
-          source: RESPONSE_SOURCE,
-          id: requestId,
-          ok: response?.ok === true,
-          result: response?.result,
-          error: response?.error,
-        },
-        window.location.origin
-      );
+    .sendMessage({ channel: DAPP_RPC_CHANNEL, method, params })
+    .then((raw) => {
+      const response = parseDappRpcResponse(raw);
+      if (response === null) {
+        reply({
+          id,
+          ok: false,
+          error: 'Stackr Wallet did not answer. Try again.',
+          code: RPC_ERROR_CODES.disconnected,
+        });
+        return;
+      }
+      if (response.ok) {
+        reply({ id, ok: true, result: response.result });
+      } else {
+        reply({ id, ok: false, error: response.error, code: response.code });
+      }
     })
     .catch((err: unknown) => {
-      window.postMessage(
-        {
-          source: RESPONSE_SOURCE,
-          id: requestId,
-          ok: false,
-          error: err instanceof Error ? err.message : 'Extension bridge error',
-        },
-        window.location.origin
-      );
+      // The worker stopped or the extension reloaded before it answered.
+      reply({
+        id,
+        ok: false,
+        error: err instanceof Error ? err.message : 'Extension bridge error',
+        code: RPC_ERROR_CODES.disconnected,
+      });
     });
+});
+
+// The worker tells this tab when the site loses a chain grant or the wallet
+// locks, so its providers can emit `accountsChanged` / `disconnect`.
+chromeApi.runtime.onMessage.addListener((message, sender) => {
+  if (sender.id !== chromeApi.runtime.id) return;
+  const walletEvent = parseWalletEvent(message);
+  if (walletEvent === null || walletEvent.origin !== window.location.origin) return;
+  const { channel: _channel, origin: _origin, ...body } = walletEvent;
+  window.postMessage({ source: CONTENT_SOURCE, ...body }, window.location.origin);
 });

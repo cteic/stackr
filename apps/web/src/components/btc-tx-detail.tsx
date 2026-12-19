@@ -32,7 +32,7 @@ export function BtcTxDetail({ txid }: BtcTxDetailProps) {
   else body = <BtcTxContent view={createBtcTxDetailView(tx.data, watched, tip.data ?? null)} />;
 
   return (
-    <BtcTxDetailView txid={txid} validTxid={validTxid && !demoTx}>
+    <BtcTxDetailView txid={txid} validTxid={validTxid && !demoTx} demo={demoTx !== undefined}>
       {body}
     </BtcTxDetailView>
   );

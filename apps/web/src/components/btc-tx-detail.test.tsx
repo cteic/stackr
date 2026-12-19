@@ -156,4 +156,21 @@ describe('BtcTxDetail', () => {
     expect(screen.getByText('Invalid transaction id.')).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'View on mempool.space' })).toBeNull();
   });
+
+  it('marks a demo transaction as not on chain', () => {
+    txResult.mockReturnValue({ data: undefined, isError: false });
+
+    renderWithWallet(`${'0'.repeat(60)}de01`);
+
+    expect(screen.getByRole('note').textContent).toContain('Demo transaction: not on chain');
+    expect(screen.queryByRole('link', { name: 'View on mempool.space' })).toBeNull();
+  });
+
+  it('shows no demo notice for a real transaction', () => {
+    txResult.mockReturnValue({ data: CONFIRMED, isError: false });
+
+    renderWithWallet();
+
+    expect(screen.queryByText(/Demo transaction/)).toBeNull();
+  });
 });

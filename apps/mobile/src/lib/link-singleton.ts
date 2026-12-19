@@ -38,6 +38,10 @@ const store = createLinkSessionStore({
   bridge,
 });
 
+export function disconnectLink(): Promise<void> {
+  return store.getState().disconnect();
+}
+
 export function useLinkSession(): LinkSessionState {
   return useSyncExternalStore(store.subscribe, store.getState, store.getState);
 }

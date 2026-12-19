@@ -31,6 +31,8 @@ export interface LinkSessionDeps {
 
 export function createLinkSessionStore(deps: LinkSessionDeps): StoreApi<LinkSessionState> {
   let session: WalletLinkSession | null = null;
+  // Bumped by disconnect(): a pairing that started before it must not finish.
+  let generation = 0;
 
   return createStore<LinkSessionState>((set, get) => ({
     link: { status: 'idle' },
@@ -45,10 +47,15 @@ export function createLinkSessionStore(deps: LinkSessionDeps): StoreApi<LinkSess
         return;
       }
 
+      const started = generation;
       set({ link: { status: 'pairing' } });
       try {
         const transport = await transportOrNull;
         const joined = await deps.join(transport, qrPayloadRaw);
+        if (started !== generation) {
+          await joined.disconnect().catch(() => undefined);
+          return;
+        }
         joined.onSignRequest = (request) =>
           deps.bridge.handleSessionRequest(request, joined.channel);
         joined.onPeerDisconnect = () => {
@@ -57,9 +64,14 @@ export function createLinkSessionStore(deps: LinkSessionDeps): StoreApi<LinkSess
           set({ link: { status: 'idle' } });
         };
         await joined.announceAddresses(addresses);
+        if (started !== generation) {
+          await joined.disconnect().catch(() => undefined);
+          return;
+        }
         session = joined;
         set({ link: { status: 'paired', channel: joined.channel } });
       } catch (error) {
+        if (started !== generation) return;
         session = null;
         const message = error instanceof Error ? error.message : 'pairing failed';
         set({ link: { status: 'error', message } });
@@ -67,6 +79,7 @@ export function createLinkSessionStore(deps: LinkSessionDeps): StoreApi<LinkSess
     },
 
     async disconnect(): Promise<void> {
+      generation += 1;
       const active = session;
       session = null;
       deps.bridge.failPending('wallet disconnected');

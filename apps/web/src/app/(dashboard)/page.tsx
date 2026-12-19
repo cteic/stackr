@@ -6,7 +6,11 @@ import { Header } from '@/components/header';
 import { PortfolioSummary } from '@/components/portfolio-summary';
 import { WalletCard } from '@/components/wallet-card';
 import { WidgetErrorBoundary } from '@/components/widget-error-boundary';
-import { buildCollectibleAddresses, hasCollectibleAddresses } from '@/lib/collectible-addresses';
+import {
+  buildCollectibleAddresses,
+  hasCollectibleAddresses,
+  NFT_SUPPORTED_CHAINS,
+} from '@/lib/collectible-addresses';
 import {
   buildConnectedWallets,
   connectedAddressKeys,
@@ -20,7 +24,7 @@ import {
   isDemoWallet,
 } from '@/lib/demo-portfolio';
 import { useGoldPrice } from '@/lib/gold-price-queries';
-import { holdingsAtom, onlyDemoGoldAtom } from '@/lib/holdings-store';
+import { demoHoldingIdsAtom, holdingsAtom, onlyDemoGoldAtom } from '@/lib/holdings-store';
 import { maskFiat } from '@/lib/mask-fiat';
 import {
   aggregateCryptoPositions,
@@ -29,6 +33,7 @@ import {
   type CryptoPosition,
 } from '@/lib/portfolio-aggregation';
 import { currencyAtom, hideBalanceAtom } from '@/lib/settings-store';
+import { useSyntheticPriceSeeds } from '@/lib/use-synthetic-price-seeds';
 import { connectedAddressesAtom, walletsAtom } from '@/lib/wallet-store';
 import type { Balance, Chain } from '@stackr/models';
 import { useBalances, usePriceHistory, usePrices, useStockQuotes } from '@stackr/queries';
@@ -58,7 +63,8 @@ export default function DashboardPage() {
   const connectedAddresses = useAtomValue(connectedAddressesAtom);
   const currency = useAtomValue(currencyAtom);
   const hideBalance = useAtomValue(hideBalanceAtom);
-  const holdings = useAtomValue(holdingsAtom);
+  const allHoldings = useAtomValue(holdingsAtom);
+  const demoHoldingIds = useAtomValue(demoHoldingIdsAtom);
 
   // Connected addresses that are not already watch-listed become virtual
   // wallets, so an ETH or SOL account reached through a wallet renders through
@@ -72,22 +78,34 @@ export default function DashboardPage() {
   const liveWallets = allWallets.filter((w) => !isDemoWallet(w));
   const liveWalletIndexById = new Map(liveWallets.map((w, idx) => [w.id, idx]));
 
+  // Demo entries are never summed with real ones: once any live wallet or real
+  // holding exists, totals count only the real entries.
+  const realHoldings = allHoldings.filter(({ id }) => !demoHoldingIds.has(id));
+  const hasDemoEntries = liveWallets.length < allWallets.length || demoHoldingIds.size > 0;
+  const excludeDemoFromTotal =
+    hasDemoEntries && (liveWallets.length > 0 || realHoldings.length > 0);
+  const holdings = excludeDemoFromTotal ? realHoldings : allHoldings;
+  const totalWallets = excludeDemoFromTotal ? liveWallets : allWallets;
+
   // Addresses (watched + connected) feed the liquidation-health adapters,
   // grouped by chain: EVM -> Aave, Solana -> Kamino, Stacks -> Zest + Granite.
   const evmAddresses = [
-    ...new Set(allWallets.filter((w) => w.chain === 'eth').map((w) => w.address)),
+    ...new Set(totalWallets.filter((w) => w.chain === 'eth').map((w) => w.address)),
   ];
   const solAddresses = [
-    ...new Set(allWallets.filter((w) => w.chain === 'sol').map((w) => w.address)),
+    ...new Set(totalWallets.filter((w) => w.chain === 'sol').map((w) => w.address)),
   ];
 
   // STX addresses feed Stacks liquidation health (Zest, Granite, Arkadiko).
   const stxAddresses = [
-    ...new Set(allWallets.filter((w) => w.chain === 'stx').map((w) => w.address)),
+    ...new Set(totalWallets.filter((w) => w.chain === 'stx').map((w) => w.address)),
   ];
 
   // Watched + connected Stacks and Bitcoin addresses feed the Collectibles section.
   const collectibleAddresses = buildCollectibleAddresses(liveWallets);
+  const hasDemoCollectibleWallets = allWallets.some(
+    (w) => isDemoWallet(w) && NFT_SUPPORTED_CHAINS.includes(w.chain)
+  );
 
   const liveBalanceQueries = useBalances(liveWallets);
 
@@ -96,11 +114,16 @@ export default function DashboardPage() {
   );
 
   const uniqueChains = [
-    ...new Set([...allWallets.map((w) => w.chain), ...cryptoHoldings.map((h) => h.chain)]),
+    ...new Set([...totalWallets.map((w) => w.chain), ...cryptoHoldings.map((h) => h.chain)]),
   ] as Chain[];
 
   const isPureDemoCrypto =
     allWallets.length > 0 && liveWallets.length === 0 && cryptoHoldings.length === 0;
+
+  // Demo wallets are valued at the shared synthetic price, seeded from a live
+  // quote when one loads (a price lookup only: no demo address is sent).
+  const demoChains = [...new Set(allWallets.filter(isDemoWallet).map((w) => w.chain))];
+  const syntheticSeeds = useSyntheticPriceSeeds(demoChains);
 
   const {
     data: livePrices,
@@ -109,7 +132,9 @@ export default function DashboardPage() {
     refetch: retryPrices,
   } = usePrices(isPureDemoCrypto ? [] : uniqueChains, currency);
 
-  const prices = isPureDemoCrypto ? getDemoPrices(uniqueChains, currency) : livePrices;
+  const prices = isPureDemoCrypto
+    ? getDemoPrices(uniqueChains, currency, syntheticSeeds)
+    : livePrices;
   const pricesError = isPureDemoCrypto ? false : livePricesError;
   const pricesLoading = isPureDemoCrypto ? false : livePricesLoading;
 
@@ -152,6 +177,7 @@ export default function DashboardPage() {
   // Wallet balances and manual holdings collapse to the same priced shape, so
   // a manual position is indistinguishable from a watched balance downstream.
   const walletPositions = allWallets.flatMap<CryptoPosition>((wallet, i) => {
+    if (excludeDemoFromTotal && isDemoWallet(wallet)) return [];
     const balance = resolvedBalances[i]?.data;
     return balance ? [{ chain: wallet.chain, quantity: parseFloat(balance.balance) }] : [];
   });
@@ -229,18 +255,17 @@ export default function DashboardPage() {
   // read failed) is still a real, useful number, not a dash.
   const summaryError = incomplete && totalFiat === 0;
 
-  const allocations = perChain.map(({ chain, fiatValue }) => ({
-    chain,
-    fiatValue,
-    percentage: totalFiat > 0 ? (fiatValue / totalFiat) * 100 : 0,
-  }));
+  const stockValues = stockHoldings.flatMap((h) => {
+    const quote = quoteMap.get(h.symbol);
+    return quote ? [{ symbol: h.symbol, fiatValue: quote.price * h.shares }] : [];
+  });
 
   const primarySparkline = isPureDemoCrypto
     ? primaryChain
-      ? getDemoSparkline(primaryChain, currency)
+      ? getDemoSparkline(primaryChain, currency, syntheticSeeds)
       : undefined
     : livePriceHistory?.map((p) => p.price);
-  const hasAnything = allWallets.length > 0 || holdings.length > 0;
+  const hasAnything = allWallets.length > 0 || allHoldings.length > 0;
   const hasNonCryptoSummary = cashTotal > 0 || stockTotal > 0 || goldTotal > 0 || assetTotal > 0;
 
   return (
@@ -263,7 +288,7 @@ export default function DashboardPage() {
           <FirstRunHero />
         ) : (
           <>
-            <DemoNotice />
+            <DemoNotice excludedFromTotal={excludeDemoFromTotal} />
             {incomplete && (
               <div
                 role="status"
@@ -301,8 +326,17 @@ export default function DashboardPage() {
               hideBalance={hideBalance}
             />
 
-            {allLoaded && allocations.length > 0 && (
-              <PortfolioBreakdown allocations={allocations} currency={currency} />
+            {allLoaded && totalFiat > 0 && (
+              <PortfolioBreakdown
+                perChain={perChain}
+                holdings={{
+                  cash: cashTotal,
+                  gold: goldTotal,
+                  assets: assetTotal,
+                  stocks: stockValues,
+                }}
+                currency={currency}
+              />
             )}
 
             {/* Non-crypto wealth summary cards */}
@@ -354,8 +388,12 @@ export default function DashboardPage() {
             <div className="flex flex-col gap-3">
               {allWallets.map((wallet, i) => {
                 const resolved = resolvedBalances[i];
+                const isDemo = isDemoWallet(wallet);
+                const walletPrice = isDemo
+                  ? getDemoPrices([wallet.chain], currency, syntheticSeeds)[0]
+                  : priceMap.get(wallet.chain);
                 const walletSparkline = isDemoWallet(wallet)
-                  ? getDemoSparkline(wallet.chain, currency)
+                  ? getDemoSparkline(wallet.chain, currency, syntheticSeeds)
                   : uniqueChains.length > 1 && wallet.chain === primaryChain
                     ? primarySparkline
                     : undefined;
@@ -366,12 +404,13 @@ export default function DashboardPage() {
                     balance={resolved?.data}
                     isLoading={resolved?.isLoading}
                     isError={
-                      resolved?.isError ||
-                      pricesError ||
-                      (!pricesLoading && !priceMap.has(wallet.chain))
+                      !isDemo &&
+                      (resolved?.isError ||
+                        pricesError ||
+                        (!pricesLoading && !priceMap.has(wallet.chain)))
                     }
                     sparklineData={walletSparkline}
-                    price={priceMap.get(wallet.chain)}
+                    price={walletPrice}
                     currency={currency}
                     connected={isConnectedWallet(connectedKeys, wallet)}
                     hideBalance={hideBalance}
@@ -389,9 +428,13 @@ export default function DashboardPage() {
               </WidgetErrorBoundary>
             )}
 
-            {hasCollectibleAddresses(collectibleAddresses) && (
+            {(hasCollectibleAddresses(collectibleAddresses) || hasDemoCollectibleWallets) && (
               <WidgetErrorBoundary label="Collectibles">
-                <Collectibles addressesByChain={collectibleAddresses} hideBalance={hideBalance} />
+                <Collectibles
+                  addressesByChain={collectibleAddresses}
+                  demoWallets={allWallets}
+                  hideBalance={hideBalance}
+                />
               </WidgetErrorBoundary>
             )}
 

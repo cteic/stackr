@@ -1,7 +1,18 @@
+import type { Chain } from '@stackr/models';
 import { describe, expect, it } from 'vitest';
 
 import type { SecureStorage } from './contracts/signer';
-import { createWatchStore, WATCHED_WALLETS_KEY } from './watch-store';
+import {
+  createWatchStore,
+  excludeOwnedAddresses,
+  isOwnedAddress,
+  WATCHED_WALLETS_KEY,
+} from './watch-store';
+
+// EIP-55 checksummed: mixed case must carry a valid checksum.
+const CHECKSUMMED_ETH = '0xabCDeF0123456789AbcdEf0123456789aBCDEF01';
+const BTC_ADDRESS = 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4';
+const STX_ADDRESS = 'SP2J6ZY48GV1EZ5V2V5RB9MP66SW86PYKKNRV9EJ7';
 
 function memoryStorage(): SecureStorage {
   const map = new Map<string, string>();
@@ -58,7 +69,7 @@ describe('createWatchStore', () => {
 
     await store.add({
       chain: 'eth',
-      address: '0xAbCdEf0123456789aBcDeF0123456789AbCdEf01',
+      address: CHECKSUMMED_ETH,
     });
     await expect(
       store.add({
@@ -118,5 +129,90 @@ describe('createWatchStore', () => {
     const persisted = await base.get(WATCHED_WALLETS_KEY);
     expect(persisted).not.toBeNull();
     expect(JSON.parse(persisted ?? '[]')).toHaveLength(2);
+  });
+
+  it('keeps the valid entries when one saved entry is bad', async () => {
+    const storage = memoryStorage();
+    await storage.set(
+      WATCHED_WALLETS_KEY,
+      JSON.stringify([
+        {
+          id: 'good-1',
+          chain: 'btc',
+          address: BTC_ADDRESS,
+          label: 'Vault',
+          createdAt: '2026-12-15T14:00:00.000Z',
+        },
+        { id: 'bad', chain: 'doge', address: 'x', label: 'Bad', createdAt: 'now' },
+        {
+          id: 'bad-address',
+          chain: 'eth',
+          address: '0xAbCdEf0123456789aBcDeF0123456789AbCdEf01',
+          label: 'Bad checksum',
+          createdAt: 'now',
+        },
+        {
+          id: 'good-2',
+          chain: 'stx',
+          address: STX_ADDRESS,
+          label: 'Stacks',
+          createdAt: '2026-12-15T14:00:00.000Z',
+        },
+      ])
+    );
+    const store = createWatchStore({ storage, makeId: () => 'new' });
+    await store.load();
+    expect(store.getState().wallets.map((w) => w.id)).toEqual(['good-1', 'good-2']);
+
+    await store.add({ chain: 'eth', address: CHECKSUMMED_ETH });
+    const persisted: unknown = JSON.parse((await storage.get(WATCHED_WALLETS_KEY)) ?? '[]');
+    // The two unreadable entries are written back unchanged, not dropped.
+    expect(Array.isArray(persisted) ? persisted.length : 0).toBe(5);
+    expect(JSON.stringify(persisted)).toContain('"chain":"doge"');
+    expect(JSON.stringify(persisted)).toContain('Bad checksum');
+  });
+
+  it('never writes over a saved list that cannot be parsed', async () => {
+    const storage = memoryStorage();
+    await storage.set(WATCHED_WALLETS_KEY, '{not json');
+    const store = createWatchStore({ storage, makeId: () => 'new' });
+    await store.load();
+    expect(store.getState()).toEqual({ wallets: [], loaded: true });
+
+    await expect(store.add({ chain: 'btc', address: BTC_ADDRESS })).rejects.toThrow(
+      'could not be read'
+    );
+    expect(await storage.get(WATCHED_WALLETS_KEY)).toBe('{not json');
+  });
+
+  it('clears the saved list and memory on clear()', async () => {
+    const storage = memoryStorage();
+    const store = createWatchStore({ storage, makeId: () => 'watch-1' });
+    await store.load();
+    await store.add({ chain: 'btc', address: BTC_ADDRESS });
+
+    await store.clear();
+    expect(store.getState()).toEqual({ wallets: [], loaded: true });
+    expect(await storage.get(WATCHED_WALLETS_KEY)).toBeNull();
+  });
+});
+
+describe('owned address checks', () => {
+  const owned: { chain: Chain; address: string }[] = [
+    { chain: 'eth', address: CHECKSUMMED_ETH },
+    { chain: 'btc', address: BTC_ADDRESS },
+  ];
+
+  it('treats an owned ETH address in another case as owned', () => {
+    expect(isOwnedAddress(owned, 'eth', CHECKSUMMED_ETH.toLowerCase())).toBe(true);
+    expect(isOwnedAddress(owned, 'stx', STX_ADDRESS)).toBe(false);
+  });
+
+  it('drops watched entries the wallet already owns before totals are summed', () => {
+    const watched: { id: string; chain: Chain; address: string }[] = [
+      { id: 'a', chain: 'eth', address: CHECKSUMMED_ETH.toLowerCase() },
+      { id: 'b', chain: 'stx', address: STX_ADDRESS },
+    ];
+    expect(excludeOwnedAddresses(watched, owned).map((w) => w.id)).toEqual(['b']);
   });
 });

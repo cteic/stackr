@@ -45,6 +45,11 @@
   --color-chain-stx: #5546ff;
   --color-chain-sol: #9945ff;
   --color-chain-sui: #4da2ff;
+  --color-asset-cash: #2fbf71;
+  --color-asset-stocks: #e05d8f;
+  --color-asset-tokenized: #22b8cf;
+  --color-asset-gold: #d4af37;
+  --color-asset-other: #8b95a5;
 
   --radius-sm: 0;
   --radius-md: 0;
@@ -396,4 +401,20 @@
 
 @utility page-shell {
   @apply mx-auto w-full min-w-0 max-w-6xl px-4 py-6 md:px-5 md:py-7;
+}
+
+/* Candle chart legend: a dark halo keeps it readable over band lines, and on
+   narrow screens the OHLC readout is left to the crosshair so it cannot run
+   into the price axis labels. */
+.candle-chart [data-layer='legend'] text,
+.candle-chart [data-layer='pane-legends'] text {
+  paint-order: stroke;
+  stroke: var(--color-background, #000);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+@media (max-width: 639px) {
+  .candle-chart [data-layer='legend'] text:first-child > tspan:not(:first-child) {
+    display: none;
+  }
 }

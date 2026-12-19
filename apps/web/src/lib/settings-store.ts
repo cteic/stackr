@@ -44,14 +44,15 @@ function sanitizeCustomTheme(value: unknown): CustomTheme {
   return { base, tokens };
 }
 
-/** The fields that survive a reload. `hideBalance` deliberately does not. */
+/** The fields that survive a reload. */
 interface PersistedSettings {
   currency: Currency;
   customTheme: CustomTheme;
+  hideBalance: boolean;
 }
 
 function defaultSettings(): PersistedSettings {
-  return { currency: 'usd', customTheme: defaultCustomTheme() };
+  return { currency: 'usd', customTheme: defaultCustomTheme(), hideBalance: false };
 }
 
 // v2 also drops the removed `etherscanApiKey` / `alphaVantageApiKey` fields:
@@ -63,6 +64,7 @@ function migrateSettings(persisted: unknown): PersistedSettings {
   return {
     currency: currency.success ? currency.data : 'usd',
     customTheme: sanitizeCustomTheme(persisted.customTheme),
+    hideBalance: persisted.hideBalance === true,
   };
 }
 
@@ -98,12 +100,13 @@ export const customThemeAtom = atom(
   }
 );
 
-/**
- * Whether fiat amounts are masked. Session-only by design: hiding balances is a
- * "someone is looking over my shoulder" gesture, so it resets on reload rather
- * than following the user to their next visit.
- */
-export const hideBalanceAtom = atom(false);
+/** Whether fiat and coin amounts are masked. Survives a reload like other settings. */
+export const hideBalanceAtom = atom(
+  (get) => get(settingsAtom).hideBalance,
+  (get, set, hideBalance: boolean) => {
+    set(settingsAtom, { ...get(settingsAtom), hideBalance });
+  }
+);
 
 export const toggleHideBalanceAtom = atom(null, (get, set) => {
   set(hideBalanceAtom, !get(hideBalanceAtom));

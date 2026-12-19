@@ -24,6 +24,16 @@ describe('demo-portfolio synthetic fixtures', () => {
     }
   });
 
+  it('uses ETH counterparties that pass the same address validation as user input', () => {
+    const counterparties = getDemoActivities(DEMO_WALLETS)
+      .filter((activity) => activity.source === 'eth' && activity.counterparty !== 'unknown')
+      .map((activity) => activity.counterparty);
+    expect(counterparties.length).toBeGreaterThan(0);
+    for (const address of counterparties) {
+      expect(validateAddress('eth', address).valid).toBe(true);
+    }
+  });
+
   it('produces schema-valid balances for every demo wallet', () => {
     for (const wallet of DEMO_WALLETS) {
       const balance = getDemoBalance(wallet.chain, wallet.address);

@@ -1,3 +1,5 @@
+import { isAddress } from 'viem';
+
 import type { Chain } from './chain.js';
 
 export interface ValidationResult {
@@ -32,6 +34,19 @@ const patterns: Record<Chain, { regex: RegExp; description: string }> = {
   },
 };
 
+const ETH_CHECKSUM_ERROR =
+  'ETH address checksum does not match. Check for a typo, or paste it in all lowercase';
+
+/**
+ * EIP-55: an all-lowercase or all-uppercase hex body carries no checksum and
+ * is accepted as is. A mixed-case body is a checksum, and must match exactly.
+ */
+function hasValidEthChecksum(address: string): boolean {
+  const body = address.slice(2);
+  if (body === body.toLowerCase() || body === body.toUpperCase()) return true;
+  return isAddress(address, { strict: true });
+}
+
 export function validateAddress(chain: Chain, address: string): ValidationResult {
   if (chain === 'stx' && address.length > 41) {
     return { valid: false, error: patterns.stx.description };
@@ -45,6 +60,10 @@ export function validateAddress(chain: Chain, address: string): ValidationResult
 
   if (!regex.test(address)) {
     return { valid: false, error: description };
+  }
+
+  if (chain === 'eth' && !hasValidEthChecksum(address)) {
+    return { valid: false, error: ETH_CHECKSUM_ERROR };
   }
 
   return { valid: true };

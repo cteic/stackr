@@ -16,8 +16,14 @@ const XVERSE_DEFAULT_BASE = 'https://api.secretkeylabs.io';
 const XVERSE_MIN_PAGE_SIZE = 25;
 const XVERSE_MAX_PAGE_SIZE = 60;
 const XVERSE_DEFAULT_PAGE_SIZE = 50;
-const MAX_INDEXER_PAGES = 50;
+/**
+ * 20 pages of up to 60 coins covers 1,200 UTXOs, far more than a personal
+ * wallet holds. A larger address fails closed rather than waiting minutes.
+ */
+const MAX_INDEXER_PAGES = 20;
 const DEFAULT_INDEXER_TIMEOUT_MS = 10_000;
+/** One deadline for the whole paginated check, so a slow indexer cannot stall a send. */
+const DEFAULT_INDEXER_TOTAL_DEADLINE_MS = 30_000;
 
 async function fetchJsonWithDeadline(params: {
   fetchImpl: typeof fetch;
@@ -257,9 +263,11 @@ export function createXverseUtxoAssetIndexer(options: {
   apiBase?: string;
   pageSize?: number;
   timeoutMs?: number;
+  totalDeadlineMs?: number;
   fetchImpl?: typeof fetch;
 }): BtcUtxoAssetIndexer {
   const apiBase = (options.apiBase ?? XVERSE_DEFAULT_BASE).replace(/\/+$/, '');
+  const totalDeadlineMs = options.totalDeadlineMs ?? DEFAULT_INDEXER_TOTAL_DEADLINE_MS;
   const fetchImpl = options.fetchImpl ?? fetch;
   const timeoutMs = options.timeoutMs ?? DEFAULT_INDEXER_TIMEOUT_MS;
   const rawPageSize = options.pageSize ?? XVERSE_DEFAULT_PAGE_SIZE;
@@ -279,15 +287,23 @@ export function createXverseUtxoAssetIndexer(options: {
 
       const byOutpoint = new Map<string, BtcCoinAsset[]>();
       let offset = 0;
+      const deadline = Date.now() + totalDeadlineMs;
 
       for (let page = 0; page < MAX_INDEXER_PAGES; page += 1) {
+        const remainingMs = deadline - Date.now();
+        if (remainingMs <= 0) {
+          return {
+            status: 'failed',
+            reason: `Xverse UTXO check did not finish within ${totalDeadlineMs}ms`,
+          };
+        }
         let res: { ok: boolean; status: number; body: unknown };
         try {
           res = await fetchJsonWithDeadline({
             fetchImpl,
             url: `${apiBase}/v2/ordinals/address/${encodeURIComponent(address)}/utxo?offset=${offset}&limit=${pageSize}`,
             headers: { 'x-api-key': apiKey },
-            timeoutMs,
+            timeoutMs: Math.min(timeoutMs, remainingMs),
           });
         } catch (err) {
           return {

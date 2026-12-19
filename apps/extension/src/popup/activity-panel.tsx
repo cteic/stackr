@@ -109,6 +109,8 @@ export interface ExtensionActivityPanelProps {
   filter: ActivityFilter;
   loading: boolean;
   error: string | null;
+  /** Chains whose activity could not be loaded this time. */
+  failedChains: readonly SignerChain[];
   onSelectFilter: (filter: ActivityFilter) => void;
   onRefresh: () => void;
 }
@@ -145,10 +147,12 @@ export function ExtensionActivityPanel({
   filter,
   loading,
   error,
+  failedChains,
   onSelectFilter,
   onRefresh,
 }: ExtensionActivityPanelProps) {
   const visible = filterExtensionActivity(activity, filter);
+  const failedInView = failedChains.filter((chain) => filter === 'all' || filter === chain);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -176,6 +180,16 @@ export function ExtensionActivityPanel({
           {error}
         </div>
       ) : null}
+
+      {failedInView.map((chain) => (
+        <div
+          key={chain}
+          style={{ ...cardStyle, borderColor: '#f5a623', color: '#f5a623', fontSize: 11 }}
+        >
+          Could not load {chain.toUpperCase()} activity. Other chains are shown. Use Refresh to try
+          again.
+        </div>
+      ))}
 
       <ActivityListBody
         visible={visible}

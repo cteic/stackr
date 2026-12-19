@@ -1,6 +1,6 @@
 import { BackupBanner } from '@/components/backup-banner';
 import type { WalletAccount } from '@/lib/accounts';
-import { useCurrency } from '@/lib/currency-store';
+import { useCurrency } from '@/lib/currency-singleton';
 import { useLinkSession } from '@/lib/link-singleton';
 import { bootstrapLocalWallet } from '@/lib/local-wallet-singleton';
 import { usePrivacySettings } from '@/lib/privacy-store';
@@ -8,8 +8,9 @@ import { useAccountBalances, usePrices } from '@/lib/queries';
 import { useSignQueue } from '@/lib/sign-queue-singleton';
 import { useBackupStatus } from '@/lib/use-backup-status';
 import { useWalletState } from '@/lib/use-wallet-state';
-import { derivePortfolioTotal } from '@/lib/wallet-ui-adapters';
+import { derivePortfolioTotal, hasOwnedFunds } from '@/lib/wallet-ui-adapters';
 import { useWatchedWallets } from '@/lib/watch-singleton';
+import { excludeOwnedAddresses } from '@/lib/watch-store';
 import { createPortfolioRowView } from '@stackr/features';
 import { chainMeta } from '@stackr/models';
 import {
@@ -40,9 +41,14 @@ export default function BalanceScreen() {
   const { hideBalances, toggleHideBalances } = usePrivacySettings();
   const { currency, cycleCurrency } = useCurrency();
 
+  // A watched address the wallet already owns would be counted twice.
   const watchedAccounts: WalletAccount[] = useMemo(
-    () => watchedWallets.map((wallet) => ({ wallet, source: 'local' as const })),
-    [watchedWallets]
+    () =>
+      excludeOwnedAddresses(
+        watchedWallets,
+        accountsView.accounts.map((account) => account.wallet)
+      ).map((wallet) => ({ wallet, source: 'local' as const })),
+    [watchedWallets, accountsView.accounts]
   );
 
   const allAccounts = useMemo(
@@ -50,7 +56,21 @@ export default function BalanceScreen() {
     [accountsView.accounts, watchedAccounts]
   );
 
-  const balances = useAccountBalances(allAccounts);
+  // Owned and watched balances load separately, so a slow or failing watched
+  // address cannot hold back the owned accounts or the backup banner.
+  const ownedBalances = useAccountBalances(accountsView.accounts);
+  const watchedBalances = useAccountBalances(watchedAccounts);
+  const balancesData = useMemo(
+    () =>
+      ownedBalances.data === undefined && watchedBalances.data === undefined
+        ? undefined
+        : [...(ownedBalances.data ?? []), ...(watchedBalances.data ?? [])],
+    [ownedBalances.data, watchedBalances.data]
+  );
+  const balancesPending =
+    (accountsView.accounts.length > 0 && ownedBalances.isPending) ||
+    (watchedAccounts.length > 0 && watchedBalances.isPending);
+  const balancesError = ownedBalances.isError || watchedBalances.isError;
   const chains = useMemo(
     () => [...new Set(allAccounts.map((account) => account.wallet.chain))],
     [allAccounts]
@@ -60,7 +80,7 @@ export default function BalanceScreen() {
   const buildRows = useCallback(
     (sourceAccounts: WalletAccount[]) =>
       sourceAccounts.map((account) => {
-        const balance = balances.data?.find(
+        const balance = balancesData?.find(
           (entry) => entry.account.wallet.id === account.wallet.id
         )?.balance;
         const price = prices.data?.find((entry) => entry.chain === account.wallet.chain);
@@ -81,7 +101,7 @@ export default function BalanceScreen() {
           changeDirection: view.changeDirection ?? undefined,
         };
       }),
-    [balances.data, prices.data, currency, hideBalances]
+    [balancesData, prices.data, currency, hideBalances]
   );
 
   const selfCustodyRows = useMemo(
@@ -94,55 +114,27 @@ export default function BalanceScreen() {
     () =>
       derivePortfolioTotal({
         accountCount: allAccounts.length,
-        balances: balances.data,
+        balances: balancesData,
         prices: prices.data,
         currency,
-        balancesPending: balances.isPending,
+        balancesPending,
         pricesPending: prices.isPending,
-        hasError: balances.isError || prices.isError,
+        hasError: balancesError || prices.isError,
       }),
     [
       allAccounts.length,
-      balances.data,
-      balances.isPending,
-      balances.isError,
+      balancesData,
+      balancesPending,
+      balancesError,
       prices.data,
       prices.isPending,
       prices.isError,
       currency,
-    ]
-  );
-
-  const selfCustodyBalances = useMemo(() => {
-    const ownedIds = new Set(accountsView.accounts.map((a) => a.wallet.id));
-    return balances.data?.filter((entry) => ownedIds.has(entry.account.wallet.id));
-  }, [accountsView.accounts, balances.data]);
-
-  const selfCustodyTotal = useMemo(
-    () =>
-      derivePortfolioTotal({
-        accountCount: accountsView.accounts.length,
-        balances: selfCustodyBalances,
-        prices: prices.data,
-        currency,
-        balancesPending: balances.isPending,
-        pricesPending: prices.isPending,
-        hasError: balances.isError || prices.isError,
-      }),
-    [
-      accountsView.accounts.length,
-      selfCustodyBalances,
-      prices.data,
-      currency,
-      balances.isPending,
-      prices.isPending,
-      balances.isError,
-      prices.isError,
     ]
   );
 
   // Urgent backup banner tracks only funds held by keys on this device (not watch-only cold vaults).
-  const backup = useBackupStatus(selfCustodyTotal.totalFiat > 0);
+  const backup = useBackupStatus(hasOwnedFunds(ownedBalances.data));
   const { refresh: refreshBackup } = backup;
   useFocusEffect(
     useCallback(() => {
@@ -155,9 +147,10 @@ export default function BalanceScreen() {
   }, []);
 
   const refreshAll = useCallback(() => {
-    void balances.refetch();
+    void ownedBalances.refetch();
+    void watchedBalances.refetch();
     void prices.refetch();
-  }, [balances, prices]);
+  }, [ownedBalances, watchedBalances, prices]);
 
   const pendingNames = accountsView.pending.map((entry) => chainMeta[entry.chain].name);
 
@@ -167,7 +160,9 @@ export default function BalanceScreen() {
       backgroundColor="background"
       refreshControl={
         <RefreshControl
-          refreshing={balances.isRefetching || prices.isRefetching}
+          refreshing={
+            ownedBalances.isRefetching || watchedBalances.isRefetching || prices.isRefetching
+          }
           onRefresh={refreshAll}
           tintColor={terminalDark.primary}
         />
@@ -310,7 +305,7 @@ export default function BalanceScreen() {
           <Card borderColor="destructive" gap="2">
             <Badge tone="danger">Local keys unavailable</Badge>
             <Value tone="muted" fontSize="2">
-              Could not derive Bitcoin, Stacks and Sui keys from device storage.
+              Could not read the keys from device storage.
             </Value>
             <Button variant="secondary" size="sm" onPress={() => void bootstrapLocalWallet()}>
               Retry key setup
