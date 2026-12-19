@@ -14,6 +14,7 @@ import {
   formatHyperliquidSize,
   HYPERLIQUID_INFO_URL,
   HYPERLIQUID_TESTNET_INFO_URL,
+  hyperliquidPriceDecimals,
 } from './hyperliquid.js';
 
 function mockJsonResponse(data: unknown, status = 200): Response {
@@ -349,6 +350,19 @@ describe('hyperliquid services', () => {
     it('allows 8 - szDecimals price decimals on spot', () => {
       expect(formatHyperliquidPrice(0.0001234, 1, 'spot')).toBe('0.0001234');
       expect(formatHyperliquidPrice(0.0001234, 3, 'spot')).toBe('0.00012');
+    });
+
+    it('reports the decimals the tick rule allows after rounding', () => {
+      expect(hyperliquidPriceDecimals(1.2345, 0)).toBe(4);
+      expect(hyperliquidPriceDecimals(0.12345, 0)).toBe(5);
+      expect(hyperliquidPriceDecimals(104523.5, 5)).toBe(0);
+      expect(hyperliquidPriceDecimals(99999, 5)).toBe(0);
+      expect(hyperliquidPriceDecimals(3456.75, 4)).toBe(1);
+      // 0.999995 rounds up to 1, which carries at most 4 decimals.
+      expect(hyperliquidPriceDecimals(0.999995, 0)).toBe(4);
+      // Perps cap at 6 - szDecimals; spot at 8 - szDecimals.
+      expect(hyperliquidPriceDecimals(0.0000123, 0)).toBe(6);
+      expect(hyperliquidPriceDecimals(0.0000123, 0, 'spot')).toBe(8);
     });
 
     it('refuses a size that rounds to zero', () => {

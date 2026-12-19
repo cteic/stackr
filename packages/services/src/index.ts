@@ -85,6 +85,7 @@ export {
   formatHyperliquidDecimal,
   formatHyperliquidPrice,
   formatHyperliquidSize,
+  hyperliquidPriceDecimals,
   buildHyperliquidLimitOrderAction,
   buildHyperliquidCancelAction,
   type HyperliquidCandleInterval,

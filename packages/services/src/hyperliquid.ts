@@ -526,7 +526,11 @@ interface ScaledDecimal {
 
 /** Exact decimal expansion of a JS number's shortest round-trip form, with no float maths. */
 function toScaledDecimal(value: number): ScaledDecimal {
-  const match = /^(\d+)(?:\.(\d+))?(?:e([+-]\d+))?$/.exec(String(value));
+  return parseScaledDecimal(String(value));
+}
+
+function parseScaledDecimal(text: string): ScaledDecimal {
+  const match = /^(\d+)(?:\.(\d+))?(?:e([+-]\d+))?$/.exec(text);
   if (match === null) {
     throw new Error('Hyperliquid price and size must be finite positive numbers');
   }
@@ -582,6 +586,16 @@ export function formatHyperliquidSize(size: number, szDecimals: number): string 
   return scaledToString(rounded, szDecimals);
 }
 
+function allowedPriceDecimals(
+  value: ScaledDecimal,
+  szDecimals: number,
+  kind: HyperliquidMarketKind
+): number {
+  const leadingDigitExponent = value.digits.toString().length - value.scale - 1;
+  const sigFigDecimals = HYPERLIQUID_PRICE_SIG_FIGS - 1 - leadingDigitExponent;
+  return Math.max(0, Math.min(sigFigDecimals, HYPERLIQUID_MAX_DECIMALS[kind] - szDecimals));
+}
+
 /**
  * Round a limit price to Hyperliquid's tick rule: at most 5 significant
  * figures and at most `6 - szDecimals` decimals for perps (`8 - szDecimals`
@@ -597,17 +611,26 @@ export function formatHyperliquidPrice(
   }
   assertSzDecimals(szDecimals, kind);
   const scaled = toScaledDecimal(price);
-  const leadingDigitExponent = scaled.digits.toString().length - scaled.scale - 1;
-  const sigFigDecimals = HYPERLIQUID_PRICE_SIG_FIGS - 1 - leadingDigitExponent;
-  const decimals = Math.max(
-    0,
-    Math.min(sigFigDecimals, HYPERLIQUID_MAX_DECIMALS[kind] - szDecimals)
-  );
+  const decimals = allowedPriceDecimals(scaled, szDecimals, kind);
   const rounded = roundScaled(scaled, decimals, 'half-up');
   if (rounded === 0n) {
     throw new Error('Order price rounds to zero at this market tick size');
   }
   return scaledToString(rounded, decimals);
+}
+
+/**
+ * Decimal places the tick rule allows at `price` once it is rounded the way
+ * `formatHyperliquidPrice` rounds it. A price column padded to this width
+ * shows exactly the price an order at that level would carry.
+ */
+export function hyperliquidPriceDecimals(
+  price: number,
+  szDecimals: number,
+  kind: HyperliquidMarketKind = 'perp'
+): number {
+  const rounded = parseScaledDecimal(formatHyperliquidPrice(price, szDecimals, kind));
+  return allowedPriceDecimals(rounded, szDecimals, kind);
 }
 
 export function buildHyperliquidLimitOrderAction(
