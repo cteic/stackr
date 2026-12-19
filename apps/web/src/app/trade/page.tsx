@@ -13,17 +13,15 @@ import {
   resolveConfiguredHyperliquidBuilder,
   resolveInjectedEvmProvider,
   resolveLimitPriceInput,
-  signAndApproveHyperliquidBuilderFee,
-  signAndSubmitHyperliquidAction,
   subscribeEvmAccountChanges,
 } from '@/lib/hyperliquid-wallet';
+import { approveLiveBuilderFee, submitLiveHyperliquidAction } from '@/lib/live-trade-actions';
 import { readStoredPaperAccount } from '@/lib/paper-account-storage';
 import {
   canCancelLiveOrders,
   isLiveTradeMode,
   marketDataNetwork,
   PAPER_BANNER_TEXT,
-  runLiveSignerAction,
   withPaperMarker,
   type TradeExecutionMode,
 } from '@/lib/trade-mode';
@@ -106,11 +104,13 @@ export default function TradePage() {
   const [connectedSigner, setConnectedSigner] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [orderStatus, setOrderStatus] = useState<{
+    mode: TradeExecutionMode;
     kind: 'ok' | 'err';
     message: string;
   } | null>(null);
   const [cancellingOid, setCancellingOid] = useState<number | null>(null);
   const [cancelStatus, setCancelStatus] = useState<{
+    mode: TradeExecutionMode;
     kind: 'ok' | 'err';
     message: string;
   } | null>(null);
@@ -335,7 +335,10 @@ export default function TradePage() {
     ]
   );
 
-  const notionalUsd = ticketMetrics.notionalUsd;
+  const notionalUsd =
+    isLiveMode && roundedOrder !== null
+      ? Number(roundedOrder.p) * Number(roundedOrder.s)
+      : ticketMetrics.notionalUsd;
 
   function handleSubmitPaperOrder() {
     if (activeMarket === null || resolvedSize <= 0) return;
@@ -355,11 +358,12 @@ export default function TradePage() {
       activeMarket.markPx
     );
     if (!outcome.ok) {
-      setOrderStatus({ kind: 'err', message: withPaperMarker(outcome.error) });
+      setOrderStatus({ mode: executionMode, kind: 'err', message: withPaperMarker(outcome.error) });
       return;
     }
     setPaperState(outcome.state);
     setOrderStatus({
+      mode: executionMode,
       kind: 'ok',
       message: withPaperMarker(
         outcome.status === 'filled'
@@ -374,11 +378,12 @@ export default function TradePage() {
     if (markPx === undefined) return;
     const closed = closePaperPosition(paperState, coin, markPx);
     if (!closed.ok) {
-      setOrderStatus({ kind: 'err', message: withPaperMarker(closed.error) });
+      setOrderStatus({ mode: executionMode, kind: 'err', message: withPaperMarker(closed.error) });
       return;
     }
     setPaperState(closed.state);
     setOrderStatus({
+      mode: executionMode,
       kind: 'ok',
       message: withPaperMarker(
         `Closed ${coin} position at ${formatFiat(markPx, 'usd')}, realized PnL ${closed.fill.realizedPnlUsd >= 0 ? '+' : ''}${formatFiat(closed.fill.realizedPnlUsd, 'usd')}`
@@ -388,13 +393,18 @@ export default function TradePage() {
 
   function handleCancelPaperOrder(oid: number) {
     setPaperState((prev) => cancelPaperOrder(prev, oid));
-    setOrderStatus({ kind: 'ok', message: withPaperMarker(`Cancelled order #${oid}`) });
+    setOrderStatus({
+      mode: executionMode,
+      kind: 'ok',
+      message: withPaperMarker(`Cancelled order #${oid}`),
+    });
   }
 
   function handleResetPaperAccount() {
     setPaperState(createInitialPaperAccount());
     setPaperResetNotice(false);
     setOrderStatus({
+      mode: executionMode,
       kind: 'ok',
       message: withPaperMarker('Demo account reset to $100,000.00 simulated USDC'),
     });
@@ -405,6 +415,7 @@ export default function TradePage() {
     const provider = resolveInjectedEvmProvider();
     if (provider === null) {
       setOrderStatus({
+        mode: executionMode,
         kind: 'err',
         message: 'No EVM browser wallet detected. Install Stackr Extension or MetaMask to sign.',
       });
@@ -415,6 +426,7 @@ export default function TradePage() {
       setConnectedSigner(account);
     } catch (err) {
       setOrderStatus({
+        mode: executionMode,
         kind: 'err',
         message: err instanceof Error ? err.message : 'Wallet connection was rejected.',
       });
@@ -425,22 +437,25 @@ export default function TradePage() {
     if (!isLiveMode || orderPreview === null || connectedSigner === null || submitting) return;
     const provider = resolveInjectedEvmProvider();
     if (provider === null) {
-      setOrderStatus({ kind: 'err', message: 'Browser wallet provider is no longer available.' });
+      setOrderStatus({
+        mode: executionMode,
+        kind: 'err',
+        message: 'Browser wallet provider is no longer available.',
+      });
       return;
     }
     setSubmitting(true);
     setOrderStatus(null);
     try {
-      const result = await runLiveSignerAction(executionMode, (liveNetwork) =>
-        signAndSubmitHyperliquidAction({
-          provider,
-          account: connectedSigner,
-          action: orderPreview,
-          isTestnet: liveNetwork === 'testnet',
-        })
-      );
+      const result = await submitLiveHyperliquidAction({
+        mode: executionMode,
+        provider,
+        account: connectedSigner,
+        action: orderPreview,
+      });
       if (result === null) return;
       setOrderStatus({
+        mode: executionMode,
         kind: result.status,
         message:
           result.status === 'ok'
@@ -453,6 +468,7 @@ export default function TradePage() {
       }
     } catch (err) {
       setOrderStatus({
+        mode: executionMode,
         kind: 'err',
         message: describeHyperliquidSigningError(err),
       });
@@ -467,38 +483,43 @@ export default function TradePage() {
     }
     const provider = resolveInjectedEvmProvider();
     if (provider === null) {
-      setOrderStatus({ kind: 'err', message: 'Browser wallet provider is no longer available.' });
+      setOrderStatus({
+        mode: executionMode,
+        kind: 'err',
+        message: 'Browser wallet provider is no longer available.',
+      });
       return;
     }
     setApprovingBuilder(true);
     setOrderStatus(null);
     try {
-      const result = await runLiveSignerAction(executionMode, (liveNetwork) =>
-        signAndApproveHyperliquidBuilderFee({
-          provider,
-          account: connectedSigner,
-          builder: configuredBuilder.config.b,
-          maxFeeRate: configuredBuilder.maxFeeRate,
-          isTestnet: liveNetwork === 'testnet',
-        })
-      );
+      const result = await approveLiveBuilderFee({
+        mode: executionMode,
+        provider,
+        account: connectedSigner,
+        builder: configuredBuilder.config.b,
+        maxFeeRate: configuredBuilder.maxFeeRate,
+      });
       if (result === null) return;
       if (result.status === 'ok') {
         setBuilderApprovedFor(builderApprovalKey);
         setOrderStatus({
+          mode: executionMode,
           kind: 'ok',
           message: `Approved optional Stackr builder fee (max ${configuredBuilder.maxFeeRate}).`,
         });
       } else {
         setOrderStatus({
+          mode: executionMode,
           kind: 'err',
           message: `Builder approval rejected: ${JSON.stringify(result.response)}`,
         });
       }
     } catch (err) {
       setOrderStatus({
+        mode: executionMode,
         kind: 'err',
-        message: err instanceof Error ? err.message : 'Builder approval failed.',
+        message: describeHyperliquidSigningError(err),
       });
     } finally {
       setApprovingBuilder(false);
@@ -510,6 +531,7 @@ export default function TradePage() {
     const market = marketsByCoin.get(order.coin);
     if (market === undefined) {
       setCancelStatus({
+        mode: executionMode,
         kind: 'err',
         message: `Could not resolve asset index for ${order.coin}.`,
       });
@@ -518,6 +540,7 @@ export default function TradePage() {
     const provider = resolveInjectedEvmProvider();
     if (provider === null) {
       setCancelStatus({
+        mode: executionMode,
         kind: 'err',
         message: 'Browser wallet provider is no longer available.',
       });
@@ -531,16 +554,15 @@ export default function TradePage() {
         assetIndex: market.assetIndex,
         orderId: order.oid,
       });
-      const result = await runLiveSignerAction(executionMode, (liveNetwork) =>
-        signAndSubmitHyperliquidAction({
-          provider,
-          account: connectedSigner,
-          action,
-          isTestnet: liveNetwork === 'testnet',
-        })
-      );
+      const result = await submitLiveHyperliquidAction({
+        mode: executionMode,
+        provider,
+        account: connectedSigner,
+        action,
+      });
       if (result === null) return;
       setCancelStatus({
+        mode: executionMode,
         kind: result.status,
         message:
           result.status === 'ok'
@@ -553,6 +575,7 @@ export default function TradePage() {
       }
     } catch (err) {
       setCancelStatus({
+        mode: executionMode,
         kind: 'err',
         message: describeHyperliquidSigningError(err),
       });
@@ -936,7 +959,7 @@ export default function TradePage() {
                   />
                 ) : null}
 
-                {orderStatus !== null ? (
+                {orderStatus !== null && orderStatus.mode === executionMode ? (
                   <Callout variant={orderStatus.kind === 'ok' ? 'info' : 'error'}>
                     {orderStatus.message}
                   </Callout>
@@ -952,7 +975,7 @@ export default function TradePage() {
                   <p className="text-[11px] text-rose-400">{orderPreviewState.error}</p>
                 ) : null}
 
-                {orderPreview !== null ? (
+                {isLiveMode && orderPreview !== null ? (
                   <div className="rounded border bg-muted/40 p-2.5">
                     <div className="text-[11px] font-mono uppercase text-muted-foreground mb-1">
                       Canonical Hyperliquid L1 Action
@@ -1188,7 +1211,7 @@ export default function TradePage() {
                       ) : null}
                     </div>
 
-                    {cancelStatus !== null ? (
+                    {cancelStatus !== null && cancelStatus.mode === executionMode ? (
                       <Callout variant={cancelStatus.kind === 'ok' ? 'info' : 'error'}>
                         {cancelStatus.message}
                       </Callout>

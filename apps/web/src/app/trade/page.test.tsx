@@ -1,6 +1,6 @@
 import type * as HyperliquidWalletModule from '@/lib/hyperliquid-wallet';
 import type * as ServicesModule from '@stackr/services';
-import { formatHyperliquidPrice, formatHyperliquidSize } from '@stackr/services';
+import { formatFiat, formatHyperliquidPrice, formatHyperliquidSize } from '@stackr/services';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -12,8 +12,11 @@ const PAPER_STORAGE_KEY = 'stackr.hyperliquid.paper.v1';
 
 const wallet = vi.hoisted(() => ({
   request: vi.fn(async () => null),
-  signAndSubmit: vi.fn(async () => ({ status: 'ok', response: {} })),
-  approveBuilder: vi.fn(async () => ({ status: 'ok', response: {} })),
+  signAndSubmit: vi.fn(async (_params: object): Promise<{ status: string; response: object }> => ({
+    status: 'ok',
+    response: {},
+  })),
+  approveBuilder: vi.fn(async (_params: object) => ({ status: 'ok', response: {} })),
 }));
 
 vi.mock('@/components/header', () => ({ Header: () => null }));
@@ -126,6 +129,7 @@ describe('TradePage paper mode', () => {
     expect(screen.queryByRole('button', { name: /Sign & Submit/ })).toBeNull();
     expect(screen.queryByText('Open Orders')).toBeNull();
     expect(screen.queryByLabelText('Hyperliquid EVM account address')).toBeNull();
+    expect(screen.queryByText('Canonical Hyperliquid L1 Action')).toBeNull();
     expect(wallet.signAndSubmit).not.toHaveBeenCalled();
     expect(wallet.approveBuilder).not.toHaveBeenCalled();
   });
@@ -152,9 +156,96 @@ describe('TradePage live order ticket', () => {
     const size = formatHyperliquidSize(0.123456789, 5);
     const price = formatHyperliquidPrice(100000.123, 5);
     expect(size).toBe('0.12345');
+    const notional = screen.getByText('Est. Notional').nextElementSibling;
+    expect(notional?.textContent).toBe(formatFiat(Number(price) * Number(size), 'usd'));
     expect((await screen.findByTestId('rounded-order')).textContent).toContain(
       `Sends ${size} BTC at $${price}`
     );
+  });
+
+  it('shows the rounding error and disables signing for a size below one lot', async () => {
+    renderTradePage();
+    await connectSignerInTestnet();
+    fireEvent.change(screen.getByLabelText(/^Size/), { target: { value: '0.000001' } });
+
+    expect(await screen.findByText(/rounds to zero/)).toBeTruthy();
+    expect(screen.queryByTestId('rounded-order')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Sign & Submit Long (Testnet)' }).hasAttribute('disabled')
+    ).toBe(true);
+  });
+});
+
+describe('TradePage live signing', () => {
+  it('signs an order with the network of the selected mode', async () => {
+    renderTradePage();
+    await connectSignerInTestnet();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign & Submit Long (Testnet)' }));
+    await waitFor(() => expect(wallet.signAndSubmit).toHaveBeenCalledTimes(1));
+    expect(wallet.signAndSubmit.mock.calls[0]?.[0]).toMatchObject({
+      account: SIGNER,
+      isTestnet: true,
+      action: { type: 'order' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mainnet' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign & Submit Long (Mainnet)' }));
+    await waitFor(() => expect(wallet.signAndSubmit).toHaveBeenCalledTimes(2));
+    expect(wallet.signAndSubmit.mock.calls[1]?.[0]).toMatchObject({ isTestnet: false });
+  });
+
+  it('signs a cancel for the viewed order on the selected network', async () => {
+    renderTradePage();
+    await connectSignerInTestnet();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(wallet.signAndSubmit).toHaveBeenCalledTimes(1));
+    expect(wallet.signAndSubmit.mock.calls[0]?.[0]).toMatchObject({
+      isTestnet: true,
+      action: { type: 'cancel', cancels: [{ a: 0, o: 7 }] },
+    });
+  });
+
+  it('approves the builder fee on the selected network', async () => {
+    renderTradePage();
+    await connectSignerInTestnet();
+    fireEvent.click(screen.getByRole('button', { name: /Approve Optional Builder Fee/ }));
+    await waitFor(() => expect(wallet.approveBuilder).toHaveBeenCalledTimes(1));
+    expect(wallet.approveBuilder.mock.calls[0]?.[0]).toMatchObject({
+      account: SIGNER,
+      maxFeeRate: '0.05%',
+      isTestnet: true,
+    });
+  });
+
+  it('explains a rejected builder approval in plain words', async () => {
+    wallet.approveBuilder.mockRejectedValueOnce({ code: 4001, message: 'User denied' });
+    renderTradePage();
+    await connectSignerInTestnet();
+    fireEvent.click(screen.getByRole('button', { name: /Approve Optional Builder Fee/ }));
+    expect(await screen.findByText('You rejected the signature in your wallet.')).toBeTruthy();
+  });
+
+  it('never shows a live result under the paper banner after switching mid-signature', async () => {
+    let resolveSignature: (value: { status: string; response: object }) => void = () => {};
+    wallet.signAndSubmit.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveSignature = resolve;
+        })
+    );
+    renderTradePage();
+    await connectSignerInTestnet();
+    fireEvent.click(screen.getByRole('button', { name: 'Mainnet' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign & Submit Long (Mainnet)' }));
+    await waitFor(() => expect(wallet.signAndSubmit).toHaveBeenCalledTimes(1));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Paper Demo' }));
+    await act(async () => {
+      resolveSignature({ status: 'ok', response: {} });
+    });
+
+    expect(screen.getByText('Simulated: no real funds')).toBeTruthy();
+    expect(screen.queryByText(/Order accepted on Hyperliquid/)).toBeNull();
   });
 });
 
