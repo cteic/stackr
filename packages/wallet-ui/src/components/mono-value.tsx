@@ -4,9 +4,9 @@ import { truncateMiddle } from '../format';
 
 const MonoText = styled(Text, {
   name: 'MonoValue',
-  fontFamily: '$mono',
-  fontSize: '$2',
-  color: '$mutedForeground',
+  fontFamily: 'mono',
+  fontSize: '2',
+  color: 'mutedForeground',
 });
 
 const DEFAULT_HEAD = 6;
