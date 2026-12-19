@@ -17,6 +17,7 @@ import {
   signAndSubmitHyperliquidAction,
   subscribeEvmAccountChanges,
 } from '@/lib/hyperliquid-wallet';
+import { readStoredPaperAccount } from '@/lib/paper-account-storage';
 import {
   canCancelLiveOrders,
   isLiveTradeMode,
@@ -32,7 +33,6 @@ import {
   closePaperPosition,
   createInitialPaperAccount,
   derivePaperAccountSummary,
-  parsePaperAccountState,
   placePaperOrder,
   tickPaperAccount,
   type PaperAccountState,
@@ -98,6 +98,7 @@ export default function TradePage() {
     createInitialPaperAccount()
   );
   const [paperHydrated, setPaperHydrated] = useState<boolean>(false);
+  const [paperResetNotice, setPaperResetNotice] = useState<boolean>(false);
   const isPaperMode = executionMode === 'paper';
   const isLiveMode = isLiveTradeMode(executionMode);
   const isTestnet = executionMode === 'testnet';
@@ -257,11 +258,25 @@ export default function TradePage() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     try {
-      setPaperState(parsePaperAccountState(window.localStorage.getItem(PAPER_STORAGE_KEY)));
+      const stored = readStoredPaperAccount(window.localStorage.getItem(PAPER_STORAGE_KEY));
+      setPaperState(stored.state);
+      setPaperResetNotice(stored.wasReset);
     } catch {
       // Storage blocked (e.g. private browsing); continue with in-memory synthetic account.
     }
     setPaperHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    function handleStorage(event: StorageEvent) {
+      if (event.key !== PAPER_STORAGE_KEY || event.newValue === null) return;
+      const stored = readStoredPaperAccount(event.newValue);
+      if (stored.wasReset) return;
+      setPaperState(stored.state);
+    }
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
   }, []);
 
   useEffect(() => {
@@ -365,6 +380,7 @@ export default function TradePage() {
 
   function handleResetPaperAccount() {
     setPaperState(createInitialPaperAccount());
+    setPaperResetNotice(false);
     setOrderStatus({
       kind: 'ok',
       message: withPaperMarker('Demo account reset to $100,000.00 simulated USDC'),
@@ -694,6 +710,11 @@ export default function TradePage() {
                   >
                     {PAPER_BANNER_TEXT}
                   </p>
+                ) : null}
+                {isPaperMode && paperResetNotice ? (
+                  <Callout variant="warning">
+                    Saved paper account could not be read, so it was reset to $100,000.
+                  </Callout>
                 ) : null}
                 <div className="grid grid-cols-2 gap-2">
                   <Button

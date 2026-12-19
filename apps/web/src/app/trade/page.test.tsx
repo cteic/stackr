@@ -1,12 +1,13 @@
 import type * as HyperliquidWalletModule from '@/lib/hyperliquid-wallet';
 import type * as ServicesModule from '@stackr/services';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import TradePage from './page';
 
 const SIGNER = '0xAbCdEf0000000000000000000000000000000001';
+const PAPER_STORAGE_KEY = 'stackr.hyperliquid.paper.v1';
 
 const wallet = vi.hoisted(() => ({
   request: vi.fn(async () => null),
@@ -152,5 +153,47 @@ describe('TradePage live cancel', () => {
 
     fireEvent.change(addressInput, { target: { value: SIGNER.toLowerCase() } });
     expect(await screen.findByRole('button', { name: 'Cancel' })).toBeTruthy();
+  });
+});
+
+describe('TradePage paper storage', () => {
+  it('says so when a stored account was invalid and reset', async () => {
+    localStorage.setItem(PAPER_STORAGE_KEY, JSON.stringify({ version: 1, cashBalanceUsd: 'x' }));
+    renderTradePage();
+    expect(
+      await screen.findByText('Saved paper account could not be read, so it was reset to $100,000.')
+    ).toBeTruthy();
+  });
+
+  it('follows paper account changes made in another tab', async () => {
+    renderTradePage();
+    await screen.findByText('Paper Trading Portfolio');
+    const other = {
+      version: 1,
+      startingEquityUsd: 100_000,
+      cashBalanceUsd: 100_000,
+      realizedPnlUsd: 0,
+      nextOid: 2,
+      positions: [],
+      openOrders: [
+        {
+          oid: 1,
+          coin: 'BTC',
+          side: 'buy',
+          limitPx: 95_000,
+          size: 0.01,
+          leverage: 5,
+          reduceOnly: false,
+          createdAt: '2026-01-01T00:00:00Z',
+        },
+      ],
+      fills: [],
+    };
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent('storage', { key: PAPER_STORAGE_KEY, newValue: JSON.stringify(other) })
+      );
+    });
+    expect(await screen.findByText('Open Paper Orders (1)')).toBeTruthy();
   });
 });
