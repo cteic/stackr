@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, describe as feature, it as scenario, vi } from 'vitest';
 
 import { bdd } from '../lib/bdd';
+import { DEMO_BTC_ADDRESS, DEMO_STX_ADDRESS } from '../lib/demo-portfolio';
 import { Collectibles } from './collectibles';
 
 const { given, when, then } = bdd;
@@ -236,6 +237,47 @@ feature('collectibles', () => {
       expect(frame?.getAttribute('src')).toBe('https://ord.example/content/html-art');
       expect(frame?.getAttribute('sandbox')).toBe('');
       expect(frame?.getAttribute('referrerpolicy')).toBe('no-referrer');
+    });
+  });
+
+  scenario('a demo portfolio shows labelled demo collectibles without reading the network', () => {
+    given('only demo wallets are tracked, so there are no live addresses', () => {
+      useNftHoldingsMock.mockReturnValue({
+        assets: [],
+        isLoading: false,
+        isFetching: false,
+        isError: false,
+        failedProtocols: [],
+        unavailableProtocols: [],
+        refresh: vi.fn(),
+      });
+    });
+    when('the card renders with the demo Stacks and Bitcoin wallets', () =>
+      render(
+        <Collectibles
+          addressesByChain={{}}
+          demoWallets={[
+            { chain: 'stx', address: DEMO_STX_ADDRESS },
+            { chain: 'btc', address: DEMO_BTC_ADDRESS },
+          ]}
+        />
+      )
+    );
+    then('each demo collectible is marked Demo and no live read is requested', () => {
+      expect(useNftHoldingsMock).toHaveBeenCalledWith({});
+      expect(screen.getByText('Demo · Explorer #7')).toBeTruthy();
+      expect(screen.getByText('Demo · Inscription 1')).toBeTruthy();
+      expect(screen.getAllByText('Demo', { exact: true })).toHaveLength(3);
+      expect(
+        screen.getByText('Demo collectibles are samples. They are not on chain.')
+      ).toBeTruthy();
+      expect(screen.queryByText('No collectibles found')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+      const images = document.querySelectorAll('img');
+      expect(images).toHaveLength(3);
+      for (const img of images) {
+        expect(img.getAttribute('src')?.startsWith('data:image/svg+xml')).toBe(true);
+      }
     });
   });
 });

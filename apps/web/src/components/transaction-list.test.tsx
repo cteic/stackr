@@ -26,4 +26,27 @@ describe('TransactionList', () => {
     expect(row.className).toContain('focus-visible:ring-2');
     expect(row.className).toContain('focus-visible:ring-ring');
   });
+
+  it('renders demo rows as plain rows marked Demo, never as explorer links', () => {
+    render(<TransactionList transactions={[TX]} chain="eth" isLoading={false} demo />);
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByText('Demo')).toBeTruthy();
+  });
+
+  it('links a demo Bitcoin row to its marked demo detail page', () => {
+    const demoTx: Transaction = {
+      ...TX,
+      chain: 'btc',
+      hash: `${'0'.repeat(60)}de01`,
+    };
+    render(<TransactionList transactions={[demoTx]} chain="btc" isLoading={false} demo />);
+    expect(screen.getByRole('link').getAttribute('href')).toBe(`/tx/btc/${'0'.repeat(60)}de01`);
+    expect(screen.getByText('Demo')).toBeTruthy();
+  });
+
+  it('keeps a demo Bitcoin row with an unknown hash as a plain row', () => {
+    const demoTx: Transaction = { ...TX, chain: 'btc', hash: 'f'.repeat(64) };
+    render(<TransactionList transactions={[demoTx]} chain="btc" isLoading={false} demo />);
+    expect(screen.queryByRole('link')).toBeNull();
+  });
 });

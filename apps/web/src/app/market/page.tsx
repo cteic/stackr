@@ -22,6 +22,7 @@ import {
 import { holdingsAtom } from '@/lib/holdings-store';
 import { currencyAtom } from '@/lib/settings-store';
 import { useLiveOrderbookFallback } from '@/lib/use-live-orderbook-fallback';
+import { useSyntheticPriceSeeds } from '@/lib/use-synthetic-price-seeds';
 import { connectedAddressesAtom, walletsAtom } from '@/lib/wallet-store';
 import { calculatePriceStudies, type PriceStudySelection } from '@stackr/charts/core';
 import type { Chain } from '@stackr/models';
@@ -86,6 +87,14 @@ export default function MarketsPage() {
     }
   }, [selected, range]);
 
+  // A new asset starts live: a synthetic choice made for one asset must not
+  // carry over, least of all to an asset with no feed and no toggle.
+  const selectedKey = selected ? assetId(selected) : '';
+  useEffect(() => {
+    setMode('live');
+    setSyntheticPrices(false);
+  }, [selectedKey]);
+
   const cryptoChain = selected?.kind === 'crypto' ? selected.chain : undefined;
   const tokenizedAsset = selected?.kind === 'tokenized' ? selected : undefined;
   const stockSymbol =
@@ -96,14 +105,21 @@ export default function MarketsPage() {
         : undefined;
   const isCrypto = cryptoChain !== undefined;
   const isTokenized = tokenizedAsset !== undefined;
-  const hasKrakenFeed = isCrypto || isTokenized;
+  // A symbol outside the curated Kraken list has no known pair or price, so it
+  // gets no order book rather than one built around a made-up mid price.
+  const noLiveFeed = isTokenized && !tokenizedAsset.liveFeed;
+  const hasKrakenFeed = isCrypto || (isTokenized && !noLiveFeed);
   const quoteCurrency = isCrypto ? currency : 'usd';
 
   // Kraken quotes both native crypto pairs and tokenized xStocks (e.g. VTx/USD).
   // Traditional stocks keep the price chart alone and render no order book.
-  const krakenTarget = isTokenized
-    ? { pair: tokenizedAsset.wsPair, midPrice: tokenizedAsset.midPrice }
-    : cryptoPair(cryptoChain ?? 'btc');
+  // Mock mode prices every crypto view (chart, book, depth) from one seeded
+  // synthetic price, the same one the demo portfolio uses.
+  const syntheticSeeds = useSyntheticPriceSeeds(cryptoChain ? [cryptoChain] : []);
+  const krakenTarget =
+    isTokenized && tokenizedAsset.midPrice !== null
+      ? { pair: tokenizedAsset.wsPair, midPrice: tokenizedAsset.midPrice }
+      : cryptoPair(cryptoChain ?? 'btc', syntheticSeeds);
   const { pair, midPrice } = krakenTarget;
   const bookMode = hasKrakenFeed ? mode : 'mock';
   const liveEnabled = hasKrakenFeed && mode === 'live';
@@ -126,14 +142,22 @@ export default function MarketsPage() {
     enabled: isCrypto && !syntheticPrices,
   });
   const stockQuery = useStockPriceHistory(
-    isTokenized && syntheticPrices ? '' : (stockSymbol ?? ''),
+    isTokenized && syntheticPrices && !noLiveFeed ? '' : (stockSymbol ?? ''),
     rangeDays
   );
 
   const syntheticHistory = useMemo(() => {
     if (!syntheticPrices) return undefined;
-    if (isCrypto) return generateSyntheticPriceHistory(cryptoChain, rangeDays, currency);
-    if (isTokenized) {
+    if (isCrypto) {
+      return generateSyntheticPriceHistory(
+        cryptoChain,
+        rangeDays,
+        currency,
+        Date.now(),
+        syntheticSeeds
+      );
+    }
+    if (isTokenized && tokenizedAsset.liveFeed && tokenizedAsset.midPrice !== null) {
       return generateSyntheticHistoryForPrice(
         tokenizedAsset.midPrice,
         rangeDays,
@@ -141,7 +165,16 @@ export default function MarketsPage() {
       );
     }
     return undefined;
-  }, [syntheticPrices, isCrypto, cryptoChain, isTokenized, tokenizedAsset, rangeDays, currency]);
+  }, [
+    syntheticPrices,
+    isCrypto,
+    cryptoChain,
+    isTokenized,
+    tokenizedAsset,
+    rangeDays,
+    currency,
+    syntheticSeeds,
+  ]);
 
   const activeQuery = isCrypto ? cryptoQuery : stockQuery;
   const rawHistory = syntheticHistory ?? activeQuery.data;
@@ -252,6 +285,9 @@ export default function MarketsPage() {
           last={last}
           changePct={changePct}
           orderbook={orderbook}
+          syntheticChart={syntheticHistory !== undefined}
+          syntheticBook={hasKrakenFeed && bookMode === 'mock'}
+          noLiveFeed={noLiveFeed}
           selection={selection}
           onToggle={toggleStudy}
           viewSwitch={

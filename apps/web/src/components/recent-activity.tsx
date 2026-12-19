@@ -1,9 +1,9 @@
 'use client';
 
 import { ChainCoin } from '@/components/chain-coin';
-import { TxRowLink } from '@/components/tx-row-link';
+import { DemoTxMarker, TxRowLink } from '@/components/tx-row-link';
 import { useActivityState } from '@/lib/controllers/activity-controller-provider';
-import { getDemoActivities } from '@/lib/demo-portfolio';
+import { getDemoActivities, isDemoAddress } from '@/lib/demo-portfolio';
 import { maskFiat } from '@/lib/mask-fiat';
 import type { Wallet } from '@stackr/models';
 import { chainMeta } from '@stackr/models';
@@ -71,6 +71,7 @@ export function RecentActivity({
               const meta = chainMeta[chain];
               const received = activity.direction === 'incoming';
               const unknown = activity.direction === 'unknown';
+              const demo = isDemoAddress(chain, activity.wallet);
               const amountText =
                 activity.amount === null
                   ? 'Amount unavailable'
@@ -80,7 +81,7 @@ export function RecentActivity({
                     );
               return (
                 <li key={`${chain}:${activity.hash}`}>
-                  <TxRowLink chain={chain} hash={activity.hash} className={ROW_CLASS}>
+                  <TxRowLink chain={chain} hash={activity.hash} demo={demo} className={ROW_CLASS}>
                     <span className="flex min-w-0 flex-wrap items-center gap-2">
                       <ChainCoin chain={chain} size={24} label={`${chain.toUpperCase()} icon`} />
                       <span
@@ -93,6 +94,7 @@ export function RecentActivity({
                           Pending
                         </span>
                       )}
+                      {demo && <DemoTxMarker />}
                     </span>
                     <span className="flex min-w-0 flex-wrap items-center justify-between gap-2 sm:gap-3">
                       <span
