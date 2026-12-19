@@ -1,0 +1,156 @@
+import type * as HyperliquidWalletModule from '@/lib/hyperliquid-wallet';
+import type * as ServicesModule from '@stackr/services';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import TradePage from './page';
+
+const SIGNER = '0xAbCdEf0000000000000000000000000000000001';
+
+const wallet = vi.hoisted(() => ({
+  request: vi.fn(async () => null),
+  signAndSubmit: vi.fn(async () => ({ status: 'ok', response: {} })),
+  approveBuilder: vi.fn(async () => ({ status: 'ok', response: {} })),
+}));
+
+vi.mock('@/components/header', () => ({ Header: () => null }));
+vi.mock('@/components/market-candle-view', () => ({ CandleChartBody: () => null }));
+
+vi.mock('@/lib/hyperliquid-wallet', async (importOriginal) => {
+  const actual = await importOriginal<typeof HyperliquidWalletModule>();
+  return {
+    ...actual,
+    resolveInjectedEvmProvider: () => ({ request: wallet.request }),
+    connectInjectedEvmAccount: async () => SIGNER,
+    subscribeEvmAccountChanges: () => () => {},
+    resolveConfiguredHyperliquidBuilder: () => ({
+      config: { b: '0x1111111111111111111111111111111111111111', f: 50 },
+      maxFeeRate: '0.05%',
+    }),
+    signAndSubmitHyperliquidAction: wallet.signAndSubmit,
+    signAndApproveHyperliquidBuilderFee: wallet.approveBuilder,
+  };
+});
+
+vi.mock('@stackr/services', async (importOriginal) => {
+  const actual = await importOriginal<typeof ServicesModule>();
+  return {
+    ...actual,
+    fetchHyperliquidMarkets: async () => [
+      {
+        assetIndex: 0,
+        coin: 'BTC',
+        maxLeverage: 50,
+        szDecimals: 5,
+        markPx: 100_000,
+        midPx: 100_000,
+        prevDayPx: 98_000,
+        change24hPct: 2,
+        fundingRateHourly: 0.00001,
+        fundingRateAnnualizedPct: 8,
+        openInterestBase: 1,
+        openInterestUsd: 1,
+        volume24hUsd: 1,
+      },
+    ],
+    fetchHyperliquidCandles: async () => [],
+    fetchHyperliquidOrderBook: async () => ({
+      coin: 'BTC',
+      bids: [],
+      asks: [],
+      bestBid: null,
+      bestAsk: null,
+      spread: null,
+      midPrice: null,
+      updatedAt: '2026-01-01T00:00:00Z',
+    }),
+    fetchHyperliquidAccount: async (address: string) => ({
+      address,
+      accountValueUsd: 1_000,
+      totalMarginUsedUsd: 0,
+      totalNtlPosUsd: 0,
+      withdrawableUsd: 1_000,
+      positions: [],
+    }),
+    fetchHyperliquidOpenOrders: async () => [
+      {
+        oid: 7,
+        coin: 'BTC',
+        side: 'buy',
+        limitPx: 90_000,
+        size: 0.1,
+        origSize: 0.1,
+        timestamp: 1,
+      },
+    ],
+  };
+});
+
+function renderTradePage() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <TradePage />
+    </QueryClientProvider>
+  );
+}
+
+async function connectSignerInTestnet() {
+  fireEvent.click(screen.getByRole('button', { name: 'Testnet' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Connect EVM Wallet to Sign' }));
+  await screen.findByRole('button', { name: 'Cancel' });
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  wallet.request.mockClear();
+  wallet.signAndSubmit.mockClear();
+  wallet.approveBuilder.mockClear();
+});
+afterEach(() => cleanup());
+
+describe('TradePage paper mode', () => {
+  it('has no live signer controls in paper mode, even with a wallet connected', async () => {
+    renderTradePage();
+    await connectSignerInTestnet();
+    expect(screen.getByRole('button', { name: /Approve Optional Builder Fee/ })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Paper Demo' }));
+
+    expect(screen.getByText('Simulated: no real funds')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Approve Optional Builder Fee/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Sign & Submit/ })).toBeNull();
+    expect(screen.queryByText('Open Orders')).toBeNull();
+    expect(screen.queryByLabelText('Hyperliquid EVM account address')).toBeNull();
+    expect(wallet.signAndSubmit).not.toHaveBeenCalled();
+    expect(wallet.approveBuilder).not.toHaveBeenCalled();
+  });
+
+  it('marks paper fills as paper', async () => {
+    renderTradePage();
+    const submit = await screen.findByRole('button', { name: 'Submit Paper Long (market)' });
+    await waitFor(() => expect(submit.hasAttribute('disabled')).toBe(false));
+    fireEvent.click(submit);
+    expect(await screen.findByText(/^Buy filled: .* \(paper\)$/)).toBeTruthy();
+    expect(wallet.signAndSubmit).not.toHaveBeenCalled();
+  });
+});
+
+describe('TradePage live cancel', () => {
+  it('shows Cancel only when the viewed account is the connected signer', async () => {
+    renderTradePage();
+    await connectSignerInTestnet();
+
+    const addressInput = screen.getByLabelText('Hyperliquid EVM account address');
+    fireEvent.change(addressInput, {
+      target: { value: '0x2222222222222222222222222222222222222222' },
+    });
+    expect(await screen.findByRole('cell', { name: 'BTC-PERP' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+
+    fireEvent.change(addressInput, { target: { value: SIGNER.toLowerCase() } });
+    expect(await screen.findByRole('button', { name: 'Cancel' })).toBeTruthy();
+  });
+});

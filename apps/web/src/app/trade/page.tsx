@@ -8,6 +8,7 @@ import { CandleChartBody } from '@/components/market-candle-view';
 import {
   computeOrderTicketMetrics,
   connectInjectedEvmAccount,
+  describeHyperliquidSigningError,
   parsePositiveDecimalInput,
   resolveConfiguredHyperliquidBuilder,
   resolveInjectedEvmProvider,
@@ -16,6 +17,15 @@ import {
   signAndSubmitHyperliquidAction,
   subscribeEvmAccountChanges,
 } from '@/lib/hyperliquid-wallet';
+import {
+  canCancelLiveOrders,
+  isLiveTradeMode,
+  marketDataNetwork,
+  PAPER_BANNER_TEXT,
+  runLiveSignerAction,
+  withPaperMarker,
+  type TradeExecutionMode,
+} from '@/lib/trade-mode';
 import { walletsAtom } from '@/lib/wallet-store';
 import {
   cancelPaperOrder,
@@ -60,8 +70,6 @@ const INTERVALS: readonly HyperliquidCandleInterval[] = ['15m', '1h', '4h', '1d'
 const LEVERAGE_PRESETS = [1, 2, 5, 10, 20] as const;
 const PAPER_STORAGE_KEY = 'stackr.hyperliquid.paper.v1';
 
-type TradeExecutionMode = 'paper' | 'testnet' | 'mainnet';
-
 function formatCompactUsd(value: number): string {
   if (value >= 1_000_000_000) return `$${(value / 1_000_000_000).toFixed(2)}B`;
   if (value >= 1_000_000) return `$${(value / 1_000_000).toFixed(2)}M`;
@@ -91,6 +99,7 @@ export default function TradePage() {
   );
   const [paperHydrated, setPaperHydrated] = useState<boolean>(false);
   const isPaperMode = executionMode === 'paper';
+  const isLiveMode = isLiveTradeMode(executionMode);
   const isTestnet = executionMode === 'testnet';
   const [connectedSigner, setConnectedSigner] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState<boolean>(false);
@@ -115,7 +124,12 @@ export default function TradePage() {
   ).trim();
   const isValidEthAddress = /^0x[0-9a-fA-F]{40}$/.test(effectiveAccountAddress);
 
-  const network = isTestnet ? 'testnet' : 'mainnet';
+  const network = marketDataNetwork(executionMode);
+  const showLiveCancel = canCancelLiveOrders({
+    mode: executionMode,
+    connectedSigner,
+    viewedAddress: effectiveAccountAddress,
+  });
   // An approval counts only for the network and account that signed it.
   const builderApprovalKey = `${network}:${connectedSigner ?? ''}`;
   const builderApproved = builderApprovedFor === builderApprovalKey;
@@ -163,14 +177,14 @@ export default function TradePage() {
   const accountQuery = useQuery({
     queryKey: ['hyperliquid', network, 'account', effectiveAccountAddress],
     queryFn: () => fetchHyperliquidAccount(effectiveAccountAddress, { isTestnet }),
-    enabled: isValidEthAddress,
+    enabled: isLiveMode && isValidEthAddress,
     staleTime: 15_000,
   });
 
   const openOrdersQuery = useQuery({
     queryKey: ['hyperliquid', network, 'openOrders', effectiveAccountAddress],
     queryFn: () => fetchHyperliquidOpenOrders(effectiveAccountAddress, { isTestnet }),
-    enabled: isValidEthAddress,
+    enabled: isLiveMode && isValidEthAddress,
     staleTime: 15_000,
     refetchInterval: 20_000,
   });
@@ -313,16 +327,17 @@ export default function TradePage() {
       activeMarket.markPx
     );
     if (!outcome.ok) {
-      setOrderStatus({ kind: 'err', message: outcome.error });
+      setOrderStatus({ kind: 'err', message: withPaperMarker(outcome.error) });
       return;
     }
     setPaperState(outcome.state);
     setOrderStatus({
       kind: 'ok',
-      message:
+      message: withPaperMarker(
         outcome.status === 'filled'
-          ? `Paper ${side.toUpperCase()} filled ${outcome.fill.size} ${activeMarket.coin} at ${formatFiat(outcome.fill.price, 'usd')} (synthetic).`
-          : `Paper ${side.toUpperCase()} limit order resting for ${outcome.order.size} ${activeMarket.coin} at ${formatFiat(outcome.order.limitPx, 'usd')}.`,
+          ? `${side === 'buy' ? 'Buy' : 'Sell'} filled: ${outcome.fill.size} ${activeMarket.coin} at ${formatFiat(outcome.fill.price, 'usd')}`
+          : `${side === 'buy' ? 'Buy' : 'Sell'} limit order resting: ${outcome.order.size} ${activeMarket.coin} at ${formatFiat(outcome.order.limitPx, 'usd')}`
+      ),
     });
   }
 
@@ -331,26 +346,28 @@ export default function TradePage() {
     if (markPx === undefined) return;
     const closed = closePaperPosition(paperState, coin, markPx);
     if (!closed.ok) {
-      setOrderStatus({ kind: 'err', message: closed.error });
+      setOrderStatus({ kind: 'err', message: withPaperMarker(closed.error) });
       return;
     }
     setPaperState(closed.state);
     setOrderStatus({
       kind: 'ok',
-      message: `Closed paper ${coin} position at ${formatFiat(markPx, 'usd')} (Realized PnL ${closed.fill.realizedPnlUsd >= 0 ? '+' : ''}${formatFiat(closed.fill.realizedPnlUsd, 'usd')}).`,
+      message: withPaperMarker(
+        `Closed ${coin} position at ${formatFiat(markPx, 'usd')}, realized PnL ${closed.fill.realizedPnlUsd >= 0 ? '+' : ''}${formatFiat(closed.fill.realizedPnlUsd, 'usd')}`
+      ),
     });
   }
 
   function handleCancelPaperOrder(oid: number) {
     setPaperState((prev) => cancelPaperOrder(prev, oid));
-    setOrderStatus({ kind: 'ok', message: `Cancelled paper order #${oid}.` });
+    setOrderStatus({ kind: 'ok', message: withPaperMarker(`Cancelled order #${oid}`) });
   }
 
   function handleResetPaperAccount() {
     setPaperState(createInitialPaperAccount());
     setOrderStatus({
       kind: 'ok',
-      message: 'Paper demo account reset to $100,000.00 synthetic USDC.',
+      message: withPaperMarker('Demo account reset to $100,000.00 simulated USDC'),
     });
   }
 
@@ -376,7 +393,7 @@ export default function TradePage() {
   }
 
   async function handleSignAndSubmit() {
-    if (orderPreview === null || connectedSigner === null || submitting) return;
+    if (!isLiveMode || orderPreview === null || connectedSigner === null || submitting) return;
     const provider = resolveInjectedEvmProvider();
     if (provider === null) {
       setOrderStatus({ kind: 'err', message: 'Browser wallet provider is no longer available.' });
@@ -385,12 +402,15 @@ export default function TradePage() {
     setSubmitting(true);
     setOrderStatus(null);
     try {
-      const result = await signAndSubmitHyperliquidAction({
-        provider,
-        account: connectedSigner,
-        action: orderPreview,
-        isTestnet,
-      });
+      const result = await runLiveSignerAction(executionMode, (liveNetwork) =>
+        signAndSubmitHyperliquidAction({
+          provider,
+          account: connectedSigner,
+          action: orderPreview,
+          isTestnet: liveNetwork === 'testnet',
+        })
+      );
+      if (result === null) return;
       setOrderStatus({
         kind: result.status,
         message:
@@ -405,7 +425,7 @@ export default function TradePage() {
     } catch (err) {
       setOrderStatus({
         kind: 'err',
-        message: err instanceof Error ? err.message : 'Signing or submission failed.',
+        message: describeHyperliquidSigningError(err),
       });
     } finally {
       setSubmitting(false);
@@ -413,7 +433,9 @@ export default function TradePage() {
   }
 
   async function handleApproveBuilderFee() {
-    if (configuredBuilder === null || connectedSigner === null || approvingBuilder) return;
+    if (!isLiveMode || configuredBuilder === null || connectedSigner === null || approvingBuilder) {
+      return;
+    }
     const provider = resolveInjectedEvmProvider();
     if (provider === null) {
       setOrderStatus({ kind: 'err', message: 'Browser wallet provider is no longer available.' });
@@ -422,13 +444,16 @@ export default function TradePage() {
     setApprovingBuilder(true);
     setOrderStatus(null);
     try {
-      const result = await signAndApproveHyperliquidBuilderFee({
-        provider,
-        account: connectedSigner,
-        builder: configuredBuilder.config.b,
-        maxFeeRate: configuredBuilder.maxFeeRate,
-        isTestnet,
-      });
+      const result = await runLiveSignerAction(executionMode, (liveNetwork) =>
+        signAndApproveHyperliquidBuilderFee({
+          provider,
+          account: connectedSigner,
+          builder: configuredBuilder.config.b,
+          maxFeeRate: configuredBuilder.maxFeeRate,
+          isTestnet: liveNetwork === 'testnet',
+        })
+      );
+      if (result === null) return;
       if (result.status === 'ok') {
         setBuilderApprovedFor(builderApprovalKey);
         setOrderStatus({
@@ -452,7 +477,7 @@ export default function TradePage() {
   }
 
   async function handleCancelOrder(order: HyperliquidOpenOrder) {
-    if (connectedSigner === null || cancellingOid !== null) return;
+    if (!showLiveCancel || connectedSigner === null || cancellingOid !== null) return;
     const market = marketsByCoin.get(order.coin);
     if (market === undefined) {
       setCancelStatus({
@@ -477,12 +502,15 @@ export default function TradePage() {
         assetIndex: market.assetIndex,
         orderId: order.oid,
       });
-      const result = await signAndSubmitHyperliquidAction({
-        provider,
-        account: connectedSigner,
-        action,
-        isTestnet,
-      });
+      const result = await runLiveSignerAction(executionMode, (liveNetwork) =>
+        signAndSubmitHyperliquidAction({
+          provider,
+          account: connectedSigner,
+          action,
+          isTestnet: liveNetwork === 'testnet',
+        })
+      );
+      if (result === null) return;
       setCancelStatus({
         kind: result.status,
         message:
@@ -497,7 +525,7 @@ export default function TradePage() {
     } catch (err) {
       setCancelStatus({
         kind: 'err',
-        message: err instanceof Error ? err.message : 'Order cancellation failed.',
+        message: describeHyperliquidSigningError(err),
       });
     } finally {
       setCancellingOid(null);
@@ -659,6 +687,14 @@ export default function TradePage() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
+                {isPaperMode ? (
+                  <p
+                    role="status"
+                    className="rounded border border-warning/40 bg-warning/10 px-2 py-1.5 text-center text-xs font-semibold text-warning"
+                  >
+                    {PAPER_BANNER_TEXT}
+                  </p>
+                ) : null}
                 <div className="grid grid-cols-2 gap-2">
                   <Button
                     size="sm"
@@ -855,7 +891,10 @@ export default function TradePage() {
                   </Button>
                 )}
 
-                {connectedSigner !== null && configuredBuilder !== null && !builderApproved ? (
+                {isLiveMode &&
+                connectedSigner !== null &&
+                configuredBuilder !== null &&
+                !builderApproved ? (
                   <HyperliquidBuilderApproval
                     maxFeeRate={configuredBuilder.maxFeeRate}
                     approving={approvingBuilder}
@@ -880,11 +919,13 @@ export default function TradePage() {
                   </div>
                 ) : null}
 
-                <p className="text-[11px] text-muted-foreground">
-                  Signs locally via EIP-712 (`eth_signTypedData_v4`) with Stackr Extension or any
-                  injected EVM wallet and submits directly to Hyperliquid. Private keys never leave
-                  your wallet.
-                </p>
+                {isLiveMode ? (
+                  <p className="text-[11px] text-muted-foreground">
+                    Orders are signed in the Stackr extension and sent straight to Hyperliquid.
+                    MetaMask and some other wallets refuse Hyperliquid order signatures. Keys stay
+                    in your wallet.
+                  </p>
+                ) : null}
               </CardContent>
             </Card>
 
@@ -964,78 +1005,158 @@ export default function TradePage() {
           />
         ) : null}
 
-        <Card>
-          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <CardTitle className="font-mono text-sm uppercase tracking-wider">
-                Hyperliquid Perp Positions & Margin Monitor
-              </CardTitle>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Inspect equity, withdrawable USDC, and liquidation prices for any EVM address.
-              </p>
-            </div>
-            <div className="w-full sm:w-96">
-              <Input
-                value={accountAddressInput}
-                onChange={(e) => setAccountAddressInput(e.target.value)}
-                placeholder={firstEthAddress || '0x… EVM address'}
-                className="font-mono text-xs"
-                aria-label="Hyperliquid EVM account address"
-              />
-            </div>
-          </CardHeader>
-          <CardContent>
-            {!isValidEthAddress ? (
-              <p className="text-xs text-muted-foreground">
-                Add an Ethereum wallet to your portfolio or paste a 0x address above to view live
-                Hyperliquid positions, open orders, and liquidation prices.
-              </p>
-            ) : (
-              <div className="space-y-6">
-                {accountQuery.isPending ? (
-                  <p className="text-xs text-muted-foreground">Loading Hyperliquid account…</p>
-                ) : accountQuery.isError ? (
-                  <Callout variant="error">Could not fetch Hyperliquid account state.</Callout>
-                ) : accountQuery.data ? (
-                  <div className="space-y-4">
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                      <div className="rounded border p-3">
-                        <div className="text-[11px] uppercase text-muted-foreground">
-                          Account Value
+        {isLiveMode ? (
+          <Card>
+            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <CardTitle className="font-mono text-sm uppercase tracking-wider">
+                  Hyperliquid Perp Positions & Margin Monitor
+                </CardTitle>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Inspect equity, withdrawable USDC, and liquidation prices for any EVM address.
+                </p>
+              </div>
+              <div className="w-full sm:w-96">
+                <Input
+                  value={accountAddressInput}
+                  onChange={(e) => setAccountAddressInput(e.target.value)}
+                  placeholder={firstEthAddress || '0x… EVM address'}
+                  className="font-mono text-xs"
+                  aria-label="Hyperliquid EVM account address"
+                />
+              </div>
+            </CardHeader>
+            <CardContent>
+              {!isValidEthAddress ? (
+                <p className="text-xs text-muted-foreground">
+                  Add an Ethereum wallet to your portfolio or paste a 0x address above to view live
+                  Hyperliquid positions, open orders, and liquidation prices.
+                </p>
+              ) : (
+                <div className="space-y-6">
+                  {accountQuery.isPending ? (
+                    <p className="text-xs text-muted-foreground">Loading Hyperliquid account…</p>
+                  ) : accountQuery.isError ? (
+                    <Callout variant="error">Could not fetch Hyperliquid account state.</Callout>
+                  ) : accountQuery.data ? (
+                    <div className="space-y-4">
+                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                        <div className="rounded border p-3">
+                          <div className="text-[11px] uppercase text-muted-foreground">
+                            Account Value
+                          </div>
+                          <div className="font-mono text-sm font-semibold mt-0.5">
+                            {formatFiat(accountQuery.data.accountValueUsd, 'usd')}
+                          </div>
                         </div>
-                        <div className="font-mono text-sm font-semibold mt-0.5">
-                          {formatFiat(accountQuery.data.accountValueUsd, 'usd')}
+                        <div className="rounded border p-3">
+                          <div className="text-[11px] uppercase text-muted-foreground">
+                            Withdrawable
+                          </div>
+                          <div className="font-mono text-sm font-semibold mt-0.5">
+                            {formatFiat(accountQuery.data.withdrawableUsd, 'usd')}
+                          </div>
+                        </div>
+                        <div className="rounded border p-3">
+                          <div className="text-[11px] uppercase text-muted-foreground">
+                            Margin Used
+                          </div>
+                          <div className="font-mono text-sm font-semibold mt-0.5">
+                            {formatFiat(accountQuery.data.totalMarginUsedUsd, 'usd')}
+                          </div>
+                        </div>
+                        <div className="rounded border p-3">
+                          <div className="text-[11px] uppercase text-muted-foreground">
+                            Total Notional
+                          </div>
+                          <div className="font-mono text-sm font-semibold mt-0.5">
+                            {formatFiat(accountQuery.data.totalNtlPosUsd, 'usd')}
+                          </div>
                         </div>
                       </div>
-                      <div className="rounded border p-3">
-                        <div className="text-[11px] uppercase text-muted-foreground">
-                          Withdrawable
+
+                      {accountQuery.data.positions.length === 0 ? (
+                        <p className="text-xs text-muted-foreground">
+                          No open Hyperliquid perp positions on this address.
+                        </p>
+                      ) : (
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-left font-mono text-xs">
+                            <thead>
+                              <tr className="border-b text-muted-foreground">
+                                <th className="py-2 pr-3">Market</th>
+                                <th className="py-2 pr-3">Side</th>
+                                <th className="py-2 pr-3">Size</th>
+                                <th className="py-2 pr-3">Entry</th>
+                                <th className="py-2 pr-3">Liq. Price</th>
+                                <th className="py-2 text-right">Unrealized PnL</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {accountQuery.data.positions.map((pos) => (
+                                <tr key={pos.coin} className="border-b last:border-0">
+                                  <td className="py-2 pr-3 font-semibold">
+                                    {pos.coin} ({pos.leverageValue}x {pos.leverageType})
+                                  </td>
+                                  <td
+                                    className={`py-2 pr-3 uppercase ${
+                                      pos.side === 'long' ? 'text-emerald-400' : 'text-rose-400'
+                                    }`}
+                                  >
+                                    {pos.side}
+                                  </td>
+                                  <td className="py-2 pr-3">{pos.size}</td>
+                                  <td className="py-2 pr-3">{formatFiat(pos.entryPx, 'usd')}</td>
+                                  <td className="py-2 pr-3 text-amber-400">
+                                    {pos.liquidationPx !== null
+                                      ? formatFiat(pos.liquidationPx, 'usd')
+                                      : '—'}
+                                  </td>
+                                  <td
+                                    className={`py-2 text-right ${
+                                      pos.unrealizedPnlUsd >= 0
+                                        ? 'text-emerald-400'
+                                        : 'text-rose-400'
+                                    }`}
+                                  >
+                                    {pos.unrealizedPnlUsd >= 0 ? '+' : ''}
+                                    {formatFiat(pos.unrealizedPnlUsd, 'usd')} (
+                                    {pos.returnOnEquityPct.toFixed(1)}%)
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
                         </div>
-                        <div className="font-mono text-sm font-semibold mt-0.5">
-                          {formatFiat(accountQuery.data.withdrawableUsd, 'usd')}
-                        </div>
-                      </div>
-                      <div className="rounded border p-3">
-                        <div className="text-[11px] uppercase text-muted-foreground">
-                          Margin Used
-                        </div>
-                        <div className="font-mono text-sm font-semibold mt-0.5">
-                          {formatFiat(accountQuery.data.totalMarginUsedUsd, 'usd')}
-                        </div>
-                      </div>
-                      <div className="rounded border p-3">
-                        <div className="text-[11px] uppercase text-muted-foreground">
-                          Total Notional
-                        </div>
-                        <div className="font-mono text-sm font-semibold mt-0.5">
-                          {formatFiat(accountQuery.data.totalNtlPosUsd, 'usd')}
-                        </div>
-                      </div>
+                      )}
+                    </div>
+                  ) : null}
+
+                  <div className="space-y-3 border-t pt-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="font-mono text-xs font-semibold uppercase tracking-wider">
+                        Open Orders
+                      </h3>
+                      {openOrdersQuery.data !== undefined ? (
+                        <span className="font-mono text-[11px] text-muted-foreground">
+                          {openOrdersQuery.data.length} open
+                        </span>
+                      ) : null}
                     </div>
 
-                    {accountQuery.data.positions.length === 0 ? (
+                    {cancelStatus !== null ? (
+                      <Callout variant={cancelStatus.kind === 'ok' ? 'info' : 'error'}>
+                        {cancelStatus.message}
+                      </Callout>
+                    ) : null}
+
+                    {openOrdersQuery.isPending ? (
+                      <p className="text-xs text-muted-foreground">Loading open orders…</p>
+                    ) : openOrdersQuery.isError ? (
+                      <Callout variant="error">Could not fetch Hyperliquid open orders.</Callout>
+                    ) : (openOrdersQuery.data ?? []).length === 0 ? (
                       <p className="text-xs text-muted-foreground">
-                        No open Hyperliquid perp positions on this address.
+                        No open Hyperliquid limit orders on this address.
                       </p>
                     ) : (
                       <div className="overflow-x-auto">
@@ -1044,41 +1165,40 @@ export default function TradePage() {
                             <tr className="border-b text-muted-foreground">
                               <th className="py-2 pr-3">Market</th>
                               <th className="py-2 pr-3">Side</th>
+                              <th className="py-2 pr-3">Limit Price</th>
                               <th className="py-2 pr-3">Size</th>
-                              <th className="py-2 pr-3">Entry</th>
-                              <th className="py-2 pr-3">Liq. Price</th>
-                              <th className="py-2 text-right">Unrealized PnL</th>
+                              {showLiveCancel ? <th className="py-2 text-right">Action</th> : null}
                             </tr>
                           </thead>
                           <tbody>
-                            {accountQuery.data.positions.map((pos) => (
-                              <tr key={pos.coin} className="border-b last:border-0">
-                                <td className="py-2 pr-3 font-semibold">
-                                  {pos.coin} ({pos.leverageValue}x {pos.leverageType})
-                                </td>
+                            {(openOrdersQuery.data ?? []).map((order) => (
+                              <tr key={order.oid} className="border-b last:border-0">
+                                <td className="py-2 pr-3 font-semibold">{order.coin}-PERP</td>
                                 <td
                                   className={`py-2 pr-3 uppercase ${
-                                    pos.side === 'long' ? 'text-emerald-400' : 'text-rose-400'
+                                    order.side === 'buy' ? 'text-emerald-400' : 'text-rose-400'
                                   }`}
                                 >
-                                  {pos.side}
+                                  {order.side}
                                 </td>
-                                <td className="py-2 pr-3">{pos.size}</td>
-                                <td className="py-2 pr-3">{formatFiat(pos.entryPx, 'usd')}</td>
-                                <td className="py-2 pr-3 text-amber-400">
-                                  {pos.liquidationPx !== null
-                                    ? formatFiat(pos.liquidationPx, 'usd')
-                                    : '—'}
+                                <td className="py-2 pr-3">{formatFiat(order.limitPx, 'usd')}</td>
+                                <td className="py-2 pr-3">
+                                  {order.size}
+                                  {order.origSize !== order.size ? ` / ${order.origSize}` : ''}
                                 </td>
-                                <td
-                                  className={`py-2 text-right ${
-                                    pos.unrealizedPnlUsd >= 0 ? 'text-emerald-400' : 'text-rose-400'
-                                  }`}
-                                >
-                                  {pos.unrealizedPnlUsd >= 0 ? '+' : ''}
-                                  {formatFiat(pos.unrealizedPnlUsd, 'usd')} (
-                                  {pos.returnOnEquityPct.toFixed(1)}%)
-                                </td>
+                                {showLiveCancel ? (
+                                  <td className="py-2 text-right">
+                                    <Button
+                                      size="sm"
+                                      variant="danger"
+                                      className="h-7 px-2 font-mono text-xs"
+                                      disabled={cancellingOid !== null}
+                                      onClick={() => void handleCancelOrder(order)}
+                                    >
+                                      {cancellingOid === order.oid ? 'Cancelling…' : 'Cancel'}
+                                    </Button>
+                                  </td>
+                                ) : null}
                               </tr>
                             ))}
                           </tbody>
@@ -1086,88 +1206,11 @@ export default function TradePage() {
                       </div>
                     )}
                   </div>
-                ) : null}
-
-                <div className="space-y-3 border-t pt-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="font-mono text-xs font-semibold uppercase tracking-wider">
-                      Open Orders
-                    </h3>
-                    {openOrdersQuery.data !== undefined ? (
-                      <span className="font-mono text-[11px] text-muted-foreground">
-                        {openOrdersQuery.data.length} open
-                      </span>
-                    ) : null}
-                  </div>
-
-                  {cancelStatus !== null ? (
-                    <Callout variant={cancelStatus.kind === 'ok' ? 'info' : 'error'}>
-                      {cancelStatus.message}
-                    </Callout>
-                  ) : null}
-
-                  {openOrdersQuery.isPending ? (
-                    <p className="text-xs text-muted-foreground">Loading open orders…</p>
-                  ) : openOrdersQuery.isError ? (
-                    <Callout variant="error">Could not fetch Hyperliquid open orders.</Callout>
-                  ) : (openOrdersQuery.data ?? []).length === 0 ? (
-                    <p className="text-xs text-muted-foreground">
-                      No open Hyperliquid limit orders on this address.
-                    </p>
-                  ) : (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left font-mono text-xs">
-                        <thead>
-                          <tr className="border-b text-muted-foreground">
-                            <th className="py-2 pr-3">Market</th>
-                            <th className="py-2 pr-3">Side</th>
-                            <th className="py-2 pr-3">Limit Price</th>
-                            <th className="py-2 pr-3">Size</th>
-                            {connectedSigner !== null ? (
-                              <th className="py-2 text-right">Action</th>
-                            ) : null}
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {(openOrdersQuery.data ?? []).map((order) => (
-                            <tr key={order.oid} className="border-b last:border-0">
-                              <td className="py-2 pr-3 font-semibold">{order.coin}-PERP</td>
-                              <td
-                                className={`py-2 pr-3 uppercase ${
-                                  order.side === 'buy' ? 'text-emerald-400' : 'text-rose-400'
-                                }`}
-                              >
-                                {order.side}
-                              </td>
-                              <td className="py-2 pr-3">{formatFiat(order.limitPx, 'usd')}</td>
-                              <td className="py-2 pr-3">
-                                {order.size}
-                                {order.origSize !== order.size ? ` / ${order.origSize}` : ''}
-                              </td>
-                              {connectedSigner !== null ? (
-                                <td className="py-2 text-right">
-                                  <Button
-                                    size="sm"
-                                    variant="danger"
-                                    className="h-7 px-2 font-mono text-xs"
-                                    disabled={cancellingOid !== null}
-                                    onClick={() => void handleCancelOrder(order)}
-                                  >
-                                    {cancellingOid === order.oid ? 'Cancelling…' : 'Cancel'}
-                                  </Button>
-                                </td>
-                              ) : null}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
                 </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+              )}
+            </CardContent>
+          </Card>
+        ) : null}
       </main>
     </div>
   );

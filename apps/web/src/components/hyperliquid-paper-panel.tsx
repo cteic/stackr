@@ -263,7 +263,7 @@ export function HyperliquidPaperPanel({
   onResetAccount,
 }: HyperliquidPaperPanelProps) {
   return (
-    <Card>
+    <Card role="region" aria-label="Paper trading portfolio">
       <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
