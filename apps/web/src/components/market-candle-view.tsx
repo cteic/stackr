@@ -66,6 +66,7 @@ export function CandleChartBody({
   return (
     <TradingChart
       key={interval}
+      className="candle-chart"
       data={candles}
       variant="heikin-ashi"
       title={title}

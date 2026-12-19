@@ -1,6 +1,6 @@
 import { createInitialPaperAccount, derivePaperAccountSummary } from '@stackr/features';
 import type { PaperFill } from '@stackr/features';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { HyperliquidPaperPanel } from './hyperliquid-paper-panel';
@@ -62,5 +62,40 @@ describe('HyperliquidPaperPanel', () => {
       },
     ]);
     expect(screen.getByText('cancelled: insufficient margin')).toBeTruthy();
+  });
+
+  it('marks fills as simulated and shows an opening fee as a fee, not as PnL', () => {
+    renderPanel(new Map([['SOL', 160]]), [
+      {
+        id: 'f2',
+        coin: 'BTC',
+        side: 'buy',
+        kind: 'market',
+        price: 46_806,
+        size: 0.25,
+        feeUsd: 4.1,
+        realizedPnlUsd: -4.1,
+        timestamp: '2026-01-01T00:00:00Z',
+      },
+    ]);
+    expect(screen.getByText('Simulated')).toBeTruthy();
+    const table = screen.getByRole('table', { name: /Simulated paper fills/ });
+    const headers = within(table)
+      .getAllByRole('columnheader')
+      .map((cell) => cell.textContent);
+    expect(headers).toEqual(['Market', 'Type', 'Side', 'Fill Price', 'Size', 'Fee', 'Trade PnL']);
+    const cells = within(table)
+      .getAllByRole('cell')
+      .map((cell) => cell.textContent);
+    expect(cells.slice(-2)).toEqual(['$4.10', '-']);
+    expect(within(table).queryByText('-$4.10')).toBeNull();
+  });
+
+  it('puts every paper table in a keyboard-scrollable region for narrow screens', () => {
+    renderPanel(new Map([['SOL', 160]]));
+    const region = screen.getByRole('region', { name: 'Open paper positions, scrolls sideways' });
+    expect(region.getAttribute('tabindex')).toBe('0');
+    expect(within(region).getByRole('table').className).toContain('min-w-');
+    expect(screen.getByText('Scroll sideways for more columns')).toBeTruthy();
   });
 });
