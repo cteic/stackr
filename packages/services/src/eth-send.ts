@@ -1,6 +1,13 @@
 import { z } from 'zod';
 
 import { assertValidAddress } from './address-guard.js';
+import {
+  ALREADY_KNOWN_PATTERN,
+  isUncertainHttpStatus,
+  postForBroadcast,
+  unwrapBroadcastOutcome,
+  type BroadcastOutcome,
+} from './broadcast-outcome.js';
 import { resolveEthRpcUrl } from './eth-rpc.js';
 import { parseOrThrow } from './validate.js';
 
@@ -158,13 +165,69 @@ export async function fetchEthFeeData(
   };
 }
 
-export async function broadcastEthTx(signedTxHex: string): Promise<{ txid: string }> {
+/** Broadcast a signed ETH transaction and say what happened; see `BroadcastOutcome`. */
+export async function broadcastEthTxOutcome(
+  signedTxHex: string
+): Promise<BroadcastOutcome<string>> {
   const normalizedHex = signedTxHex.trim();
   if (!EVEN_HEX_0X_REGEX.test(normalizedHex)) {
     throw new Error('Invalid signed ETH transaction hex');
   }
 
-  const rawHash = await callEthRpc('eth_sendRawTransaction', [normalizedHex]);
-  const txHash = parseOrThrow(EthTxHashSchema, rawHash, 'eth.broadcastTx(ingress)');
-  return { txid: txHash.toLowerCase() };
+  const res = await postForBroadcast(resolveEthRpcUrl(), {
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'eth_sendRawTransaction',
+      params: [normalizedHex],
+    }),
+  });
+  if (res.kind === 'network') {
+    return { status: 'uncertain', reason: `ETH broadcast: ${res.reason}`, signed: normalizedHex };
+  }
+  if (!res.ok) {
+    const reason = `ETH RPC eth_sendRawTransaction failed: ${res.status} ${res.statusText}`;
+    return isUncertainHttpStatus(res.status)
+      ? { status: 'uncertain', reason, signed: normalizedHex }
+      : { status: 'rejected', reason, httpStatus: res.status };
+  }
+
+  let body: unknown;
+  try {
+    body = JSON.parse(res.text);
+  } catch {
+    return {
+      status: 'uncertain',
+      reason: 'eth.broadcastTx(ingress) failed validation: not JSON',
+      signed: normalizedHex,
+    };
+  }
+  const envelope = EthJsonRpcEnvelopeSchema.safeParse(body);
+  if (!envelope.success) {
+    return {
+      status: 'uncertain',
+      reason: `eth.broadcastTx(ingress) failed validation: ${envelope.error.message}`,
+      signed: normalizedHex,
+    };
+  }
+  if (envelope.data.error !== undefined) {
+    const reason = `ETH RPC eth_sendRawTransaction error: ${envelope.data.error.message}`;
+    return ALREADY_KNOWN_PATTERN.test(envelope.data.error.message)
+      ? { status: 'uncertain', reason, signed: normalizedHex }
+      : { status: 'rejected', reason };
+  }
+  const parsed = EthTxHashSchema.safeParse(envelope.data.result);
+  if (!parsed.success) {
+    return {
+      status: 'uncertain',
+      reason: `eth.broadcastTx(ingress) failed validation: ${parsed.error.message}`,
+      signed: normalizedHex,
+    };
+  }
+  return { status: 'accepted', txid: parsed.data.toLowerCase() };
+}
+
+export async function broadcastEthTx(signedTxHex: string): Promise<{ txid: string }> {
+  return unwrapBroadcastOutcome(await broadcastEthTxOutcome(signedTxHex));
 }

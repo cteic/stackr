@@ -121,6 +121,7 @@ export {
   estimateTaprootVbytes,
   selectBtcUtxos,
   broadcastBtcTx,
+  broadcastBtcTxOutcome,
   type BtcUtxo,
   type BtcFeeRates,
   type SelectBtcUtxosParams,
@@ -152,12 +153,14 @@ export {
   fetchStxAccountNonce,
   fetchStxTransferFeeRate,
   broadcastStxTx,
+  broadcastStxTxOutcome,
 } from './stx-send.js';
 export {
   ETH_DEFAULT_PRIORITY_FEE_WEI,
   ETH_MAINNET_CHAIN_ID,
   ETH_TRANSFER_GAS_LIMIT,
   broadcastEthTx,
+  broadcastEthTxOutcome,
   fetchEthFeeData,
   fetchEthNonce,
   type EthFeeData,
@@ -165,6 +168,7 @@ export {
 export {
   SOL_BASE_FEE_LAMPORTS,
   broadcastSolTx,
+  broadcastSolTxOutcome,
   fetchSolLatestBlockhash,
   type SolBlockhashInfo,
 } from './sol-send.js';
@@ -381,3 +385,9 @@ export async function fetchTokenPositions(chain: Chain, address: string): Promis
   if (!adapter) return [];
   return adapter.fetchTokenPositions(address);
 }
+export {
+  BROADCAST_TIMEOUT_MS,
+  BroadcastOutcomeError,
+  isBroadcastOutcomeError,
+  type BroadcastOutcome,
+} from './broadcast-outcome.js';

@@ -1,6 +1,13 @@
 import { z } from 'zod';
 
 import { assertValidAddress } from './address-guard.js';
+import {
+  ALREADY_KNOWN_PATTERN,
+  isUncertainHttpStatus,
+  postForBroadcast,
+  unwrapBroadcastOutcome,
+  type BroadcastOutcome,
+} from './broadcast-outcome.js';
 import { resolveHiroBase } from './hiro-config.js';
 import { parseOrThrow } from './validate.js';
 
@@ -63,28 +70,44 @@ export async function fetchStxTransferFeeRate(): Promise<bigint> {
   return fee < STX_MIN_TRANSFER_FEE_MICRO_STX ? STX_MIN_TRANSFER_FEE_MICRO_STX : fee;
 }
 
-export async function broadcastStxTx(signedTxHex: string): Promise<{ txid: string }> {
+/** Broadcast a signed STX transaction and say what happened; see `BroadcastOutcome`. */
+export async function broadcastStxTxOutcome(
+  signedTxHex: string
+): Promise<BroadcastOutcome<string>> {
   const normalizedHex = signedTxHex.trim().replace(/^0[xX]/, '');
   if (!EVEN_HEX_REGEX.test(normalizedHex)) {
     throw new Error('Invalid signed STX transaction hex');
   }
 
-  const res = await fetch(`${resolveHiroBase()}/v2/transactions`, {
-    method: 'POST',
+  const res = await postForBroadcast(`${resolveHiroBase()}/v2/transactions`, {
     headers: { 'content-type': 'application/octet-stream' },
     body: hexToUint8Array(normalizedHex),
   });
-
-  if (!res.ok) {
-    const detail = (await res.text().catch(() => '')).trim();
-    throw new Error(
-      `Failed to broadcast STX transaction: ${res.status} ${res.statusText}${detail ? ` — ${detail}` : ''}`
-    );
+  if (res.kind === 'network') {
+    return { status: 'uncertain', reason: `STX broadcast: ${res.reason}`, signed: normalizedHex };
   }
 
-  const rawBody = (await res.text()).trim();
-  const unquoted = rawBody.replace(/^"|"$/g, '').trim();
-  const txid = parseOrThrow(HiroBroadcastTxidSchema, unquoted, 'stx.broadcastTx(ingress)');
+  const detail = res.text.trim();
+  if (!res.ok) {
+    const reason = `Failed to broadcast STX transaction: ${res.status} ${res.statusText}${detail ? ` — ${detail}` : ''}`;
+    if (isUncertainHttpStatus(res.status) || ALREADY_KNOWN_PATTERN.test(detail)) {
+      return { status: 'uncertain', reason, signed: normalizedHex };
+    }
+    return { status: 'rejected', reason, httpStatus: res.status };
+  }
 
-  return { txid };
+  const unquoted = detail.replace(/^"|"$/g, '').trim();
+  const parsed = HiroBroadcastTxidSchema.safeParse(unquoted);
+  if (!parsed.success) {
+    return {
+      status: 'uncertain',
+      reason: `stx.broadcastTx(ingress) failed validation: ${parsed.error.message}`,
+      signed: normalizedHex,
+    };
+  }
+  return { status: 'accepted', txid: parsed.data };
+}
+
+export async function broadcastStxTx(signedTxHex: string): Promise<{ txid: string }> {
+  return unwrapBroadcastOutcome(await broadcastStxTxOutcome(signedTxHex));
 }
