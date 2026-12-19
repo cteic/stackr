@@ -7,5 +7,7 @@ appId: ie.stackr.wallet
     id: 'local-restore-wallet'
 - assertVisible: 'Restore recovery phrase'
 - assertVisible: 'hold to restore & replace keys'
+- assertVisible: 'Restoring replaces the Bitcoin, Stacks, Ethereum, Solana and Sui keys.*'
+- assertNotVisible: 'Current wallet not backed up'
 - tapOn: 'Cancel'
 - assertVisible: 'Stackr Wallet'

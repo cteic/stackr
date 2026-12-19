@@ -3,11 +3,13 @@ import { describe, expect, it } from 'vitest';
 import {
   bitcoinSeries,
   chartLabel,
+  closeLagDays,
   comparisons,
   formatDay,
   formatYear,
   halvings,
   priceWindow,
+  STALE_CLOSE_DAYS,
 } from './price-window';
 
 const day = 86_400_000;
@@ -60,4 +62,21 @@ it('formats both parts of the date in UTC across the year boundary', () => {
   const instant = Date.parse('2026-01-01T00:15:00+01:00');
   expect(formatDay(instant)).toBe('31 Dec');
   expect(formatYear(instant)).toBe('2025');
+});
+
+describe('closeLagDays', () => {
+  const now = Date.UTC(2026, 11, 19, 15, 30);
+
+  it('counts whole UTC days from the last close to today', () => {
+    expect(closeLagDays(Date.UTC(2026, 11, 9), now)).toBe(10);
+  });
+
+  it('treats a close from earlier today or yesterday as current', () => {
+    expect(closeLagDays(Date.UTC(2026, 11, 19), now)).toBe(0);
+    expect(closeLagDays(Date.UTC(2026, 11, 18), now)).toBeLessThan(STALE_CLOSE_DAYS);
+  });
+
+  it('never reports a negative lag for a close stamped after now', () => {
+    expect(closeLagDays(Date.UTC(2026, 11, 20), now)).toBe(0);
+  });
 });

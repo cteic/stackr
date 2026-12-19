@@ -132,4 +132,36 @@ describe('link session store + bridge + queue', () => {
     await store.getState().pair('{}', ADDRESSES);
     expect(store.getState().link).toEqual({ status: 'unavailable' });
   });
+
+  it('drops a pairing still in flight when disconnect runs, so old addresses are never announced', async () => {
+    const hub = new InMemoryLinkHub();
+    const web = WebLinkSession.create(hub.connect());
+    const onAddresses = vi.fn();
+    web.onAddresses = onAddresses;
+    const bridge = createLinkSignBridge(() =>
+      Promise.resolve({ status: 'rejected', reason: 'unused' })
+    );
+    let releaseJoin: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      releaseJoin = resolve;
+    });
+    const store = createLinkSessionStore({
+      createTransport: () => hub.connect(),
+      join: async (transport, qr) => {
+        await gate;
+        return WalletLinkSession.join(transport, qr);
+      },
+      bridge,
+    });
+
+    const pairing = store.getState().pair(web.qrPayload(), ADDRESSES);
+    await flush();
+    await store.getState().disconnect();
+    releaseJoin();
+    await pairing;
+    await flush();
+
+    expect(store.getState().link).toEqual({ status: 'idle' });
+    expect(onAddresses).not.toHaveBeenCalled();
+  });
 });

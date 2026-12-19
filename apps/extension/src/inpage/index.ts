@@ -1,3 +1,4 @@
+import { createInpageBridge } from './bridge.js';
 import {
   announceEip6963Provider,
   createEthereumProvider,
@@ -35,54 +36,23 @@ declare global {
   }
 }
 
-const REQUEST_SOURCE = 'stackr-inpage';
-const RESPONSE_SOURCE = 'stackr-content';
-
-interface PendingCall {
-  resolve: (value: unknown) => void;
-  reject: (err: Error) => void;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-let nextId = 0;
-const inflight = new Map<string, PendingCall>();
+const bridge = createInpageBridge({
+  post: (message) => window.postMessage(message, window.location.origin),
+});
 
 window.addEventListener('message', (event: MessageEvent) => {
   if (event.source !== window) return;
-  const data = event.data;
-  if (!isRecord(data) || data.source !== RESPONSE_SOURCE || typeof data.id !== 'string') {
-    return;
-  }
-  const pending = inflight.get(data.id);
-  if (pending === undefined) return;
-  inflight.delete(data.id);
-  if (data.ok === true) {
-    pending.resolve(data.result);
-  } else {
-    pending.reject(
-      new Error(typeof data.error === 'string' ? data.error : 'Stackr Wallet request failed')
-    );
-  }
+  bridge.handleMessage(event.data);
 });
 
-function callBackground(method: string, params?: unknown): Promise<unknown> {
-  nextId += 1;
-  const id = `stackr-${Date.now()}-${nextId}`;
-  return new Promise((resolve, reject) => {
-    inflight.set(id, { resolve, reject });
-    window.postMessage({ source: REQUEST_SOURCE, id, method, params }, window.location.origin);
-  });
-}
+const callBackground = bridge.call;
 
-const ethereumProvider = createEthereumProvider(callBackground);
+const ethereumProvider = createEthereumProvider(callBackground, bridge);
 const leatherProvider = createLeatherProvider(callBackground);
 const btcProvider = createStackrRpcProvider(callBackground);
 const stacksProvider = createStackrRpcProvider(callBackground);
 const stackrSolanaProvider = createStackrSolanaProvider(callBackground);
-const phantomSolanaProvider = createSolanaProvider(callBackground);
+const phantomSolanaProvider = createSolanaProvider(callBackground, bridge);
 const suiProvider = createSuiProvider(callBackground);
 
 installWindowProviders(window, {

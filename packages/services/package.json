@@ -22,6 +22,7 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
+    "@scure/base": "^1.2.6",
     "@stackr/models": "workspace:*",
     "viem": "^2.58.8",
     "zod": "^4.6.6"

@@ -8,6 +8,14 @@
  * - Non-destructive window namespace installation
  */
 
+import {
+  ProviderRpcError,
+  RPC_ERROR_CODES,
+  rpcErrorCodeOf,
+  type RpcErrorCode,
+} from '../rpc-errors.js';
+import type { GrantEvents } from './bridge.js';
+
 export type RpcTransport = (method: string, params?: unknown) => Promise<unknown>;
 
 export type EventListener = (...args: unknown[]) => void;
@@ -73,6 +81,12 @@ export interface LeatherJsonRpcResponse<T = unknown> {
   jsonrpc: '2.0';
   id: string;
   result: T;
+}
+
+export interface LeatherJsonRpcErrorResponse {
+  jsonrpc: '2.0';
+  id: string;
+  error: { code: RpcErrorCode; message: string };
 }
 
 export interface LeatherProvider {
@@ -301,7 +315,10 @@ function createEventBus(): {
   };
 }
 
-export function createEthereumProvider(callBackground: RpcTransport): EthereumProvider {
+export function createEthereumProvider(
+  callBackground: RpcTransport,
+  events?: GrantEvents
+): EthereumProvider {
   const bus = createEventBus();
   let lastEmittedAccountsKey = '';
 
@@ -313,6 +330,11 @@ export function createEthereumProvider(callBackground: RpcTransport): EthereumPr
     lastEmittedAccountsKey = key;
     bus.emit('accountsChanged', normalized);
   }
+
+  events?.onGrantsRemoved((chains) => {
+    if (chains.includes('eth')) notifyAccountsIfChanged([]);
+  });
+  events?.onLocked(() => notifyAccountsIfChanged([]));
 
   return {
     isStackr: true,
@@ -382,6 +404,18 @@ const LEATHER_RPC_METHOD_MAP: ReadonlyMap<string, string> = new Map<string, stri
   ['btc_signMessage', 'btc_signMessage'],
 ]);
 
+/** Leather rejects with a JSON-RPC 2.0 error response, not an `Error`. */
+function leatherError(id: string, err: unknown): LeatherJsonRpcErrorResponse {
+  return {
+    jsonrpc: '2.0',
+    id,
+    error: {
+      code: rpcErrorCodeOf(err),
+      message: err instanceof Error ? err.message : 'Stackr Wallet request failed',
+    },
+  };
+}
+
 export function createLeatherProvider(
   callBackground: RpcTransport,
   makeId?: () => string
@@ -402,16 +436,23 @@ export function createLeatherProvider(
     ): Promise<LeatherJsonRpcResponse> {
       const method = typeof methodOrPayload === 'string' ? methodOrPayload : methodOrPayload.method;
       const resolvedParams = typeof methodOrPayload === 'string' ? params : methodOrPayload.params;
+      const id = nextId();
       const rpcMethod = LEATHER_RPC_METHOD_MAP.get(method);
       if (rpcMethod === undefined) {
-        throw new Error(`Unsupported Leather RPC method: ${method}`);
+        throw leatherError(
+          id,
+          new ProviderRpcError(
+            RPC_ERROR_CODES.unsupportedMethod,
+            `Unsupported Leather RPC method: ${method}`
+          )
+        );
       }
-      const result = await callBackground(rpcMethod, resolvedParams);
-      return {
-        jsonrpc: '2.0',
-        id: nextId(),
-        result,
-      };
+      try {
+        const result = await callBackground(rpcMethod, resolvedParams);
+        return { jsonrpc: '2.0', id, result };
+      } catch (err) {
+        throw leatherError(id, err);
+      }
     },
   };
 }
@@ -511,11 +552,23 @@ function extractSolanaTransactionBase64(
   );
 }
 
-export function createSolanaProvider(callBackground: RpcTransport): SolanaProvider {
+export function createSolanaProvider(
+  callBackground: RpcTransport,
+  events?: GrantEvents
+): SolanaProvider {
   const bus = createEventBus();
   let currentPublicKey: SolanaPublicKey | null = null;
   let connected = false;
   let connectGeneration = 0;
+
+  // The wallet removed this site's Solana grant: stop claiming to be connected.
+  events?.onGrantsRemoved((chains) => {
+    if (!chains.includes('sol') || !connected) return;
+    connectGeneration += 1;
+    currentPublicKey = null;
+    connected = false;
+    bus.emit('disconnect');
+  });
 
   function resolveSignerPublicKey(response: Record<string, unknown>): SolanaPublicKey {
     const address = typeof response.address === 'string' ? response.address : '';

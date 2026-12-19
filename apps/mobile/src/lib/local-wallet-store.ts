@@ -46,10 +46,19 @@ const EMPTY_ADDRESSES: LocalAddresses = {
   sol: null,
 };
 
+export type KeysChangeReason = 'restore' | 'wipe';
+
 export function createLocalWalletStore(deps: {
   signer: Signer;
   generate: () => string;
   validate?: (phrase: string) => boolean;
+  /**
+   * Runs before a restore or wipe touches the keys, and only after the new
+   * phrase is valid. Anything tied to the old keys (queued link sign
+   * requests, the link session, per-wallet choices) is dropped here, so
+   * nothing queued under one key can be signed with another.
+   */
+  onKeysChanging?: (reason: KeysChangeReason) => Promise<void>;
 }): LocalWalletStore {
   const validate = deps.validate ?? validateMnemonic;
   let state: LocalWalletState = { status: 'idle', seedResult: null, addresses: EMPTY_ADDRESSES };
@@ -99,6 +108,7 @@ export function createLocalWalletStore(deps: {
     // Drop the old addresses first: none may stay on screen once its key could be gone.
     setState({ status: 'preparing', seedResult: null, addresses: EMPTY_ADDRESSES });
     try {
+      await deps.onKeysChanging?.('restore');
       await deps.signer.replace(phrase);
       const addresses = await deriveAddresses();
       setState({
@@ -134,6 +144,7 @@ export function createLocalWalletStore(deps: {
   }
 
   async function runWipe(): Promise<void> {
+    await deps.onKeysChanging?.('wipe');
     await deps.signer.wipe();
     setState({ status: 'idle', seedResult: null, addresses: EMPTY_ADDRESSES });
   }

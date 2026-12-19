@@ -51,6 +51,37 @@ describe('StockToFlowBody', () => {
 });
 
 describe('MarketStockToFlowView', () => {
+  function renderWithHistoryEndingDaysAgo(daysAgo: number) {
+    const lastDay = Math.floor(Date.now() / DAY_MS) - daysAgo;
+    const history = Array.from({ length: 30 }, (_, i) => ({
+      timestamp: (lastDay - 29 + i) * DAY_MS,
+      price: 47_000 + i,
+    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json(history))
+    );
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MarketStockToFlowView />
+      </QueryClientProvider>
+    );
+  }
+
+  it('labels the headline price as the last close and says when the source is behind', async () => {
+    renderWithHistoryEndingDaysAgo(10);
+    expect(await screen.findByText(/BTC \/ USD · Last close/)).toBeTruthy();
+    expect(
+      screen.getByText('The daily price source has no close after this date yet.')
+    ).toBeTruthy();
+  });
+
+  it('shows no lag note when the last close is from yesterday', async () => {
+    renderWithHistoryEndingDaysAgo(1);
+    expect(await screen.findByText(/BTC \/ USD · Last close/)).toBeTruthy();
+    expect(screen.queryByText(/has no close after this date/)).toBeNull();
+  });
+
   it('only offers to retry Bitcoin when a healthy comparison has no Bitcoin window', async () => {
     const prices = [
       [Date.UTC(2025, 0, 1), 23],

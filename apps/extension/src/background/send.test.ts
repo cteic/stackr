@@ -1,23 +1,31 @@
 import {
-  BtcAssetVerificationError,
+  BTC_HEURISTIC_PROTECTION_NOTICE,
+  EthFeeAboveQuoteError,
   formatOutpoint,
+  type BroadcastOutcome,
+  type BtcUtxo,
   type BtcUtxoAssetIndexer,
+  type EthSendQuote,
+  type RebroadcastOutcome,
 } from '@stackr/services';
 import { createSigner, type SecureStorage } from '@stackr/signer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { createFakeBrowser } from '../test-support/fake-chrome.js';
 import {
-  executeExtensionBtcSend,
-  executeExtensionEthSend,
+  createSendService,
   executeExtensionProtectedCoinTransfer,
-  executeExtensionSolSend,
-  executeExtensionStxSend,
-  executeExtensionSuiSend,
   parseDecimalBaseUnits,
+  SEND_QUOTE_TTL_MS,
+  SEND_RETRY_STORAGE_KEY,
+  SEND_RETRY_TTL_MS,
+  type SendNetwork,
 } from './send.js';
 
 const TEST_MNEMONIC =
   'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
+const COIN_TXID = '1'.repeat(64);
+const TXID = 'a'.repeat(64);
 
 function createMemoryStorage(): SecureStorage {
   const map = new Map<string, string>();
@@ -31,6 +39,33 @@ function createMemoryStorage(): SecureStorage {
     },
   };
 }
+
+async function unlockedSigner() {
+  const signer = createSigner(createMemoryStorage());
+  await signer.initialize(TEST_MNEMONIC);
+  return signer;
+}
+
+const COIN: BtcUtxo = { txid: COIN_TXID, vout: 0, valueSats: 200_000n, confirmed: true };
+
+function btcNetwork(overrides: Partial<SendNetwork> = {}): Partial<SendNetwork> {
+  return {
+    fetchBtcUtxos: async () => [COIN],
+    fetchBtcFeeRates: async () => ({ fast: 12, medium: 6, slow: 2 }),
+    broadcastBtc: async () => ({ status: 'accepted', txid: TXID }),
+    ...overrides,
+  };
+}
+
+const verifiedIndexer: BtcUtxoAssetIndexer = {
+  provider: 'ord',
+  fetchAddressUtxoAssets: async () => ({
+    status: 'verified',
+    provider: 'ord',
+    coversUnconfirmed: false,
+    byOutpoint: new Map([[formatOutpoint(COIN_TXID, 0), []]]),
+  }),
+};
 
 describe('extension send helpers', () => {
   afterEach(() => {
@@ -55,98 +90,382 @@ describe('extension send helpers', () => {
     expect(parseDecimalBaseUnits('1', -1)).toBeNull();
   });
 
-  it('builds, signs, and broadcasts a Taproot BTC send end-to-end', async () => {
-    const signer = createSigner(createMemoryStorage());
-    await signer.initialize(TEST_MNEMONIC);
+  it('sends BTC without an indexer only after the size-rule notice is acknowledged', async () => {
+    const signer = await unlockedSigner();
+    const recipient = (await signer.getAccount('btc', 1)).address;
+    const broadcast = vi.fn(async (_hex: string): Promise<BroadcastOutcome<string>> => ({
+      status: 'accepted',
+      txid: TXID,
+    }));
+    const sends = createSendService({ signer, network: btcNetwork({ broadcastBtc: broadcast }) });
+
+    const quote = await sends.quote({ chain: 'btc', recipient, amountText: '0.001' });
+    expect(quote.protectionNotice).toBe(BTC_HEURISTIC_PROTECTION_NOTICE);
+    expect(quote.requiresAcknowledgement).toBe(true);
+    expect(quote.details.map((detail) => detail.label)).toEqual(['Fee rate', 'Inputs', 'Change']);
+
+    await expect(sends.confirm(quote.quoteId, { acknowledgeHeuristic: false })).rejects.toThrow(
+      'Acknowledge the Ordinals and Runes notice'
+    );
+    expect(broadcast).not.toHaveBeenCalled();
+
+    const again = await sends.quote({ chain: 'btc', recipient, amountText: '0.001' });
+    const outcome = await sends.confirm(again.quoteId, { acknowledgeHeuristic: true });
+    expect(outcome).toEqual({
+      status: 'accepted',
+      chain: 'btc',
+      txid: TXID,
+      feeLabel: again.feeLabel,
+    });
+    expect(broadcast).toHaveBeenCalledTimes(1);
+    expect(broadcast.mock.calls[0]?.[0]).toMatch(/^[0-9a-f]{200,}$/);
+  });
+
+  it('keeps BTC sends blocked with a clear message when a configured indexer fails', async () => {
+    const signer = await unlockedSigner();
+    const recipient = (await signer.getAccount('btc', 1)).address;
+    const sends = createSendService({
+      signer,
+      network: btcNetwork({
+        btcIndexer: {
+          provider: 'ord',
+          fetchAddressUtxoAssets: async () => ({ status: 'failed', reason: 'ord timed out' }),
+        },
+      }),
+    });
+    await expect(sends.quote({ chain: 'btc', recipient, amountText: '0.001' })).rejects.toThrow(
+      /Bitcoin sends are paused.*ord timed out/
+    );
+  });
+
+  it('signs the quoted BTC inputs and refuses when a quoted coin is gone', async () => {
+    const signer = await unlockedSigner();
+    const recipient = (await signer.getAccount('btc', 1)).address;
+    let utxos: BtcUtxo[] = [COIN];
+    const sends = createSendService({
+      signer,
+      network: btcNetwork({ btcIndexer: verifiedIndexer, fetchBtcUtxos: async () => utxos }),
+    });
+
+    const quote = await sends.quote({ chain: 'btc', recipient, amountText: '0.001' });
+    expect(quote.requiresAcknowledgement).toBe(false);
+    expect(quote.protectionNotice).toBeNull();
+
+    utxos = [{ ...COIN, txid: '9'.repeat(64) }];
+    await expect(sends.confirm(quote.quoteId, { acknowledgeHeuristic: false })).rejects.toThrow(
+      'no longer available'
+    );
+  });
+
+  it('reports an uncertain broadcast, cannot sign the quote twice, and re-sends the same bytes', async () => {
+    const signer = await unlockedSigner();
+    const recipient = (await signer.getAccount('btc', 1)).address;
+    const outcomes: BroadcastOutcome<string>[] = [];
+    const broadcast = vi.fn(async (hex: string): Promise<BroadcastOutcome<string>> => {
+      const next = outcomes.shift();
+      return next ?? { status: 'uncertain', reason: 'no reply within 30s', signed: hex };
+    });
+    const rebroadcast = vi.fn(async (): Promise<RebroadcastOutcome<string>> => ({
+      status: 'accepted',
+      txid: TXID,
+    }));
+    const sends = createSendService({
+      signer,
+      network: btcNetwork({ broadcastBtc: broadcast, rebroadcastBtc: rebroadcast }),
+    });
+
+    const quote = await sends.quote({ chain: 'btc', recipient, amountText: '0.001' });
+    const first = await sends.confirm(quote.quoteId, { acknowledgeHeuristic: true });
+    expect(first.status).toBe('uncertain');
+    if (first.status !== 'uncertain') throw new Error('expected uncertain');
+
+    await expect(sends.confirm(quote.quoteId, { acknowledgeHeuristic: true })).rejects.toThrow(
+      'already submitted'
+    );
+
+    const checked = await sends.rebroadcast(first.retryId);
+    expect(checked).toMatchObject({ status: 'accepted', txid: TXID });
+    expect(broadcast).toHaveBeenCalledTimes(1);
+    expect(rebroadcast).toHaveBeenCalledWith(broadcast.mock.calls[0]?.[0]);
+
+    await expect(sends.rebroadcast(first.retryId)).rejects.toThrow('no signed transaction');
+  });
+
+  it('keeps the signed bytes and Confirm blocked while a re-send stays uncertain', async () => {
+    const signer = await unlockedSigner();
+    const recipient = (await signer.getAccount('btc', 1)).address;
+    const broadcast = vi.fn(async (hex: string): Promise<BroadcastOutcome<string>> => ({
+      status: 'uncertain',
+      reason: 'no reply within 30s',
+      signed: hex,
+    }));
+    const rebroadcasts: RebroadcastOutcome<string>[] = [];
+    const rebroadcast = vi.fn(async (hex: string): Promise<RebroadcastOutcome<string>> => {
+      return (
+        rebroadcasts.shift() ?? {
+          status: 'uncertain',
+          reason: 'txn-already-known. Check your activity before sending again.',
+          signed: hex,
+        }
+      );
+    });
+    const sends = createSendService({
+      signer,
+      network: btcNetwork({ broadcastBtc: broadcast, rebroadcastBtc: rebroadcast }),
+    });
+    const quote = await sends.quote({ chain: 'btc', recipient, amountText: '0.001' });
+    const first = await sends.confirm(quote.quoteId, { acknowledgeHeuristic: true });
+    if (first.status !== 'uncertain') throw new Error('expected uncertain');
+
+    expect(await sends.rebroadcast(first.retryId)).toMatchObject({
+      status: 'uncertain',
+      retryId: first.retryId,
+      reason: expect.stringContaining('Check your activity'),
+    });
+    rebroadcasts.push({ status: 'accepted', txid: TXID });
+    expect(await sends.rebroadcast(first.retryId)).toMatchObject({ status: 'accepted' });
+    expect(broadcast).toHaveBeenCalledTimes(1);
+  });
+
+  it('forgets signed bytes on clear and after the time limit', async () => {
+    const signer = await unlockedSigner();
+    const recipient = (await signer.getAccount('btc', 1)).address;
+    let clock = 1_000_000;
+    const broadcast = vi.fn(async (hex: string): Promise<BroadcastOutcome<string>> => ({
+      status: 'uncertain',
+      reason: 'no reply within 30s',
+      signed: hex,
+    }));
+    const retryStorage = createFakeBrowser().session;
+    const sends = createSendService({
+      signer,
+      network: btcNetwork({
+        broadcastBtc: broadcast,
+        rebroadcastBtc: async () => ({ status: 'accepted', txid: TXID }),
+      }),
+      retryStorage,
+      now: () => clock,
+    });
+
+    async function uncertainSend(): Promise<string> {
+      const quote = await sends.quote({ chain: 'btc', recipient, amountText: '0.001' });
+      const outcome = await sends.confirm(quote.quoteId, { acknowledgeHeuristic: true });
+      if (outcome.status !== 'uncertain') throw new Error('expected uncertain');
+      return outcome.retryId;
+    }
+
+    const cleared = await uncertainSend();
+    await sends.clear();
+    expect(retryStorage.data.has(SEND_RETRY_STORAGE_KEY)).toBe(false);
+    await expect(sends.rebroadcast(cleared)).rejects.toThrow('no signed transaction');
+
+    const expired = await uncertainSend();
+    clock += SEND_RETRY_TTL_MS + 1;
+    await expect(sends.rebroadcast(expired)).rejects.toThrow('no signed transaction');
+  });
+
+  it('says a rejected broadcast was not sent', async () => {
+    const signer = await unlockedSigner();
+    const recipient = (await signer.getAccount('btc', 1)).address;
+    const sends = createSendService({
+      signer,
+      network: btcNetwork({
+        broadcastBtc: async () => ({ status: 'rejected', reason: 'dust', httpStatus: 400 }),
+      }),
+    });
+    const quote = await sends.quote({ chain: 'btc', recipient, amountText: '0.001' });
+    expect(await sends.confirm(quote.quoteId, { acknowledgeHeuristic: true })).toEqual({
+      status: 'rejected',
+      chain: 'btc',
+      reason: 'dust',
+    });
+  });
+
+  it('expires a quote after five minutes', async () => {
+    const signer = await unlockedSigner();
+    const recipient = (await signer.getAccount('btc', 1)).address;
+    let now = 1_000;
+    const sends = createSendService({ signer, network: btcNetwork(), now: () => now });
+    const quote = await sends.quote({ chain: 'btc', recipient, amountText: '0.001' });
+    now += SEND_QUOTE_TTL_MS + 1;
+    await expect(sends.confirm(quote.quoteId, { acknowledgeHeuristic: true })).rejects.toThrow(
+      'expired'
+    );
+  });
+
+  it('signs STX with the quoted fee as the cap', async () => {
+    const signer = await unlockedSigner();
+    const recipient = (await signer.getAccount('stx', 1)).address;
+    const broadcastStx = vi.fn(async (_hex: string): Promise<BroadcastOutcome<string>> => ({
+      status: 'accepted',
+      txid: `0x${'b'.repeat(64)}`,
+    }));
+    const sends = createSendService({
+      signer,
+      network: {
+        quoteStx: async ({ amountMicroStx }) => ({
+          amountMicroStx,
+          feeMicroStx: 45_000n,
+          totalDebitMicroStx: amountMicroStx + 45_000n,
+        }),
+        fetchStxNonce: async () => 7n,
+        broadcastStx,
+      },
+    });
+    const quote = await sends.quote({
+      chain: 'stx',
+      recipient,
+      amountText: '2.5',
+      memo: 'stackr test',
+    });
+    expect(quote).toMatchObject({
+      feeLabel: '0.045 STX',
+      totalLabel: '2.545 STX',
+      details: [{ label: 'Memo', value: 'stackr test' }],
+    });
+    const outcome = await sends.confirm(quote.quoteId, { acknowledgeHeuristic: false });
+    expect(outcome).toMatchObject({ status: 'accepted', feeLabel: '0.045 STX' });
+    expect(broadcastStx).toHaveBeenCalledTimes(1);
+
+    await expect(
+      sends.quote({ chain: 'stx', recipient, amountText: '1', memo: 'x'.repeat(35) })
+    ).rejects.toThrow('34 bytes');
+  });
+
+  it('shows the ETH max fee and total, and stops when the fee rose past the quote', async () => {
+    const signer = await unlockedSigner();
+    const from = (await signer.getAccount('eth', 0)).address;
+    const recipient = (await signer.getAccount('eth', 1)).address;
+    const gwei = 1_000_000_000n;
+    const ethQuote: EthSendQuote = {
+      chainId: 1,
+      from,
+      to: recipient,
+      amountWei: 250_000_000_000_000_000n,
+      gasLimit: 21_000n,
+      baseFeePerGasWei: 10n * gwei,
+      maxFeePerGasWei: 22n * gwei,
+      maxPriorityFeePerGasWei: 2n * gwei,
+      estimatedFeeWei: 21_000n * 12n * gwei,
+      maxFeeWei: 21_000n * 22n * gwei,
+      totalMaxDebitWei: 250_000_000_000_000_000n + 21_000n * 22n * gwei,
+    };
+    const broadcastEth = vi.fn(async (_hex: string): Promise<BroadcastOutcome<string>> => ({
+      status: 'accepted',
+      txid: `0x${'e'.repeat(64)}`,
+    }));
+    let feeRose = true;
+    const sends = createSendService({
+      signer,
+      network: {
+        quoteEth: async () => ethQuote,
+        prepareEth: async (quote) => {
+          if (feeRose) throw new EthFeeAboveQuoteError(quote.maxFeePerGasWei, 40n * gwei);
+          return {
+            chainId: quote.chainId,
+            gasLimit: quote.gasLimit,
+            maxFeePerGasWei: quote.maxFeePerGasWei,
+            maxPriorityFeePerGasWei: quote.maxPriorityFeePerGasWei,
+          };
+        },
+        fetchEthNonce: async () => 2,
+        broadcastEth,
+      },
+    });
+
+    const quote = await sends.quote({ chain: 'eth', recipient, amountText: '0.25' });
+    expect(quote.details).toContainEqual({ label: 'Max fee', value: '0.000462 ETH' });
+    expect(quote.totalLabel).toBe('at most 0.250462 ETH');
+    await expect(sends.confirm(quote.quoteId, { acknowledgeHeuristic: false })).rejects.toThrow(
+      'fee rose'
+    );
+    expect(broadcastEth).not.toHaveBeenCalled();
+
+    feeRose = false;
+    const fresh = await sends.quote({ chain: 'eth', recipient, amountText: '0.25' });
+    const outcome = await sends.confirm(fresh.quoteId, { acknowledgeHeuristic: false });
+    expect(outcome).toMatchObject({ status: 'accepted', feeLabel: 'at most 0.000462 ETH' });
+    expect(broadcastEth.mock.calls[0]?.[0]).toMatch(/^0x02/);
+  });
+
+  it('sends SOL with the base fee and SUI with the quoted gas price and budget', async () => {
+    const signer = await unlockedSigner();
+    const solRecipient = (await signer.getAccount('sol', 1)).address;
+    const suiRecipient = (await signer.getAccount('sui', 1)).address;
+    const buildSuiTransfer = vi.fn(async () => ({
+      txBytesBase64: 'AQIDBA==',
+      gasBudgetMist: 4_000_000n,
+    }));
+    const sends = createSendService({
+      signer,
+      network: {
+        fetchSolBlockhash: async () => ({
+          blockhash: '4vJ9JU1bJJE96FWSJKvHsmmFADCg4gpZQff4P3bkLKi',
+          lastValidBlockHeight: 999,
+        }),
+        broadcastSol: async () => ({ status: 'accepted', txid: 'solsig' }),
+        estimateSuiFee: async () => ({
+          referenceGasPriceMist: 750n,
+          estimatedFeeMist: 2_000_000n,
+          gasBudgetMist: 4_000_000n,
+        }),
+        buildSuiTransfer,
+        broadcastSui: async () => ({ status: 'accepted', txid: 'suidigest' }),
+      },
+    });
+
+    const sol = await sends.quote({ chain: 'sol', recipient: solRecipient, amountText: '1.5' });
+    expect(sol).toMatchObject({ feeLabel: '0.000005 SOL', totalLabel: '1.500005 SOL' });
+    expect(await sends.confirm(sol.quoteId, { acknowledgeHeuristic: false })).toMatchObject({
+      status: 'accepted',
+      txid: 'solsig',
+    });
+
+    const sui = await sends.quote({ chain: 'sui', recipient: suiRecipient, amountText: '2' });
+    expect(sui.totalLabel).toBe('at most 2.004 SUI');
+    expect(await sends.confirm(sui.quoteId, { acknowledgeHeuristic: false })).toMatchObject({
+      status: 'accepted',
+      txid: 'suidigest',
+      feeLabel: 'at most 0.004 SUI',
+    });
+    expect(buildSuiTransfer).toHaveBeenCalledWith(
+      expect.objectContaining({ gasBudgetMist: 4_000_000n, gasPriceMist: 750n })
+    );
+  });
+
+  it('refuses bad recipients and amounts before any network call', async () => {
+    const signer = await unlockedSigner();
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    const sends = createSendService({ signer });
+    await expect(
+      sends.quote({ chain: 'btc', recipient: 'not-a-btc-address', amountText: '0.001' })
+    ).rejects.toThrow();
+    const recipient = (await signer.getAccount('eth', 1)).address;
+    await expect(sends.quote({ chain: 'eth', recipient, amountText: '0' })).rejects.toThrow(
+      'positive ETH amount'
+    );
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('moves a single protected coin using a separate cardinal coin for fees', async () => {
+    const signer = await unlockedSigner();
     const sender = await signer.getAccount('btc', 0);
     const recipient = (await signer.getAccount('btc', 1)).address;
-    const expectedTxid = 'a'.repeat(64);
-    let broadcastBody = '';
-
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      const url = typeof input === 'string' ? input : input.toString();
-      if (url.endsWith(`/address/${encodeURIComponent(sender.address)}/utxo`)) {
-        return new Response(
-          JSON.stringify([
-            {
-              txid: '1'.repeat(64),
-              vout: 0,
-              value: 200_000,
-              status: { confirmed: true },
-            },
-          ]),
-          { status: 200, headers: { 'content-type': 'application/json' } }
-        );
-      }
-      if (url.endsWith('/fee-estimates')) {
-        return new Response(JSON.stringify({ '2': 12, '6': 6, '24': 2 }), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        });
-      }
-      if (url.endsWith('/tx') && init?.method === 'POST') {
-        broadcastBody = String(init.body ?? '');
-        return new Response(expectedTxid, { status: 200 });
-      }
-      throw new Error(`Unexpected fetch URL: ${url}`);
-    });
-
-    const verifiedIndexer: BtcUtxoAssetIndexer = {
-      provider: 'ord',
-      fetchAddressUtxoAssets: async () => ({
-        status: 'verified',
-        provider: 'ord',
-        coversUnconfirmed: false,
-        byOutpoint: new Map([[formatOutpoint('1'.repeat(64), 0), []]]),
-      }),
-    };
-
-    const result = await executeExtensionBtcSend({
-      signer,
-      recipient,
-      amountText: '0.001',
-      feeTier: 'medium',
-      indexer: verifiedIndexer,
-    });
-
-    expect(result.txid).toBe(expectedTxid);
-    expect(BigInt(result.feeSats)).toBeGreaterThan(0n);
-    expect(broadcastBody).toMatch(/^[0-9a-f]+$/i);
-    expect(broadcastBody.length).toBeGreaterThan(100);
-    expect(fetchMock).toHaveBeenCalledTimes(3);
-
-    // Without a configured indexer, BTC send stops before signing (fail-closed).
-    await expect(
-      executeExtensionBtcSend({
-        signer,
-        recipient,
-        amountText: '0.001',
-        feeTier: 'medium',
-      })
-    ).rejects.toBeInstanceOf(BtcAssetVerificationError);
-
-    // Moving a single protected coin uses a separate cardinal coin for fees.
     const protectedTxid = '2'.repeat(64);
     const cardinalTxid = '3'.repeat(64);
-    fetchMock.mockImplementation(async (input, init) => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = typeof input === 'string' ? input : input.toString();
       if (url.endsWith(`/address/${encodeURIComponent(sender.address)}/utxo`)) {
-        return new Response(
-          JSON.stringify([
-            { txid: protectedTxid, vout: 0, value: 546, status: { confirmed: true } },
-            { txid: cardinalTxid, vout: 0, value: 80_000, status: { confirmed: true } },
-          ]),
-          { status: 200, headers: { 'content-type': 'application/json' } }
-        );
+        return Response.json([
+          { txid: protectedTxid, vout: 0, value: 546, status: { confirmed: true } },
+          { txid: cardinalTxid, vout: 0, value: 80_000, status: { confirmed: true } },
+        ]);
       }
       if (url.endsWith('/fee-estimates')) {
-        return new Response(JSON.stringify({ '6': 6 }), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        });
+        return Response.json({ '6': 6 });
       }
       if (url.endsWith('/tx') && init?.method === 'POST') {
-        return new Response(expectedTxid, { status: 200 });
+        return new Response(TXID, { status: 200 });
       }
       throw new Error(`Unexpected fetch URL: ${url}`);
     });
@@ -171,234 +490,6 @@ describe('extension send helpers', () => {
         }),
       },
     });
-    expect(moved.txid).toBe(expectedTxid);
-
-    await expect(
-      executeExtensionBtcSend({
-        signer,
-        recipient: 'not-a-btc-address',
-        amountText: '0.001',
-        feeTier: 'medium',
-      })
-    ).rejects.toThrow();
-
-    await expect(
-      executeExtensionBtcSend({
-        signer,
-        recipient,
-        amountText: '0',
-        feeTier: 'medium',
-      })
-    ).rejects.toThrow('positive BTC amount');
-  });
-
-  it('builds, signs, and broadcasts a Stacks STX send end-to-end', async () => {
-    const signer = createSigner(createMemoryStorage());
-    await signer.initialize(TEST_MNEMONIC);
-    const sender = await signer.getAccount('stx', 0);
-    const recipient = (await signer.getAccount('stx', 1)).address;
-    const expectedTxid = `0x${'b'.repeat(64)}`;
-    let broadcastBody: unknown = null;
-
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      const url = typeof input === 'string' ? input : input.toString();
-      if (url.endsWith(`/extended/v1/address/${encodeURIComponent(sender.address)}/nonces`)) {
-        return new Response(JSON.stringify({ possible_next_nonce: 7 }), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        });
-      }
-      if (url.endsWith('/v2/fees/transfer')) {
-        return new Response('250', { status: 200 });
-      }
-      if (url.endsWith('/v2/transactions') && init?.method === 'POST') {
-        broadcastBody = init.body;
-        return new Response(JSON.stringify(expectedTxid), { status: 200 });
-      }
-      throw new Error(`Unexpected fetch URL: ${url}`);
-    });
-
-    const result = await executeExtensionStxSend({
-      signer,
-      recipient,
-      amountText: '2.5',
-      memo: 'stackr test',
-    });
-
-    expect(result).toEqual({
-      txid: expectedTxid,
-      feeMicroStx: '45000',
-    });
-    expect(broadcastBody).toBeInstanceOf(Uint8Array);
-    expect((broadcastBody as Uint8Array).byteLength).toBeGreaterThan(80);
-    expect(fetchMock).toHaveBeenCalledTimes(3);
-
-    await expect(
-      executeExtensionStxSend({
-        signer,
-        recipient: '0x1111111111111111111111111111111111111111',
-        amountText: '1',
-      })
-    ).rejects.toThrow();
-
-    await expect(
-      executeExtensionStxSend({
-        signer,
-        recipient,
-        amountText: '1',
-        memo: 'x'.repeat(35),
-      })
-    ).rejects.toThrow('34 bytes');
-  });
-
-  it('builds, signs, and broadcasts an EIP-1559 ETH send end-to-end', async () => {
-    const signer = createSigner(createMemoryStorage());
-    await signer.initialize(TEST_MNEMONIC);
-    const recipient = (await signer.getAccount('eth', 1)).address;
-    const expectedTxid = `0x${'e'.repeat(64)}`;
-    let rawSignedTx = '';
-
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
-      const body = JSON.parse(String(init?.body ?? '{}'));
-      if (body.method === 'eth_getTransactionCount') {
-        return Response.json({ jsonrpc: '2.0', id: 1, result: '0x2' });
-      }
-      if (body.method === 'eth_getBlockByNumber') {
-        return Response.json({ jsonrpc: '2.0', id: 1, result: { baseFeePerGas: '0x3b9aca00' } });
-      }
-      if (body.method === 'eth_maxPriorityFeePerGas') {
-        return Response.json({ jsonrpc: '2.0', id: 1, result: '0x3b9aca00' });
-      }
-      if (body.method === 'eth_sendRawTransaction') {
-        rawSignedTx = String(body.params[0]);
-        return Response.json({ jsonrpc: '2.0', id: 1, result: expectedTxid });
-      }
-      throw new Error(`Unexpected ETH RPC method: ${String(body.method)}`);
-    });
-
-    const result = await executeExtensionEthSend({
-      signer,
-      recipient,
-      amountText: '0.25',
-    });
-
-    expect(result.txid).toBe(expectedTxid);
-    expect(BigInt(result.estimatedFeeWei)).toBe(21_000n * 2_000_000_000n);
-    expect(BigInt(result.maxFeeWei)).toBe(21_000n * 3_000_000_000n);
-    expect(rawSignedTx.startsWith('0x02')).toBe(true);
-    expect(fetchMock).toHaveBeenCalledTimes(4);
-
-    await expect(
-      executeExtensionEthSend({ signer, recipient: 'not-eth', amountText: '0.1' })
-    ).rejects.toThrow();
-
-    await expect(executeExtensionEthSend({ signer, recipient, amountText: '0' })).rejects.toThrow(
-      'positive ETH amount'
-    );
-  });
-
-  it('builds, signs, and broadcasts a SOL SystemProgram transfer end-to-end', async () => {
-    const signer = createSigner(createMemoryStorage());
-    await signer.initialize(TEST_MNEMONIC);
-    const recipient = (await signer.getAccount('sol', 1)).address;
-    const expectedTxid =
-      '5VERv8NMvzbJMEkV8xnrLkEaWRtSz9CosKDYjCJjBRnbJLgp8uirBgmQpjKhoR4tjF3ZpRzrFmBV6UjKdiSZkQUW';
-    const blockhash = '4vJ9JU1bJJE96FWSJKvHsmmFADCg4gpZQff4P3bkLKi';
-    let sentTxBase64 = '';
-
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
-      const body = JSON.parse(String(init?.body ?? '{}'));
-      if (body.method === 'getLatestBlockhash') {
-        return Response.json({
-          jsonrpc: '2.0',
-          id: 1,
-          result: { value: { blockhash, lastValidBlockHeight: 999 } },
-        });
-      }
-      if (body.method === 'sendTransaction') {
-        sentTxBase64 = String(body.params[0]);
-        return Response.json({ jsonrpc: '2.0', id: 1, result: expectedTxid });
-      }
-      throw new Error(`Unexpected SOL RPC method: ${String(body.method)}`);
-    });
-
-    const result = await executeExtensionSolSend({
-      signer,
-      recipient,
-      amountText: '1.5',
-    });
-
-    expect(result).toEqual({
-      txid: expectedTxid,
-      feeLamports: '5000',
-    });
-    expect(sentTxBase64.length).toBeGreaterThan(200);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-
-    await expect(
-      executeExtensionSolSend({ signer, recipient: '0x1234', amountText: '1' })
-    ).rejects.toThrow();
-
-    await expect(executeExtensionSolSend({ signer, recipient, amountText: '0' })).rejects.toThrow(
-      'positive SOL amount'
-    );
-  });
-
-  it('builds, signs, and broadcasts a SUI transfer end-to-end', async () => {
-    const signer = createSigner(createMemoryStorage());
-    await signer.initialize(TEST_MNEMONIC);
-    const recipient = (await signer.getAccount('sui', 1)).address;
-    const expectedTxid = '9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin';
-    const coinId = `0x${'1'.repeat(64)}`;
-    let sentSignature = '';
-
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
-      const body = JSON.parse(String(init?.body ?? '{}'));
-      if (body.method === 'suix_getReferenceGasPrice') {
-        return Response.json({ jsonrpc: '2.0', id: 1, result: '750' });
-      }
-      if (body.method === 'suix_getCoins') {
-        return Response.json({
-          jsonrpc: '2.0',
-          id: 1,
-          result: {
-            data: [{ coinObjectId: coinId, version: '1', digest: 'd1', balance: '5000000000' }],
-          },
-        });
-      }
-      if (body.method === 'unsafe_paySui') {
-        return Response.json({ jsonrpc: '2.0', id: 1, result: { txBytes: 'AQIDBA==' } });
-      }
-      if (body.method === 'sui_executeTransactionBlock') {
-        sentSignature = String(body.params[1][0]);
-        return Response.json({
-          jsonrpc: '2.0',
-          id: 1,
-          result: { digest: expectedTxid, effects: { status: { status: 'success' } } },
-        });
-      }
-      throw new Error(`Unexpected SUI RPC method: ${String(body.method)}`);
-    });
-
-    const result = await executeExtensionSuiSend({
-      signer,
-      recipient,
-      amountText: '2',
-    });
-
-    expect(result).toEqual({
-      txid: expectedTxid,
-      estimatedFeeMist: '2000000',
-    });
-    expect(sentSignature.length).toBeGreaterThan(100);
-    expect(fetchMock).toHaveBeenCalledTimes(4);
-
-    await expect(
-      executeExtensionSuiSend({ signer, recipient: '0x1234', amountText: '1' })
-    ).rejects.toThrow();
-
-    await expect(executeExtensionSuiSend({ signer, recipient, amountText: '0' })).rejects.toThrow(
-      'positive SUI amount'
-    );
+    expect(moved.txid).toBe(TXID);
   });
 });

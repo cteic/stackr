@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  assertStxTransferFee,
   broadcastStxTx,
   fetchStxAccountNonce,
   fetchStxTransferFeeRate,
+  quoteStxSend,
   STX_MIN_TRANSFER_FEE_MICRO_STX,
 } from './stx-send.js';
 
@@ -119,5 +121,25 @@ describe('broadcastStxTx', () => {
   it('rejects when Hiro returns a non-txid body', async () => {
     stubFetch(new Response('"not-a-txid"', { status: 200 }));
     await expect(broadcastStxTx('deadbeef')).rejects.toThrow(/failed validation/);
+  });
+});
+
+describe('quoteStxSend', () => {
+  it('quotes fee and total debit', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('2'))
+    );
+    await expect(quoteStxSend({ amountMicroStx: 1_000_000n })).resolves.toEqual({
+      amountMicroStx: 1_000_000n,
+      feeMicroStx: 360n,
+      totalDebitMicroStx: 1_000_360n,
+    });
+  });
+
+  it('refuses a fee above the 1 STX cap or above half the amount', () => {
+    expect(() => assertStxTransferFee(100_000_000n, 1_000_001n)).toThrow(/safety cap/);
+    expect(() => assertStxTransferFee(300n, 180n)).toThrow(/more than half/);
+    expect(() => assertStxTransferFee(1_000_000n, 180n)).not.toThrow();
   });
 });

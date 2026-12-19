@@ -196,6 +196,12 @@ export interface HyperliquidLimitOrderInput {
   reduceOnly?: boolean;
   tif?: HyperliquidTimeInForce;
   builder?: HyperliquidBuilderConfig;
+  /**
+   * The market's size decimals. When set, size and price are rounded to
+   * Hyperliquid's tick and lot rules; leave it out only for legacy callers.
+   */
+  szDecimals?: number;
+  marketKind?: HyperliquidMarketKind;
 }
 
 export interface HyperliquidLimitOrderAction {
@@ -438,6 +444,30 @@ export async function fetchHyperliquidAccount(
   };
 }
 
+const MaxBuilderFeeResponseSchema = z.number().int().nonnegative();
+
+/**
+ * The most a builder may charge this user, in tenths of a basis point, as
+ * approved with `approveBuilderFee`. 0 means no approval: an order that names
+ * this builder would be refused.
+ */
+export async function fetchHyperliquidMaxBuilderFee(
+  user: string,
+  builder: string,
+  options?: HyperliquidReadOptions
+): Promise<number> {
+  const trimmedUser = user.trim();
+  const trimmedBuilder = builder.trim();
+  if (!EVM_ADDRESS_RE.test(trimmedUser) || !EVM_ADDRESS_RE.test(trimmedBuilder)) {
+    throw new Error('Hyperliquid builder fee lookup requires valid 0x EVM addresses');
+  }
+  const payload = await postHyperliquidInfo(
+    { type: 'maxBuilderFee', user: trimmedUser, builder: trimmedBuilder.toLowerCase() },
+    options
+  );
+  return parseOrThrow(MaxBuilderFeeResponseSchema, payload, 'hyperliquid.maxBuilderFee(ingress)');
+}
+
 export async function fetchHyperliquidOpenOrders(
   address: string,
   options?: HyperliquidReadOptions
@@ -484,6 +514,102 @@ export function formatHyperliquidDecimal(value: number, maxDecimals = 8): string
   return trimmed === '' ? '0' : trimmed;
 }
 
+export type HyperliquidMarketKind = 'perp' | 'spot';
+
+const HYPERLIQUID_PRICE_SIG_FIGS = 5;
+const HYPERLIQUID_MAX_DECIMALS: Record<HyperliquidMarketKind, number> = { perp: 6, spot: 8 };
+
+interface ScaledDecimal {
+  digits: bigint;
+  scale: number;
+}
+
+/** Exact decimal expansion of a JS number's shortest round-trip form, with no float maths. */
+function toScaledDecimal(value: number): ScaledDecimal {
+  const match = /^(\d+)(?:\.(\d+))?(?:e([+-]\d+))?$/.exec(String(value));
+  if (match === null) {
+    throw new Error('Hyperliquid price and size must be finite positive numbers');
+  }
+  const whole = match[1] ?? '0';
+  const fraction = match[2] ?? '';
+  const exponent = Number.parseInt(match[3] ?? '0', 10);
+  const digits = BigInt(`${whole}${fraction}`);
+  const scale = fraction.length - exponent;
+  return scale >= 0 ? { digits, scale } : { digits: digits * 10n ** BigInt(-scale), scale: 0 };
+}
+
+function roundScaled(value: ScaledDecimal, decimals: number, mode: 'down' | 'half-up'): bigint {
+  if (value.scale <= decimals) return value.digits * 10n ** BigInt(decimals - value.scale);
+  const divisor = 10n ** BigInt(value.scale - decimals);
+  const quotient = value.digits / divisor;
+  const remainder = value.digits % divisor;
+  return mode === 'half-up' && remainder * 2n >= divisor ? quotient + 1n : quotient;
+}
+
+function scaledToString(digits: bigint, decimals: number): string {
+  if (decimals === 0) return digits.toString();
+  const padded = digits.toString().padStart(decimals + 1, '0');
+  const whole = padded.slice(0, -decimals);
+  const fraction = padded.slice(-decimals).replace(/0+$/, '');
+  return fraction === '' ? whole : `${whole}.${fraction}`;
+}
+
+function assertSzDecimals(szDecimals: number, kind: HyperliquidMarketKind): void {
+  if (
+    !Number.isInteger(szDecimals) ||
+    szDecimals < 0 ||
+    szDecimals > HYPERLIQUID_MAX_DECIMALS[kind]
+  ) {
+    throw new Error('Hyperliquid szDecimals must be an integer within the market decimal limit');
+  }
+}
+
+/**
+ * Round an order size down to the asset's `szDecimals`, so an order never
+ * asks for more than the user typed. A size that rounds to zero is refused.
+ */
+export function formatHyperliquidSize(size: number, szDecimals: number): string {
+  if (!Number.isFinite(size) || size <= 0) {
+    throw new Error('Hyperliquid price and size must be finite positive numbers');
+  }
+  assertSzDecimals(szDecimals, 'spot');
+  const rounded = roundScaled(toScaledDecimal(size), szDecimals, 'down');
+  if (rounded === 0n) {
+    throw new Error(
+      `Order size rounds to zero at this market's ${szDecimals} size decimals; enter a larger size`
+    );
+  }
+  return scaledToString(rounded, szDecimals);
+}
+
+/**
+ * Round a limit price to Hyperliquid's tick rule: at most 5 significant
+ * figures and at most `6 - szDecimals` decimals for perps (`8 - szDecimals`
+ * for spot). Integer prices are always valid, whatever their length.
+ */
+export function formatHyperliquidPrice(
+  price: number,
+  szDecimals: number,
+  kind: HyperliquidMarketKind = 'perp'
+): string {
+  if (!Number.isFinite(price) || price <= 0) {
+    throw new Error('Hyperliquid price and size must be finite positive numbers');
+  }
+  assertSzDecimals(szDecimals, kind);
+  const scaled = toScaledDecimal(price);
+  const leadingDigitExponent = scaled.digits.toString().length - scaled.scale - 1;
+  const sigFigDecimals = HYPERLIQUID_PRICE_SIG_FIGS - 1 - leadingDigitExponent;
+  const decimals = Math.max(
+    0,
+    Math.min(sigFigDecimals, HYPERLIQUID_MAX_DECIMALS[kind] - szDecimals)
+  );
+  const rounded = roundScaled(scaled, decimals, 'half-up');
+  if (rounded === 0n) {
+    throw new Error('Order price rounds to zero at this market tick size');
+  }
+  return scaledToString(rounded, decimals);
+}
+
 export function buildHyperliquidLimitOrderAction(
   input: HyperliquidLimitOrderInput
 ): HyperliquidLimitOrderAction {
@@ -497,8 +623,14 @@ export function buildHyperliquidLimitOrderAction(
       {
         a: input.assetIndex,
         b: input.isBuy,
-        p: formatHyperliquidDecimal(input.limitPx),
-        s: formatHyperliquidDecimal(input.size),
+        p:
+          input.szDecimals === undefined
+            ? formatHyperliquidDecimal(input.limitPx)
+            : formatHyperliquidPrice(input.limitPx, input.szDecimals, input.marketKind),
+        s:
+          input.szDecimals === undefined
+            ? formatHyperliquidDecimal(input.size)
+            : formatHyperliquidSize(input.size, input.szDecimals),
         r: input.reduceOnly ?? false,
         t: { limit: { tif: input.tif ?? 'Gtc' } },
       },

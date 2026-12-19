@@ -6,6 +6,7 @@ import {
   useController,
   useControllers,
 } from '@/lib/controllers/controller-provider';
+import { liveWallets } from '@/lib/live-wallets';
 import { walletsAtom } from '@/lib/wallet-store';
 import {
   selectWeightedChange24h,
@@ -19,7 +20,7 @@ import { formatFiat, getExplorerUrl } from '@stackr/services';
 import { Badge, Button, Callout, Card } from '@stackr/ui';
 import { useAtomValue } from 'jotai';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 const CURRENCIES = Object.keys(currencyMeta) as Currency[];
 const CHAINS = Object.keys(chainMeta) as Chain[];
@@ -74,7 +75,9 @@ function LabsContent() {
   const activityState = useController(activity);
 
   // Additive read of the existing wallet store — the controllers never mutate it.
-  const wallets = useAtomValue(walletsAtom);
+  const allWallets = useAtomValue(walletsAtom);
+  const wallets = useMemo(() => liveWallets(allWallets), [allWallets]);
+  const hasOnlyDemoWallets = allWallets.length > 0 && wallets.length === 0;
   const walletRefs: WalletRef[] = wallets.map((w) => ({ chain: w.chain, address: w.address }));
 
   // Feed the watch-only wallet list into the activity controller. Connected
@@ -275,12 +278,13 @@ function LabsContent() {
             </Button>
           </div>
 
-          {walletRefs.length === 0 && (
+          {walletRefs.length === 0 && !hasOnlyDemoWallets && (
             <p className="text-sm text-muted-foreground">
               No watched wallets yet — add some on the dashboard, then refresh here to aggregate
               them.
             </p>
           )}
+          {hasOnlyDemoWallets && <DemoWalletsNote />}
 
           {refreshError && <Callout variant="error">{refreshError}</Callout>}
 
@@ -337,11 +341,12 @@ function LabsContent() {
 
           {activityError && <Callout variant="error">{activityError}</Callout>}
 
-          {walletRefs.length === 0 && (
+          {walletRefs.length === 0 && !hasOnlyDemoWallets && (
             <p className="text-sm text-muted-foreground">
               No watched wallets yet — add some on the dashboard, or connect a source above.
             </p>
           )}
+          {hasOnlyDemoWallets && <DemoWalletsNote />}
 
           {activityState.items.length > 0 && (
             <ul className="flex flex-col gap-1">
@@ -382,5 +387,13 @@ function LabsContent() {
         </Card>
       </main>
     </>
+  );
+}
+
+function DemoWalletsNote() {
+  return (
+    <p className="text-sm text-muted-foreground">
+      Demo wallets are not used here. Add a real wallet on the dashboard to try this.
+    </p>
   );
 }

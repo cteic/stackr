@@ -1,5 +1,6 @@
 'use client';
 
+import { paperFillAmounts } from '@/lib/paper-fill-display';
 import type {
   PaperAccountSummary,
   PaperFill,
@@ -7,7 +8,8 @@ import type {
   PaperPositionView,
 } from '@stackr/features';
 import { formatFiat } from '@stackr/services';
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from '@stackr/ui';
+import { Badge, Button, Callout, Card, CardContent, CardHeader, CardTitle } from '@stackr/ui';
+import type { ReactNode } from 'react';
 
 export interface HyperliquidPaperPanelProps {
   summary: PaperAccountSummary;
@@ -63,6 +65,33 @@ function PaperMetricsGrid({ summary }: PaperMetricsGridProps) {
   );
 }
 
+interface PaperTableScrollProps {
+  label: string;
+  children: ReactNode;
+}
+
+function PaperTableScroll({ label, children }: PaperTableScrollProps) {
+  return (
+    <div className="space-y-1">
+      <div
+        className="overflow-x-auto"
+        tabIndex={0}
+        role="region"
+        aria-label={`${label}, scrolls sideways`}
+      >
+        {children}
+      </div>
+      <p className="text-[11px] text-muted-foreground sm:hidden" aria-hidden="true">
+        Scroll sideways for more columns
+      </p>
+    </div>
+  );
+}
+
+function signedFiat(value: number): string {
+  return `${value >= 0 ? '+' : ''}${formatFiat(value, 'usd')}`;
+}
+
 interface PaperPositionsTableProps {
   positions: readonly PaperPositionView[];
   onClosePosition: (coin: string) => void;
@@ -79,8 +108,8 @@ function PaperPositionsTable({ positions, onClosePosition }: PaperPositionsTable
           No open paper positions. Place a Market or Limit order above to simulate a trade.
         </p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left font-mono text-xs">
+        <PaperTableScroll label="Open paper positions">
+          <table className="w-full min-w-[40rem] whitespace-nowrap text-left font-mono text-xs">
             <thead>
               <tr className="border-b text-muted-foreground">
                 <th className="py-2 pr-3">Market</th>
@@ -134,7 +163,7 @@ function PaperPositionsTable({ positions, onClosePosition }: PaperPositionsTable
               ))}
             </tbody>
           </table>
-        </div>
+        </PaperTableScroll>
       )}
     </div>
   );
@@ -154,8 +183,8 @@ function PaperOrdersTable({ openOrders, onCancelOrder }: PaperOrdersTableProps) 
       {openOrders.length === 0 ? (
         <p className="text-xs text-muted-foreground">No resting paper limit orders.</p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left font-mono text-xs">
+        <PaperTableScroll label="Open paper orders">
+          <table className="w-full min-w-[30rem] whitespace-nowrap text-left font-mono text-xs">
             <thead>
               <tr className="border-b text-muted-foreground">
                 <th className="py-2 pr-3">Market</th>
@@ -194,7 +223,7 @@ function PaperOrdersTable({ openOrders, onCancelOrder }: PaperOrdersTableProps) 
               ))}
             </tbody>
           </table>
-        </div>
+        </PaperTableScroll>
       )}
     </div>
   );
@@ -208,11 +237,17 @@ function PaperFillsTable({ fills }: PaperFillsTableProps) {
   if (fills.length === 0) return null;
   return (
     <div className="space-y-2 border-t pt-4">
-      <h3 className="font-mono text-xs font-semibold uppercase tracking-wider">
-        Recent Paper Fills ({fills.length})
-      </h3>
-      <div className="overflow-x-auto">
-        <table className="w-full text-left font-mono text-xs">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="font-mono text-xs font-semibold uppercase tracking-wider">
+          Recent Paper Fills ({fills.length})
+        </h3>
+        <Badge variant="warning" className="font-mono text-[11px]">
+          Simulated
+        </Badge>
+      </div>
+      <PaperTableScroll label="Recent paper fills">
+        <table className="w-full min-w-[40rem] whitespace-nowrap text-left font-mono text-xs">
+          <caption className="sr-only">Simulated paper fills. No real trades were made.</caption>
           <thead>
             <tr className="border-b text-muted-foreground">
               <th className="py-2 pr-3">Market</th>
@@ -220,36 +255,47 @@ function PaperFillsTable({ fills }: PaperFillsTableProps) {
               <th className="py-2 pr-3">Side</th>
               <th className="py-2 pr-3">Fill Price</th>
               <th className="py-2 pr-3">Size</th>
-              <th className="py-2 text-right">Realized PnL</th>
+              <th className="py-2 pr-3 text-right">Fee</th>
+              <th className="py-2 text-right">Trade PnL</th>
             </tr>
           </thead>
           <tbody>
-            {fills.slice(0, 10).map((fill) => (
-              <tr key={fill.id} className="border-b last:border-0">
-                <td className="py-2 pr-3 font-semibold">{fill.coin}-PERP</td>
-                <td className="py-2 pr-3 uppercase text-muted-foreground">{fill.kind}</td>
-                <td
-                  className={`py-2 pr-3 uppercase ${
-                    fill.side === 'buy' ? 'text-emerald-400' : 'text-rose-400'
-                  }`}
-                >
-                  {fill.side}
-                </td>
-                <td className="py-2 pr-3">{formatFiat(fill.price, 'usd')}</td>
-                <td className="py-2 pr-3">{fill.size}</td>
-                <td
-                  className={`py-2 text-right ${
-                    fill.realizedPnlUsd >= 0 ? 'text-emerald-400' : 'text-rose-400'
-                  }`}
-                >
-                  {fill.realizedPnlUsd >= 0 ? '+' : ''}
-                  {formatFiat(fill.realizedPnlUsd, 'usd')}
-                </td>
-              </tr>
-            ))}
+            {fills.slice(0, 10).map((fill) => {
+              const { feeUsd, tradePnlUsd } = paperFillAmounts(fill);
+              let pnlClass = 'text-muted-foreground';
+              if (tradePnlUsd !== null) {
+                pnlClass = tradePnlUsd >= 0 ? 'text-emerald-400' : 'text-rose-400';
+              }
+              return (
+                <tr key={fill.id} className="border-b last:border-0">
+                  <td className="py-2 pr-3 font-semibold">{fill.coin}-PERP</td>
+                  <td className="py-2 pr-3 text-muted-foreground">
+                    <span className="uppercase">{fill.kind}</span>
+                    {fill.kind === 'cancelled' && fill.note !== undefined ? (
+                      <span className="block text-[11px] normal-case">{fill.note}</span>
+                    ) : null}
+                  </td>
+                  <td
+                    className={`py-2 pr-3 uppercase ${
+                      fill.side === 'buy' ? 'text-emerald-400' : 'text-rose-400'
+                    }`}
+                  >
+                    {fill.side}
+                  </td>
+                  <td className="py-2 pr-3">{formatFiat(fill.price, 'usd')}</td>
+                  <td className="py-2 pr-3">{fill.size}</td>
+                  <td className="py-2 pr-3 text-right text-muted-foreground">
+                    {feeUsd === null ? '-' : formatFiat(feeUsd, 'usd')}
+                  </td>
+                  <td className={`py-2 text-right ${pnlClass}`}>
+                    {tradePnlUsd === null ? '-' : signedFiat(tradePnlUsd)}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
-      </div>
+      </PaperTableScroll>
     </div>
   );
 }
@@ -263,7 +309,7 @@ export function HyperliquidPaperPanel({
   onResetAccount,
 }: HyperliquidPaperPanelProps) {
   return (
-    <Card>
+    <Card role="region" aria-label="Paper trading portfolio">
       <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
@@ -285,6 +331,15 @@ export function HyperliquidPaperPanel({
       </CardHeader>
 
       <CardContent className="space-y-6">
+        {summary.markPricesStale ? (
+          <Callout variant="warning">
+            No live price for {summary.markUnavailableCoins.join(', ')}. Values for{' '}
+            {summary.markUnavailableCoins.length === 1
+              ? 'this position use'
+              : 'these positions use'}{' '}
+            the entry price until prices return.
+          </Callout>
+        ) : null}
         <PaperMetricsGrid summary={summary} />
         <PaperPositionsTable positions={summary.positions} onClosePosition={onClosePosition} />
         <PaperOrdersTable openOrders={openOrders} onCancelOrder={onCancelOrder} />

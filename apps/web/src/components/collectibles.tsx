@@ -1,7 +1,8 @@
 'use client';
 
+import { getDemoCollectibles } from '@/lib/demo-collectibles';
 import { createNftCardView, type NftCardView } from '@stackr/features';
-import type { NftProtocol } from '@stackr/models';
+import type { NftProtocol, Wallet } from '@stackr/models';
 import { useNftHoldings, type NftAddressesByChain } from '@stackr/queries';
 import {
   Button,
@@ -24,6 +25,8 @@ interface CollectiblesProps {
    * their adapters land (#93).
    */
   addressesByChain: NftAddressesByChain;
+  /** Wallets whose demo collectibles are shown first, marked as demo. Never fetched. */
+  demoWallets?: readonly Pick<Wallet, 'chain' | 'address'>[];
   hideBalance?: boolean;
 }
 
@@ -36,23 +39,44 @@ function protocolList(protocols: NftProtocol[]): string {
   return protocols.map((protocol) => PROTOCOL_LABELS[protocol]).join(' and ');
 }
 
-export function Collectibles({ addressesByChain, hideBalance = false }: CollectiblesProps) {
+export function Collectibles({
+  addressesByChain,
+  demoWallets = [],
+  hideBalance = false,
+}: CollectiblesProps) {
+  const demoAssets = getDemoCollectibles(demoWallets);
   const { assets, isLoading, isFetching, isError, failedProtocols, unavailableProtocols, refresh } =
     useNftHoldings(addressesByChain);
-  const cards = assets.map((asset) => createNftCardView(asset, { hideBalance }));
+  const demoKeys = new Set(
+    demoAssets.map((asset) => createNftCardView(asset, { hideBalance }).key)
+  );
+  const cards = [...demoAssets, ...assets].map((asset) =>
+    createNftCardView(asset, { hideBalance })
+  );
+  const hasLiveAddresses = Object.values(addressesByChain).some(
+    (addresses) => addresses !== undefined && addresses.length > 0
+  );
   const failedLabel = protocolList(failedProtocols);
 
   return (
     <Card className="mt-4 p-4">
       <div className="mb-1 flex items-center justify-between">
         <h2 className="text-sm font-semibold text-foreground">Collectibles</h2>
-        <Button variant="outline" size="sm" onClick={refresh} disabled={isFetching}>
-          {isFetching ? 'Refreshing…' : 'Refresh'}
-        </Button>
+        {hasLiveAddresses && (
+          <Button variant="outline" size="sm" onClick={refresh} disabled={isFetching}>
+            {isFetching ? 'Refreshing…' : 'Refresh'}
+          </Button>
+        )}
       </div>
       <p className="mb-3 text-xs text-muted-foreground">
         Floor values are estimates and aren&apos;t included in your portfolio total.
       </p>
+
+      {demoAssets.length > 0 && (
+        <p className="mb-3 text-xs text-muted-foreground">
+          Demo collectibles are samples. They are not on chain.
+        </p>
+      )}
 
       {isError && (
         <Callout variant="error" className="mb-3">
@@ -83,8 +107,13 @@ export function Collectibles({ addressesByChain, hideBalance = false }: Collecti
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
           {cards.map((card) => (
             <li key={card.key}>
-              <div className="overflow-hidden rounded-lg border border-border">
+              <div className="relative overflow-hidden rounded-lg border border-border">
                 <CollectibleViewer card={card} />
+                {demoKeys.has(card.key) && (
+                  <span className="pointer-events-none absolute left-2 top-2 rounded-sm bg-background/80 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-foreground">
+                    Demo
+                  </span>
+                )}
                 <div className="p-2">
                   <div className="truncate text-xs font-medium text-foreground" title={card.name}>
                     {card.name}
