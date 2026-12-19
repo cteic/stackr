@@ -8,6 +8,8 @@ import {
   type Tick,
 } from '@stackr/services';
 
+import { syntheticUsdPrice, type SyntheticPriceSeeds } from './synthetic-prices';
+
 export type ChartAsset =
   | { kind: 'crypto'; chain: Chain; label: string }
   | {
@@ -119,25 +121,15 @@ export function toDataPoints(history: PriceHistoryPoint[]): DataPoint[] {
 }
 
 /**
- * Plausible mid prices for the mock order book, per chain. Live mode replaces
- * these with the real Kraken book, so they only need to be in the right
- * ballpark for the mock ladder to look sensible.
- */
-const CRYPTO_MID_PRICE: Record<Chain, number> = {
-  btc: 50_000,
-  eth: 3_000,
-  sol: 150,
-  stx: 2,
-  sui: 3,
-};
-
-/**
  * The Kraken trading pair (and mock mid price) for a crypto chain. The pair
  * string is derived from the chain's ticker symbol so it stays in step with
  * `chainMeta`.
  */
-export function cryptoPair(chain: Chain): { pair: string; midPrice: number } {
-  return { pair: `${chainMeta[chain].symbol}/USD`, midPrice: CRYPTO_MID_PRICE[chain] };
+export function cryptoPair(
+  chain: Chain,
+  seeds: SyntheticPriceSeeds = {}
+): { pair: string; midPrice: number } {
+  return { pair: `${chainMeta[chain].symbol}/USD`, midPrice: syntheticUsdPrice(chain, seeds) };
 }
 
 /**

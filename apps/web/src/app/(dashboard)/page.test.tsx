@@ -1,5 +1,7 @@
 import { DEMO_CASH_HOLDING, DEMO_GOLD_HOLDING, DEMO_WALLETS } from '@/lib/demo-portfolio';
 import { holdingsAtom, loadDemoHoldingsAtom } from '@/lib/holdings-store';
+import { FIXED_SYNTHETIC_PRICES } from '@/lib/synthetic-prices';
+import { syntheticPriceSeedsAtom } from '@/lib/use-synthetic-price-seeds';
 import { loadDemoWalletsAtom, walletsAtom } from '@/lib/wallet-store';
 import type { Chain, NftAsset, NftProtocol, Price, Wallet } from '@stackr/models';
 import type { HealthAddressesByChain } from '@stackr/queries';
@@ -106,6 +108,7 @@ afterEach(() => {
   feeds.crypto.data.length = 0;
   feeds.priceRequests.length = 0;
   feeds.health.addresses = null;
+  store.set(syntheticPriceSeedsAtom, {});
   feeds.nfts.mockReset();
   feeds.nfts.mockReturnValue({
     assets: [],
@@ -180,6 +183,35 @@ it('totals a demo-only portfolio without the exclusion note', () => {
   expect(screen.queryByText(/not included in your total/)).toBeNull();
   expect(totalCard().textContent).not.toContain('$1,000.00');
   expect(within(totalCard()).queryByText('$0.00')).toBeNull();
+});
+
+function totalValue(): number {
+  const match = totalCard().textContent?.match(/\$([\d,]+\.\d{2})/);
+  return Number((match?.[1] ?? '').replaceAll(',', ''));
+}
+
+it('values the demo portfolio at the live price once one loads, without sending demo addresses', () => {
+  store.set(loadDemoWalletsAtom, DEMO_WALLETS);
+  const first = render(<DashboardPage />);
+  const fixedTotal = totalValue();
+  first.unmount();
+  expect(feeds.priceRequests).toContainEqual(['btc', 'eth', 'stx', 'sol']);
+
+  store.set(syntheticPriceSeedsAtom, {});
+  feeds.crypto.data.push({
+    chain: 'btc',
+    usdPrice: 40_000,
+    fiatPrice: 40_000,
+    currency: 'usd',
+    change24h: 1,
+    updatedAt: createdAt,
+  });
+  render(<DashboardPage />);
+  const demoBtc = 1.425;
+  expect(totalValue()).toBeCloseTo(
+    fixedTotal - demoBtc * (FIXED_SYNTHETIC_PRICES.btc.usdPrice - 40_000),
+    2
+  );
 });
 
 it('prices and checks lending health only for live wallets when demo wallets sit alongside', async () => {

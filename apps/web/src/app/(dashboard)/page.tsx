@@ -29,6 +29,7 @@ import {
   type CryptoPosition,
 } from '@/lib/portfolio-aggregation';
 import { currencyAtom, hideBalanceAtom } from '@/lib/settings-store';
+import { useSyntheticPriceSeeds } from '@/lib/use-synthetic-price-seeds';
 import { connectedAddressesAtom, walletsAtom } from '@/lib/wallet-store';
 import type { Balance, Chain } from '@stackr/models';
 import { useBalances, usePriceHistory, usePrices, useStockQuotes } from '@stackr/queries';
@@ -112,6 +113,11 @@ export default function DashboardPage() {
   const isPureDemoCrypto =
     allWallets.length > 0 && liveWallets.length === 0 && cryptoHoldings.length === 0;
 
+  // Demo wallets are valued at the shared synthetic price, seeded from a live
+  // quote when one loads (a price lookup only: no demo address is sent).
+  const demoChains = [...new Set(allWallets.filter(isDemoWallet).map((w) => w.chain))];
+  const syntheticSeeds = useSyntheticPriceSeeds(demoChains);
+
   const {
     data: livePrices,
     isError: livePricesError,
@@ -119,7 +125,9 @@ export default function DashboardPage() {
     refetch: retryPrices,
   } = usePrices(isPureDemoCrypto ? [] : uniqueChains, currency);
 
-  const prices = isPureDemoCrypto ? getDemoPrices(uniqueChains, currency) : livePrices;
+  const prices = isPureDemoCrypto
+    ? getDemoPrices(uniqueChains, currency, syntheticSeeds)
+    : livePrices;
   const pricesError = isPureDemoCrypto ? false : livePricesError;
   const pricesLoading = isPureDemoCrypto ? false : livePricesLoading;
 
@@ -248,7 +256,7 @@ export default function DashboardPage() {
 
   const primarySparkline = isPureDemoCrypto
     ? primaryChain
-      ? getDemoSparkline(primaryChain, currency)
+      ? getDemoSparkline(primaryChain, currency, syntheticSeeds)
       : undefined
     : livePriceHistory?.map((p) => p.price);
   const hasAnything = allWallets.length > 0 || allHoldings.length > 0;
@@ -367,10 +375,10 @@ export default function DashboardPage() {
                 const resolved = resolvedBalances[i];
                 const isDemo = isDemoWallet(wallet);
                 const walletPrice = isDemo
-                  ? getDemoPrices([wallet.chain], currency)[0]
+                  ? getDemoPrices([wallet.chain], currency, syntheticSeeds)[0]
                   : priceMap.get(wallet.chain);
                 const walletSparkline = isDemoWallet(wallet)
-                  ? getDemoSparkline(wallet.chain, currency)
+                  ? getDemoSparkline(wallet.chain, currency, syntheticSeeds)
                   : uniqueChains.length > 1 && wallet.chain === primaryChain
                     ? primarySparkline
                     : undefined;

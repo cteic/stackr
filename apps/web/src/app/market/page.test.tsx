@@ -1,5 +1,8 @@
 import type * as ChartAssetsModule from '@/lib/chart-assets';
 import { holdingsAtom } from '@/lib/holdings-store';
+import { FIXED_SYNTHETIC_PRICES } from '@/lib/synthetic-prices';
+import { syntheticPriceSeedsAtom } from '@/lib/use-synthetic-price-seeds';
+import type { Price } from '@stackr/models';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { getDefaultStore } from 'jotai';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -10,6 +13,8 @@ const REAL_PRICE = 43_210;
 
 const stockSymbols = vi.hoisted((): string[] => []);
 const orderbookRequests = vi.hoisted((): { pair: string; midPrice?: number }[] => []);
+
+const livePrices = vi.hoisted((): { data: Price[] | undefined } => ({ data: undefined }));
 
 const assetOverride = vi.hoisted(() => {
   const state: { options: ChartAssetsModule.ChartAsset[] | null } = { options: null };
@@ -48,6 +53,7 @@ vi.mock('@/lib/chart-assets', async (importOriginal) => {
   };
 });
 vi.mock('@stackr/queries', () => ({
+  usePrices: () => livePrices,
   useLiveTicks: () => [],
   useOrderbook: (options: { pair: string; midPrice?: number }) => {
     orderbookRequests.push(options);
@@ -76,7 +82,9 @@ afterEach(() => {
   assetOverride.options = null;
   stockSymbols.length = 0;
   orderbookRequests.length = 0;
+  livePrices.data = undefined;
   getDefaultStore().set(holdingsAtom, []);
+  getDefaultStore().set(syntheticPriceSeedsAtom, {});
 });
 
 it('keeps real prices when the order book falls back, and invents them only on request', () => {
@@ -155,4 +163,31 @@ it('starts a newly picked asset live, so a synthetic choice never strands an ass
 
   expect(flags()).toMatchObject({ noLiveFeed: true, syntheticChart: false });
   expect(stockSymbols.at(-1)).toBe('ZZZQx');
+});
+
+it('prices the synthetic chart and the mock book from the fixed table before any live quote', () => {
+  assetOverride.options = [{ kind: 'crypto', chain: 'btc', label: 'Bitcoin (BTC)' }];
+  render(<MarketsPage />);
+  fireEvent.click(screen.getByRole('button', { name: 'Live' }));
+  const fixed = FIXED_SYNTHETIC_PRICES.btc.usdPrice;
+  expect(screen.getByLabelText('Last price').textContent).toBe(String(fixed));
+  expect(orderbookRequests.at(-1)?.midPrice).toBe(fixed);
+});
+
+it('seeds the synthetic chart and the mock book from the live price once it loads', () => {
+  assetOverride.options = [{ kind: 'crypto', chain: 'btc', label: 'Bitcoin (BTC)' }];
+  livePrices.data = [
+    {
+      chain: 'btc',
+      usdPrice: 46_612.5,
+      fiatPrice: 46_612.5,
+      currency: 'usd',
+      change24h: 0.4,
+      updatedAt: new Date(0).toISOString(),
+    },
+  ];
+  render(<MarketsPage />);
+  fireEvent.click(screen.getByRole('button', { name: 'Live' }));
+  expect(screen.getByLabelText('Last price').textContent).toBe('46612.5');
+  expect(orderbookRequests.at(-1)?.midPrice).toBe(46_612.5);
 });

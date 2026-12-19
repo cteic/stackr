@@ -22,6 +22,7 @@ import {
 import { holdingsAtom } from '@/lib/holdings-store';
 import { currencyAtom } from '@/lib/settings-store';
 import { useLiveOrderbookFallback } from '@/lib/use-live-orderbook-fallback';
+import { useSyntheticPriceSeeds } from '@/lib/use-synthetic-price-seeds';
 import { connectedAddressesAtom, walletsAtom } from '@/lib/wallet-store';
 import { calculatePriceStudies, type PriceStudySelection } from '@stackr/charts/core';
 import type { Chain } from '@stackr/models';
@@ -112,10 +113,13 @@ export default function MarketsPage() {
 
   // Kraken quotes both native crypto pairs and tokenized xStocks (e.g. VTx/USD).
   // Traditional stocks keep the price chart alone and render no order book.
+  // Mock mode prices every crypto view (chart, book, depth) from one seeded
+  // synthetic price, the same one the demo portfolio uses.
+  const syntheticSeeds = useSyntheticPriceSeeds(cryptoChain ? [cryptoChain] : []);
   const krakenTarget =
     isTokenized && tokenizedAsset.midPrice !== null
       ? { pair: tokenizedAsset.wsPair, midPrice: tokenizedAsset.midPrice }
-      : cryptoPair(cryptoChain ?? 'btc');
+      : cryptoPair(cryptoChain ?? 'btc', syntheticSeeds);
   const { pair, midPrice } = krakenTarget;
   const bookMode = hasKrakenFeed ? mode : 'mock';
   const liveEnabled = hasKrakenFeed && mode === 'live';
@@ -144,7 +148,15 @@ export default function MarketsPage() {
 
   const syntheticHistory = useMemo(() => {
     if (!syntheticPrices) return undefined;
-    if (isCrypto) return generateSyntheticPriceHistory(cryptoChain, rangeDays, currency);
+    if (isCrypto) {
+      return generateSyntheticPriceHistory(
+        cryptoChain,
+        rangeDays,
+        currency,
+        Date.now(),
+        syntheticSeeds
+      );
+    }
     if (isTokenized && tokenizedAsset.liveFeed && tokenizedAsset.midPrice !== null) {
       return generateSyntheticHistoryForPrice(
         tokenizedAsset.midPrice,
@@ -153,7 +165,16 @@ export default function MarketsPage() {
       );
     }
     return undefined;
-  }, [syntheticPrices, isCrypto, cryptoChain, isTokenized, tokenizedAsset, rangeDays, currency]);
+  }, [
+    syntheticPrices,
+    isCrypto,
+    cryptoChain,
+    isTokenized,
+    tokenizedAsset,
+    rangeDays,
+    currency,
+    syntheticSeeds,
+  ]);
 
   const activeQuery = isCrypto ? cryptoQuery : stockQuery;
   const rawHistory = syntheticHistory ?? activeQuery.data;

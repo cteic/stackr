@@ -14,6 +14,8 @@ import type {
 import type { HealthAddressesByChain } from '@stackr/queries';
 import type { GoldPrice } from '@stackr/services';
 
+import { syntheticQuote, syntheticUsdPrice, type SyntheticPriceSeeds } from './synthetic-prices';
+
 /**
  * Deterministic, 100% synthetic demo portfolio fixtures.
  *
@@ -114,18 +116,14 @@ const FX_RATE: Record<Currency, number> = {
   aud: 1.56,
 };
 
-const SYNTHETIC_USD_PRICES: Record<Chain, { usdPrice: number; change24h: number }> = {
-  btc: { usdPrice: 88_420, change24h: 2.34 },
-  eth: { usdPrice: 3_180, change24h: 1.68 },
-  stx: { usdPrice: 1.84, change24h: 4.15 },
-  sol: { usdPrice: 164.5, change24h: -0.92 },
-  sui: { usdPrice: 2.45, change24h: 1.12 },
-};
-
-export function getDemoPrices(chains: Chain[], currency: Currency): Price[] {
+export function getDemoPrices(
+  chains: Chain[],
+  currency: Currency,
+  seeds: SyntheticPriceSeeds = {}
+): Price[] {
   const fx = FX_RATE[currency];
   return chains.map((chain) => {
-    const base = SYNTHETIC_USD_PRICES[chain];
+    const base = syntheticQuote(chain, seeds);
     return {
       chain,
       usdPrice: base.usdPrice,
@@ -145,8 +143,12 @@ const SPARKLINE_SHAPES: Record<Chain, number[]> = {
   sui: [0.975, 0.981, 0.986, 0.984, 0.991, 0.995, 0.998, 1.0],
 };
 
-export function getDemoSparkline(chain: Chain, currency: Currency): number[] {
-  const base = SYNTHETIC_USD_PRICES[chain].usdPrice * FX_RATE[currency];
+export function getDemoSparkline(
+  chain: Chain,
+  currency: Currency,
+  seeds: SyntheticPriceSeeds = {}
+): number[] {
+  const base = syntheticUsdPrice(chain, seeds) * FX_RATE[currency];
   return SPARKLINE_SHAPES[chain].map((factor) => Number((base * factor).toFixed(2)));
 }
 
@@ -160,13 +162,17 @@ export function generateSyntheticHistoryForPrice(
   const spanMs = Math.max(rangeDays, 1) * 86_400_000;
   const stepMs = spanMs / (count - 1);
   const phase = seed * 0.7;
+  const waveAt = (t: number) =>
+    Math.sin(t * Math.PI * 5 + phase) * 0.032 +
+    Math.cos(t * Math.PI * 11 + phase * 1.3) * 0.014 +
+    (t - 0.5) * 0.055;
+  const endOffset = waveAt(1);
 
   return Array.from({ length: count }, (_, i) => {
     const t = i / (count - 1);
-    const wave =
-      Math.sin(t * Math.PI * 5 + phase) * 0.032 +
-      Math.cos(t * Math.PI * 11 + phase * 1.3) * 0.014 +
-      (t - 0.5) * 0.055;
+    // Shifted so the last point lands on `basePrice`, the price every other
+    // synthetic view (order book mid, demo valuation) uses.
+    const wave = waveAt(t) - endOffset;
     return {
       timestamp: Math.round(nowMs - spanMs + i * stepMs),
       price: Number((basePrice * (1 + wave)).toFixed(basePrice >= 100 ? 2 : 4)),
@@ -183,9 +189,10 @@ export function generateSyntheticPriceHistory(
   chain: Chain,
   rangeDays: number,
   currency: Currency,
-  nowMs: number = Date.now()
+  nowMs: number = Date.now(),
+  seeds: SyntheticPriceSeeds = {}
 ): PriceHistoryPoint[] {
-  const base = SYNTHETIC_USD_PRICES[chain].usdPrice * FX_RATE[currency];
+  const base = syntheticUsdPrice(chain, seeds) * FX_RATE[currency];
   return generateSyntheticHistoryForPrice(base, rangeDays, chain.charCodeAt(0), nowMs);
 }
 

@@ -12,6 +12,7 @@ import {
 } from '@/lib/demo-portfolio';
 import { maskFiat } from '@/lib/mask-fiat';
 import { currencyAtom, hideBalanceAtom } from '@/lib/settings-store';
+import { useSyntheticPriceSeeds } from '@/lib/use-synthetic-price-seeds';
 import { removeWalletAtom, updateLabelAtom, walletsAtom } from '@/lib/wallet-store';
 import { track } from '@stackr/analytics';
 import { selectActivityByWallet } from '@stackr/controllers';
@@ -77,7 +78,8 @@ export function WalletDetailView({
   const balance = isDemo ? getDemoBalance(chain, address) : liveBalance;
   const isLoading = isDemo ? false : liveLoading;
   const error = isDemo ? null : liveError;
-  const prices = isDemo ? getDemoPrices([chain], currency) : livePrices;
+  const syntheticSeeds = useSyntheticPriceSeeds(isDemo ? [chain] : []);
+  const prices = isDemo ? getDemoPrices([chain], currency, syntheticSeeds) : livePrices;
   const price = prices?.[0];
   const fiatValue = balance && price ? parseFloat(balance.balance) * price.fiatPrice : undefined;
 
