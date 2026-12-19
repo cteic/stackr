@@ -549,6 +549,20 @@ describe('buildUnsignedSolTransfer', () => {
     expect(messageBase64).toBe(base64.encode(reference.serializeMessage()));
   });
 
+  it('rejects the System Program ID as the recipient', async () => {
+    const signer = await initializedSigner();
+    const sender = await signer.getAccount('sol', 0);
+
+    expect(() =>
+      buildUnsignedSolTransfer({
+        senderAddress: sender.address,
+        recipientAddress: '11111111111111111111111111111111',
+        amountLamports: 10_000n,
+        recentBlockhash: SAMPLE_SOL_BLOCKHASH,
+      })
+    ).toThrow('SOL recipient address must not be the System Program ID');
+  });
+
   it('deduplicates account keys on a self-transfer', async () => {
     const signer = await initializedSigner();
     const sender = await signer.getAccount('sol', 0);

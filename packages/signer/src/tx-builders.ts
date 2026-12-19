@@ -371,6 +371,13 @@ export function buildUnsignedSolTransfer(
   const recentBlockhashBytes = decodeBase58Fixed32(params.recentBlockhash, 'SOL recent blockhash');
   const systemProgramBytes = decodeBase58Fixed32(SOL_SYSTEM_PROGRAM_ID, 'SOL system program ID');
 
+  if (bytesEqual(recipientBytes, systemProgramBytes)) {
+    throw new SignerError(
+      signerErrorCodes.invalidPayload,
+      'SOL recipient address must not be the System Program ID'
+    );
+  }
+
   const isSelfTransfer = bytesEqual(senderBytes, recipientBytes);
   const accountKeys = isSelfTransfer
     ? [senderBytes, systemProgramBytes]
