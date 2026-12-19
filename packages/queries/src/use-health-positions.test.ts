@@ -84,7 +84,7 @@ describe('healthQueryPairs', () => {
   it('emits no pairs for a chain with no addresses', () => {
     const pairs = healthQueryPairs({ eth: ['0xabc'] });
     expect(pairs.every(({ adapter }) => adapter.chain === 'eth')).toBe(true);
-    expect(pairs).toHaveLength(1);
+    expect(pairs.map(({ adapter }) => adapter.protocol)).toEqual(['aave-v3', 'hyperliquid']);
   });
 
   it('returns no pairs when no addresses are supplied', () => {

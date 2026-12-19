@@ -683,6 +683,32 @@ describe('fetchTransactions per chain', () => {
     await expect(fetchTransactions('eth', ETH)).rejects.toThrow('Etherscan API error: 502');
   });
 
+  it('falls back to keyless Blockscout when Etherscan rejects unkeyed V1/V2 calls', async () => {
+    respondWith(
+      Response.json({
+        status: '0',
+        message: 'NOTOK',
+        result: 'You are using a deprecated V1 endpoint',
+      }),
+      Response.json({
+        status: '1',
+        result: [
+          {
+            hash: '0xbs1',
+            from: '0xsender',
+            to: ETH,
+            value: '1000000000000000000',
+            timeStamp: '1700000000',
+            txreceipt_status: '1',
+          },
+        ],
+      })
+    );
+
+    const [tx] = await fetchTransactions('eth', ETH);
+    expect(tx).toMatchObject({ hash: '0xbs1', type: 'receive', amount: '1.00000000' });
+  });
+
   it('normalizes Stacks activity from Hiro', async () => {
     respondWith(
       Response.json({

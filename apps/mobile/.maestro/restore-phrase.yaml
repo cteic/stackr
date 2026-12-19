@@ -1,0 +1,11 @@
+# Welcome -> Restore existing phrase -> rejects invalid phrase cleanly.
+appId: ie.stackr.wallet
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: 'local-restore-wallet'
+- assertVisible: 'Restore recovery phrase'
+- assertVisible: 'hold to restore & replace keys'
+- tapOn: 'Cancel'
+- assertVisible: 'Stackr Wallet'

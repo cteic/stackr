@@ -19,6 +19,7 @@
       "bundleIdentifier": "ie.stackr.wallet",
       "buildNumber": "1",
       "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
         "NSFaceIDUsageDescription": "Face ID protects access to your wallet keys."
       }
     },

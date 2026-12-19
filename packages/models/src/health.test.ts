@@ -39,7 +39,23 @@ describe('HealthPositionSchema', () => {
     expect(() => HealthPositionSchema.parse({ ...validPosition, protocol: 'compound' })).toThrow();
   });
 
-  it('pins the first-slice protocol union', () => {
-    expect(ProtocolSchema.options).toEqual(['aave-v3', 'kamino', 'zest', 'granite', 'arkadiko']);
+  it('accepts a Hyperliquid perpetual health position', () => {
+    const parsed = HealthPositionSchema.parse({
+      ...validPosition,
+      protocol: 'hyperliquid',
+      oracle: 'hyperliquid-oracle',
+    });
+    expect(parsed.protocol).toBe('hyperliquid');
+  });
+
+  it('pins the supported protocol union', () => {
+    expect(ProtocolSchema.options).toEqual([
+      'aave-v3',
+      'kamino',
+      'zest',
+      'granite',
+      'arkadiko',
+      'hyperliquid',
+    ]);
   });
 });

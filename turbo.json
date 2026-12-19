@@ -35,6 +35,11 @@
         "$TURBO_ROOT$/packages/btc-hrt/decoder.tgz"
       ],
       "outputs": ["dist/**", ".next/**", "!.next/cache/**", "public/wasm/btc-hrt/**"]
+    },
+    "@stackr/extension#build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/mobile/scripts/generate-brand-assets.mjs"],
+      "outputs": ["dist/**"]
     }
   }
 }
