@@ -149,9 +149,30 @@ export {
   type UtxoIndexResult,
 } from './btc-utxo-protection.js';
 export {
+  BTC_HEURISTIC_PROTECTION_NOTICE,
+  BTC_MAX_FEE_RATE_SAT_PER_VBYTE,
+  BTC_MAX_FEE_SHARE_BPS,
+  BTC_P2TR_DUST_SATS,
+  BtcFeeGuardError,
+  btcRecipientDustLimitSats,
+  classifyBtcUtxosBySizeRule,
+  classifyBtcUtxosForSend,
+  planBtcSendFromQuote,
+  quoteBtcSend,
+  resolveBtcProtectionMode,
+  type BtcProtectionMode,
+  type BtcSendPlan,
+  type BtcSendQuote,
+} from './btc-send-quote.js';
+export {
   STX_MIN_TRANSFER_FEE_MICRO_STX,
   fetchStxAccountNonce,
   fetchStxTransferFeeRate,
+  assertStxTransferFee,
+  quoteStxSend,
+  STX_MAX_FEE_SHARE_BPS,
+  STX_MAX_TRANSFER_FEE_MICRO_STX,
+  type StxSendQuote,
   broadcastStxTx,
   broadcastStxTxOutcome,
 } from './stx-send.js';
