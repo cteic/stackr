@@ -44,6 +44,7 @@ const chainDataConnect = [
   // listed: the browser only ever reaches the same-origin proxies at
   // /api/etherscan, /api/stocks, and /api/hiro (covered by 'self'), which hold
   // the server-only keys and forward upstream. See #69.
+  'https://eth.blockscout.com', // keyless ETH activity fallback (services/transactions)
   'https://gamma.io', // Stacks NFT metadata enrichment (services/nft/stacks)
   // api.mainnet-beta.solana.com is no longer listed: SOL balance + transaction
   // reads go through the same-origin /api/rpc/solana proxy (covered by 'self'),

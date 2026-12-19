@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import {
   HYPERLIQUID_EXCHANGE_URL,
   HYPERLIQUID_INFO_URL,
@@ -26,6 +28,17 @@ describe('Content-Security-Policy', () => {
     const sources = await connectSources();
     expect(sources).toContain(new URL(SUI_GRAPHQL_URL).origin);
     expect(sources).not.toContain('https://fullnode.mainnet.sui.io');
+  });
+
+  it('lets ETH activity reach the keyless Blockscout fallback that packages/services calls', async () => {
+    const servicesSource = readFileSync(
+      path.resolve(__dirname, '../../../../packages/services/src/transactions.ts'),
+      'utf8'
+    );
+    const blockscoutUrl = /BLOCKSCOUT_ETH_API = '([^']+)'/.exec(servicesSource)?.[1];
+    expect(blockscoutUrl).toBeDefined();
+    const sources = await connectSources();
+    expect(sources).toContain(new URL(blockscoutUrl ?? '').origin);
   });
 
   it.each([HYPERLIQUID_INFO_URL, HYPERLIQUID_EXCHANGE_URL, HYPERLIQUID_TESTNET_EXCHANGE_URL])(
