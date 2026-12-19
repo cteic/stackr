@@ -1,3 +1,4 @@
+import type { Chain } from '@stackr/models';
 import { BalanceSchema, HealthPositionSchema, PriceSchema, validateAddress } from '@stackr/models';
 import { describe, expect, it } from 'vitest';
 
@@ -53,6 +54,22 @@ describe('demo-portfolio synthetic fixtures', () => {
       expect(getDemoGoldPrice(currency).fiatPerOunce).toBeGreaterThan(0);
       expect(getDemoSparkline('btc', currency)).toHaveLength(8);
     }
+  });
+
+  it('draws each demo sparkline in the direction of the 24h change shown beside it', () => {
+    for (const chain of ['btc', 'eth', 'stx', 'sol', 'sui'] satisfies Chain[]) {
+      const [price] = getDemoPrices([chain], 'usd');
+      const line = getDemoSparkline(chain, 'usd');
+      const first = line[0] ?? Number.NaN;
+      const last = line[line.length - 1] ?? Number.NaN;
+      expect(last).toBeCloseTo(price?.fiatPrice ?? Number.NaN, 1);
+      expect(((last - first) / first) * 100).toBeCloseTo(price?.change24h ?? Number.NaN, 1);
+    }
+  });
+
+  it('turns the sparkline down when a live seed reports a falling 24h change', () => {
+    const line = getDemoSparkline('sol', 'usd', { sol: { usdPrice: 150, change24h: -3 } });
+    expect(line[line.length - 1] ?? 0).toBeLessThan(line[0] ?? 0);
   });
 
   it('produces schema-valid lending health positions for Aave v3 and Granite', () => {

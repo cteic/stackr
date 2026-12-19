@@ -143,15 +143,30 @@ const SPARKLINE_SHAPES: Record<Chain, number[]> = {
   sui: [0.975, 0.981, 0.986, 0.984, 0.991, 0.995, 0.998, 1.0],
 };
 
+/**
+ * A 24h demo sparkline that starts where the quoted 24h change implies and
+ * ends on the quoted price, so its direction and colour always agree with the
+ * change shown beside it. The chain's shape only adds texture: its deviation
+ * from its own straight line rides on the trend the change sets.
+ */
 export function getDemoSparkline(
   chain: Chain,
   currency: Currency,
   seeds: SyntheticPriceSeeds = {}
 ): number[] {
-  const base = syntheticUsdPrice(chain, seeds) * FX_RATE[currency];
-  return SPARKLINE_SHAPES[chain].map((factor) =>
-    Number((base * factor).toFixed(base >= 100 ? 2 : 6))
-  );
+  const quote = syntheticQuote(chain, seeds);
+  const base = quote.usdPrice * FX_RATE[currency];
+  const shape = SPARKLINE_SHAPES[chain];
+  const shapeStart = shape[0] ?? 1;
+  const shapeEnd = shape[shape.length - 1] ?? 1;
+  const trendStart = 1 / (1 + quote.change24h / 100);
+  const last = shape.length - 1;
+  return shape.map((factor, i) => {
+    const t = last > 0 ? i / last : 1;
+    const texture = factor - (shapeStart + (shapeEnd - shapeStart) * t);
+    const trend = trendStart + (1 - trendStart) * t;
+    return Number((base * (trend + texture)).toFixed(base >= 100 ? 2 : 6));
+  });
 }
 
 export function generateSyntheticHistoryForPrice(
