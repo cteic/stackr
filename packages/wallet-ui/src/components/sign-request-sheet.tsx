@@ -153,6 +153,10 @@ export function SignRequestSheet({
             <ActionButton
               tone="primary"
               disabled={busy}
+              role="button"
+              aria-disabled={busy}
+              accessibilityState={{ disabled: busy, busy }}
+              tabIndex={busy ? -1 : 0}
               onPressIn={busy ? undefined : hold.start}
               onPressOut={hold.cancel}
               testID="sign-approve"

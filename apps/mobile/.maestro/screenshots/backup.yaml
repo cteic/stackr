@@ -1,0 +1,26 @@
+# Backup ceremony up to the hold-to-reveal step. The emulator has no device
+# lock, so the flow passes the unprotected-device warning. The words
+# themselves are never captured: the app blocks screenshots while they show.
+appId: ie.stackr.wallet
+---
+- runFlow: common/launch.yaml
+- startRecording: backup-flow
+- openLink: stackr://backup
+- extendedWaitUntil:
+    visible: 'Show recovery phrase'
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: backup-intro
+- tapOn: 'Show recovery phrase'
+- extendedWaitUntil:
+    visible: 'I understand, continue'
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: backup-unprotected-device
+- tapOn: 'I understand, continue'
+- extendedWaitUntil:
+    visible: 'Hold to reveal'
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: backup-hold-to-reveal
+- stopRecording
