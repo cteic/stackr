@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 
 import type { ChartAsset } from './chart-assets';
 import {
@@ -9,6 +9,17 @@ import {
   hasEnoughCandleHistory,
   resolveChartView,
 } from './chart-views';
+
+// Pin a zone behind UTC before the formatters in chart-views are built, so a
+// UTC-midnight candle falls on the previous local day. Any formatter that loses
+// its UTC setting then shows the wrong date and these tests fail.
+vi.hoisted(() => {
+  vi.stubEnv('TZ', 'America/Los_Angeles');
+});
+
+afterAll(() => {
+  vi.unstubAllEnvs();
+});
 
 const btc: ChartAsset = { kind: 'crypto', chain: 'btc', label: 'Bitcoin (BTC)' };
 const eth: ChartAsset = { kind: 'crypto', chain: 'eth', label: 'Ethereum (ETH)' };
@@ -53,6 +64,8 @@ describe('formatCrosshairTime', () => {
 
 describe('formatCandleAxisTime', () => {
   it('distinguishes daily ticks and agrees with their crosshair dates at UTC midnight', () => {
+    expect(new Date(Date.UTC(2026, 11, 6)).getDate()).toBe(5);
+
     const first = Date.UTC(2026, 11, 6);
     const second = Date.UTC(2026, 11, 20);
 
