@@ -1,11 +1,18 @@
 'use client';
 
-import type { AllocationSegment, HoldingClass } from '@/lib/allocation';
+import {
+  buildAllocationSegments,
+  holdingClassTotals,
+  type HoldingClass,
+  type HoldingValues,
+} from '@/lib/allocation';
+import type { ChainValue } from '@/lib/portfolio-aggregation';
 import type { Chain, Currency } from '@stackr/models';
 import { Card } from '@stackr/ui';
 
 interface PortfolioBreakdownProps {
-  allocations: AllocationSegment[];
+  perChain: readonly ChainValue[];
+  holdings: HoldingValues;
   currency: Currency;
 }
 
@@ -25,7 +32,8 @@ const chainBarClasses: Record<Chain | HoldingClass, string> = {
   assets: 'bg-asset-other',
 };
 
-export function PortfolioBreakdown({ allocations }: PortfolioBreakdownProps) {
+export function PortfolioBreakdown({ perChain, holdings }: PortfolioBreakdownProps) {
+  const allocations = buildAllocationSegments(perChain, holdingClassTotals(holdings));
   if (allocations.length === 0) return null;
 
   const sorted = [...allocations].sort((a, b) => b.percentage - a.percentage);

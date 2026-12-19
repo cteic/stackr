@@ -6,6 +6,8 @@ import { PortfolioBreakdown } from './portfolio-breakdown';
 
 const { given, when, then } = bdd;
 
+const noHoldings = { cash: 0, gold: 0, assets: 0, stocks: [] };
+
 afterEach(cleanup);
 
 feature('portfolio breakdown', () => {
@@ -14,7 +16,8 @@ feature('portfolio breakdown', () => {
     const rendered = when('the allocation bar renders', () =>
       render(
         <PortfolioBreakdown
-          allocations={[{ key: 'btc', label: 'BTC', fiatValue: 600, percentage: 60 }]}
+          perChain={[{ chain: 'btc', fiatValue: 600 }]}
+          holdings={noHoldings}
           currency="usd"
         />
       )
@@ -30,11 +33,8 @@ feature('portfolio breakdown', () => {
     const rendered = when('a mixed allocation renders', () =>
       render(
         <PortfolioBreakdown
-          allocations={[
-            { key: 'btc', label: 'BTC', fiatValue: 600, percentage: 60 },
-            { key: 'cash', label: 'Cash', fiatValue: 300, percentage: 30 },
-            { key: 'gold', label: 'Gold', fiatValue: 100, percentage: 10 },
-          ]}
+          perChain={[{ chain: 'btc', fiatValue: 600 }]}
+          holdings={{ ...noHoldings, cash: 300, gold: 100 }}
           currency="usd"
         />
       )

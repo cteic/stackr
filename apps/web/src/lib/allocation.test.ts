@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildAllocationSegments } from './allocation';
+import { buildAllocationSegments, holdingClassTotals } from './allocation';
 
 const noHoldings = { cash: 0, stocks: 0, tokenized: 0, gold: 0, assets: 0 };
 
@@ -38,5 +38,19 @@ describe('buildAllocationSegments', () => {
 
   it('returns nothing when the total is zero', () => {
     expect(buildAllocationSegments([], noHoldings)).toEqual([]);
+  });
+
+  it('splits tokenized stocks out of plain stocks', () => {
+    expect(
+      holdingClassTotals({
+        cash: 1,
+        gold: 2,
+        assets: 3,
+        stocks: [
+          { symbol: 'VTx', fiatValue: 40 },
+          { symbol: 'AAPL', fiatValue: 60 },
+        ],
+      })
+    ).toEqual({ cash: 1, stocks: 60, tokenized: 40, gold: 2, assets: 3 });
   });
 });

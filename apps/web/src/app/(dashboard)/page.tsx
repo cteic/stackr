@@ -6,7 +6,6 @@ import { Header } from '@/components/header';
 import { PortfolioSummary } from '@/components/portfolio-summary';
 import { WalletCard } from '@/components/wallet-card';
 import { WidgetErrorBoundary } from '@/components/widget-error-boundary';
-import { buildAllocationSegments } from '@/lib/allocation';
 import {
   buildCollectibleAddresses,
   hasCollectibleAddresses,
@@ -38,7 +37,7 @@ import { useSyntheticPriceSeeds } from '@/lib/use-synthetic-price-seeds';
 import { connectedAddressesAtom, walletsAtom } from '@/lib/wallet-store';
 import type { Balance, Chain } from '@stackr/models';
 import { useBalances, usePriceHistory, usePrices, useStockQuotes } from '@stackr/queries';
-import { formatFiat, isKrakenTokenizedSymbol } from '@stackr/services';
+import { formatFiat } from '@stackr/services';
 import { Button, Card } from '@stackr/ui';
 import { useAtomValue } from 'jotai';
 import dynamic from 'next/dynamic';
@@ -256,16 +255,9 @@ export default function DashboardPage() {
   // read failed) is still a real, useful number, not a dash.
   const summaryError = incomplete && totalFiat === 0;
 
-  const tokenizedTotal = stockHoldings.reduce((sum, h) => {
+  const stockValues = stockHoldings.flatMap((h) => {
     const quote = quoteMap.get(h.symbol);
-    return quote && isKrakenTokenizedSymbol(h.symbol) ? sum + quote.price * h.shares : sum;
-  }, 0);
-  const allocations = buildAllocationSegments(perChain, {
-    cash: cashTotal,
-    stocks: stockTotal - tokenizedTotal,
-    tokenized: tokenizedTotal,
-    gold: goldTotal,
-    assets: assetTotal,
+    return quote ? [{ symbol: h.symbol, fiatValue: quote.price * h.shares }] : [];
   });
 
   const primarySparkline = isPureDemoCrypto
@@ -334,8 +326,17 @@ export default function DashboardPage() {
               hideBalance={hideBalance}
             />
 
-            {allLoaded && allocations.length > 0 && (
-              <PortfolioBreakdown allocations={allocations} currency={currency} />
+            {allLoaded && totalFiat > 0 && (
+              <PortfolioBreakdown
+                perChain={perChain}
+                holdings={{
+                  cash: cashTotal,
+                  gold: goldTotal,
+                  assets: assetTotal,
+                  stocks: stockValues,
+                }}
+                currency={currency}
+              />
             )}
 
             {/* Non-crypto wealth summary cards */}

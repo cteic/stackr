@@ -1,5 +1,6 @@
 import { chainMeta } from '@stackr/models';
 import type { Chain } from '@stackr/models';
+import { isKrakenTokenizedSymbol } from '@stackr/services';
 
 import type { ChainValue } from './portfolio-aggregation';
 
@@ -19,6 +20,34 @@ export interface HoldingClassTotals {
   tokenized: number;
   gold: number;
   assets: number;
+}
+
+export interface StockValue {
+  symbol: string;
+  fiatValue: number;
+}
+
+export interface HoldingValues {
+  cash: number;
+  gold: number;
+  assets: number;
+  stocks: readonly StockValue[];
+}
+
+/** Totals per holding class, with tokenized stocks split out from the rest. */
+export function holdingClassTotals({
+  cash,
+  gold,
+  assets,
+  stocks,
+}: HoldingValues): HoldingClassTotals {
+  let tokenized = 0;
+  let plain = 0;
+  for (const stock of stocks) {
+    if (isKrakenTokenizedSymbol(stock.symbol)) tokenized += stock.fiatValue;
+    else plain += stock.fiatValue;
+  }
+  return { cash, stocks: plain, tokenized, gold, assets };
 }
 
 const HOLDING_CLASS_LABELS: Record<HoldingClass, string> = {
