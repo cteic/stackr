@@ -1,5 +1,5 @@
 import type { BtcTransaction } from '@stackr/models';
-import { formatBaseUnits } from '@stackr/services';
+import { formatBaseUnits, formatUtcDateTime } from '@stackr/services';
 
 const BTC_DECIMALS = 8;
 
@@ -160,7 +160,7 @@ export function createBtcTxDetailView(
     ? {
         confirmed: true,
         blockHeight: tx.status.blockHeight,
-        blockTimeText: new Date(tx.status.blockTime).toLocaleString(),
+        blockTimeText: formatUtcDateTime(tx.status.blockTime),
         confirmations: confirmationsFor(tx.status.blockHeight, tipHeight),
       }
     : { confirmed: false };

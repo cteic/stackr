@@ -70,6 +70,35 @@ export function formatChange(change: number): string {
   return `${sign}${change.toFixed(2)}%`;
 }
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function toValidDate(value: string | number | Date): Date | null {
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function utcDay(date: Date): string {
+  return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
+}
+
+/**
+ * An unambiguous calendar date in UTC, such as "15 Dec 2026". Built from UTC
+ * fields, not the runtime locale, so every browser and test run agrees.
+ */
+export function formatUtcDate(value: string | number | Date): string {
+  const date = toValidDate(value);
+  return date === null ? String(value) : utcDay(date);
+}
+
+/** An unambiguous date and 24-hour time in UTC, such as "15 Dec 2026, 14:32 UTC". */
+export function formatUtcDateTime(value: string | number | Date): string {
+  const date = toValidDate(value);
+  if (date === null) return String(value);
+  const hh = String(date.getUTCHours()).padStart(2, '0');
+  const mm = String(date.getUTCMinutes()).padStart(2, '0');
+  return `${utcDay(date)}, ${hh}:${mm} UTC`;
+}
+
 /**
  * Masks an already-formatted fiat string when balances are hidden. Lives
  * alongside the other formatters so the web app and the platform-independent

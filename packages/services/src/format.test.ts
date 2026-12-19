@@ -6,6 +6,8 @@ import {
   formatCrypto,
   formatFiat,
   formatUsd,
+  formatUtcDate,
+  formatUtcDateTime,
   maskFiat,
 } from './format.js';
 
@@ -97,5 +99,26 @@ describe('formatCoinAmount', () => {
     expect(formatCoinAmount('-2500')).toBe('-2,500');
     expect(formatCoinAmount('999')).toBe('999');
     expect(formatCoinAmount('n/a')).toBe('n/a');
+  });
+});
+
+describe('formatUtcDateTime', () => {
+  it('prints day, short month, year and 24-hour UTC time', () => {
+    expect(formatUtcDateTime('2026-12-15T08:00:00.000Z')).toBe('15 Dec 2026, 08:00 UTC');
+    expect(formatUtcDateTime(Date.UTC(2026, 8, 5, 14, 32))).toBe('5 Sep 2026, 14:32 UTC');
+  });
+
+  it('uses the UTC day, not the runtime time zone', () => {
+    expect(formatUtcDateTime('2026-12-15T23:30:00-05:00')).toBe('16 Dec 2026, 04:30 UTC');
+  });
+
+  it('returns the input when it is not a date', () => {
+    expect(formatUtcDateTime('not a date')).toBe('not a date');
+  });
+});
+
+describe('formatUtcDate', () => {
+  it('prints an unambiguous UTC date', () => {
+    expect(formatUtcDate('2026-12-15T08:00:00.000Z')).toBe('15 Dec 2026');
   });
 });

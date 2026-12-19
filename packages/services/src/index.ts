@@ -267,6 +267,8 @@ export {
   formatCrypto,
   formatCoinAmount,
   formatChange,
+  formatUtcDate,
+  formatUtcDateTime,
   maskFiat,
 } from './format.js';
 export {
