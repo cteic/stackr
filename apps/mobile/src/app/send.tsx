@@ -1,15 +1,20 @@
+import { BtcProtectionPanel } from '@/components/btc-protection-panel';
 import { authenticateForReveal } from '@/lib/device-auth';
 import { getSigner } from '@/lib/local-wallet-singleton';
 import {
   BroadcastUncertainError,
   executeBtcSend,
+  executeProtectedCoinTransfer,
   executeStxSend,
+  inspectBtcCoins,
   validateSendInput,
   type FeeTier,
   type SendChain,
   type SendTxOutcome,
 } from '@/lib/send-flow';
-import { chainMeta } from '@stackr/models';
+import { useUnprotectedBtcAssets } from '@/lib/unprotected-assets-singleton';
+import { chainMeta, validateAddress } from '@stackr/models';
+import type { ClassifiedBtcUtxos, ProtectedBtcCoin } from '@stackr/services';
 import {
   ActionButton,
   ActionButtonText,
@@ -111,6 +116,40 @@ export default function SendScreen() {
   const [broadcastUncertain, setBroadcastUncertain] = useState(false);
   const [outcome, setOutcome] = useState<SendTxOutcome | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [btcCoins, setBtcCoins] = useState<ClassifiedBtcUtxos | null>(null);
+  const [btcCoinsLoading, setBtcCoinsLoading] = useState(false);
+  const [movingCoin, setMovingCoin] = useState<ProtectedBtcCoin | null>(null);
+  const [moveRecipient, setMoveRecipient] = useState('');
+  const { unprotectedAssetIds, unprotectAssets } = useUnprotectedBtcAssets();
+
+  useEffect(() => {
+    if (chain !== 'btc') return;
+    let active = true;
+    setBtcCoinsLoading(true);
+    void getSigner()
+      .getAccount('btc', 0)
+      .then((acct) => inspectBtcCoins({ address: acct.address, unprotectedAssetIds }))
+      .then((classified) => {
+        if (active) setBtcCoins(classified);
+      })
+      .catch(() => {
+        if (active) {
+          setBtcCoins({
+            verificationStatus: 'failed',
+            verificationReason: 'Could not read UTXOs or verify Ordinals/Runes status.',
+            cardinal: [],
+            spendable: [],
+            protected: [],
+          });
+        }
+      })
+      .finally(() => {
+        if (active) setBtcCoinsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [chain, unprotectedAssetIds, outcome]);
 
   const meta = chainMeta[chain];
   const validation = useMemo(
@@ -127,10 +166,14 @@ export default function SendScreen() {
     setBusy(true);
     setError(null);
     try {
-      // Re-authenticate with biometrics/passcode when enrolled on device.
+      // Re-authenticate with biometrics/passcode; fail closed if unavailable.
       const auth = await authenticateForReveal(LocalAuthentication, Platform.OS);
-      if (auth === 'failed') {
-        setError('Authentication cancelled. Nothing was signed or broadcast.');
+      if (auth !== 'passed') {
+        setError(
+          auth === 'unavailable'
+            ? 'Device passcode or biometric lock is required to sign transactions.'
+            : 'Authentication cancelled. Nothing was signed or broadcast.'
+        );
         setAttempt((n) => n + 1);
         return;
       }
@@ -143,6 +186,7 @@ export default function SendScreen() {
               recipient: validation.recipient,
               amountSats: validation.baseUnits,
               feeTier,
+              unprotectedAssetIds,
             })
           : await executeStxSend({
               signer,
@@ -161,7 +205,46 @@ export default function SendScreen() {
     } finally {
       setBusy(false);
     }
-  }, [validation, busy, broadcastUncertain, chain, feeTier, memo]);
+  }, [validation, busy, broadcastUncertain, chain, feeTier, memo, unprotectedAssetIds]);
+
+  const handleMoveProtectedCoin = useCallback(async (): Promise<void> => {
+    if (movingCoin === null || busy || broadcastUncertain) return;
+    const recipientCheck = validateAddress('btc', moveRecipient.trim());
+    if (!recipientCheck.valid) {
+      setError(recipientCheck.error ?? 'Enter a valid destination BTC address.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const auth = await authenticateForReveal(LocalAuthentication, Platform.OS);
+      if (auth !== 'passed') {
+        setError(
+          auth === 'unavailable'
+            ? 'Device passcode or biometric lock is required to sign transactions.'
+            : 'Authentication cancelled. Nothing was signed or broadcast.'
+        );
+        return;
+      }
+      const result = await executeProtectedCoinTransfer({
+        signer: getSigner(),
+        protectedCoin: movingCoin.utxo,
+        recipient: moveRecipient.trim(),
+        feeTier,
+        unprotectedAssetIds,
+      });
+      setMovingCoin(null);
+      setMoveRecipient('');
+      setOutcome(result);
+    } catch (err) {
+      if (err instanceof BroadcastUncertainError) {
+        setBroadcastUncertain(true);
+      }
+      setError(err instanceof Error ? err.message : 'Protected coin transfer failed.');
+    } finally {
+      setBusy(false);
+    }
+  }, [movingCoin, moveRecipient, busy, broadcastUncertain, feeTier, unprotectedAssetIds]);
 
   return (
     <ScrollView flex={1} backgroundColor="background" keyboardShouldPersistTaps="handled">
@@ -296,12 +379,44 @@ export default function SendScreen() {
 
               <HoldToSend
                 key={attempt}
-                disabled={!validation.ok || busy || broadcastUncertain}
+                disabled={
+                  !validation.ok ||
+                  busy ||
+                  broadcastUncertain ||
+                  (chain === 'btc' && btcCoins?.verificationStatus !== 'verified')
+                }
                 busy={busy}
                 symbol={meta.symbol}
                 onConfirm={() => void handleSend()}
               />
             </Card>
+
+            {chain === 'btc' ? (
+              <BtcProtectionPanel
+                loading={btcCoinsLoading}
+                coins={btcCoins}
+                movingCoin={movingCoin}
+                moveRecipient={moveRecipient}
+                busy={busy}
+                onStartMove={(coin) => {
+                  setMovingCoin(coin);
+                  setError(null);
+                }}
+                onUnprotectAsset={(assetId) => {
+                  void unprotectAssets([assetId]).catch((err) => {
+                    setError(
+                      err instanceof Error ? err.message : 'Could not save unprotect choice.'
+                    );
+                  });
+                }}
+                onChangeMoveRecipient={setMoveRecipient}
+                onSubmitMove={() => void handleMoveProtectedCoin()}
+                onCancelMove={() => {
+                  setMovingCoin(null);
+                  setMoveRecipient('');
+                }}
+              />
+            ) : null}
 
             <Button variant="ghost" disabled={busy} onPress={() => router.back()}>
               Cancel

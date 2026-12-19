@@ -1,7 +1,17 @@
+import {
+  BtcAssetVerificationError,
+  formatOutpoint,
+  type BtcUtxoAssetIndexer,
+} from '@stackr/services';
 import { createSigner, type SecureStorage } from '@stackr/signer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { executeExtensionBtcSend, executeExtensionStxSend, parseDecimalBaseUnits } from './send.js';
+import {
+  executeExtensionBtcSend,
+  executeExtensionProtectedCoinTransfer,
+  executeExtensionStxSend,
+  parseDecimalBaseUnits,
+} from './send.js';
 
 const TEST_MNEMONIC =
   'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
@@ -78,11 +88,22 @@ describe('extension send helpers', () => {
       throw new Error(`Unexpected fetch URL: ${url}`);
     });
 
+    const verifiedIndexer: BtcUtxoAssetIndexer = {
+      provider: 'ord',
+      fetchAddressUtxoAssets: async () => ({
+        status: 'verified',
+        provider: 'ord',
+        coversUnconfirmed: false,
+        byOutpoint: new Map([[formatOutpoint('1'.repeat(64), 0), []]]),
+      }),
+    };
+
     const result = await executeExtensionBtcSend({
       signer,
       recipient,
       amountText: '0.001',
       feeTier: 'medium',
+      indexer: verifiedIndexer,
     });
 
     expect(result.txid).toBe(expectedTxid);
@@ -90,6 +111,64 @@ describe('extension send helpers', () => {
     expect(broadcastBody).toMatch(/^[0-9a-f]+$/i);
     expect(broadcastBody.length).toBeGreaterThan(100);
     expect(fetchMock).toHaveBeenCalledTimes(3);
+
+    // Without a configured indexer, BTC send stops before signing (fail-closed).
+    await expect(
+      executeExtensionBtcSend({
+        signer,
+        recipient,
+        amountText: '0.001',
+        feeTier: 'medium',
+      })
+    ).rejects.toBeInstanceOf(BtcAssetVerificationError);
+
+    // Moving a single protected coin uses a separate cardinal coin for fees.
+    const protectedTxid = '2'.repeat(64);
+    const cardinalTxid = '3'.repeat(64);
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.endsWith(`/address/${encodeURIComponent(sender.address)}/utxo`)) {
+        return new Response(
+          JSON.stringify([
+            { txid: protectedTxid, vout: 0, value: 546, status: { confirmed: true } },
+            { txid: cardinalTxid, vout: 0, value: 80_000, status: { confirmed: true } },
+          ]),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        );
+      }
+      if (url.endsWith('/fee-estimates')) {
+        return new Response(JSON.stringify({ '6': 6 }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (url.endsWith('/tx') && init?.method === 'POST') {
+        return new Response(expectedTxid, { status: 200 });
+      }
+      throw new Error(`Unexpected fetch URL: ${url}`);
+    });
+    const moved = await executeExtensionProtectedCoinTransfer({
+      signer,
+      protectedCoin: { txid: protectedTxid, vout: 0, valueSats: 546n, confirmed: true },
+      recipient,
+      feeTier: 'medium',
+      indexer: {
+        provider: 'ord',
+        fetchAddressUtxoAssets: async () => ({
+          status: 'verified',
+          provider: 'ord',
+          coversUnconfirmed: false,
+          byOutpoint: new Map([
+            [
+              formatOutpoint(protectedTxid, 0),
+              [{ kind: 'inscription', id: 'ins-1', label: 'Inscription #1' }],
+            ],
+            [formatOutpoint(cardinalTxid, 0), []],
+          ]),
+        }),
+      },
+    });
+    expect(moved.txid).toBe(expectedTxid);
 
     await expect(
       executeExtensionBtcSend({
