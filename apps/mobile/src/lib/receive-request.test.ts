@@ -33,4 +33,15 @@ describe('resolveReceiveRequest', () => {
   it.each([undefined, '', 'doge'])('refuses an unsupported chain: %s', (chain) => {
     expect(resolveReceiveRequest(chain, accounts)).toMatchObject({ ok: false });
   });
+
+  it('resolves a watched wallet by its saved id, never by falling back to an owned one', () => {
+    const cold = 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4';
+    const wallets = accounts.map(({ wallet }) => ({ ...wallet, id: 'watch-1', address: cold }));
+    expect(resolveReceiveRequest('btc', accounts, { id: 'watch-1', wallets })).toMatchObject({
+      address: cold,
+    });
+    expect(resolveReceiveRequest('btc', accounts, { id: 'unknown', wallets })).toMatchObject({
+      ok: false,
+    });
+  });
 });

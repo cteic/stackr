@@ -1,11 +1,17 @@
-import { chainMeta } from '@stackr/models';
+import { chainMeta, validateAddress } from '@stackr/models';
 import { fetchBalance } from '@stackr/services';
 import type { DerivedAccount, SignerChain } from '@stackr/signer';
 import encodeQR from 'qr';
 import { useCallback, useEffect, useState } from 'react';
 
 import type { PopupStateSnapshot } from '../background/index.js';
+import type {
+  BtcFeeTier,
+  ExtensionBtcSendResult,
+  ExtensionStxSendResult,
+} from '../background/send.js';
 import { getChromeApi } from '../chrome-types.js';
+import { estimateExtensionTransferPreview, type ExtensionFeePreview } from './send-fee-preview.js';
 
 const CHAIN_ORDER: readonly SignerChain[] = ['btc', 'stx', 'eth', 'sol', 'sui'];
 
@@ -38,6 +44,14 @@ async function sendPopupCommand<T>(type: string, payload?: Record<string, unknow
 
 function truncateMiddle(value: string): string {
   return value.length <= 16 ? value : `${value.slice(0, 8)}…${value.slice(-6)}`;
+}
+
+function isPositiveDecimalAmount(text: string, maxDecimals: number): boolean {
+  const trimmed = text.trim();
+  if (!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(trimmed)) return false;
+  const [, frac = ''] = trimmed.split('.');
+  if (frac.length > maxDecimals) return false;
+  return /[1-9]/.test(trimmed);
 }
 
 const styles = {
@@ -97,7 +111,7 @@ const styles = {
 
 export function App() {
   const [snapshot, setSnapshot] = useState<PopupStateSnapshot | null>(null);
-  const [tab, setTab] = useState<'accounts' | 'approvals' | 'backup'>('accounts');
+  const [tab, setTab] = useState<'accounts' | 'send' | 'approvals' | 'backup'>('accounts');
   const [setupMode, setSetupMode] = useState<'create' | 'import'>('create');
   const [password, setPassword] = useState('');
   const [mnemonicInput, setMnemonicInput] = useState('');
@@ -107,6 +121,23 @@ export function App() {
   const [balances, setBalances] = useState<Partial<Record<SignerChain, string>>>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const [sendChain, setSendChain] = useState<'btc' | 'stx'>('btc');
+  const [sendRecipient, setSendRecipient] = useState('');
+  const [sendAmount, setSendAmount] = useState('');
+  const [sendFeeTier, setSendFeeTier] = useState<BtcFeeTier>('medium');
+  const [sendMemo, setSendMemo] = useState('');
+  const [sendStep, setSendStep] = useState<'form' | 'confirm' | 'sent'>('form');
+  const [sendBusy, setSendBusy] = useState(false);
+  const [sendEstimating, setSendEstimating] = useState(false);
+  const [sendFeePreview, setSendFeePreview] = useState<ExtensionFeePreview | null>(null);
+  const [sendError, setSendError] = useState<string | null>(null);
+  const [sendResult, setSendResult] = useState<{
+    chain: 'btc' | 'stx';
+    txid: string;
+    feeLabel: string;
+  } | null>(null);
+  const [copiedTxid, setCopiedTxid] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -201,6 +232,101 @@ export function App() {
     setSnapshot(res.state);
     setRevealedMnemonic(null);
     setReceiveAccount(null);
+    setSendStep('form');
+    setSendError(null);
+    setSendResult(null);
+  }
+
+  function resetSendForm(nextChain?: 'btc' | 'stx') {
+    if (nextChain !== undefined) {
+      setSendChain(nextChain);
+    }
+    setSendRecipient('');
+    setSendAmount('');
+    setSendMemo('');
+    setSendStep('form');
+    setSendFeePreview(null);
+    setSendError(null);
+    setSendResult(null);
+    setCopiedTxid(false);
+  }
+
+  async function handleReviewTransfer() {
+    if (sendEstimating) return;
+    setSendEstimating(true);
+    setSendError(null);
+    setSendFeePreview(null);
+    try {
+      const preview = await estimateExtensionTransferPreview({
+        chain: sendChain,
+        amountText: sendAmount.trim(),
+        feeTier: sendFeeTier,
+      });
+      setSendFeePreview(preview);
+      setSendStep('confirm');
+    } catch (err) {
+      setSendError(
+        err instanceof Error
+          ? `Could not estimate network fee: ${err.message}`
+          : 'Could not estimate network fee before confirmation.'
+      );
+    } finally {
+      setSendEstimating(false);
+    }
+  }
+
+  async function handleConfirmSend() {
+    if (sendBusy) return;
+    setSendBusy(true);
+    setSendError(null);
+    try {
+      if (sendChain === 'btc') {
+        const res = await sendPopupCommand<ExtensionBtcSendResult>('sendBtc', {
+          recipient: sendRecipient.trim(),
+          amountText: sendAmount.trim(),
+          feeTier: sendFeeTier,
+        });
+        setSendResult({
+          chain: 'btc',
+          txid: res.txid,
+          feeLabel: `${res.feeSats} sats`,
+        });
+      } else {
+        const res = await sendPopupCommand<ExtensionStxSendResult>('sendStx', {
+          recipient: sendRecipient.trim(),
+          amountText: sendAmount.trim(),
+          memo: sendMemo.trim().length > 0 ? sendMemo.trim() : undefined,
+        });
+        setSendResult({
+          chain: 'stx',
+          txid: res.txid,
+          feeLabel: `${res.feeMicroStx} µSTX`,
+        });
+      }
+      setSendStep('sent');
+
+      const acct = snapshot?.accounts?.[sendChain];
+      if (acct !== undefined) {
+        void fetchBalance(sendChain, acct.address)
+          .then((bal) => {
+            setBalances((prev) => ({ ...prev, [sendChain]: bal.balance }));
+          })
+          .catch(() => {
+            // Balance refresh after broadcast is best-effort.
+          });
+      }
+    } catch (err) {
+      setSendError(err instanceof Error ? err.message : 'Transaction broadcast failed');
+    } finally {
+      setSendBusy(false);
+    }
+  }
+
+  function handleCopyTxid(txid: string) {
+    void navigator.clipboard.writeText(txid).then(() => {
+      setCopiedTxid(true);
+      setTimeout(() => setCopiedTxid(false), 1500);
+    });
   }
 
   async function handleResolve(id: string, approved: boolean) {
@@ -349,12 +475,18 @@ export function App() {
         </div>
       ) : (
         <>
-          <div style={{ display: 'flex', gap: 6 }}>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             <button
               style={tab === 'accounts' ? styles.primaryBtn : styles.secondaryBtn}
               onClick={() => setTab('accounts')}
             >
               Accounts
+            </button>
+            <button
+              style={tab === 'send' ? styles.primaryBtn : styles.secondaryBtn}
+              onClick={() => setTab('send')}
+            >
+              Send
             </button>
             <button
               style={tab === 'approvals' ? styles.primaryBtn : styles.secondaryBtn}
@@ -414,6 +546,285 @@ export function App() {
                   </div>
                 );
               })}
+            </div>
+          ) : null}
+
+          {tab === 'send' && snapshot.accounts !== null ? (
+            <div style={styles.card}>
+              <div
+                style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
+              >
+                <div style={{ fontWeight: 600 }}>Send {sendChain.toUpperCase()}</div>
+                <div style={styles.muted}>
+                  {balances[sendChain] !== undefined
+                    ? `Bal: ${balances[sendChain]} ${chainMeta[sendChain].symbol}`
+                    : 'Bal: …'}
+                </div>
+              </div>
+
+              {sendStep !== 'sent' ? (
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <button
+                    style={{
+                      ...(sendChain === 'btc' ? styles.primaryBtn : styles.secondaryBtn),
+                      flex: 1,
+                    }}
+                    disabled={sendBusy}
+                    onClick={() => resetSendForm('btc')}
+                  >
+                    BTC
+                  </button>
+                  <button
+                    style={{
+                      ...(sendChain === 'stx' ? styles.primaryBtn : styles.secondaryBtn),
+                      flex: 1,
+                    }}
+                    disabled={sendBusy}
+                    onClick={() => resetSendForm('stx')}
+                  >
+                    STX
+                  </button>
+                </div>
+              ) : null}
+
+              {sendError !== null ? (
+                <div
+                  style={{
+                    border: '1px solid #ff5247',
+                    color: '#ff5247',
+                    padding: 8,
+                    fontSize: 11,
+                  }}
+                >
+                  {sendError}
+                </div>
+              ) : null}
+
+              {sendStep === 'form' ? (
+                (() => {
+                  const trimmedRecipient = sendRecipient.trim();
+                  const recipientCheck =
+                    trimmedRecipient.length > 0
+                      ? validateAddress(sendChain, trimmedRecipient)
+                      : null;
+                  const maxDecimals = sendChain === 'btc' ? 8 : 6;
+                  const amountOk = isPositiveDecimalAmount(sendAmount, maxDecimals);
+                  const memoBytes = new TextEncoder().encode(sendMemo.trim()).length;
+                  const memoOk = sendChain === 'btc' || memoBytes <= 34;
+                  const canReview =
+                    recipientCheck?.valid === true && amountOk && memoOk && !sendBusy;
+
+                  return (
+                    <>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                        <label style={styles.muted} htmlFor="send-recipient">
+                          Recipient Address ({sendChain.toUpperCase()})
+                        </label>
+                        <input
+                          id="send-recipient"
+                          style={styles.input}
+                          placeholder={sendChain === 'btc' ? 'bc1p… / bc1q…' : 'SP…'}
+                          value={sendRecipient}
+                          onChange={(e) => {
+                            setSendRecipient(e.target.value);
+                            setSendError(null);
+                          }}
+                        />
+                        {recipientCheck !== null && !recipientCheck.valid ? (
+                          <div style={{ color: '#ff5247', fontSize: 11 }}>
+                            {recipientCheck.error}
+                          </div>
+                        ) : null}
+                      </div>
+
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                        <label style={styles.muted} htmlFor="send-amount">
+                          Amount ({sendChain.toUpperCase()})
+                        </label>
+                        <input
+                          id="send-amount"
+                          style={styles.input}
+                          inputMode="decimal"
+                          placeholder={sendChain === 'btc' ? '0.001' : '10'}
+                          value={sendAmount}
+                          onChange={(e) => {
+                            setSendAmount(e.target.value);
+                            setSendError(null);
+                          }}
+                        />
+                      </div>
+
+                      {sendChain === 'btc' ? (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                          <div style={styles.muted}>Network Fee Tier</div>
+                          <div style={{ display: 'flex', gap: 6 }}>
+                            {(['slow', 'medium', 'fast'] as const).map((tier) => (
+                              <button
+                                key={tier}
+                                style={{
+                                  ...(sendFeeTier === tier
+                                    ? styles.primaryBtn
+                                    : styles.secondaryBtn),
+                                  flex: 1,
+                                }}
+                                onClick={() => setSendFeeTier(tier)}
+                              >
+                                {tier}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      ) : (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                          <label style={styles.muted} htmlFor="send-memo">
+                            Memo (optional, {memoBytes}/34 bytes)
+                          </label>
+                          <input
+                            id="send-memo"
+                            style={styles.input}
+                            placeholder="Optional Stacks memo"
+                            value={sendMemo}
+                            onChange={(e) => {
+                              setSendMemo(e.target.value);
+                              setSendError(null);
+                            }}
+                          />
+                          {!memoOk ? (
+                            <div style={{ color: '#ff5247', fontSize: 11 }}>
+                              Memo cannot exceed 34 bytes
+                            </div>
+                          ) : null}
+                        </div>
+                      )}
+
+                      <button
+                        style={styles.primaryBtn}
+                        disabled={!canReview || sendEstimating}
+                        onClick={() => void handleReviewTransfer()}
+                      >
+                        {sendEstimating ? 'Estimating Fee…' : 'Review Transfer'}
+                      </button>
+                    </>
+                  );
+                })()
+              ) : sendStep === 'confirm' ? (
+                <>
+                  <div
+                    style={{
+                      background: '#000',
+                      border: '1px solid #f5a623',
+                      padding: 10,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 6,
+                      fontSize: 11,
+                    }}
+                  >
+                    <div style={{ fontWeight: 700, color: '#f5a623' }}>Confirm Transfer</div>
+                    <div>
+                      <span style={styles.muted}>From: </span>
+                      <span>{truncateMiddle(snapshot.accounts[sendChain].address)}</span>
+                    </div>
+                    <div style={{ wordBreak: 'break-all' }}>
+                      <span style={styles.muted}>To: </span>
+                      <span>{sendRecipient.trim()}</span>
+                    </div>
+                    <div>
+                      <span style={styles.muted}>Amount: </span>
+                      <span style={{ fontWeight: 700 }}>
+                        {sendAmount.trim()} {sendChain.toUpperCase()}
+                      </span>
+                    </div>
+                    {sendChain === 'btc' ? (
+                      <div>
+                        <span style={styles.muted}>Fee Tier: </span>
+                        <span style={{ textTransform: 'uppercase' }}>{sendFeeTier}</span>
+                      </div>
+                    ) : sendMemo.trim().length > 0 ? (
+                      <div>
+                        <span style={styles.muted}>Memo: </span>
+                        <span>{sendMemo.trim()}</span>
+                      </div>
+                    ) : null}
+                    {sendFeePreview !== null ? (
+                      <>
+                        <div>
+                          <span style={styles.muted}>Est. Network Fee: </span>
+                          <span>{sendFeePreview.feeLabel}</span>
+                        </div>
+                        <div>
+                          <span style={styles.muted}>Est. Total Debit: </span>
+                          <span style={{ fontWeight: 700 }}>{sendFeePreview.totalDebitLabel}</span>
+                        </div>
+                      </>
+                    ) : null}
+                  </div>
+                  <div style={styles.muted}>
+                    Transactions are irreversible. Signing happens locally in the background service
+                    worker; private keys never leave the vault.
+                  </div>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button
+                      style={{ ...styles.secondaryBtn, flex: 1 }}
+                      disabled={sendBusy}
+                      onClick={() => {
+                        setSendError(null);
+                        setSendFeePreview(null);
+                        setSendStep('form');
+                      }}
+                    >
+                      Back
+                    </button>
+                    <button
+                      style={{ ...styles.primaryBtn, flex: 1 }}
+                      disabled={sendBusy || sendFeePreview === null}
+                      onClick={() => void handleConfirmSend()}
+                    >
+                      {sendBusy ? 'Broadcasting…' : 'Confirm & Send'}
+                    </button>
+                  </div>
+                </>
+              ) : sendResult !== null ? (
+                <>
+                  <div
+                    style={{
+                      background: '#000',
+                      border: '1px solid #00d68f',
+                      padding: 10,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 6,
+                      fontSize: 11,
+                    }}
+                  >
+                    <div style={{ fontWeight: 700, color: '#00d68f' }}>
+                      {sendResult.chain.toUpperCase()} Transaction Broadcast
+                    </div>
+                    <div>
+                      <span style={styles.muted}>Network Fee: </span>
+                      <span>{sendResult.feeLabel}</span>
+                    </div>
+                    <div style={{ wordBreak: 'break-all' }}>
+                      <div style={styles.muted}>TxID</div>
+                      <div>{sendResult.txid}</div>
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button
+                      style={{ ...styles.primaryBtn, flex: 1 }}
+                      onClick={() => handleCopyTxid(sendResult.txid)}
+                    >
+                      {copiedTxid ? 'Copied TxID' : 'Copy TxID'}
+                    </button>
+                    <button
+                      style={{ ...styles.secondaryBtn, flex: 1 }}
+                      onClick={() => resetSendForm()}
+                    >
+                      Send Another
+                    </button>
+                  </div>
+                </>
+              ) : null}
             </div>
           ) : null}
 

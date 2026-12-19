@@ -17,6 +17,7 @@ import {
 } from '../vault/crypto.js';
 import { saveNewVault, VAULT_LOCAL_KEY } from '../vault/storage.js';
 import { createRpcRouter, type PendingApproval } from './rpc-router.js';
+import { executeExtensionBtcSend, executeExtensionStxSend, type BtcFeeTier } from './send.js';
 
 const SESSION_MNEMONIC_KEY = 'stackr.session.mnemonic';
 const LOCK_ALARM_NAME = 'stackr-auto-lock';
@@ -213,6 +214,42 @@ chromeApi.runtime.onMessage.addListener((rawMessage, sender, sendResponse) => {
           const origin = typeof msg.origin === 'string' ? msg.origin : '';
           rpcRouter.revokeOrigin(origin);
           return { state: await buildPopupState() };
+        }
+        case 'sendBtc': {
+          await syncUnlockedState();
+          if (!unlocked) {
+            throw new Error('Wallet is locked');
+          }
+          const recipient = typeof msg.recipient === 'string' ? msg.recipient : '';
+          const amountText = typeof msg.amountText === 'string' ? msg.amountText : '';
+          const rawTier = msg.feeTier;
+          const feeTier: BtcFeeTier =
+            rawTier === 'slow' || rawTier === 'medium' || rawTier === 'fast' ? rawTier : 'medium';
+          const result = await executeExtensionBtcSend({
+            signer,
+            recipient,
+            amountText,
+            feeTier,
+          });
+          resetAutoLockAlarm();
+          return result;
+        }
+        case 'sendStx': {
+          await syncUnlockedState();
+          if (!unlocked) {
+            throw new Error('Wallet is locked');
+          }
+          const recipient = typeof msg.recipient === 'string' ? msg.recipient : '';
+          const amountText = typeof msg.amountText === 'string' ? msg.amountText : '';
+          const memo = typeof msg.memo === 'string' ? msg.memo : undefined;
+          const result = await executeExtensionStxSend({
+            signer,
+            recipient,
+            amountText,
+            memo,
+          });
+          resetAutoLockAlarm();
+          return result;
         }
         default:
           throw new Error(`Unknown popup action: ${type}`);
