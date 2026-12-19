@@ -45,6 +45,11 @@
   --color-chain-stx: #5546ff;
   --color-chain-sol: #9945ff;
   --color-chain-sui: #4da2ff;
+  --color-asset-cash: #2fbf71;
+  --color-asset-stocks: #e05d8f;
+  --color-asset-tokenized: #22b8cf;
+  --color-asset-gold: #d4af37;
+  --color-asset-other: #8b95a5;
 
   --radius-sm: 0;
   --radius-md: 0;

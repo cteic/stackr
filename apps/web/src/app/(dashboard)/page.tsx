@@ -6,6 +6,7 @@ import { Header } from '@/components/header';
 import { PortfolioSummary } from '@/components/portfolio-summary';
 import { WalletCard } from '@/components/wallet-card';
 import { WidgetErrorBoundary } from '@/components/widget-error-boundary';
+import { buildAllocationSegments } from '@/lib/allocation';
 import {
   buildCollectibleAddresses,
   hasCollectibleAddresses,
@@ -37,7 +38,7 @@ import { useSyntheticPriceSeeds } from '@/lib/use-synthetic-price-seeds';
 import { connectedAddressesAtom, walletsAtom } from '@/lib/wallet-store';
 import type { Balance, Chain } from '@stackr/models';
 import { useBalances, usePriceHistory, usePrices, useStockQuotes } from '@stackr/queries';
-import { formatFiat } from '@stackr/services';
+import { formatFiat, isKrakenTokenizedSymbol } from '@stackr/services';
 import { Button, Card } from '@stackr/ui';
 import { useAtomValue } from 'jotai';
 import dynamic from 'next/dynamic';
@@ -255,11 +256,17 @@ export default function DashboardPage() {
   // read failed) is still a real, useful number, not a dash.
   const summaryError = incomplete && totalFiat === 0;
 
-  const allocations = perChain.map(({ chain, fiatValue }) => ({
-    chain,
-    fiatValue,
-    percentage: totalFiat > 0 ? (fiatValue / totalFiat) * 100 : 0,
-  }));
+  const tokenizedTotal = stockHoldings.reduce((sum, h) => {
+    const quote = quoteMap.get(h.symbol);
+    return quote && isKrakenTokenizedSymbol(h.symbol) ? sum + quote.price * h.shares : sum;
+  }, 0);
+  const allocations = buildAllocationSegments(perChain, {
+    cash: cashTotal,
+    stocks: stockTotal - tokenizedTotal,
+    tokenized: tokenizedTotal,
+    gold: goldTotal,
+    assets: assetTotal,
+  });
 
   const primarySparkline = isPureDemoCrypto
     ? primaryChain

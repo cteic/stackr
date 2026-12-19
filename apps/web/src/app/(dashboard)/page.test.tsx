@@ -314,6 +314,15 @@ it('keeps the dashboard silent with no error warning when a BTC wallet has uncon
   ).toBeTruthy();
 });
 
+it('labels cash and gold in the allocation alongside crypto', async () => {
+  store.set(loadDemoWalletsAtom, DEMO_WALLETS);
+  store.set(loadDemoHoldingsAtom, DEMO_CASH_HOLDING, DEMO_GOLD_HOLDING);
+  render(<DashboardPage />);
+  expect(await screen.findByText(/^Cash \d+\.\d%$/)).toBeTruthy();
+  expect(screen.getByText(/^Gold \d+\.\d%$/)).toBeTruthy();
+  expect(screen.getByText(/^BTC \d+\.\d%$/)).toBeTruthy();
+});
+
 it('shows the Collectibles section with labelled demo collectibles for the demo portfolio', async () => {
   store.set(loadDemoWalletsAtom, DEMO_WALLETS);
 

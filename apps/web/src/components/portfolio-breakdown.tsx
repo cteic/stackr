@@ -1,29 +1,28 @@
 'use client';
 
-import { chainMeta } from '@stackr/models';
+import type { AllocationSegment, HoldingClass } from '@/lib/allocation';
 import type { Chain, Currency } from '@stackr/models';
 import { Card } from '@stackr/ui';
 
-interface Allocation {
-  chain: Chain;
-  fiatValue: number;
-  percentage: number;
-}
-
 interface PortfolioBreakdownProps {
-  allocations: Allocation[];
+  allocations: AllocationSegment[];
   currency: Currency;
 }
 
 // Every chain sources its color from the theme tokens in `globals.css`, same
 // as the error pages' chain bars — so the bars follow the light/dark palettes
 // instead of drifting from a second, hardcoded copy.
-const chainBarClasses: Record<Chain, string> = {
+const chainBarClasses: Record<Chain | HoldingClass, string> = {
   btc: 'bg-chain-btc',
   eth: 'bg-chain-eth',
   stx: 'bg-chain-stx',
   sol: 'bg-chain-sol',
   sui: 'bg-chain-sui',
+  cash: 'bg-asset-cash',
+  stocks: 'bg-asset-stocks',
+  tokenized: 'bg-asset-tokenized',
+  gold: 'bg-asset-gold',
+  assets: 'bg-asset-other',
 };
 
 export function PortfolioBreakdown({ allocations }: PortfolioBreakdownProps) {
@@ -36,11 +35,12 @@ export function PortfolioBreakdown({ allocations }: PortfolioBreakdownProps) {
       <h2 className="text-sm text-muted-foreground mb-3">Allocation</h2>
 
       {/* Stacked bar */}
-      <div className="flex h-2 rounded-full overflow-hidden mb-3">
+      <div className="flex h-2 rounded-full overflow-hidden mb-3" aria-hidden="true">
         {sorted.map((a) => (
           <div
-            key={a.chain}
-            className={chainBarClasses[a.chain]}
+            key={a.key}
+            data-testid={`allocation-${a.key}`}
+            className={chainBarClasses[a.key]}
             style={{ width: `${a.percentage}%` }}
           />
         ))}
@@ -49,10 +49,10 @@ export function PortfolioBreakdown({ allocations }: PortfolioBreakdownProps) {
       {/* Legend */}
       <div className="flex flex-wrap gap-3">
         {sorted.map((a) => (
-          <div key={a.chain} className="flex items-center gap-1">
-            <div className={`h-2 w-2 rounded-full ${chainBarClasses[a.chain]}`} />
+          <div key={a.key} className="flex items-center gap-1">
+            <div className={`h-2 w-2 rounded-full ${chainBarClasses[a.key]}`} />
             <span className="text-xs text-muted-foreground">
-              {chainMeta[a.chain].symbol} {a.percentage.toFixed(1)}%
+              {a.label} {a.percentage.toFixed(1)}%
             </span>
           </div>
         ))}
