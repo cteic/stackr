@@ -10,14 +10,16 @@ vi.mock('@stackr/wallet-ui', () => ({
   Button: 'Button',
   Card: 'Card',
   Col: 'Col',
+  CopyButton: 'CopyButton',
   createHoldToConfirm: vi.fn(),
   Label: 'Label',
+  MonoValue: 'MonoValue',
   Row: 'Row',
   terminalDark: { muted: '#111', primary: '#0f0' },
   Value: 'Value',
 }));
 
-const { AcknowledgeButton, HoldToSend, SendResultCard, SendReviewCard } =
+const { AcknowledgeButton, HoldToSend, SendResultCard, SendReviewCard, SendSentCard } =
   await import('../components/send-review');
 
 type ReviewProps = Parameters<typeof SendReviewCard>[0];
@@ -117,5 +119,17 @@ describe('SendResultCard', () => {
     expect(copy).toContain('May have been sent');
     expect(copy).toContain('Send same transaction again');
     expect(copy).toContain('Sending the same payment again is blocked');
+  });
+});
+
+describe('SendSentCard', () => {
+  it('reads "Sent" with the transaction ID once the network has it', () => {
+    const tree = SendSentCard({
+      result: { status: 'accepted', chain: 'btc', txid: 'abc123', feeDisplay: '0.00001 BTC' },
+      copy: () => Promise.resolve(),
+      onDone: vi.fn(),
+    });
+    expect(textOf(tree)).toContain('Sent');
+    expect(findByType(tree, 'MonoValue')[0]?.props.value).toBe('abc123');
   });
 });

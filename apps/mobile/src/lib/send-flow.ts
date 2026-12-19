@@ -33,6 +33,12 @@ import {
   quoteBtcSend,
   quoteEthSend,
   quoteStxSend,
+  REBROADCAST_CHECK_ACTIVITY,
+  rebroadcastBtcTxOutcome,
+  rebroadcastEthTxOutcome,
+  rebroadcastSolTxOutcome,
+  rebroadcastStxTxOutcome,
+  rebroadcastSuiTxOutcome,
   selectProtectedCoinTransferUtxos,
   SOL_BASE_FEE_LAMPORTS,
   unconfiguredUtxoAssetIndexer,
@@ -628,57 +634,69 @@ export function executeSend(params: ExecuteSendParams): Promise<SendResult> {
  * seen. "nonce too low", "Blockhash not found", "inputs-missingorspent" and
  * "BadNonce" all mean the first broadcast may have landed.
  */
-export const REBROADCAST_REFUSED_MESSAGE =
-  'This may already have been sent. Check activity before sending again.';
-
-async function rebroadcastOnce(pending: PendingBroadcast, feeDisplay: string): Promise<SendResult> {
-  switch (pending.chain) {
-    case 'btc':
-      return toResult('btc', await broadcastBtcTxOutcome(pending.signed), feeDisplay, (signed) => ({
-        chain: 'btc',
-        signed,
-      }));
-    case 'stx':
-      return toResult('stx', await broadcastStxTxOutcome(pending.signed), feeDisplay, (signed) => ({
-        chain: 'stx',
-        signed,
-      }));
-    case 'eth':
-      return toResult('eth', await broadcastEthTxOutcome(pending.signed), feeDisplay, (signed) => ({
-        chain: 'eth',
-        signed,
-      }));
-    case 'sol':
-      return toResult('sol', await broadcastSolTxOutcome(pending.signed), feeDisplay, (signed) => ({
-        chain: 'sol',
-        signed,
-      }));
-    case 'sui':
-      return toResult('sui', await broadcastSuiTxOutcome(pending.signed), feeDisplay, (signed) => ({
-        chain: 'sui',
-        signed,
-      }));
-  }
-}
+export const REBROADCAST_REFUSED_MESSAGE = REBROADCAST_CHECK_ACTIVITY;
 
 /**
  * Send the same signed bytes again after an uncertain broadcast. Never
- * re-signs. A refusal here never means "not sent": the first attempt may
- * have landed, so it stays uncertain and keeps the same signed bytes.
+ * re-signs. The package never reports a refusal here as "not sent": it looks
+ * the transaction up on chain and returns accepted or uncertain.
  */
 export async function rebroadcast(
   pending: PendingBroadcast,
   feeDisplay: string
 ): Promise<SendResult> {
-  const result = await rebroadcastOnce(pending, feeDisplay);
-  if (result.status !== 'rejected') return result;
-  return {
-    status: 'uncertain',
-    chain: result.chain,
-    reason: `${REBROADCAST_REFUSED_MESSAGE} The node said: ${result.reason}`,
-    pending,
-    feeDisplay,
-  };
+  switch (pending.chain) {
+    case 'btc':
+      return toResult(
+        'btc',
+        await rebroadcastBtcTxOutcome(pending.signed),
+        feeDisplay,
+        (signed) => ({
+          chain: 'btc',
+          signed,
+        })
+      );
+    case 'stx':
+      return toResult(
+        'stx',
+        await rebroadcastStxTxOutcome(pending.signed),
+        feeDisplay,
+        (signed) => ({
+          chain: 'stx',
+          signed,
+        })
+      );
+    case 'eth':
+      return toResult(
+        'eth',
+        await rebroadcastEthTxOutcome(pending.signed),
+        feeDisplay,
+        (signed) => ({
+          chain: 'eth',
+          signed,
+        })
+      );
+    case 'sol':
+      return toResult(
+        'sol',
+        await rebroadcastSolTxOutcome(pending.signed),
+        feeDisplay,
+        (signed) => ({
+          chain: 'sol',
+          signed,
+        })
+      );
+    case 'sui':
+      return toResult(
+        'sui',
+        await rebroadcastSuiTxOutcome(pending.signed),
+        feeDisplay,
+        (signed) => ({
+          chain: 'sui',
+          signed,
+        })
+      );
+  }
 }
 
 /** Key that blocks a second move of the same protected coin while one is uncertain. */

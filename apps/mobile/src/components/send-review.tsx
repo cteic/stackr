@@ -6,8 +6,10 @@ import {
   Button,
   Card,
   Col,
+  CopyButton,
   createHoldToConfirm,
   Label,
+  MonoValue,
   Row,
   terminalDark,
   Value,
@@ -253,6 +255,37 @@ export function SendResultCard({
         </Button>
         <Button variant="secondary" size="sm" disabled={busy} onPress={onCheckActivity}>
           Check activity
+        </Button>
+      </Row>
+    </Card>
+  );
+}
+
+export interface SendSentCardProps {
+  result: Extract<SendResult, { status: 'accepted' }>;
+  copy: (value: string) => Promise<void>;
+  onDone: () => void;
+}
+
+/** Shown once the network has the transaction, after a first send or a repeat. */
+export function SendSentCard({ result, copy, onDone }: SendSentCardProps) {
+  return (
+    <Card title="Sent" borderColor="success">
+      <Badge tone="success">Sent</Badge>
+      <Col gap="1">
+        <Label>Transaction ID</Label>
+        <MonoValue value={result.txid} head={12} tail={10} />
+      </Col>
+      {result.feeDisplay === '' ? null : (
+        <Col gap="1">
+          <Label>Network fee</Label>
+          <Value fontSize="3">{result.feeDisplay}</Value>
+        </Col>
+      )}
+      <Row justifyContent="space-between" gap="2">
+        <CopyButton value={result.txid} label="Copy txid" copy={copy} />
+        <Button variant="primary" size="sm" onPress={onDone}>
+          Done
         </Button>
       </Row>
     </Card>

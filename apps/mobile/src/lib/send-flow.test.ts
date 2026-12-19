@@ -286,6 +286,40 @@ describe('BTC quote, review and send', () => {
     expect(again.pending).toEqual(first.pending);
   });
 
+  it('reports a refused re-broadcast as accepted when the transaction is already on chain', async () => {
+    const signer = await makeInitializedSigner();
+    let posts = 0;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = urlOf(input);
+      if (url.endsWith('/utxo')) {
+        return Response.json([
+          { txid: CLEAN_TXID, vout: 0, value: 200_000, status: { confirmed: true } },
+        ]);
+      }
+      if (url.endsWith('/fee-estimates')) return Response.json({ '3': 7, '6': 5 });
+      if (url.endsWith('/status')) return Response.json({ confirmed: false });
+      if (url.endsWith('/tx')) {
+        posts += 1;
+        if (posts === 1) return new Response('gateway timeout', { status: 504 });
+        return new Response('bad-txns-inputs-missingorspent', { status: 400 });
+      }
+      throw new Error(`unexpected url ${url}`);
+    });
+    const quote = await quoteSend({
+      signer,
+      chain: 'btc',
+      recipient: BTC_RECIPIENT,
+      baseUnits: 50_000n,
+      feeTier: 'medium',
+      indexer: verifiedClean,
+    });
+    const first = await executeSend({ signer, quote, indexer: verifiedClean });
+    if (first.status !== 'uncertain') throw new Error('expected uncertain');
+
+    const again = await rebroadcast(first.pending, first.feeDisplay);
+    expect(again.status).toBe('accepted');
+  });
+
   it('reports a node refusal as rejected, not uncertain', async () => {
     const signer = await makeInitializedSigner();
     stubBtc(() => new Response('sendrawtransaction RPC error: dust', { status: 400 }));

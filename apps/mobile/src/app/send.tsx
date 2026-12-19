@@ -1,5 +1,5 @@
 import { BtcProtectionPanel } from '@/components/btc-protection-panel';
-import { SendResultCard, SendReviewCard } from '@/components/send-review';
+import { SendResultCard, SendReviewCard, SendSentCard } from '@/components/send-review';
 import { authenticateForReveal } from '@/lib/device-auth';
 import { getSigner, useLocalWallet } from '@/lib/local-wallet-singleton';
 import {
@@ -38,19 +38,7 @@ import { useUnprotectedBtcAssets } from '@/lib/unprotected-assets-singleton';
 import type { UnprotectedAsset } from '@/lib/unprotected-assets-store';
 import { chainMeta } from '@stackr/models';
 import type { ProtectedBtcCoin } from '@stackr/services';
-import {
-  Badge,
-  Button,
-  Card,
-  ChainBadge,
-  Col,
-  CopyButton,
-  Field,
-  Label,
-  MonoValue,
-  Row,
-  Value,
-} from '@stackr/wallet-ui';
+import { Badge, Button, Card, ChainBadge, Col, Field, Label, Row, Value } from '@stackr/wallet-ui';
 import * as Clipboard from 'expo-clipboard';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -450,23 +438,7 @@ export default function SendScreen() {
         </Row>
 
         {accepted !== null ? (
-          <Card title="Transaction broadcast" borderColor="success">
-            <Badge tone="success">Submitted to network</Badge>
-            <Col gap="1">
-              <Label>Transaction ID</Label>
-              <MonoValue value={accepted.txid} head={12} tail={10} />
-            </Col>
-            <Col gap="1">
-              <Label>Network fee</Label>
-              <Value fontSize="3">{accepted.feeDisplay}</Value>
-            </Col>
-            <Row justifyContent="space-between" gap="2">
-              <CopyButton value={accepted.txid} label="Copy txid" copy={copyTxid} />
-              <Button variant="primary" size="sm" onPress={() => router.back()}>
-                Done
-              </Button>
-            </Row>
-          </Card>
+          <SendSentCard result={accepted} copy={copyTxid} onDone={() => router.back()} />
         ) : (
           <>
             {failedResult === null ? null : (
