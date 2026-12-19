@@ -138,55 +138,60 @@ export function WalletDetailView({
           &larr; Back to Portfolio
         </Link>
 
-        <div className="mt-6 flex flex-wrap items-center gap-3">
-          <div>
+        <div className="mt-6">
+          <div className="flex flex-wrap items-center gap-3">
             <h1 className="break-all text-2xl font-bold">{wallet?.label ?? 'Wallet'}</h1>
-            <div className="mt-1 flex flex-wrap items-center gap-2">
-              <span className="text-sm text-muted-foreground">{meta.name}</span>
-              <AddressDisplayer address={address} className="text-xs text-muted-foreground" />
-              <CopyButton text={address} />
-            </div>
+            {wallet && (
+              <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    aria-label="Edit wallet label"
+                    onClick={() => setEditLabel(wallet.label)}
+                  >
+                    Edit
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogTitle>Edit Wallet Label</DialogTitle>
+                  <DialogDescription className="mt-2">
+                    Change the display name for this wallet.
+                  </DialogDescription>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (editLabel.trim()) {
+                        updateLabel(wallet.id, editLabel.trim());
+                        setDialogOpen(false);
+                      }
+                    }}
+                    className="mt-4 flex flex-col gap-3"
+                  >
+                    <Input
+                      label="Label"
+                      value={editLabel}
+                      onChange={(e) => setEditLabel(e.target.value)}
+                      required
+                    />
+                    <div className="flex justify-end gap-2">
+                      <DialogClose asChild>
+                        <Button variant="ghost" type="button">
+                          Cancel
+                        </Button>
+                      </DialogClose>
+                      <Button type="submit">Save</Button>
+                    </div>
+                  </form>
+                </DialogContent>
+              </Dialog>
+            )}
           </div>
-          {wallet && (
-            <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-              <DialogTrigger asChild>
-                <Button variant="ghost" size="sm" onClick={() => setEditLabel(wallet.label)}>
-                  Edit
-                </Button>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogTitle>Edit Wallet Label</DialogTitle>
-                <DialogDescription className="mt-2">
-                  Change the display name for this wallet.
-                </DialogDescription>
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (editLabel.trim()) {
-                      updateLabel(wallet.id, editLabel.trim());
-                      setDialogOpen(false);
-                    }
-                  }}
-                  className="mt-4 flex flex-col gap-3"
-                >
-                  <Input
-                    label="Label"
-                    value={editLabel}
-                    onChange={(e) => setEditLabel(e.target.value)}
-                    required
-                  />
-                  <div className="flex justify-end gap-2">
-                    <DialogClose asChild>
-                      <Button variant="ghost" type="button">
-                        Cancel
-                      </Button>
-                    </DialogClose>
-                    <Button type="submit">Save</Button>
-                  </div>
-                </form>
-              </DialogContent>
-            </Dialog>
-          )}
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <span className="text-sm text-muted-foreground">{meta.name}</span>
+            <AddressDisplayer address={address} className="text-xs text-muted-foreground" />
+            <CopyButton text={address} />
+          </div>
         </div>
 
         <Card className="mt-6 p-6">
