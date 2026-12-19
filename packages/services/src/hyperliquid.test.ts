@@ -6,6 +6,7 @@ import {
   fetchHyperliquidAccount,
   fetchHyperliquidCandles,
   fetchHyperliquidMarkets,
+  fetchHyperliquidMaxBuilderFee,
   fetchHyperliquidOpenOrders,
   fetchHyperliquidOrderBook,
   formatHyperliquidDecimal,
@@ -280,6 +281,27 @@ describe('hyperliquid services', () => {
         timestamp: 1710000005000,
       },
     ]);
+  });
+
+  it('reads the approved builder fee and refuses a reply that is not a fee', async () => {
+    const user = '0x1111111111111111111111111111111111111111';
+    const builder = '0xABCDEFabcdefABCDEFabcdefABCDEFabcdefABCD';
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(() => Promise.resolve(mockJsonResponse(10)));
+    await expect(fetchHyperliquidMaxBuilderFee(user, builder)).resolves.toBe(10);
+    expect(fetchMock).toHaveBeenCalledWith(
+      HYPERLIQUID_INFO_URL,
+      expect.objectContaining({
+        body: JSON.stringify({ type: 'maxBuilderFee', user, builder: builder.toLowerCase() }),
+      })
+    );
+
+    fetchMock.mockImplementation(() => Promise.resolve(mockJsonResponse({ fee: 10 })));
+    await expect(fetchHyperliquidMaxBuilderFee(user, builder)).rejects.toThrow();
+    await expect(fetchHyperliquidMaxBuilderFee('nope', builder)).rejects.toThrow(
+      'valid 0x EVM addresses'
+    );
   });
 
   it('reads every market input from Testnet when asked to', async () => {

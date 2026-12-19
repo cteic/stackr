@@ -264,13 +264,10 @@ export function createInitialPaperAccount(
   };
 }
 
-export function parsePaperAccountState(raw: string | null): PaperAccountState {
-  if (raw === null || raw.trim() === '') {
-    return createInitialPaperAccount();
-  }
+function parseStoredPaperAccount(raw: string): PaperAccountState | null {
   try {
     const data: unknown = JSON.parse(raw);
-    if (!isObjectRecord(data)) return createInitialPaperAccount();
+    if (!isObjectRecord(data)) return null;
     const {
       version,
       startingEquityUsd,
@@ -285,7 +282,6 @@ export function parsePaperAccountState(raw: string | null): PaperAccountState {
       version !== 1 ||
       !isPositiveFinite(startingEquityUsd) ||
       !isFiniteNumber(cashBalanceUsd) ||
-      cashBalanceUsd < 0 ||
       !isFiniteNumber(realizedPnlUsd) ||
       !isPositiveFinite(nextOid) ||
       !Number.isInteger(nextOid) ||
@@ -293,34 +289,34 @@ export function parsePaperAccountState(raw: string | null): PaperAccountState {
       !Array.isArray(openOrders) ||
       !Array.isArray(fills)
     ) {
-      return createInitialPaperAccount();
+      return null;
     }
 
     const parsedPositions: PaperPosition[] = [];
     for (const item of positions) {
       const p = parsePosition(item);
-      if (p === null) return createInitialPaperAccount();
+      if (p === null) return null;
       parsedPositions.push(p);
     }
 
     const parsedOrders: PaperOpenOrder[] = [];
     for (const item of openOrders) {
       const o = parseOpenOrder(item);
-      if (o === null) return createInitialPaperAccount();
+      if (o === null) return null;
       parsedOrders.push(o);
     }
 
     const parsedFills: PaperFill[] = [];
     for (const item of fills) {
       const f = parseFill(item);
-      if (f === null) return createInitialPaperAccount();
+      if (f === null) return null;
       parsedFills.push(f);
     }
 
     return {
       version: 1,
       startingEquityUsd,
-      cashBalanceUsd,
+      cashBalanceUsd: Math.max(0, cashBalanceUsd),
       realizedPnlUsd,
       nextOid,
       positions: parsedPositions,
@@ -328,8 +324,28 @@ export function parsePaperAccountState(raw: string | null): PaperAccountState {
       fills: parsedFills,
     };
   } catch {
-    return createInitialPaperAccount();
+    return null;
   }
+}
+
+export interface PaperAccountParseResult {
+  state: PaperAccountState;
+  /** True when stored state existed but was unreadable, so a fresh account replaced it. */
+  reset: boolean;
+}
+
+/** Parse stored paper state and say whether it had to be replaced. */
+export function parsePaperAccountStateResult(raw: string | null): PaperAccountParseResult {
+  if (raw === null || raw.trim() === '') {
+    return { state: createInitialPaperAccount(), reset: false };
+  }
+  const parsed = parseStoredPaperAccount(raw);
+  if (parsed === null) return { state: createInitialPaperAccount(), reset: true };
+  return { state: parsed, reset: false };
+}
+
+export function parsePaperAccountState(raw: string | null): PaperAccountState {
+  return parsePaperAccountStateResult(raw).state;
 }
 
 export function computePositionUnrealizedPnl(position: PaperPosition, markPx: number): number {
@@ -443,6 +459,7 @@ function executeFill(params: {
   let cashBalanceUsd = state.cashBalanceUsd;
   let realizedPnlUsd = state.realizedPnlUsd;
   let fillRealizedPnl = 0;
+  let chargedFeeUsd = feeUsd;
 
   if (existing === undefined) {
     const requiredMargin = notionalUsd / leverage;
@@ -489,6 +506,9 @@ function executeFill(params: {
       entryPx: weightedEntry,
       leverage: combinedLeverage,
       marginUsd: combinedMargin,
+      ...(existing.maxLeverage !== undefined
+        ? { maxLeverage: existing.maxLeverage }
+        : maxLeverageField),
     };
   } else {
     // Closing, liquidating, or flipping opposing position
@@ -503,9 +523,12 @@ function executeFill(params: {
       realizedPnlUsd += fillRealizedPnl;
     } else {
       const settledPricePnl = Math.max(-releasedMargin, priceDiff * closedSize);
-      fillRealizedPnl = settledPricePnl - feeUsd;
+      const cashBeforeFee = cashBalanceUsd + releasedMargin + settledPricePnl;
+      const feeCharged = Math.min(feeUsd, Math.max(0, cashBeforeFee));
+      chargedFeeUsd = feeCharged;
+      fillRealizedPnl = settledPricePnl - feeCharged;
       realizedPnlUsd += fillRealizedPnl;
-      cashBalanceUsd += releasedMargin + settledPricePnl - feeUsd;
+      cashBalanceUsd = Math.max(0, cashBeforeFee - feeCharged);
     }
 
     const remainingExisting = existing.size - closedSize;
@@ -548,14 +571,14 @@ function executeFill(params: {
     kind,
     price: fillPx,
     size: effectiveSize,
-    feeUsd,
+    feeUsd: chargedFeeUsd,
     realizedPnlUsd: fillRealizedPnl,
     timestamp: nowIso,
   };
 
   const nextState: PaperAccountState = {
     ...state,
-    cashBalanceUsd: roundCents(cashBalanceUsd),
+    cashBalanceUsd: Math.max(0, roundCents(cashBalanceUsd)),
     realizedPnlUsd,
     nextOid: state.nextOid + 1,
     positions: nextPositions,
