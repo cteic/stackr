@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { formatChange, formatCrypto, formatFiat, formatUsd, maskFiat } from './format.js';
+import {
+  formatChange,
+  formatCoinAmount,
+  formatCrypto,
+  formatFiat,
+  formatUsd,
+  maskFiat,
+} from './format.js';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -71,5 +78,24 @@ describe('maskFiat', () => {
 
   it('shows the value otherwise', () => {
     expect(maskFiat('$1,234.50', false)).toBe('$1,234.50');
+  });
+});
+
+describe('formatCoinAmount', () => {
+  it('groups thousands the same way fiat does', () => {
+    expect(formatCoinAmount('18500.00')).toBe('18,500.00');
+    expect(formatCoinAmount('1234567.8')).toBe('1,234,567.8');
+    expect(formatFiat(18500, 'usd')).toBe('$18,500.00');
+  });
+
+  it('keeps the fraction exactly as given', () => {
+    expect(formatCoinAmount('1.42500000')).toBe('1.42500000');
+    expect(formatCoinAmount('12345.123456789012345678')).toBe('12,345.123456789012345678');
+  });
+
+  it('keeps a leading sign and leaves small or non-numeric values alone', () => {
+    expect(formatCoinAmount('-2500')).toBe('-2,500');
+    expect(formatCoinAmount('999')).toBe('999');
+    expect(formatCoinAmount('n/a')).toBe('n/a');
   });
 });

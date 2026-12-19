@@ -19,7 +19,7 @@ import { selectActivityByWallet } from '@stackr/controllers';
 import { chainMeta, ChainSchema, validateAddress } from '@stackr/models';
 import type { Chain } from '@stackr/models';
 import { useBalance, usePrices } from '@stackr/queries';
-import { formatFiat, supportsTokenPositions } from '@stackr/services';
+import { formatCoinAmount, formatFiat, supportsTokenPositions } from '@stackr/services';
 import {
   AddressDisplayer,
   Button,
@@ -203,7 +203,7 @@ export function WalletDetailView({
           ) : balance ? (
             <>
               <div className="break-all text-2xl font-mono font-bold tabular-nums">
-                {maskFiat(`${balance.balance} ${meta.symbol}`, hideBalance)}
+                {maskFiat(`${formatCoinAmount(balance.balance)} ${meta.symbol}`, hideBalance)}
               </div>
               {fiatValue !== undefined && (
                 <div className="mt-1 text-sm tabular-nums text-muted-foreground">

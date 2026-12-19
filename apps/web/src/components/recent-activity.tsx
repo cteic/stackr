@@ -7,6 +7,7 @@ import { getDemoActivities, isDemoAddress } from '@/lib/demo-portfolio';
 import { maskFiat } from '@/lib/mask-fiat';
 import type { Wallet } from '@stackr/models';
 import { chainMeta } from '@stackr/models';
+import { formatCoinAmount } from '@stackr/services';
 import { Card, Skeleton } from '@stackr/ui';
 
 function formatRelativeTime(isoDate: string): string {
@@ -76,7 +77,7 @@ export function RecentActivity({
                 activity.amount === null
                   ? 'Amount unavailable'
                   : maskFiat(
-                      `${received ? '+' : '−'}${activity.amount} ${meta.symbol}`,
+                      `${received ? '+' : '−'}${formatCoinAmount(activity.amount)} ${meta.symbol}`,
                       hideBalance
                     );
               return (

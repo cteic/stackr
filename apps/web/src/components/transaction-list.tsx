@@ -4,6 +4,7 @@ import { DemoTxMarker, TxRowLink } from '@/components/tx-row-link';
 import { maskFiat } from '@/lib/mask-fiat';
 import type { Chain, Transaction } from '@stackr/models';
 import { chainMeta } from '@stackr/models';
+import { formatCoinAmount } from '@stackr/services';
 import { ItemLayout, Skeleton } from '@stackr/ui';
 
 interface TransactionListProps {
@@ -106,7 +107,7 @@ export function TransactionList({
                 {tx.amount === null
                   ? 'Amount unavailable'
                   : maskFiat(
-                      `${tx.type === 'receive' ? '+' : '-'}${tx.amount} ${meta.symbol}`,
+                      `${tx.type === 'receive' ? '+' : '-'}${formatCoinAmount(tx.amount)} ${meta.symbol}`,
                       hideBalance
                     )}
               </span>
