@@ -166,5 +166,6 @@ test('distinguishes unavailable Bitcoin Ordinals from an empty collection', asyn
   await expect(
     page.getByText('Bitcoin Ordinals are not shown: no indexer is configured.')
   ).toBeVisible();
-  await expect(page.getByRole('alert')).toHaveCount(0);
+  // Scoped to main: Next.js renders an empty route announcer with role="alert" outside it.
+  await expect(page.locator('main').getByRole('alert')).toHaveCount(0);
 });
