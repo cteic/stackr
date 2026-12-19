@@ -15,7 +15,8 @@ export type ChartAsset =
       symbol: string;
       label: string;
       wsPair: string;
-      midPrice: number;
+      /** Null for a symbol with no live feed: it has no known price to centre a book on. */
+      midPrice: number | null;
       /** False for a symbol outside the curated Kraken list: it has no known feed or price. */
       liveFeed: boolean;
     }
@@ -64,13 +65,14 @@ export function buildAssetOptions(input: {
     const key = resolved.symbol.toLowerCase();
     if (!seenTokenized.has(key)) {
       seenTokenized.add(key);
+      const curated = getKrakenTokenizedAsset(symbol) !== undefined;
       tokenized.push({
         kind: 'tokenized',
         symbol: resolved.symbol,
         label: resolved.shortLabel,
         wsPair: resolved.wsPair,
-        midPrice: resolved.fallbackMidPrice,
-        liveFeed: getKrakenTokenizedAsset(symbol) !== undefined,
+        midPrice: curated ? resolved.fallbackMidPrice : null,
+        liveFeed: curated,
       });
     }
     return true;

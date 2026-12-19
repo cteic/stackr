@@ -9,6 +9,7 @@ import MarketsPage from './page';
 const REAL_PRICE = 43_210;
 
 const stockSymbols = vi.hoisted((): string[] => []);
+const orderbookRequests = vi.hoisted((): { pair: string; midPrice?: number }[] => []);
 
 const assetOverride = vi.hoisted(() => {
   const state: { options: ChartAssetsModule.ChartAsset[] | null } = { options: null };
@@ -48,7 +49,10 @@ vi.mock('@/lib/chart-assets', async (importOriginal) => {
 });
 vi.mock('@stackr/queries', () => ({
   useLiveTicks: () => [],
-  useOrderbook: () => ({ orderbook: null }),
+  useOrderbook: (options: { pair: string; midPrice?: number }) => {
+    orderbookRequests.push(options);
+    return { orderbook: null };
+  },
   usePriceHistory: () => ({
     data: [
       { timestamp: 1_765_000_000_000, price: REAL_PRICE },
@@ -71,6 +75,7 @@ afterEach(() => {
   vi.useRealTimers();
   assetOverride.options = null;
   stockSymbols.length = 0;
+  orderbookRequests.length = 0;
   getDefaultStore().set(holdingsAtom, []);
 });
 
@@ -106,12 +111,14 @@ it('shows no live feed instead of a mock book for an xStock outside the curated 
       symbol: 'ZZZQx',
       label: 'ZZZQx',
       wsPair: 'ZZZQx/USD',
-      midPrice: 100,
+      midPrice: null,
       liveFeed: false,
     },
   ];
   render(<MarketsPage />);
   expect(flags()).toMatchObject({ isCrypto: false, noLiveFeed: true, syntheticBook: false });
+  expect(orderbookRequests.some((request) => request.pair === 'ZZZQx/USD')).toBe(false);
+  expect(orderbookRequests.some((request) => request.midPrice === 100)).toBe(false);
   expect(screen.queryByRole('button', { name: 'Live' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Mock' })).toBeNull();
 });
@@ -128,7 +135,7 @@ it('starts a newly picked asset live, so a synthetic choice never strands an ass
       symbol: 'ZZZQx',
       label: 'ZZZQx',
       wsPair: 'ZZZQx/USD',
-      midPrice: 100,
+      midPrice: null,
       liveFeed: false,
     },
   ];

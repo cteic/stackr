@@ -81,7 +81,10 @@ feature('chart asset options', () => {
     });
     then('the curated fund has a live feed and the unknown symbol does not', () => {
       expect(findAsset(options, 'tokenized:VTx')).toMatchObject({ liveFeed: true });
-      expect(findAsset(options, 'tokenized:ZZZQx')).toMatchObject({ liveFeed: false });
+      expect(findAsset(options, 'tokenized:ZZZQx')).toMatchObject({
+        liveFeed: false,
+        midPrice: null,
+      });
     });
   });
 });

@@ -112,9 +112,10 @@ export default function MarketsPage() {
 
   // Kraken quotes both native crypto pairs and tokenized xStocks (e.g. VTx/USD).
   // Traditional stocks keep the price chart alone and render no order book.
-  const krakenTarget = isTokenized
-    ? { pair: tokenizedAsset.wsPair, midPrice: tokenizedAsset.midPrice }
-    : cryptoPair(cryptoChain ?? 'btc');
+  const krakenTarget =
+    isTokenized && tokenizedAsset.midPrice !== null
+      ? { pair: tokenizedAsset.wsPair, midPrice: tokenizedAsset.midPrice }
+      : cryptoPair(cryptoChain ?? 'btc');
   const { pair, midPrice } = krakenTarget;
   const bookMode = hasKrakenFeed ? mode : 'mock';
   const liveEnabled = hasKrakenFeed && mode === 'live';
@@ -144,7 +145,7 @@ export default function MarketsPage() {
   const syntheticHistory = useMemo(() => {
     if (!syntheticPrices) return undefined;
     if (isCrypto) return generateSyntheticPriceHistory(cryptoChain, rangeDays, currency);
-    if (isTokenized && tokenizedAsset.liveFeed) {
+    if (isTokenized && tokenizedAsset.liveFeed && tokenizedAsset.midPrice !== null) {
       return generateSyntheticHistoryForPrice(
         tokenizedAsset.midPrice,
         rangeDays,
