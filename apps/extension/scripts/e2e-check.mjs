@@ -1,4 +1,5 @@
 import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
@@ -49,8 +50,57 @@ function assert(condition, message) {
   }
 }
 
+function startTestDappServer() {
+  const html = `<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Stackr Extension Provider E2E</title>
+    <script>
+      window.__eip6963Announcements = [];
+      window.addEventListener('eip6963:announceProvider', function (event) {
+        if (event && event.detail && event.detail.info) {
+          window.__eip6963Announcements.push({
+            uuid: event.detail.info.uuid,
+            name: event.detail.info.name,
+            icon: event.detail.info.icon,
+            rdns: event.detail.info.rdns,
+            provider: event.detail.provider,
+          });
+        }
+      });
+    </script>
+  </head>
+  <body><h1>Stackr Provider E2E</h1></body>
+</html>`;
+
+  const server = createServer((_req, res) => {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    res.end(html);
+  });
+
+  return new Promise((resolvePromise, rejectPromise) => {
+    server.once('error', rejectPromise);
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address();
+      if (address === null || typeof address === 'string') {
+        rejectPromise(new Error('Failed to bind ephemeral port on 127.0.0.1'));
+        return;
+      }
+      resolvePromise({
+        url: `http://127.0.0.1:${address.port}/`,
+        close: () =>
+          new Promise((done) => {
+            server.close(() => done());
+          }),
+      });
+    });
+  });
+}
+
 async function run() {
   const executablePath = resolveChromiumExecutable();
+  const dappServer = await startTestDappServer();
   const context = await chromium.launchPersistentContext(userDataDir, {
     ...(executablePath ? { executablePath } : {}),
     headless: false,
@@ -126,9 +176,110 @@ async function run() {
     await page.getByText('Bitcoin', { exact: true }).waitFor({ timeout: 5_000 });
 
     assert(pageErrors.length === 0, `Uncaught popup errors: ${pageErrors.join('; ')}`);
-    console.log(`PASS: MV3 extension E2E verified on chrome-extension://${extensionId}/popup.html`);
+
+    // Verify MAIN-world multi-chain provider injection on a local dApp page.
+    const dappPage = await context.newPage();
+    const dappPageErrors = [];
+    dappPage.on('pageerror', (err) => dappPageErrors.push(err.message));
+
+    await dappPage.goto(dappServer.url, { waitUntil: 'load' });
+    await dappPage.waitForFunction(() => Boolean(window.stackr), { timeout: 10_000 });
+
+    const providerCheck = await dappPage.evaluate(async () => {
+      window.dispatchEvent(new Event('eip6963:requestProvider'));
+      const announcements = Array.isArray(window.__eip6963Announcements)
+        ? window.__eip6963Announcements
+        : [];
+      const stackrAnnouncement = announcements.find((item) => item.rdns === 'ie.stackr.wallet');
+      const chainId = await window.stackr.ethereum.request({ method: 'eth_chainId' });
+
+      return {
+        announcementCount: announcements.length,
+        hasStackrEip6963: Boolean(stackrAnnouncement),
+        eip6963Name: stackrAnnouncement ? stackrAnnouncement.name : null,
+        eip6963IconIsBase64Svg: stackrAnnouncement
+          ? String(stackrAnnouncement.icon).startsWith('data:image/svg+xml;base64,')
+          : false,
+        eip6963ProviderMatches: stackrAnnouncement
+          ? stackrAnnouncement.provider === window.stackr.ethereum
+          : false,
+        hasEthereum:
+          Boolean(window.stackr.ethereum) &&
+          window.stackr.ethereum.isStackr === true &&
+          typeof window.stackr.ethereum.request === 'function' &&
+          window.ethereum === window.stackr.ethereum,
+        hasLeather:
+          Boolean(window.stackr.leather) &&
+          window.stackr.leather.isStackr === true &&
+          typeof window.stackr.leather.request === 'function' &&
+          window.LeatherProvider === window.stackr.leather &&
+          window.btc === window.stackr.leather &&
+          window.StacksProvider === window.stackr.leather,
+        hasStackrNativeProviders:
+          Boolean(window.stackr.btc) &&
+          window.stackr.btc.isStackr === true &&
+          typeof window.stackr.btc.request === 'function' &&
+          window.stackr.btc !== window.stackr.leather &&
+          Boolean(window.stackr.stacks) &&
+          window.stackr.stacks.isStackr === true &&
+          typeof window.stackr.stacks.request === 'function' &&
+          window.stackr.stacks !== window.stackr.leather &&
+          Boolean(window.stackr.solana) &&
+          window.stackr.solana.isStackr === true &&
+          typeof window.stackr.solana.getAddress === 'function' &&
+          typeof window.stackr.solana.signMessage === 'function',
+        hasSolana:
+          Boolean(window.phantom) &&
+          Boolean(window.phantom.solana) &&
+          window.phantom.solana.isStackr === true &&
+          window.phantom.solana.isPhantom === false &&
+          window.phantom.solana.isConnected === false &&
+          window.phantom.solana.publicKey === null &&
+          typeof window.phantom.solana.connect === 'function' &&
+          typeof window.phantom.solana.disconnect === 'function' &&
+          typeof window.phantom.solana.signMessage === 'function' &&
+          typeof window.phantom.solana.signTransaction === 'function' &&
+          typeof window.phantom.solana.on === 'function' &&
+          typeof window.phantom.solana.off === 'function',
+        chainId,
+      };
+    });
+
+    assert(
+      providerCheck.hasStackrEip6963,
+      `Expected eip6963:announceProvider with rdns 'ie.stackr.wallet' (got ${providerCheck.announcementCount} announcements)`
+    );
+    assert(
+      providerCheck.eip6963Name === 'Stackr Wallet',
+      `Unexpected EIP-6963 name: ${providerCheck.eip6963Name}`
+    );
+    assert(providerCheck.eip6963IconIsBase64Svg, 'Expected base64 SVG data URI for EIP-6963 icon');
+    assert(
+      providerCheck.eip6963ProviderMatches,
+      'Expected EIP-6963 provider to match window.stackr.ethereum'
+    );
+    assert(providerCheck.hasEthereum, 'Expected window.stackr.ethereum and window.ethereum');
+    assert(
+      providerCheck.hasLeather,
+      'Expected window.stackr.leather, window.LeatherProvider, window.btc, and window.StacksProvider'
+    );
+    assert(
+      providerCheck.hasStackrNativeProviders,
+      'Expected preserved window.stackr.btc, window.stackr.stacks, and window.stackr.solana contracts'
+    );
+    assert(providerCheck.hasSolana, 'Expected Phantom-compatible window.phantom.solana');
+    assert(
+      providerCheck.chainId === '0x1',
+      `Expected live MV3 eth_chainId roundtrip to return '0x1', got ${String(providerCheck.chainId)}`
+    );
+    assert(dappPageErrors.length === 0, `Uncaught dApp page errors: ${dappPageErrors.join('; ')}`);
+
+    console.log(
+      `PASS: MV3 extension E2E verified on chrome-extension://${extensionId}/popup.html and ${dappServer.url}`
+    );
   } finally {
     await context.close();
+    await dappServer.close();
     rmSync(userDataDir, { recursive: true, force: true });
   }
 }
