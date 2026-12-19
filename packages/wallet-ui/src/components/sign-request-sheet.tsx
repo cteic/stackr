@@ -61,20 +61,20 @@ export function SignRequestSheet({
   useEffect(() => hold.dispose, [hold]);
 
   return (
-    <Panel gap="$4">
+    <Panel gap="4">
       <Row justifyContent="space-between">
         <ChainBadge chain={chain} />
         <Label>{origin}</Label>
       </Row>
 
-      <Col gap="$2">
+      <Col gap="2">
         <Value emphasis>{title}</Value>
         <Value tone="muted">{summary}</Value>
       </Col>
 
-      <Col gap="$3">
+      <Col gap="3">
         {fields.map((field) => (
-          <Row key={field.label} justifyContent="space-between" gap="$3">
+          <Row key={field.label} justifyContent="space-between" gap="3">
             <Label>{field.label}</Label>
             <Value flexShrink={1} textAlign="right">
               {field.value}
@@ -84,13 +84,13 @@ export function SignRequestSheet({
       </Col>
 
       {warning !== undefined ? (
-        <Panel borderColor="$warning" gap="$1">
+        <Panel borderColor="warning" gap="1">
           <Label>warning</Label>
           <Value tone="warning">{warning}</Value>
         </Panel>
       ) : null}
 
-      <Col gap="$2">
+      <Col gap="2">
         <ActionButton
           tone="primary"
           onPressIn={hold.start}
@@ -101,8 +101,8 @@ export function SignRequestSheet({
             {progress > 0 && progress < 1 ? 'keep holding…' : 'hold to approve'}
           </ActionButtonText>
         </ActionButton>
-        <View height={2} backgroundColor="$muted">
-          <View height={2} width={`${Math.round(progress * 100)}%`} backgroundColor="$primary" />
+        <View height={2} backgroundColor="muted">
+          <View height={2} width={`${Math.round(progress * 100)}%`} backgroundColor="primary" />
         </View>
         <ActionButton tone="danger" onPress={onReject} testID="sign-reject">
           <ActionButtonText tone="danger">reject</ActionButtonText>

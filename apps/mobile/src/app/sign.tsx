@@ -1,8 +1,9 @@
+import { Button } from '@/components/controls';
 import { SignRequestSheet } from '@/components/sign-request-sheet';
 import { useSignQueue } from '@/lib/sign-queue-singleton';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Button, Text, YStack } from 'tamagui';
+import { Text, YStack } from 'tamagui';
 
 export default function SignScreen() {
   const { queue, resolve, enqueue } = useSignQueue();

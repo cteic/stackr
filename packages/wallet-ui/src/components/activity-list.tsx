@@ -36,8 +36,8 @@ function statusTone(status: ActivityItem['status'], direction: ActivityItem['dir
 
 export function ActivityRow({ item, now, hidden = false }: ActivityRowProps) {
   return (
-    <Row justifyContent="space-between" paddingVertical="$3" gap="$3">
-      <Col gap="$1" flexShrink={1}>
+    <Row justifyContent="space-between" paddingVertical="3" gap="3">
+      <Col gap="1" flexShrink={1}>
         <ChainBadge chain={item.chain} />
         {item.counterparty !== undefined ? (
           <Label>
@@ -45,7 +45,7 @@ export function ActivityRow({ item, now, hidden = false }: ActivityRowProps) {
           </Label>
         ) : null}
       </Col>
-      <Col gap="$1" alignItems="flex-end">
+      <Col gap="1" alignItems="flex-end">
         <Value tone={statusTone(item.status, item.direction)}>
           {hidden ? HIDDEN_VALUE : formatSignedAmount(item.direction, item.amount, item.symbol)}
         </Value>
@@ -73,14 +73,14 @@ export function ActivityList({
 }: ActivityListProps) {
   if (items.length === 0) {
     return (
-      <Panel alignItems="center" paddingVertical="$8">
+      <Panel alignItems="center" paddingVertical="8">
         <Label>{emptyMessage}</Label>
       </Panel>
     );
   }
 
   return (
-    <Panel paddingVertical="$1">
+    <Panel paddingVertical="1">
       {items.map((item) => (
         <ActivityRow key={item.id} item={item} now={now} hidden={hidden} />
       ))}

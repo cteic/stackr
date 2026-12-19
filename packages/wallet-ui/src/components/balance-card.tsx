@@ -26,12 +26,12 @@ export function BalanceCard({
   const { symbol } = chainMeta[chain];
 
   return (
-    <Panel gap="$3">
+    <Panel gap="3">
       <Row justifyContent="space-between">
         <ChainBadge chain={chain} />
         {address !== undefined ? <Label>{truncateAddress(address)}</Label> : null}
       </Row>
-      <Col gap="$1">
+      <Col gap="1">
         <Value emphasis>{hidden ? HIDDEN_VALUE : `${balance} ${symbol}`}</Value>
         {fiatValue !== undefined ? (
           <Value tone="muted">{hidden ? HIDDEN_VALUE : fiatValue}</Value>

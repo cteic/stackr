@@ -64,13 +64,20 @@ export function formatCrosshairTime(ms: number): string {
   return crosshairTime.format(ms);
 }
 
-/**
- * The `days` value that picks the right axis label granularity for a candle
- * interval in `formatAxisTime`: month and day for intraday candles, month and
- * year for daily and weekly ones.
- */
-export function candleAxisDays(interval: CandleInterval): number {
-  return interval === '1d' || interval === '1w' ? 365 : 30;
+const candleDay = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  timeZone: 'UTC',
+});
+const candleMonth = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  year: '2-digit',
+  timeZone: 'UTC',
+});
+
+/** Keep axis labels on the same UTC calendar as the candle crosshair. */
+export function formatCandleAxisTime(ms: number, interval: CandleInterval): string {
+  return (interval === '1w' ? candleMonth : candleDay).format(ms);
 }
 
 export function candleChartTitle(chain: Chain): string {
