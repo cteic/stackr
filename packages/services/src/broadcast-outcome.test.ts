@@ -1,3 +1,4 @@
+import { keccak256 } from 'viem';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { isBroadcastOutcomeError } from './broadcast-outcome.js';
@@ -70,9 +71,9 @@ describe('broadcast outcomes', () => {
     stubFetch(async () =>
       Response.json({ jsonrpc: '2.0', id: 1, error: { code: -32000, message: 'already known' } })
     );
-    await expect(broadcastEthTxOutcome('0x02aa')).resolves.toMatchObject({
-      status: 'uncertain',
-      signed: '0x02aa',
+    await expect(broadcastEthTxOutcome('0x02aa')).resolves.toEqual({
+      status: 'accepted',
+      txid: keccak256('0x02aa'),
     });
   });
 
