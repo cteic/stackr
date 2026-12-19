@@ -1,6 +1,6 @@
 import { BackupBanner } from '@/components/backup-banner';
 import { BalanceCard } from '@/components/balance-card';
-import { Button } from '@/components/controls';
+import { Button, screenContentStyle } from '@/components/controls';
 import { useAccountBalances, usePrices } from '@/lib/queries';
 import { useSignQueue } from '@/lib/sign-queue-singleton';
 import { useBackupStatus } from '@/lib/use-backup-status';
@@ -64,8 +64,8 @@ export default function BalanceScreen() {
   return (
     <ScrollView
       flex={1}
-      backgroundColor="$background"
-      contentContainerStyle={{ padding: 20, paddingTop: 72, gap: 20 }}
+      backgroundColor="background"
+      contentContainerStyle={screenContentStyle}
       refreshControl={
         <RefreshControl
           refreshing={balances.isRefetching}
@@ -78,14 +78,14 @@ export default function BalanceScreen() {
       }
     >
       <XStack justifyContent="space-between" alignItems="center">
-        <Text color="$text" fontSize="$5" fontWeight="700">
+        <Text color="text" fontSize="5" fontWeight="700">
           Stackr Wallet
         </Text>
-        <XStack gap="$2">
+        <XStack gap="2">
           {queue.length === 0 ? null : (
             <Link href="/sign" asChild>
-              <Button size="sm" backgroundColor="$accent">
-                <Text color="$accentText" fontSize="$3" fontWeight="700">
+              <Button size="sm" backgroundColor="accent">
+                <Text color="accentText" fontSize="3" fontWeight="700">
                   {queue.length} to sign
                 </Text>
               </Button>
@@ -93,13 +93,13 @@ export default function BalanceScreen() {
           )}
           <Link href="/link" asChild>
             <Button size="sm" chromeless>
-              <Text color="$textMuted" fontSize="$3">
+              <Text color="textMuted" fontSize="3">
                 Link web
               </Text>
             </Button>
           </Link>
           <Button size="sm" chromeless onPress={() => void logout()}>
-            <Text color="$textMuted" fontSize="$3">
+            <Text color="textMuted" fontSize="3">
               Sign out
             </Text>
           </Button>

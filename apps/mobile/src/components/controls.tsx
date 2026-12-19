@@ -1,4 +1,5 @@
-import { styled, View, type GetProps } from 'tamagui';
+import { Input as InputBase } from '@tamagui/input';
+import { style, styled, View, type GetProps } from 'tamagui';
 
 /**
  * The app's own Button, matching the stock Tamagui Button under this app's
@@ -11,7 +12,7 @@ import { styled, View, type GetProps } from 'tamagui';
  * read.
  */
 const ButtonFrame = styled(View, {
-  name: 'Button',
+  displayName: 'Button',
   role: 'button',
   tabIndex: 0,
   flexDirection: 'row',
@@ -19,14 +20,14 @@ const ButtonFrame = styled(View, {
   alignItems: 'center',
   justifyContent: 'center',
   cursor: 'pointer',
-  backgroundColor: '$background',
+  backgroundColor: 'background',
   borderWidth: 1,
   borderColor: 'transparent',
 
   variants: {
     size: {
-      md: { height: '$4', paddingHorizontal: '$4', borderRadius: '$3', gap: '$4' },
-      sm: { height: '$3', paddingHorizontal: '$3', borderRadius: '$3', gap: '$3' },
+      md: { height: '4', paddingHorizontal: '4', borderRadius: '3', gap: '4' },
+      sm: { height: '3', paddingHorizontal: '3', borderRadius: '3', gap: '3' },
     },
     chromeless: {
       true: {
@@ -45,6 +46,30 @@ const ButtonFrame = styled(View, {
   },
 });
 
+/**
+ * The app's own Input, matching the stock Tamagui 2 Input under this config:
+ * 16px high with 12px horizontal padding and an 8px radius, in the body
+ * family with no font size of its own.
+ */
+export const Input = styled(InputBase, {
+  displayName: 'Input',
+  fontFamily: 'body',
+  height: '4',
+  paddingHorizontal: '3',
+  borderRadius: '3',
+  borderWidth: 1,
+  color: 'color',
+  backgroundColor: 'background',
+});
+
+/**
+ * Content padding for the scrolling wallet screens. Tamagui 3 types a
+ * ScrollView's `contentContainerStyle` as a piece built by `style()`.
+ */
+export const screenContentStyle = style({ padding: 20, paddingTop: 72, gap: 20 });
+
+type ButtonProps = Omit<GetProps<typeof ButtonFrame>, 'disabled'> & { disabled?: boolean };
+
 export function Button({
   disabled = false,
   tabIndex = 0,
@@ -54,7 +79,7 @@ export function Button({
   onPressOut,
   onLongPress,
   ...props
-}: GetProps<typeof ButtonFrame>) {
+}: ButtonProps) {
   return (
     <ButtonFrame
       {...props}

@@ -18,9 +18,12 @@ const animations = createAnimations({
   slow: { type: 'timing', duration: 350 },
 });
 
+// Text with no fontFamily resolves its fontSize from this font. Tamagui 2
+// resolved those sizes from the space scale instead, so the sizes here mirror
+// space to keep every screen as it was.
 const body = createFont({
   family: '-apple-system, BlinkMacSystemFont, Inter, sans-serif',
-  size: { 1: 11, 2: 12, 3: 13, 4: 15, 5: 17, 6: 20, 7: 24, 8: 32, 9: 40 },
+  size: { 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 7: 32, 8: 40, 9: 48 },
   lineHeight: { 1: 14, 2: 16, 3: 18, 4: 20, 5: 24, 6: 28, 7: 32, 8: 40, 9: 48 },
   weight: { 1: '400', 4: '500', 6: '600', 8: '700' },
   letterSpacing: { 1: 0, 4: 0, 8: -0.5 },
@@ -50,7 +53,7 @@ const tokens = createTokens({
     accent: '#ff9f0a',
     accentText: '#0b0d10',
   },
-  size: { 0: 0, 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 7: 32, 8: 40, 9: 48, 10: 64, true: 16 },
+  size: { 0: 0, 1: 4, 2: 8, 3: 12, 4: 16, 5: 20, 6: 24, 7: 32, 8: 40, 9: 48, 10: 64 },
   space: {
     0: 0,
     1: 4,
@@ -62,10 +65,9 @@ const tokens = createTokens({
     7: 32,
     8: 40,
     9: 48,
-    true: 16,
   },
-  radius: { 0: 0, 1: 4, 2: 6, 3: 8, 4: 12, 5: 16, true: 8 },
-  zIndex: { 0: 0, 1: 100, 2: 200, 3: 300, true: 100 },
+  radius: { 0: 0, 1: 4, 2: 6, 3: 8, 4: 12, 5: 16 },
+  zIndex: { 0: 0, 1: 100, 2: 200, 3: 300 },
 });
 
 export const config = createTamagui({

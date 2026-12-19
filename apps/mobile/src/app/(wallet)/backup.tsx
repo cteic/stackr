@@ -1,4 +1,4 @@
-import { Button } from '@/components/controls';
+import { Button, Input, screenContentStyle } from '@/components/controls';
 import { walletVisualTokens as visual } from '@/components/wallet-visual-tokens';
 import {
   backupFlowReducer,
@@ -18,7 +18,7 @@ import { useFocusEffect } from 'expo-router';
 import * as ScreenCapture from 'expo-screen-capture';
 import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
 import { Platform, Share, View } from 'react-native';
-import { Input, ScrollView, Text, XStack, YStack } from 'tamagui';
+import { ScrollView, Text, XStack, YStack } from 'tamagui';
 
 const screenGuard = createScreenGuard(ScreenCapture);
 const expiringClipboard = createExpiringClipboard(Clipboard, (fn, ms) => {
@@ -147,7 +147,7 @@ export default function BackupScreen() {
     <ScrollView
       flex={1}
       backgroundColor={visual.colour.background}
-      contentContainerStyle={{ padding: 20, paddingTop: 72, gap: 20 }}
+      contentContainerStyle={screenContentStyle}
     >
       <Text color={visual.colour.text} fontSize={visual.typeSize[5]} fontWeight="700">
         Backup & keys
@@ -234,7 +234,7 @@ export default function BackupScreen() {
               >
                 <Text
                   color={visual.colour.textMuted}
-                  fontSize={visual.typeSize[2]}
+                  fontSize={visual.typeSize[1]}
                   fontFamily={visual.family.mono}
                 >
                   {index + 1}

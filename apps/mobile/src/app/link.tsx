@@ -41,59 +41,59 @@ export default function LinkScreen() {
   }
 
   return (
-    <YStack flex={1} backgroundColor="$background" padding="$5" gap="$4">
-      <Text color="$text" fontSize="$5" fontWeight="700">
+    <YStack flex={1} backgroundColor="background" padding="5" gap="4">
+      <Text color="text" fontSize="5" fontWeight="700">
         Connect to Stackr web
       </Text>
 
       {!isLinkAvailable() ? (
-        <Text color="$textMuted" fontSize="$3">
+        <Text color="textMuted" fontSize="3">
           Pairing is not configured in this build.
         </Text>
       ) : link.status === 'paired' ? (
-        <YStack gap="$4">
-          <Text color="$text" fontSize="$3">
+        <YStack gap="4">
+          <Text color="text" fontSize="3">
             Paired with stackr.ie. Your addresses are shared and sign requests from the portfolio
             will appear here for approval.
           </Text>
           <Button onPress={() => void disconnect()}>
-            <Text color="$text" fontSize="$3" fontWeight="700">
+            <Text color="text" fontSize="3" fontWeight="700">
               Disconnect
             </Text>
           </Button>
         </YStack>
       ) : scanning ? (
-        <YStack flex={1} gap="$3">
+        <YStack flex={1} gap="3">
           <CameraView
             style={{ flex: 1 }}
             barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
             onBarcodeScanned={(result) => onScanned(result.data)}
           />
           <Button chromeless onPress={() => setScanning(false)}>
-            <Text color="$textMuted" fontSize="$3">
+            <Text color="textMuted" fontSize="3">
               Cancel
             </Text>
           </Button>
         </YStack>
       ) : (
-        <YStack gap="$4">
-          <Text color="$textMuted" fontSize="$3">
+        <YStack gap="4">
+          <Text color="textMuted" fontSize="3">
             On stackr.ie, open Connect wallet and choose Stackr Wallet, then scan the QR code it
             shows. The connection is end-to-end encrypted — the relay never sees your addresses.
           </Text>
           {link.status === 'pairing' ? (
-            <Text color="$textMuted" fontSize="$3">
+            <Text color="textMuted" fontSize="3">
               Pairing…
             </Text>
           ) : (
-            <Button backgroundColor="$accent" onPress={() => void beginScan()}>
-              <Text color="$accentText" fontSize="$3" fontWeight="700">
+            <Button backgroundColor="accent" onPress={() => void beginScan()}>
+              <Text color="accentText" fontSize="3" fontWeight="700">
                 Scan pairing code
               </Text>
             </Button>
           )}
           {link.status === 'error' ? (
-            <Text color="$negative" fontSize="$3">
+            <Text color="negative" fontSize="3">
               {link.message}
             </Text>
           ) : null}
@@ -101,7 +101,7 @@ export default function LinkScreen() {
       )}
 
       <Button chromeless onPress={() => router.back()}>
-        <Text color="$textMuted" fontSize="$3">
+        <Text color="textMuted" fontSize="3">
           Back
         </Text>
       </Button>
