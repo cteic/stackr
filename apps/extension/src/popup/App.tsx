@@ -8,13 +8,51 @@ import type { PopupStateSnapshot } from '../background/index.js';
 import type {
   BtcFeeTier,
   ExtensionBtcSendResult,
+  ExtensionEthSendResult,
+  ExtensionSolSendResult,
   ExtensionStxSendResult,
+  ExtensionSuiSendResult,
 } from '../background/send.js';
 import { getChromeApi } from '../chrome-types.js';
 import { ExtensionActivityPanel } from './activity-panel.js';
-import { estimateExtensionTransferPreview, type ExtensionFeePreview } from './send-fee-preview.js';
+import {
+  estimateExtensionTransferPreview,
+  formatBaseUnitsExact,
+  type ExtensionFeePreview,
+} from './send-fee-preview.js';
 
 const CHAIN_ORDER: readonly SignerChain[] = ['btc', 'stx', 'eth', 'sol', 'sui'];
+const BTC_FEE_TIERS: readonly BtcFeeTier[] = ['slow', 'medium', 'fast'];
+
+function sendRecipientPlaceholder(chain: SignerChain): string {
+  switch (chain) {
+    case 'btc':
+      return 'bc1p… / bc1q…';
+    case 'stx':
+      return 'SP…';
+    case 'eth':
+      return '0x… (40 hex chars)';
+    case 'sol':
+      return 'Base58 Solana address';
+    case 'sui':
+      return '0x… (64 hex chars)';
+  }
+}
+
+function sendAmountPlaceholder(chain: SignerChain): string {
+  switch (chain) {
+    case 'btc':
+      return '0.001';
+    case 'stx':
+      return '10';
+    case 'eth':
+      return '0.05';
+    case 'sol':
+      return '0.5';
+    case 'sui':
+      return '5';
+  }
+}
 
 const CHAIN_COLORS: Record<SignerChain, string> = {
   btc: '#f7931a',
@@ -128,7 +166,7 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const [sendChain, setSendChain] = useState<'btc' | 'stx'>('btc');
+  const [sendChain, setSendChain] = useState<SignerChain>('btc');
   const [sendRecipient, setSendRecipient] = useState('');
   const [sendAmount, setSendAmount] = useState('');
   const [sendFeeTier, setSendFeeTier] = useState<BtcFeeTier>('medium');
@@ -139,7 +177,7 @@ export function App() {
   const [sendFeePreview, setSendFeePreview] = useState<ExtensionFeePreview | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
   const [sendResult, setSendResult] = useState<{
-    chain: 'btc' | 'stx';
+    chain: SignerChain;
     txid: string;
     feeLabel: string;
   } | null>(null);
@@ -284,7 +322,7 @@ export function App() {
     setSendResult(null);
   }
 
-  function resetSendForm(nextChain?: 'btc' | 'stx') {
+  function resetSendForm(nextChain?: SignerChain) {
     if (nextChain !== undefined) {
       setSendChain(nextChain);
     }
@@ -327,28 +365,69 @@ export function App() {
     setSendBusy(true);
     setSendError(null);
     try {
-      if (sendChain === 'btc') {
-        const res = await sendPopupCommand<ExtensionBtcSendResult>('sendBtc', {
-          recipient: sendRecipient.trim(),
-          amountText: sendAmount.trim(),
-          feeTier: sendFeeTier,
-        });
-        setSendResult({
-          chain: 'btc',
-          txid: res.txid,
-          feeLabel: `${res.feeSats} sats`,
-        });
-      } else {
-        const res = await sendPopupCommand<ExtensionStxSendResult>('sendStx', {
-          recipient: sendRecipient.trim(),
-          amountText: sendAmount.trim(),
-          memo: sendMemo.trim().length > 0 ? sendMemo.trim() : undefined,
-        });
-        setSendResult({
-          chain: 'stx',
-          txid: res.txid,
-          feeLabel: `${res.feeMicroStx} µSTX`,
-        });
+      switch (sendChain) {
+        case 'btc': {
+          const res = await sendPopupCommand<ExtensionBtcSendResult>('sendBtc', {
+            recipient: sendRecipient.trim(),
+            amountText: sendAmount.trim(),
+            feeTier: sendFeeTier,
+          });
+          setSendResult({
+            chain: 'btc',
+            txid: res.txid,
+            feeLabel: `${res.feeSats} sats`,
+          });
+          break;
+        }
+        case 'stx': {
+          const res = await sendPopupCommand<ExtensionStxSendResult>('sendStx', {
+            recipient: sendRecipient.trim(),
+            amountText: sendAmount.trim(),
+            memo: sendMemo.trim().length > 0 ? sendMemo.trim() : undefined,
+          });
+          setSendResult({
+            chain: 'stx',
+            txid: res.txid,
+            feeLabel: `${res.feeMicroStx} uSTX`,
+          });
+          break;
+        }
+        case 'eth': {
+          const res = await sendPopupCommand<ExtensionEthSendResult>('sendEth', {
+            recipient: sendRecipient.trim(),
+            amountText: sendAmount.trim(),
+          });
+          setSendResult({
+            chain: 'eth',
+            txid: res.txid,
+            feeLabel: `${formatBaseUnitsExact(BigInt(res.estimatedFeeWei), 18)} ETH`,
+          });
+          break;
+        }
+        case 'sol': {
+          const res = await sendPopupCommand<ExtensionSolSendResult>('sendSol', {
+            recipient: sendRecipient.trim(),
+            amountText: sendAmount.trim(),
+          });
+          setSendResult({
+            chain: 'sol',
+            txid: res.txid,
+            feeLabel: `${formatBaseUnitsExact(BigInt(res.feeLamports), 9)} SOL`,
+          });
+          break;
+        }
+        case 'sui': {
+          const res = await sendPopupCommand<ExtensionSuiSendResult>('sendSui', {
+            recipient: sendRecipient.trim(),
+            amountText: sendAmount.trim(),
+          });
+          setSendResult({
+            chain: 'sui',
+            txid: res.txid,
+            feeLabel: `~${formatBaseUnitsExact(BigInt(res.estimatedFeeMist), 9)} SUI`,
+          });
+          break;
+        }
       }
       setSendStep('sent');
 
@@ -616,27 +695,21 @@ export function App() {
               </div>
 
               {sendStep !== 'sent' ? (
-                <div style={{ display: 'flex', gap: 6 }}>
-                  <button
-                    style={{
-                      ...(sendChain === 'btc' ? styles.primaryBtn : styles.secondaryBtn),
-                      flex: 1,
-                    }}
-                    disabled={sendBusy}
-                    onClick={() => resetSendForm('btc')}
-                  >
-                    BTC
-                  </button>
-                  <button
-                    style={{
-                      ...(sendChain === 'stx' ? styles.primaryBtn : styles.secondaryBtn),
-                      flex: 1,
-                    }}
-                    disabled={sendBusy}
-                    onClick={() => resetSendForm('stx')}
-                  >
-                    STX
-                  </button>
+                <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                  {CHAIN_ORDER.map((option) => (
+                    <button
+                      key={option}
+                      style={{
+                        ...(sendChain === option ? styles.primaryBtn : styles.secondaryBtn),
+                        flex: 1,
+                        padding: '6px 6px',
+                      }}
+                      disabled={sendBusy}
+                      onClick={() => resetSendForm(option)}
+                    >
+                      {option.toUpperCase()}
+                    </button>
+                  ))}
                 </div>
               ) : null}
 
@@ -660,10 +733,10 @@ export function App() {
                     trimmedRecipient.length > 0
                       ? validateAddress(sendChain, trimmedRecipient)
                       : null;
-                  const maxDecimals = sendChain === 'btc' ? 8 : 6;
+                  const maxDecimals = chainMeta[sendChain].decimals;
                   const amountOk = isPositiveDecimalAmount(sendAmount, maxDecimals);
                   const memoBytes = new TextEncoder().encode(sendMemo.trim()).length;
-                  const memoOk = sendChain === 'btc' || memoBytes <= 34;
+                  const memoOk = sendChain !== 'stx' || memoBytes <= 34;
                   const canReview =
                     recipientCheck?.valid === true && amountOk && memoOk && !sendBusy;
 
@@ -676,7 +749,7 @@ export function App() {
                         <input
                           id="send-recipient"
                           style={styles.input}
-                          placeholder={sendChain === 'btc' ? 'bc1p… / bc1q…' : 'SP…'}
+                          placeholder={sendRecipientPlaceholder(sendChain)}
                           value={sendRecipient}
                           onChange={(e) => {
                             setSendRecipient(e.target.value);
@@ -698,7 +771,7 @@ export function App() {
                           id="send-amount"
                           style={styles.input}
                           inputMode="decimal"
-                          placeholder={sendChain === 'btc' ? '0.001' : '10'}
+                          placeholder={sendAmountPlaceholder(sendChain)}
                           value={sendAmount}
                           onChange={(e) => {
                             setSendAmount(e.target.value);
@@ -711,7 +784,7 @@ export function App() {
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                           <div style={styles.muted}>Network Fee Tier</div>
                           <div style={{ display: 'flex', gap: 6 }}>
-                            {(['slow', 'medium', 'fast'] as const).map((tier) => (
+                            {BTC_FEE_TIERS.map((tier) => (
                               <button
                                 key={tier}
                                 style={{
@@ -727,7 +800,9 @@ export function App() {
                             ))}
                           </div>
                         </div>
-                      ) : (
+                      ) : null}
+
+                      {sendChain === 'stx' ? (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                           <label style={styles.muted} htmlFor="send-memo">
                             Memo (optional, {memoBytes}/34 bytes)
@@ -748,7 +823,7 @@ export function App() {
                             </div>
                           ) : null}
                         </div>
-                      )}
+                      ) : null}
 
                       <button
                         style={styles.primaryBtn}
@@ -793,7 +868,8 @@ export function App() {
                         <span style={styles.muted}>Fee Tier: </span>
                         <span style={{ textTransform: 'uppercase' }}>{sendFeeTier}</span>
                       </div>
-                    ) : sendMemo.trim().length > 0 ? (
+                    ) : null}
+                    {sendChain === 'stx' && sendMemo.trim().length > 0 ? (
                       <div>
                         <span style={styles.muted}>Memo: </span>
                         <span>{sendMemo.trim()}</span>

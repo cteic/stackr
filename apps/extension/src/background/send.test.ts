@@ -8,8 +8,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   executeExtensionBtcSend,
+  executeExtensionEthSend,
   executeExtensionProtectedCoinTransfer,
+  executeExtensionSolSend,
   executeExtensionStxSend,
+  executeExtensionSuiSend,
   parseDecimalBaseUnits,
 } from './send.js';
 
@@ -246,5 +249,156 @@ describe('extension send helpers', () => {
         memo: 'x'.repeat(35),
       })
     ).rejects.toThrow('34 bytes');
+  });
+
+  it('builds, signs, and broadcasts an EIP-1559 ETH send end-to-end', async () => {
+    const signer = createSigner(createMemoryStorage());
+    await signer.initialize(TEST_MNEMONIC);
+    const recipient = (await signer.getAccount('eth', 1)).address;
+    const expectedTxid = `0x${'e'.repeat(64)}`;
+    let rawSignedTx = '';
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      const body = JSON.parse(String(init?.body ?? '{}'));
+      if (body.method === 'eth_getTransactionCount') {
+        return Response.json({ jsonrpc: '2.0', id: 1, result: '0x2' });
+      }
+      if (body.method === 'eth_getBlockByNumber') {
+        return Response.json({ jsonrpc: '2.0', id: 1, result: { baseFeePerGas: '0x3b9aca00' } });
+      }
+      if (body.method === 'eth_maxPriorityFeePerGas') {
+        return Response.json({ jsonrpc: '2.0', id: 1, result: '0x3b9aca00' });
+      }
+      if (body.method === 'eth_sendRawTransaction') {
+        rawSignedTx = String(body.params[0]);
+        return Response.json({ jsonrpc: '2.0', id: 1, result: expectedTxid });
+      }
+      throw new Error(`Unexpected ETH RPC method: ${String(body.method)}`);
+    });
+
+    const result = await executeExtensionEthSend({
+      signer,
+      recipient,
+      amountText: '0.25',
+    });
+
+    expect(result.txid).toBe(expectedTxid);
+    expect(BigInt(result.estimatedFeeWei)).toBe(21_000n * 2_000_000_000n);
+    expect(BigInt(result.maxFeeWei)).toBe(21_000n * 3_000_000_000n);
+    expect(rawSignedTx.startsWith('0x02')).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+
+    await expect(
+      executeExtensionEthSend({ signer, recipient: 'not-eth', amountText: '0.1' })
+    ).rejects.toThrow();
+
+    await expect(executeExtensionEthSend({ signer, recipient, amountText: '0' })).rejects.toThrow(
+      'positive ETH amount'
+    );
+  });
+
+  it('builds, signs, and broadcasts a SOL SystemProgram transfer end-to-end', async () => {
+    const signer = createSigner(createMemoryStorage());
+    await signer.initialize(TEST_MNEMONIC);
+    const recipient = (await signer.getAccount('sol', 1)).address;
+    const expectedTxid =
+      '5VERv8NMvzbJMEkV8xnrLkEaWRtSz9CosKDYjCJjBRnbJLgp8uirBgmQpjKhoR4tjF3ZpRzrFmBV6UjKdiSZkQUW';
+    const blockhash = '4vJ9JU1bJJE96FWSJKvHsmmFADCg4gpZQff4P3bkLKi';
+    let sentTxBase64 = '';
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      const body = JSON.parse(String(init?.body ?? '{}'));
+      if (body.method === 'getLatestBlockhash') {
+        return Response.json({
+          jsonrpc: '2.0',
+          id: 1,
+          result: { value: { blockhash, lastValidBlockHeight: 999 } },
+        });
+      }
+      if (body.method === 'sendTransaction') {
+        sentTxBase64 = String(body.params[0]);
+        return Response.json({ jsonrpc: '2.0', id: 1, result: expectedTxid });
+      }
+      throw new Error(`Unexpected SOL RPC method: ${String(body.method)}`);
+    });
+
+    const result = await executeExtensionSolSend({
+      signer,
+      recipient,
+      amountText: '1.5',
+    });
+
+    expect(result).toEqual({
+      txid: expectedTxid,
+      feeLamports: '5000',
+    });
+    expect(sentTxBase64.length).toBeGreaterThan(200);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    await expect(
+      executeExtensionSolSend({ signer, recipient: '0x1234', amountText: '1' })
+    ).rejects.toThrow();
+
+    await expect(executeExtensionSolSend({ signer, recipient, amountText: '0' })).rejects.toThrow(
+      'positive SOL amount'
+    );
+  });
+
+  it('builds, signs, and broadcasts a SUI transfer end-to-end', async () => {
+    const signer = createSigner(createMemoryStorage());
+    await signer.initialize(TEST_MNEMONIC);
+    const recipient = (await signer.getAccount('sui', 1)).address;
+    const expectedTxid = '9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin';
+    const coinId = `0x${'1'.repeat(64)}`;
+    let sentSignature = '';
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      const body = JSON.parse(String(init?.body ?? '{}'));
+      if (body.method === 'suix_getReferenceGasPrice') {
+        return Response.json({ jsonrpc: '2.0', id: 1, result: '750' });
+      }
+      if (body.method === 'suix_getCoins') {
+        return Response.json({
+          jsonrpc: '2.0',
+          id: 1,
+          result: {
+            data: [{ coinObjectId: coinId, version: '1', digest: 'd1', balance: '5000000000' }],
+          },
+        });
+      }
+      if (body.method === 'unsafe_paySui') {
+        return Response.json({ jsonrpc: '2.0', id: 1, result: { txBytes: 'AQIDBA==' } });
+      }
+      if (body.method === 'sui_executeTransactionBlock') {
+        sentSignature = String(body.params[1][0]);
+        return Response.json({
+          jsonrpc: '2.0',
+          id: 1,
+          result: { digest: expectedTxid, effects: { status: { status: 'success' } } },
+        });
+      }
+      throw new Error(`Unexpected SUI RPC method: ${String(body.method)}`);
+    });
+
+    const result = await executeExtensionSuiSend({
+      signer,
+      recipient,
+      amountText: '2',
+    });
+
+    expect(result).toEqual({
+      txid: expectedTxid,
+      estimatedFeeMist: '2000000',
+    });
+    expect(sentSignature.length).toBeGreaterThan(100);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+
+    await expect(
+      executeExtensionSuiSend({ signer, recipient: '0x1234', amountText: '1' })
+    ).rejects.toThrow();
+
+    await expect(executeExtensionSuiSend({ signer, recipient, amountText: '0' })).rejects.toThrow(
+      'positive SUI amount'
+    );
   });
 });
