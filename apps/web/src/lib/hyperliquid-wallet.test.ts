@@ -138,6 +138,28 @@ describe('signAndApproveHyperliquidBuilderFee', () => {
     expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toMatchObject({ action: terms });
   });
 
+  it('says the user cancelled when they reject the network switch', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch');
+    const request = vi.fn(async (args: { method: string; params?: unknown[] }) => {
+      if (args.method === 'eth_chainId') return '0x1';
+      if (args.method === 'wallet_switchEthereumChain') {
+        throw Object.assign(new Error('User rejected the request.'), { code: 4001 });
+      }
+      return null;
+    });
+
+    await expect(
+      signAndApproveHyperliquidBuilderFee({
+        provider: { request },
+        account,
+        builder,
+        maxFeeRate: '0.05%',
+        isTestnet: true,
+      })
+    ).rejects.toThrow('You cancelled the network switch in your wallet.');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('switches chain or fails cleanly when wallet network does not match builder approval chain', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch');
     const request = vi.fn(async (args: { method: string; params?: unknown[] }) => {

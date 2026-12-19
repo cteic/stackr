@@ -227,7 +227,10 @@ export async function signAndApproveHyperliquidBuilderFee(params: {
         method: 'wallet_switchEthereumChain',
         params: [{ chainId: expectedChainIdHex }],
       });
-    } catch {
+    } catch (err) {
+      if (readProperty(err, 'code') === USER_REJECTED_CODE) {
+        throw new Error('You cancelled the network switch in your wallet.');
+      }
       throw new Error(switchMessage);
     }
     if ((await readActiveChainId(params.provider)) !== expectedChainId) {
