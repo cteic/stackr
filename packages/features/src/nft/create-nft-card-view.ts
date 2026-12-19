@@ -8,7 +8,7 @@ import { maskFiat } from '@stackr/services';
  * `<NftMedia>` switches on the kind to reach for `<img>` / `<video>` /
  * `<audio>` / a model-viewer. Ported from Leather's `sip9-media` dispatch (MIT).
  */
-export type NftMediaKind = 'image' | 'video' | 'audio' | 'model' | 'unsupported';
+export type NftMediaKind = 'image' | 'video' | 'audio' | 'model' | 'text' | 'html' | 'unsupported';
 
 /** Grid cards render thumbnails; a detail view renders the full player. */
 export type NftMediaMode = 'thumbnail' | 'full';
@@ -23,6 +23,10 @@ export interface NftCardMedia {
   /** Already gateway-resolved by the adapter; the renderer uses it verbatim. */
   url: string;
   contentType: string | null;
+  /** Same-origin text preview route when available for text/JSON collectibles. */
+  previewUrl: string | null;
+  /** Inline plain-text preview when already supplied by the adapter. */
+  textPreview: string | null;
 }
 
 /**
@@ -66,11 +70,19 @@ export interface NftCardView {
 /** Map a media content type onto the renderer kind. Pure. */
 export function classifyNftMediaKind(contentType: string | null | undefined): NftMediaKind {
   if (!contentType) return 'unsupported';
-  const type = contentType.toLowerCase();
+  const type = contentType.split(';')[0]?.trim().toLowerCase() ?? '';
   if (type.startsWith('image/')) return 'image';
   if (type.startsWith('video/')) return 'video';
   if (type.startsWith('audio/')) return 'audio';
   if (type.startsWith('model/')) return 'model';
+  if (type === 'text/html' || type === 'application/xhtml+xml') return 'html';
+  if (
+    type.startsWith('text/') ||
+    type === 'application/json' ||
+    (type.startsWith('application/') && type.endsWith('+json'))
+  ) {
+    return 'text';
+  }
   return 'unsupported';
 }
 
@@ -106,6 +118,8 @@ export function createNftCardView(asset: NftAsset, settings: NftCardSettings): N
       kind: classifyNftMediaKind(asset.media.contentType),
       url: asset.media.url,
       contentType: asset.media.contentType ?? null,
+      previewUrl: asset.media.previewUrl ?? null,
+      textPreview: asset.media.textPreview ?? null,
     },
     floorLabel: floor ? 'Floor (est.)' : null,
     floorText,

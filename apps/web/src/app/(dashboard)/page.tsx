@@ -10,6 +10,7 @@ import { PortfolioSummary } from '@/components/portfolio-summary';
 import { RecentActivity } from '@/components/recent-activity';
 import { WalletCard } from '@/components/wallet-card';
 import { WidgetErrorBoundary } from '@/components/widget-error-boundary';
+import { buildCollectibleAddresses, hasCollectibleAddresses } from '@/lib/collectible-addresses';
 import {
   buildConnectedWallets,
   connectedAddressKeys,
@@ -20,7 +21,6 @@ import {
   getDemoGoldPrice,
   getDemoPrices,
   getDemoSparkline,
-  isDemoAddress,
   isDemoWallet,
 } from '@/lib/demo-portfolio';
 import { useGoldPrice } from '@/lib/gold-price-queries';
@@ -68,11 +68,14 @@ export default function DashboardPage() {
   const solAddresses = [
     ...new Set(allWallets.filter((w) => w.chain === 'sol').map((w) => w.address)),
   ];
+
+  // STX addresses feed Stacks liquidation health (Zest, Granite, Arkadiko).
   const stxAddresses = [
     ...new Set(allWallets.filter((w) => w.chain === 'stx').map((w) => w.address)),
   ];
-  // Collectibles only query real Stacks addresses — synthetic demo addresses have no SIP-9 NFTs.
-  const liveStxAddresses = stxAddresses.filter((addr) => !isDemoAddress('stx', addr));
+
+  // Watched + connected Stacks and Bitcoin addresses feed the Collectibles section.
+  const collectibleAddresses = buildCollectibleAddresses(liveWallets);
 
   const liveBalanceQueries = useBalances(liveWallets);
 
@@ -374,12 +377,9 @@ export default function DashboardPage() {
               </WidgetErrorBoundary>
             )}
 
-            {liveStxAddresses.length > 0 && (
+            {hasCollectibleAddresses(collectibleAddresses) && (
               <WidgetErrorBoundary label="Collectibles">
-                <Collectibles
-                  addressesByChain={{ stx: liveStxAddresses }}
-                  hideBalance={hideBalance}
-                />
+                <Collectibles addressesByChain={collectibleAddresses} hideBalance={hideBalance} />
               </WidgetErrorBoundary>
             )}
 
