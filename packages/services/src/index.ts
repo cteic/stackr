@@ -79,6 +79,7 @@ export {
   fetchHyperliquidCandles,
   fetchHyperliquidOrderBook,
   fetchHyperliquidAccount,
+  fetchHyperliquidMaxBuilderFee,
   fetchHyperliquidOpenOrders,
   formatHyperliquidDecimal,
   formatHyperliquidPrice,
