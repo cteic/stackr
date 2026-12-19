@@ -1,14 +1,25 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 
 import type { ChartAsset } from './chart-assets';
 import {
   availableChartViews,
-  candleAxisDays,
   candleChartTitle,
+  formatCandleAxisTime,
   formatCrosshairTime,
   hasEnoughCandleHistory,
   resolveChartView,
 } from './chart-views';
+
+// Pin a zone behind UTC before the formatters in chart-views are built, so a
+// UTC-midnight candle falls on the previous local day. Any formatter that loses
+// its UTC setting then shows the wrong date and these tests fail.
+vi.hoisted(() => {
+  vi.stubEnv('TZ', 'America/Los_Angeles');
+});
+
+afterAll(() => {
+  vi.unstubAllEnvs();
+});
 
 const btc: ChartAsset = { kind: 'crypto', chain: 'btc', label: 'Bitcoin (BTC)' };
 const eth: ChartAsset = { kind: 'crypto', chain: 'eth', label: 'Ethereum (ETH)' };
@@ -60,13 +71,22 @@ describe('formatCrosshairTime', () => {
   });
 });
 
-describe('candleAxisDays', () => {
-  it('labels intraday and daily candles by day and weekly candles by month', () => {
-    expect(candleAxisDays('15m')).toBe(30);
-    expect(candleAxisDays('1h')).toBe(30);
-    expect(candleAxisDays('4h')).toBe(30);
-    expect(candleAxisDays('1d')).toBe(30);
-    expect(candleAxisDays('1w')).toBe(365);
+describe('formatCandleAxisTime', () => {
+  it('distinguishes daily ticks and agrees with their crosshair dates at UTC midnight', () => {
+    expect(new Date(Date.UTC(2026, 11, 6)).getDate()).toBe(5);
+
+    const first = Date.UTC(2026, 11, 6);
+    const second = Date.UTC(2026, 11, 20);
+
+    expect(formatCandleAxisTime(first, '1d')).toBe('Dec 6');
+    expect(formatCrosshairTime(first)).toBe('6 Dec 26, 00:00');
+    expect(formatCandleAxisTime(second, '1d')).toBe('Dec 20');
+  });
+
+  it('keeps intraday day labels and weekly month/year labels in UTC', () => {
+    const firstOfDecember = Date.UTC(2026, 11, 1);
+    expect(formatCandleAxisTime(firstOfDecember, '4h')).toBe('Dec 1');
+    expect(formatCandleAxisTime(firstOfDecember, '1w')).toBe('Dec 26');
   });
 });
 

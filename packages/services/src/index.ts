@@ -8,6 +8,7 @@ import { graniteHealthAdapter } from './health/granite.js';
 import { hyperliquidHealthAdapter } from './health/hyperliquid.js';
 import { kaminoHealthAdapter } from './health/kamino.js';
 import { zestHealthAdapter } from './health/zest.js';
+import { ordinalsNftAdapter } from './nft/ordinals.js';
 import { stacksNftAdapter } from './nft/stacks.js';
 import type { BalanceAdapter, HealthAdapter, NftAdapter, TokenPositionAdapter } from './ports.js';
 import { solTokenPositionAdapter } from './sol-tokens.js';
@@ -357,15 +358,26 @@ export {
   stacksNftAdapter,
   type StacksNftDeps,
 } from './nft/stacks.js';
+export {
+  fetchOrdinals,
+  isNftSourceUnavailableError,
+  isOrdinalInscriptionId,
+  NftSourceUnavailableError,
+  isTextPreviewContentType,
+  ordinalsNftAdapter,
+  ORDINALS_MAX_PAGES,
+  ORDINALS_PAGE_LIMIT,
+  ORDINALS_PROXY_PATH,
+} from './nft/ordinals.js';
 
 /**
  * All NFT adapters, one per chain × protocol. The `useNftHoldings` hook fans
  * out across these (filtered to the adapters whose chain it has addresses for)
- * and concatenates the results. Ships the Stacks SIP-9 adapter; the EVM
- * (Alchemy), Bitcoin ordinals/runes/stamps and Solana (Helius) adapters
- * register here in later phases of #93.
+ * and concatenates the results. Ships Stacks SIP-9 and Bitcoin Ordinals;
+ * the EVM (Alchemy), Bitcoin runes/stamps and Solana (Helius) adapters register
+ * here in later phases of #93.
  */
-export const nftAdapters: readonly NftAdapter[] = [stacksNftAdapter];
+export const nftAdapters: readonly NftAdapter[] = [stacksNftAdapter, ordinalsNftAdapter];
 
 /**
  * All liquidation-health adapters, one per protocol. The `useHealthPositions`
