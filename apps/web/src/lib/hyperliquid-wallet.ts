@@ -21,11 +21,20 @@ export interface Eip1193Provider {
   removeListener?(event: string, listener: (...args: unknown[]) => void): void;
 }
 
-interface WindowWithEthereum {
-  ethereum?: Eip1193Provider;
-  stackr?: {
-    ethereum?: Eip1193Provider;
-  };
+function isEip1193Provider(value: unknown): value is Eip1193Provider {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'request' in value &&
+    typeof value.request === 'function'
+  );
+}
+
+function readProperty(source: unknown, key: string): unknown {
+  if ((typeof source !== 'object' && typeof source !== 'function') || source === null) {
+    return undefined;
+  }
+  return Reflect.get(source, key);
 }
 
 /**
@@ -34,8 +43,10 @@ interface WindowWithEthereum {
  */
 export function resolveInjectedEvmProvider(): Eip1193Provider | null {
   if (typeof window === 'undefined') return null;
-  const win = window as unknown as WindowWithEthereum;
-  return win.stackr?.ethereum ?? win.ethereum ?? null;
+  const stackrProvider = readProperty(readProperty(window, 'stackr'), 'ethereum');
+  if (isEip1193Provider(stackrProvider)) return stackrProvider;
+  const injected = readProperty(window, 'ethereum');
+  return isEip1193Provider(injected) ? injected : null;
 }
 
 const EVM_ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
@@ -155,6 +166,37 @@ export function resolveConfiguredHyperliquidBuilder(): ConfiguredHyperliquidBuil
 }
 
 /**
+ * Read the wallet's active chain. Fails closed: a wallet that does not report
+ * a hex chain id is treated as being on the wrong network.
+ */
+async function readActiveChainId(provider: Eip1193Provider): Promise<number> {
+  const raw = await provider.request({ method: 'eth_chainId' });
+  if (typeof raw !== 'string' || !/^0x[0-9a-fA-F]+$/.test(raw.trim())) {
+    throw new Error('Your wallet did not report its network. Reconnect it and try again.');
+  }
+  return Number.parseInt(raw.trim(), 16);
+}
+
+const USER_REJECTED_CODE = 4001;
+
+/**
+ * Turn a wallet signing failure into a message the user can act on. Hyperliquid
+ * order signatures use chain 1337, which some wallets (MetaMask among them)
+ * refuse when it differs from the active network.
+ */
+export function describeHyperliquidSigningError(err: unknown): string {
+  if (readProperty(err, 'code') === USER_REJECTED_CODE) {
+    return 'You rejected the signature in your wallet.';
+  }
+  const rawMessage = readProperty(err, 'message');
+  const message = typeof rawMessage === 'string' ? rawMessage : '';
+  if (/chain\s*id|chainid|1337/i.test(message)) {
+    return 'Your wallet refused the Hyperliquid order signature (chain 1337). Use the Stackr extension to sign orders.';
+  }
+  return message !== '' ? message : 'Signing or submission failed.';
+}
+
+/**
  * Sign and submit a one-time Arbitrum EIP-712 `approveBuilderFee` action so
  * Hyperliquid allows orders routed with the configured Stackr builder code.
  */
@@ -174,23 +216,22 @@ export async function signAndApproveHyperliquidBuilderFee(params: {
     isTestnet: params.isTestnet,
   });
 
-  const expectedChainIdHex = `0x${typedData.domain.chainId.toString(16)}`;
-  const activeChainId = await params.provider.request({ method: 'eth_chainId' });
-  if (
-    typeof activeChainId === 'string' &&
-    activeChainId.trim() !== '' &&
-    activeChainId.toLowerCase() !== expectedChainIdHex.toLowerCase()
-  ) {
+  const expectedChainId = typedData.domain.chainId;
+  const expectedChainIdHex = `0x${expectedChainId.toString(16)}`;
+  const targetName = params.isTestnet ? 'Arbitrum Sepolia (421614)' : 'Arbitrum One (42161)';
+  const switchMessage = `Switch your EVM wallet to ${targetName} (${expectedChainIdHex}) before approving the Hyperliquid builder fee.`;
+
+  if ((await readActiveChainId(params.provider)) !== expectedChainId) {
     try {
       await params.provider.request({
         method: 'wallet_switchEthereumChain',
         params: [{ chainId: expectedChainIdHex }],
       });
     } catch {
-      const targetName = params.isTestnet ? 'Arbitrum Sepolia (421614)' : 'Arbitrum One (42161)';
-      throw new Error(
-        `Switch your EVM wallet to ${targetName} (${expectedChainIdHex}) before approving the Hyperliquid builder fee.`
-      );
+      throw new Error(switchMessage);
+    }
+    if ((await readActiveChainId(params.provider)) !== expectedChainId) {
+      throw new Error(switchMessage);
     }
   }
 
