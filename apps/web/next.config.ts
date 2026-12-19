@@ -1,5 +1,7 @@
 import type { NextConfig } from 'next';
 
+import { ordinalsFrameOrigins } from './src/lib/ordinals-content-origin';
+
 // Modules swapped out for watch-only stubs in the mobile build. Mobile is
 // watch-only by design (no wallet-connect, no signing), and these modules pull
 // in wagmi / RainbowKit / WalletConnect / Solana wallet-adapter / @stacks/connect
@@ -79,6 +81,17 @@ const scriptSrc = [
   'https://us-assets.i.posthog.com',
 ].join(' ');
 
+// HTML inscriptions are framed only from the public Ordinals content origin(s),
+// not from any https site. The origin is read at build time, so set
+// ORDINALS_CONTENT_ORIGIN for the build when it differs from the default.
+const frameSrc = [
+  "frame-src 'self'",
+  'https://*.walletconnect.com',
+  'https://*.walletconnect.org',
+  'https://*.reown.com',
+  ...ordinalsFrameOrigins(process.env.ORDINALS_CONTENT_ORIGIN),
+].join(' ');
+
 const contentSecurityPolicy = [
   "default-src 'self'",
   // 'unsafe-inline' covers Next's inline bootstrap scripts (no nonce pipeline
@@ -88,10 +101,13 @@ const contentSecurityPolicy = [
   // Tailwind, RainbowKit and the wallet UIs inject inline styles.
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
+  // NFT video and audio come from the same open set of hosts as NFT images.
+  "media-src 'self' blob: https:",
   "font-src 'self' data:", // next/font self-hosts; no runtime font CDN
   `connect-src ${["'self'", ...chainDataConnect, ...analyticsConnect, ...walletConnectConnect, ...supabaseConnect].join(' ')}`,
-  // WalletConnect / Reown render their pairing + verify UI in iframes.
-  "frame-src 'self' https://*.walletconnect.com https://*.walletconnect.org https://*.reown.com",
+  // WalletConnect / Reown pairing UIs and sandboxed HTML NFT inscriptions
+  // (rendered with empty sandbox="") come from HTTPS hosts.
+  frameSrc,
   "worker-src 'self' blob:", // wallet adapters spin up blob workers
   "manifest-src 'self'",
   "object-src 'none'",
