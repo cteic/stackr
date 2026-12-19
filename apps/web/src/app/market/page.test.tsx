@@ -1,7 +1,10 @@
 import type * as ChartAssetsModule from '@/lib/chart-assets';
 import { holdingsAtom } from '@/lib/holdings-store';
 import { FIXED_SYNTHETIC_PRICES } from '@/lib/synthetic-prices';
-import { syntheticPriceSeedsAtom } from '@/lib/use-synthetic-price-seeds';
+import {
+  syntheticPriceSeedsAtom,
+  syntheticSeedsRestoredAtom,
+} from '@/lib/use-synthetic-price-seeds';
 import type { Price } from '@stackr/models';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { getDefaultStore } from 'jotai';
@@ -85,6 +88,8 @@ afterEach(() => {
   livePrices.data = undefined;
   getDefaultStore().set(holdingsAtom, []);
   getDefaultStore().set(syntheticPriceSeedsAtom, {});
+  getDefaultStore().set(syntheticSeedsRestoredAtom, false);
+  window.sessionStorage.clear();
 });
 
 it('keeps real prices when the order book falls back, and invents them only on request', () => {

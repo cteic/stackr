@@ -6,6 +6,7 @@ import { generateSyntheticPriceHistory, getDemoPrices, getDemoSparkline } from '
 import {
   FIXED_SYNTHETIC_PRICES,
   mergeSyntheticSeeds,
+  parseSyntheticSeeds,
   syntheticUsdPrice,
   type SyntheticPriceSeeds,
 } from './synthetic-prices';
@@ -59,5 +60,17 @@ describe('synthetic prices', () => {
     expect(syntheticUsdPrice('btc', second)).toBe(46_000);
     expect(syntheticUsdPrice('eth', second)).toBe(FIXED_SYNTHETIC_PRICES.eth.usdPrice);
     expect(mergeSyntheticSeeds(first, [livePrice('btc', 47_000)])).toBe(first);
+  });
+
+  it('drops unknown chains and unusable prices when reading stored seeds', () => {
+    expect(
+      parseSyntheticSeeds({
+        btc: { usdPrice: 46_000, change24h: 'x' },
+        eth: { usdPrice: -1, change24h: 0 },
+        doge: { usdPrice: 1, change24h: 0 },
+        sol: 'nope',
+      })
+    ).toEqual({ btc: { usdPrice: 46_000, change24h: 0 } });
+    expect(parseSyntheticSeeds(null)).toEqual({});
   });
 });

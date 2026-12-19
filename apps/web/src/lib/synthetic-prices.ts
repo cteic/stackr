@@ -1,4 +1,4 @@
-import type { Chain, Price } from '@stackr/models';
+import { ChainSchema, type Chain, type Price } from '@stackr/models';
 
 /**
  * One synthetic USD price per asset, shared by every invented number in the
@@ -49,4 +49,26 @@ export function mergeSyntheticSeeds(
     next = { ...next, [price.chain]: { usdPrice: price.usdPrice, change24h } };
   }
   return next;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+/**
+ * Read seeds back from storage. Anything that is not a known chain with a
+ * positive, finite price is dropped, so a tampered entry cannot skew the demo.
+ */
+export function parseSyntheticSeeds(value: unknown): SyntheticPriceSeeds {
+  if (!isRecord(value)) return {};
+  let seeds: SyntheticPriceSeeds = {};
+  for (const [key, quote] of Object.entries(value)) {
+    const chain = ChainSchema.safeParse(key);
+    if (!chain.success || !isRecord(quote)) continue;
+    const { usdPrice, change24h } = quote;
+    if (typeof usdPrice !== 'number' || !Number.isFinite(usdPrice) || usdPrice <= 0) continue;
+    const change = typeof change24h === 'number' && Number.isFinite(change24h) ? change24h : 0;
+    seeds = { ...seeds, [chain.data]: { usdPrice, change24h: change } };
+  }
+  return seeds;
 }

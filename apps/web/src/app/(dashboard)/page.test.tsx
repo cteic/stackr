@@ -1,7 +1,10 @@
 import { DEMO_CASH_HOLDING, DEMO_GOLD_HOLDING, DEMO_WALLETS } from '@/lib/demo-portfolio';
 import { holdingsAtom, loadDemoHoldingsAtom } from '@/lib/holdings-store';
 import { FIXED_SYNTHETIC_PRICES } from '@/lib/synthetic-prices';
-import { syntheticPriceSeedsAtom } from '@/lib/use-synthetic-price-seeds';
+import {
+  syntheticPriceSeedsAtom,
+  syntheticSeedsRestoredAtom,
+} from '@/lib/use-synthetic-price-seeds';
 import { loadDemoWalletsAtom, walletsAtom } from '@/lib/wallet-store';
 import type { Chain, NftAsset, NftProtocol, Price, Wallet } from '@stackr/models';
 import type { HealthAddressesByChain } from '@stackr/queries';
@@ -109,6 +112,8 @@ afterEach(() => {
   feeds.priceRequests.length = 0;
   feeds.health.addresses = null;
   store.set(syntheticPriceSeedsAtom, {});
+  store.set(syntheticSeedsRestoredAtom, false);
+  window.sessionStorage.clear();
   feeds.nfts.mockReset();
   feeds.nfts.mockReturnValue({
     assets: [],
