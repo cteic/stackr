@@ -1,4 +1,5 @@
-import { Button, Text, YStack } from 'tamagui';
+import { Button } from '@/components/controls';
+import { Text, YStack } from 'tamagui';
 
 interface BackupInterstitialProps {
   onBackupNow: () => void;

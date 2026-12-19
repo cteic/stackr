@@ -1,10 +1,11 @@
+import { Button } from '@/components/controls';
 import { isLinkAvailable, useLinkSession } from '@/lib/link-singleton';
 import { useWalletState } from '@/lib/use-wallet-state';
 import { AnnouncedAddressSchema, type AnnouncedAddress } from '@stackr/wallet-link';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Button, Text, YStack } from 'tamagui';
+import { Text, YStack } from 'tamagui';
 
 /**
  * "Connect to Stackr web" — scan the QR shown in the stackr.ie connect modal,
