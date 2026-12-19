@@ -74,6 +74,20 @@ describe('CandleChartBody', () => {
     );
   });
 
+  it('colours the mark-price tag and candles with the theme up and down tokens', () => {
+    const { container } = render(<CandleChartBody {...idle} candles={waveCandles(200)} />);
+    const tag = container.querySelector('[data-layer="last-price"] [data-tag="last-price"] rect');
+    expect(['var(--color-success)', 'var(--color-destructive)']).toContain(
+      tag?.getAttribute('fill')
+    );
+    const fills = new Set(
+      [...container.querySelectorAll('[data-layer="candles"] rect')].map((rect) =>
+        rect.getAttribute('fill')
+      )
+    );
+    expect(fills).toEqual(new Set(['var(--color-success)', 'var(--color-destructive)']));
+  });
+
   it('keeps the band legend and time axis inside a phone-width chart', () => {
     const { container } = render(
       <CandleChartBody {...idle} interval="1h" candles={waveCandles(200)} />
