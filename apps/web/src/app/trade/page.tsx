@@ -16,6 +16,7 @@ import {
   subscribeEvmAccountChanges,
 } from '@/lib/hyperliquid-wallet';
 import { approveLiveBuilderFee, submitLiveHyperliquidAction } from '@/lib/live-trade-actions';
+import { firstLiveAddress } from '@/lib/live-wallets';
 import {
   canCancelLiveOrders,
   isBuilderFeeApproved,
@@ -80,10 +81,7 @@ function formatCompactUsd(value: number): string {
 
 export default function TradePage() {
   const wallets = useAtomValue(walletsAtom);
-  const firstEthAddress = useMemo(
-    () => wallets.find((w) => w.chain === 'eth')?.address ?? '',
-    [wallets]
-  );
+  const firstEthAddress = useMemo(() => firstLiveAddress(wallets, 'eth'), [wallets]);
 
   const [selectedCoin, setSelectedCoin] = useState<string>('BTC');
   const [interval, setInterval] = useState<HyperliquidCandleInterval>('1h');

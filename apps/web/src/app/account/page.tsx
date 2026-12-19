@@ -11,6 +11,7 @@ import {
 import { protocolsForChain } from '@/lib/alerts/protocols';
 import { subscribeToPush, unsubscribeFromPush } from '@/lib/alerts/push';
 import { FREE_SUBSCRIPTION_LIMIT, type AlertSubscriptionRow } from '@/lib/alerts/types';
+import { liveWallets } from '@/lib/live-wallets';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 import { vapidPublicKey } from '@/lib/supabase/config';
 import { walletsAtom } from '@/lib/wallet-store';
@@ -220,7 +221,9 @@ function SubscriptionsSection({ supabase, userId }: SectionProps) {
     refresh();
   }, [refresh]);
 
-  const alertableWallets = wallets.filter((wallet) => protocolsForChain(wallet.chain).length > 0);
+  const alertableWallets = liveWallets(wallets).filter(
+    (wallet) => protocolsForChain(wallet.chain).length > 0
+  );
   const atLimit = subscriptions.length >= FREE_SUBSCRIPTION_LIMIT;
 
   async function watchSelected() {
