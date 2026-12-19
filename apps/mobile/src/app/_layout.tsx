@@ -5,6 +5,7 @@ import '@ethersproject/shims';
 
 import { Buffer } from 'buffer';
 import { readPrivyConfig } from '@/lib/privy-config';
+import { LocalWalletStateProvider, PrivyWalletStateProvider } from '@/lib/wallet-state-context';
 import { PrivyProvider } from '@privy-io/expo';
 import { terminalDark, WalletUiProvider } from '@stackr/wallet-ui';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -43,12 +44,15 @@ export default function RootLayout() {
         <QueryClientProvider client={queryClient}>
           <StatusBar style="light" />
           {privyConfig === null ? (
-            // Unconfigured builds still render (index shows the setup notice) —
-            // the PrivyProvider requires real ids, so it mounts only with them.
-            <AppShell />
+            // Pure local BIP-39 mode (ADR 0024): zero email/Privy dependency required.
+            <LocalWalletStateProvider>
+              <AppShell />
+            </LocalWalletStateProvider>
           ) : (
             <PrivyProvider appId={privyConfig.appId} clientId={privyConfig.clientId}>
-              <AppShell />
+              <PrivyWalletStateProvider>
+                <AppShell />
+              </PrivyWalletStateProvider>
             </PrivyProvider>
           )}
         </QueryClientProvider>

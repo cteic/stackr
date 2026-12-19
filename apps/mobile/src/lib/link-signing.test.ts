@@ -19,6 +19,7 @@ function fakeSigner(overrides: Partial<Signer> = {}): Signer {
     revealMnemonic: unused,
     getAccount: unused,
     signMessage: vi.fn(() => Promise.resolve({ signature: 'deadbeef', publicKey: '02aa' })),
+    signTypedData: unused,
     signTransaction: unused,
     wipe: unused,
   };

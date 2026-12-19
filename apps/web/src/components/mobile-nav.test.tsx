@@ -28,6 +28,7 @@ feature('mobile nav', () => {
       await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Holdings' })).toBeTruthy());
       expect(screen.getByRole('menuitem', { name: 'Add Wallet' })).toBeTruthy();
       expect(screen.getByRole('menuitem', { name: 'Markets' })).toBeTruthy();
+      expect(screen.getByRole('menuitem', { name: 'Trade' })).toBeTruthy();
       expect(screen.getByRole('menuitem', { name: 'Collectibles' })).toBeTruthy();
       expect(screen.getByRole('menuitem', { name: 'Settings' })).toBeTruthy();
     });

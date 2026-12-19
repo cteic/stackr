@@ -1,14 +1,33 @@
 import { z } from 'zod';
 
 /**
- * Ingress schemas for `signTransaction` payloads, one per chain. These are
- * the trust boundary between a connected dapp / the app UI and the signing
+ * Ingress schemas for `signTransaction` and `signTypedData` payloads. These
+ * are the trust boundary between a connected dapp / the app UI and the signing
  * core: everything is validated before a key is ever derived.
  */
 
 const decimalString = z.string().regex(/^\d+$/, 'expected a base-10 integer string');
 const hexData = z.string().regex(/^0x(?:[0-9a-fA-F]{2})*$/, 'expected 0x-prefixed hex');
 const ethAddress = z.string().regex(/^0x[0-9a-fA-F]{40}$/, 'expected a 20-byte 0x address');
+const bytes32Hex = z.string().regex(/^0x[0-9a-fA-F]{64}$/, 'expected a 32-byte 0x hex string');
+const MAX_UINT256 = (1n << 256n) - 1n;
+const MAX_SAFE_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
+const chainIdString = z
+  .string()
+  .regex(/^(?:\d+|0x[0-9a-fA-F]+)$/, 'expected a decimal or 0x-hex chainId string')
+  .transform((value, ctx) => {
+    const parsed = BigInt(value);
+    if (parsed < 0n || parsed > MAX_UINT256) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'chainId exceeds uint256 range' });
+      return z.NEVER;
+    }
+    return parsed <= MAX_SAFE_BIGINT ? Number(parsed) : parsed;
+  });
+const typedDataChainId = z.union([
+  z.number().int().nonnegative().refine(Number.isSafeInteger, 'expected a safe integer'),
+  z.bigint().min(0n).max(MAX_UINT256),
+  chainIdString,
+]);
 const base64String = z
   .string()
   .min(1)
@@ -17,6 +36,39 @@ const hexString = z
   .string()
   .min(2)
   .regex(/^(?:0x)?(?:[0-9a-fA-F]{2})+$/, 'expected hex bytes');
+
+/** One field entry inside an EIP-712 struct definition (`types[StructName]`). */
+export const EthTypedDataFieldSchema = z
+  .object({
+    name: z.string().min(1),
+    type: z.string().min(1),
+  })
+  .strict();
+
+/** EIP-712 domain separator fields. All fields are optional per the spec. */
+export const EthTypedDataDomainSchema = z
+  .object({
+    name: z.string().optional(),
+    version: z.string().optional(),
+    chainId: typedDataChainId.optional(),
+    verifyingContract: ethAddress.optional(),
+    salt: bytes32Hex.optional(),
+  })
+  .strict();
+
+/**
+ * EIP-712 typed-data payload (`eth_signTypedData_v4` and Hyperliquid L1/user
+ * actions). `types` may include or omit `EIP712Domain`; the signer derives the
+ * domain schema from `domain` automatically.
+ */
+export const EthTypedDataPayloadSchema = z
+  .object({
+    domain: EthTypedDataDomainSchema,
+    types: z.record(z.string().min(1), z.array(EthTypedDataFieldSchema)),
+    primaryType: z.string().min(1),
+    message: z.record(z.string(), z.unknown()),
+  })
+  .strict();
 
 /** EIP-1559 transaction request. Amounts travel as decimal strings (wei). */
 export const EthTransactionPayloadSchema = z
@@ -44,6 +96,9 @@ export const StxTransactionPayloadSchema = z.object({ transactionHex: hexString 
 /** Serialized Sui `TransactionData` BCS bytes (the SDK's `tx.build()` output). */
 export const SuiTransactionPayloadSchema = z.object({ txBytesBase64: base64String }).strict();
 
+export type EthTypedDataField = z.infer<typeof EthTypedDataFieldSchema>;
+export type EthTypedDataDomain = z.infer<typeof EthTypedDataDomainSchema>;
+export type EthTypedDataPayload = z.infer<typeof EthTypedDataPayloadSchema>;
 export type EthTransactionPayload = z.infer<typeof EthTransactionPayloadSchema>;
 export type BtcTransactionPayload = z.infer<typeof BtcTransactionPayloadSchema>;
 export type SolTransactionPayload = z.infer<typeof SolTransactionPayloadSchema>;
@@ -56,7 +111,7 @@ export type SignTransactionResult =
   | { kind: 'signature'; encoding: 'base58' | 'sui-base64'; signature: string; publicKey: string };
 
 export interface SignMessageResult {
-  /** Chain-idiomatic encoding: eth 0x-hex (EIP-191), btc hex (BIP-340), sol base58, stx RSV hex, sui base64 wallet signature. */
+  /** Chain-idiomatic encoding: eth 0x-hex (EIP-191 / EIP-712), btc hex (BIP-340), sol base58, stx RSV hex, sui base64 wallet signature. */
   signature: string;
   /** Same encoding as `DerivedAccount.publicKey` (lowercase hex). */
   publicKey: string;

@@ -197,4 +197,74 @@ describe('createLocalWalletStore', () => {
     expect(store.getState().addresses).toEqual(before);
     expect(generate).toHaveBeenCalledTimes(1);
   });
+
+  it('serialises overlapping wipe and restore calls so wipe never clobbers the restored wallet', async () => {
+    const originalMnemonic =
+      'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
+    const restoredMnemonic =
+      'legal winner thank year wave sausage worth useful legal winner thank yellow';
+    const storage = memoryStorage();
+    let releaseDelete: (() => void) | null = null;
+    const events: string[] = [];
+
+    const signer = createSigner({
+      get: (key) => storage.get(key),
+      set: async (key, value) => {
+        events.push('set:start');
+        await storage.set(key, value);
+        events.push('set:end');
+      },
+      delete: async (key) => {
+        events.push('delete:start');
+        await new Promise<void>((resolve) => {
+          releaseDelete = resolve;
+        });
+        await storage.delete(key);
+        events.push('delete:end');
+      },
+    });
+
+    const store = createLocalWalletStore({ signer, generate: () => originalMnemonic });
+    await store.bootstrap();
+    events.length = 0;
+
+    const wipePromise = store.wipe();
+    // Wait a microtask so wipe enters signer.wipe() and pauses on delete.
+    await Promise.resolve();
+    const restorePromise = store.restore(restoredMnemonic);
+    await Promise.resolve();
+
+    // Restore must wait for wipe to complete before writing the new seed.
+    expect(events).toEqual(['delete:start']);
+    if (releaseDelete !== null) {
+      const done: () => void = releaseDelete;
+      done();
+    }
+
+    await Promise.all([wipePromise, restorePromise]);
+    expect(events).toEqual(['delete:start', 'delete:end', 'set:start', 'set:end']);
+    expect(store.getState().status).toBe('ready');
+    expect(store.getState().addresses.btc).toMatch(/^bc1p/);
+    expect(await signer.revealMnemonic()).toBe(restoredMnemonic);
+  });
+
+  it('hydrates an existing seed without generating a new one on an empty device', async () => {
+    const generate = vi.fn(generateMnemonic);
+    const storage = memoryStorage();
+    const signer = createSigner(storage);
+    const store = createLocalWalletStore({ signer, generate });
+
+    expect(await store.hydrate()).toBe(false);
+    expect(store.getState().status).toBe('idle');
+    expect(generate).not.toHaveBeenCalled();
+
+    const phrase =
+      'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
+    await signer.initialize(phrase);
+
+    expect(await store.hydrate()).toBe(true);
+    expect(store.getState().status).toBe('ready');
+    expect(store.getState().addresses.btc).toMatch(/^bc1p/);
+    expect(generate).not.toHaveBeenCalled();
+  });
 });
