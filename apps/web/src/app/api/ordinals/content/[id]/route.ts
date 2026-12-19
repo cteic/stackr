@@ -2,9 +2,12 @@ import { MAX_TEXT_PREVIEW_BYTES } from '@/lib/nft-text-preview';
 import { isOrdinalInscriptionId, isTextPreviewContentType } from '@stackr/services';
 
 import { checkProxyRateLimit } from '../../../proxy-limit';
-import { isSameOriginRequest, proxyError, resolveOrdinalsConfig } from '../../config';
-
-const DEFAULT_ORDINALS_CONTENT_ORIGIN = 'https://ordinals.com';
+import {
+  isSameOriginRequest,
+  proxyError,
+  resolveOrdinalsConfig,
+  upstreamSignal,
+} from '../../config';
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -21,16 +24,10 @@ function bareContentType(header: string | null): string | undefined {
 }
 
 async function readBoundedText(response: Response, maxBytes: number): Promise<BoundedTextResult> {
+  // A fetch response with no body stream has nothing to read, and reading it
+  // whole could exceed the cap, so it counts as empty.
   if (!response.body) {
-    const raw = await response.text();
-    const encoded = new TextEncoder().encode(raw);
-    if (encoded.byteLength <= maxBytes) {
-      return { text: raw, truncated: false };
-    }
-    return {
-      text: new TextDecoder().decode(encoded.subarray(0, maxBytes)),
-      truncated: true,
-    };
+    return { text: '', truncated: false };
   }
 
   const reader = response.body.getReader();
@@ -88,17 +85,21 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
     return proxyError(400, 'invalid inscription id');
   }
 
-  const { ordApiUrl, xverseApiKey } = await resolveOrdinalsConfig();
+  const { ordApiUrl, xverseApiKey, contentOrigin } = await resolveOrdinalsConfig();
   if (!ordApiUrl && !xverseApiKey) {
     return proxyError(404, 'ordinals indexer not configured');
   }
 
-  const baseUrl = ordApiUrl ? ordApiUrl.replace(/\/+$/, '') : DEFAULT_ORDINALS_CONTENT_ORIGIN;
+  const baseUrl = ordApiUrl ? ordApiUrl.replace(/\/+$/, '') : contentOrigin;
+  if (baseUrl === undefined) {
+    return proxyError(404, 'ordinals content origin not configured');
+  }
   const upstreamUrl = `${baseUrl}/content/${encodeURIComponent(id)}`;
 
   try {
     const upstream = await fetch(upstreamUrl, {
       headers: { accept: 'text/plain, application/json;q=0.9' },
+      signal: upstreamSignal(),
     });
     if (!upstream.ok) return proxyError(502, 'upstream error');
 

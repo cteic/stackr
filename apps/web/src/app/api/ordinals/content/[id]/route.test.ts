@@ -26,6 +26,7 @@ describe('/api/ordinals/content/[id]', () => {
   beforeEach(() => {
     vi.stubEnv('ORD_API_URL', 'https://ord.example.com');
     vi.stubEnv('XVERSE_API_KEY', '');
+    vi.stubEnv('ORDINALS_CONTENT_ORIGIN', '');
     vi.stubGlobal(
       'fetch',
       vi.fn(
@@ -48,6 +49,7 @@ describe('/api/ordinals/content/[id]', () => {
 
     expect(fetch).toHaveBeenCalledWith(`https://ord.example.com/content/${VALID_ID}`, {
       headers: { accept: 'text/plain, application/json;q=0.9' },
+      signal: expect.any(AbortSignal),
     });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
@@ -65,6 +67,7 @@ describe('/api/ordinals/content/[id]', () => {
 
     expect(fetch).toHaveBeenCalledWith(`https://ordinals.com/content/${VALID_ID}`, {
       headers: { accept: 'text/plain, application/json;q=0.9' },
+      signal: expect.any(AbortSignal),
     });
     expect(res.status).toBe(200);
   });
@@ -112,6 +115,26 @@ describe('/api/ordinals/content/[id]', () => {
     const res = await get(id);
     expect(res.status).toBe(400);
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('fails cleanly when the upstream call times out', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new DOMException('The operation timed out.', 'TimeoutError');
+      })
+    );
+    const res = await get(VALID_ID);
+    expect(res.status).toBe(502);
+  });
+
+  it('treats a response with no body stream as empty instead of reading it whole', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(null, { headers: { 'content-type': 'text/plain' } }))
+    );
+    const res = await get(VALID_ID);
+    expect(await res.json()).toMatchObject({ text: '', truncated: false });
   });
 
   it('rejects cross-origin requests', async () => {
