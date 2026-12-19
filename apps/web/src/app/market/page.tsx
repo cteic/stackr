@@ -252,6 +252,8 @@ export default function MarketsPage() {
           last={last}
           changePct={changePct}
           orderbook={orderbook}
+          syntheticChart={syntheticHistory !== undefined}
+          syntheticBook={hasKrakenFeed && bookMode === 'mock'}
           selection={selection}
           onToggle={toggleStudy}
           viewSwitch={

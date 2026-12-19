@@ -1,6 +1,6 @@
 'use client';
 
-import { Orderbook } from '@/components/orderbook';
+import { Orderbook, SyntheticDataBadge } from '@/components/orderbook';
 import { formatAxisTime, getMarketChangeClass, getMarketChartColumnSpan } from '@/lib/chart-assets';
 import type { DataPoint, PriceStudies, PriceStudySelection } from '@stackr/charts/core';
 import { DepthChart, PriceChart } from '@stackr/charts/react';
@@ -122,6 +122,10 @@ interface MarketChartGridProps {
   last?: number;
   changePct?: number;
   orderbook: OrderBook | null;
+  /** The price line is generated, not fetched. */
+  syntheticChart?: boolean;
+  /** The order book and depth chart are generated, not live. */
+  syntheticBook?: boolean;
   /** Buttons that pick the chart view, drawn above the chart. */
   viewSwitch?: ReactNode;
   /** A chart to draw in place of the price line and its indicator controls. */
@@ -139,6 +143,8 @@ export function MarketChartGrid({
   last,
   changePct,
   orderbook,
+  syntheticChart = false,
+  syntheticBook = false,
   viewSwitch,
   alternateChart,
 }: MarketChartGridProps) {
@@ -149,6 +155,7 @@ export function MarketChartGrid({
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3">
               <div className="text-sm font-semibold">{assetLabel ?? '—'}</div>
+              {syntheticChart && <SyntheticDataBadge />}
               {viewSwitch}
             </div>
             {last !== undefined && (
@@ -180,9 +187,12 @@ export function MarketChartGrid({
 
         {isCrypto && (
           <Card className="p-4" role="region" aria-labelledby="depth-chart-title">
-            <h2 id="depth-chart-title" className="mb-3 text-sm font-semibold">
-              Depth Chart — {assetLabel}
-            </h2>
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h2 id="depth-chart-title" className="text-sm font-semibold">
+                Depth Chart — {assetLabel}
+              </h2>
+              {syntheticBook && <SyntheticDataBadge />}
+            </div>
             {orderbook ? (
               <DepthChart
                 key={pair}
@@ -200,7 +210,7 @@ export function MarketChartGrid({
       {isCrypto && (
         <div className="min-w-0">
           {orderbook ? (
-            <Orderbook orderbook={orderbook} />
+            <Orderbook orderbook={orderbook} synthetic={syntheticBook} />
           ) : (
             <Card className="p-4">
               <div className="mb-3 text-sm font-semibold">Order Book — {pair}</div>
