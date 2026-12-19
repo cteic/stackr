@@ -4,6 +4,7 @@
 #   apps/web/src/app/api/etherscan/route.ts          (REST: Etherscan)
 #   apps/web/src/app/api/stocks/route.ts             (REST: Alpha Vantage)
 #   apps/web/src/app/api/hiro/[...path]/route.ts           (REST: Hiro / Stacks)
+#   apps/web/src/app/api/ordinals/[address]/route.ts       (REST: Xverse / Ordinals)
 #   apps/web/src/app/api/ordinals/[address]/utxos/route.ts (REST: ord / Xverse UTXOs)
 #
 # Setup:
@@ -15,11 +16,19 @@
 #        wrangler secret put ETHERSCAN_API_KEY
 #        wrangler secret put ALPHAVANTAGE_API_KEY
 #        wrangler secret put HIRO_API_KEY
+#        wrangler secret put XVERSE_API_KEY
 #
 # These are SERVER-ONLY secrets: note the absence of a NEXT_PUBLIC_ prefix, so
 # they are never inlined into the client bundle. When a key is absent the
 # matching proxy falls back to a public (keyless) upstream and the app still
 # works, just at the upstream's lower unauthenticated rate limit.
+# XVERSE_API_KEY or ORD_API_URL powers Ordinals; when neither is set the route
+# returns an empty unconfigured fallback instead of failing the collectibles page.
+# ORDINALS_CONTENT_ORIGIN is the public https origin the browser loads
+# inscription media from (it serves /content/<id>). ORD_API_URL is never sent
+# to the browser. Without it, a self-hosted ord shows placeholders except text
+# previews; Xverse defaults to https://ordinals.com. Set it at build time too:
+# the CSP frame-src is built from it.
 HELIUS_API_KEY=your-helius-key-here
 ALCHEMY_API_KEY=your-alchemy-key-here
 ETHERSCAN_API_KEY=your-etherscan-key-here
@@ -28,4 +37,5 @@ HIRO_API_KEY=your-hiro-key-here
 # Optional Bitcoin asset indexers (ORD_API_URL is preferred when both are set).
 # Without either configured, BTC send protection fails closed rather than spending unknown coins.
 ORD_API_URL=
+ORDINALS_CONTENT_ORIGIN=
 XVERSE_API_KEY=
