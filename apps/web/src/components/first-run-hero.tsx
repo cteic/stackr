@@ -1,31 +1,15 @@
 'use client';
 
 import { ChainCoin } from '@/components/chain-coin';
+import { DEMO_CASH_HOLDING, DEMO_GOLD_HOLDING, DEMO_WALLETS } from '@/lib/demo-portfolio';
+import { loadDemoHoldingsAtom } from '@/lib/holdings-store';
 import { loadDemoWalletsAtom } from '@/lib/wallet-store';
-import type { Chain, CreateWallet } from '@stackr/models';
+import type { Chain } from '@stackr/models';
 import { Button } from '@stackr/ui';
 import { useSetAtom } from 'jotai';
 import Link from 'next/link';
 
-/**
- * Well-known public addresses that boot the dashboard in one click: enough to
- * light up balances, prices, and activity without asking a first-time visitor
- * to dig out an address of their own. Both are watch-only like every other
- * wallet, prefixed "Demo ·" so they read as samples, and removable from their
- * wallet cards like any other entry.
- */
-export const DEMO_WALLETS: CreateWallet[] = [
-  {
-    label: 'Demo · vitalik.eth',
-    chain: 'eth',
-    address: '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045',
-  },
-  {
-    label: 'Demo · Satoshi',
-    chain: 'btc',
-    address: '1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa',
-  },
-];
+export { DEMO_WALLETS };
 
 const CHAINS: { chain: Chain; name: string }[] = [
   { chain: 'btc', name: 'Bitcoin' },
@@ -39,13 +23,15 @@ const CHAINS: { chain: Chain; name: string }[] = [
  * First-run state for the dashboard: shown instead of the portfolio when the
  * user has no wallets and no holdings. Says what Stackr is, why it's
  * different, and offers three ways in — add a wallet, add a holding, or load
- * the demo portfolio.
+ * the synthetic demo portfolio.
  */
 export function FirstRunHero() {
-  const loadSamples = useSetAtom(loadDemoWalletsAtom);
+  const loadWallets = useSetAtom(loadDemoWalletsAtom);
+  const loadHoldings = useSetAtom(loadDemoHoldingsAtom);
 
   function loadDemoPortfolio() {
-    loadSamples(DEMO_WALLETS);
+    loadWallets(DEMO_WALLETS);
+    loadHoldings(DEMO_CASH_HOLDING, DEMO_GOLD_HOLDING);
   }
 
   return (
@@ -58,8 +44,9 @@ export function FirstRunHero() {
           Everything you stack, on one screen.
         </h2>
         <p className="mt-4 max-w-xl text-sm md:text-base text-muted-foreground leading-relaxed">
-          Track five chains alongside cash and stocks. Your watchlist stays in this browser. Start
-          with a public address or explore two example wallets.
+          Paste an address to watch it — balances, activity, liquidation health, and collectibles
+          across five chains, next to cash, stocks, and gold. No account, no custody: your watchlist
+          stays in this browser.
         </p>
 
         <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2" aria-label="Supported chains">
@@ -78,34 +65,58 @@ export function FirstRunHero() {
           <Button asChild variant="outline">
             <Link href="/holdings/add">Add a holding</Link>
           </Button>
-          <Button variant="outline" className="gap-2 border-primary/50" onClick={loadDemoPortfolio}>
+          <Button variant="outline" className="border-primary/50" onClick={loadDemoPortfolio}>
             Load demo portfolio
           </Button>
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Link href="/stock-to-flow" className="group border bg-card p-6 hover:border-chain-btc">
-          <p className="mb-3 text-xs uppercase tracking-widest text-muted-foreground">
-            Compare / 01
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <Link
+          href="/stock-to-flow"
+          className="group border bg-card rounded-lg p-6 transition-colors hover:border-chain-btc"
+        >
+          <p className="mb-2 font-mono text-xs uppercase tracking-[0.2em] text-chain-btc">
+            Compare · Past year
           </p>
-          <span className="text-xl font-semibold">Bitcoin stock-to-flow ↗</span>
-          <p className="mt-2 text-sm text-muted-foreground">
+          <span className="text-lg font-semibold text-foreground">
+            Bitcoin stock-to-flow &rarr;
+          </span>
+          <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
             Compare BTC with STX, ETH and SOL across the past year.
+          </p>
+        </Link>
+        <Link
+          href="/market"
+          className="group border bg-card rounded-lg p-6 transition-colors hover:border-chain-btc"
+        >
+          <p className="mb-2 font-mono text-xs uppercase tracking-[0.2em] text-chain-btc">
+            Charts · Live book
+          </p>
+          <span className="text-lg font-semibold text-foreground">
+            Order book, Heikin Ashi &amp; Stock-to-Flow &rarr;
+          </span>
+          <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
+            Real-time Kraken depth, technical studies, and Bitcoin&apos;s logarithmic stock-to-flow
+            curve.
           </p>
         </Link>
         <Link
           href="/labs/explain"
           prefetch={false}
-          className="border bg-card p-6 hover:border-chain-eth"
+          className="group border bg-card rounded-lg p-6 transition-colors hover:border-chain-eth"
         >
-          <p className="mb-3 text-xs uppercase tracking-widest text-muted-foreground">Labs / 02</p>
-          <span className="text-xl font-semibold">Explain a payment ↗</span>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Read a Bitcoin transaction or Lightning invoice on this device.
+          <p className="mb-2 font-mono text-xs uppercase tracking-[0.2em] text-chain-eth">
+            Labs · Local WASM
+          </p>
+          <span className="text-lg font-semibold text-foreground">Explain a payment &rarr;</span>
+          <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
+            Decode a Lightning invoice or raw Bitcoin transaction on this device — zero data leaves
+            your tab.
           </p>
         </Link>
       </div>
+
       <div className="border bg-card rounded-lg px-6 py-5 md:px-10">
         <p className="font-mono text-xs uppercase tracking-[0.2em] text-warning">
           Liquidation health

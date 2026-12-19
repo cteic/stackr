@@ -1,12 +1,24 @@
-import { createFont } from 'tamagui';
+import { createFont, isWeb } from 'tamagui';
 
-/**
- * Mono-first type, mirroring the web's IBM Plex Mono everywhere stance.
- * The consuming app is responsible for loading the font files (expo-font);
- * the family name here must match the loaded font's postscript/family name.
- */
-export const monoFont = createFont({
-  family: 'IBM Plex Mono',
+import {
+  detectWalletPlatform,
+  resolvePlatformFontFamilies,
+  type WalletPlatform,
+} from './platform-fonts';
+
+export { detectWalletPlatform, resolvePlatformFontFamilies, type WalletPlatform };
+
+const ANDROID_BODY_FACES = {
+  400: { normal: 'sans-serif' },
+  500: { normal: 'sans-serif-medium' },
+  600: { normal: 'sans-serif-medium' },
+  700: { normal: 'sans-serif-medium' },
+};
+
+const currentPlatform = detectWalletPlatform(isWeb);
+const families = resolvePlatformFontFamilies(currentPlatform);
+
+const TYPE_SCALE = {
   size: {
     1: 11,
     2: 12,
@@ -44,4 +56,17 @@ export const monoFont = createFont({
     8: -0.5,
     true: 0,
   },
+} as const;
+
+export const monoFont = createFont({
+  family: families.mono,
+  ...TYPE_SCALE,
+});
+
+export const bodyFont = createFont({
+  family: families.body,
+  ...(currentPlatform === 'android' && families.body === 'sans-serif'
+    ? { face: ANDROID_BODY_FACES }
+    : {}),
+  ...TYPE_SCALE,
 });

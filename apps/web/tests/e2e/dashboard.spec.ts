@@ -33,14 +33,15 @@ test('marks the current page in the header nav', async ({ page }) => {
 for (const width of [375, 768, 1440]) {
   test(`keeps wallet activity and primary pages aligned at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    test.setTimeout(90000);
-    let reference;
+    test.setTimeout(90_000);
+    let reference: { x: number; width: number; padding: string } | undefined;
     for (const path of [
       '/',
-      '/wallet/btc/1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa',
+      '/wallet/btc/bc1qdemo0000000000000000000000000000000001',
       '/holdings',
       '/collectibles',
       '/market',
+      '/labs/explain',
       '/account',
       '/settings',
     ]) {
@@ -48,8 +49,8 @@ for (const width of [375, 768, 1440]) {
       const main = page.getByRole('main');
       await expect(main).toBeVisible();
       const bounds = await main.evaluate((element) => {
-        const { x, width } = element.getBoundingClientRect();
-        return { x, width, padding: getComputedStyle(element).paddingLeft };
+        const { x, width: rectWidth } = element.getBoundingClientRect();
+        return { x, width: rectWidth, padding: getComputedStyle(element).paddingLeft };
       });
       reference ??= bounds;
       expect(bounds, path).toEqual(reference);

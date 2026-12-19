@@ -2,14 +2,15 @@ import type { Chain } from '@stackr/models';
 
 import { formatRelativeTime, formatSignedAmount, HIDDEN_VALUE, truncateAddress } from '../format';
 import { Col, Label, Panel, Row, Value } from '../primitives';
+import { Badge } from './badge';
 import { ChainBadge } from './chain-badge';
 
 export interface ActivityItem {
   id: string;
   chain: Chain;
-  direction: 'send' | 'receive';
-  /** Display-ready decimal amount. */
-  amount: string;
+  direction: 'send' | 'receive' | 'unknown';
+  /** Display-ready decimal amount, or `null` when the chain adapter could not decode it. */
+  amount: string | null;
   symbol: string;
   /** ISO timestamp of the transaction. */
   timestamp: string;
@@ -31,27 +32,46 @@ function statusTone(status: ActivityItem['status'], direction: ActivityItem['dir
   if (status === 'pending') {
     return 'warning';
   }
+  if (direction === 'unknown') {
+    return 'muted';
+  }
   return direction === 'receive' ? 'positive' : 'default';
+}
+
+function formatActivityAmount(item: ActivityItem, hidden: boolean): string {
+  if (hidden) return HIDDEN_VALUE;
+  if (item.amount === null) return 'Amount unavailable';
+  if (item.direction === 'unknown') return `${item.amount} ${item.symbol}`;
+  return formatSignedAmount(item.direction, item.amount, item.symbol);
 }
 
 export function ActivityRow({ item, now, hidden = false }: ActivityRowProps) {
   return (
-    <Row justifyContent="space-between" paddingVertical="3" gap="3">
+    <Row
+      justifyContent="space-between"
+      paddingVertical="3"
+      gap="3"
+      borderBottomWidth={1}
+      borderBottomColor="border"
+    >
       <Col gap="1" flexShrink={1}>
         <ChainBadge chain={item.chain} />
-        {item.counterparty !== undefined ? (
+        {item.counterparty !== undefined && item.counterparty !== '' ? (
           <Label>
-            {item.direction === 'receive' ? 'from' : 'to'} {truncateAddress(item.counterparty)}
+            {item.direction === 'receive' ? 'from' : item.direction === 'send' ? 'to' : 'peer'}{' '}
+            {truncateAddress(item.counterparty)}
           </Label>
         ) : null}
       </Col>
       <Col gap="1" alignItems="flex-end">
         <Value tone={statusTone(item.status, item.direction)}>
-          {hidden ? HIDDEN_VALUE : formatSignedAmount(item.direction, item.amount, item.symbol)}
+          {formatActivityAmount(item, hidden)}
         </Value>
-        <Label>
-          {item.status === 'confirmed' ? formatRelativeTime(item.timestamp, now) : item.status}
-        </Label>
+        {item.status === 'confirmed' ? (
+          <Label>{formatRelativeTime(item.timestamp, now)}</Label>
+        ) : (
+          <Badge tone={item.status === 'failed' ? 'danger' : 'warning'}>{item.status}</Badge>
+        )}
       </Col>
     </Row>
   );

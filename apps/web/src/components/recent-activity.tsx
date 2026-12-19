@@ -3,6 +3,8 @@
 import { ChainCoin } from '@/components/chain-coin';
 import { TxRowLink } from '@/components/tx-row-link';
 import { useActivityState } from '@/lib/controllers/activity-controller-provider';
+import { getDemoActivities } from '@/lib/demo-portfolio';
+import { maskFiat } from '@/lib/mask-fiat';
 import type { Wallet } from '@stackr/models';
 import { chainMeta } from '@stackr/models';
 import { Card, Skeleton } from '@stackr/ui';
@@ -23,19 +25,29 @@ const ROW_CLASS =
   'flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-md p-3 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
 
 /**
- * A thin mirror of the ActivityController's merged feed. The controller owns the
- * fan-out across every watched/connected wallet, the dedupe on (chain, hash),
- * and the chronological merge-sort; this component only reads `items` off the
- * controller via `useActivityState` and renders the top of the feed. The
- * `wallets` prop is kept so existing callers are unchanged and the panel hides
- * when nothing is watched.
+ * A thin mirror of the ActivityController's merged feed, combined with any
+ * synthetic demo activities so demo wallets never need live API keys.
  */
-export function RecentActivity({ wallets }: { wallets: Wallet[] }) {
+export function RecentActivity({
+  wallets,
+  hideBalance = false,
+}: {
+  wallets: Wallet[];
+  hideBalance?: boolean;
+}) {
   const { items, status } = useActivityState();
 
   if (wallets.length === 0) return null;
 
-  const entries = items.slice(0, 8);
+  const demoItems = getDemoActivities(wallets);
+  const merged =
+    demoItems.length === 0
+      ? items
+      : [...demoItems, ...items].sort(
+          (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+        );
+
+  const entries = merged.slice(0, 8);
   const stillLoading = (status === 'loading' || status === 'idle') && entries.length === 0;
 
   return (
@@ -59,6 +71,13 @@ export function RecentActivity({ wallets }: { wallets: Wallet[] }) {
               const meta = chainMeta[chain];
               const received = activity.direction === 'incoming';
               const unknown = activity.direction === 'unknown';
+              const amountText =
+                activity.amount === null
+                  ? 'Amount unavailable'
+                  : maskFiat(
+                      `${received ? '+' : '−'}${activity.amount} ${meta.symbol}`,
+                      hideBalance
+                    );
               return (
                 <li key={`${chain}:${activity.hash}`}>
                   <TxRowLink chain={chain} hash={activity.hash} className={ROW_CLASS}>
@@ -77,11 +96,9 @@ export function RecentActivity({ wallets }: { wallets: Wallet[] }) {
                     </span>
                     <span className="flex min-w-0 flex-wrap items-center justify-between gap-2 sm:gap-3">
                       <span
-                        className={`break-all font-mono text-xs ${received ? 'text-success' : 'text-foreground'}`}
+                        className={`break-all font-mono text-xs tabular-nums ${received ? 'text-success' : 'text-foreground'}`}
                       >
-                        {activity.amount === null
-                          ? 'Amount unavailable'
-                          : `${received ? '+' : '−'}${activity.amount} ${meta.symbol}`}
+                        {amountText}
                       </span>
                       <span className="text-xs text-muted-foreground">
                         {formatRelativeTime(activity.timestamp)}

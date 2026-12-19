@@ -1,15 +1,17 @@
 'use client';
 
 import { maskFiat } from '@/lib/mask-fiat';
-import { Sparkline } from '@stackr/charts/react';
 import type { Currency } from '@stackr/models';
 import { formatChange, formatFiat } from '@stackr/services';
 import { Badge, Card, Skeleton } from '@stackr/ui';
+
+import { Sparkline } from '@cteic/charts/react';
 
 interface PortfolioSummaryProps {
   totalFiat: number;
   currency: Currency;
   change24h?: number;
+  changeLabel?: string;
   sparklineData?: number[];
   isLoading: boolean;
   isError?: boolean;
@@ -20,6 +22,7 @@ export function PortfolioSummary({
   totalFiat,
   currency,
   change24h,
+  changeLabel = '24h',
   sparklineData,
   isLoading,
   isError = false,
@@ -27,7 +30,7 @@ export function PortfolioSummary({
 }: PortfolioSummaryProps) {
   return (
     <Card className="mb-4 border-t-2 border-t-primary bg-linear-to-br from-card to-accent/40 p-4 sm:p-6">
-      <h2 className="text-sm text-muted-foreground mb-2">Total Portfolio Value</h2>
+      <h2 className="mb-2 text-sm text-muted-foreground">Total Portfolio Value</h2>
       <div className="flex flex-wrap items-center gap-4">
         <div>
           {isLoading ? (
@@ -35,13 +38,13 @@ export function PortfolioSummary({
           ) : isError ? (
             <div className="text-3xl font-mono font-bold text-muted-foreground">&mdash;</div>
           ) : (
-            <div className="break-all text-2xl sm:text-4xl font-mono font-bold tracking-tight tabular-nums text-foreground">
+            <div className="break-all font-mono text-2xl font-bold tracking-tight tabular-nums text-foreground sm:text-4xl">
               {maskFiat(formatFiat(totalFiat, currency), hideBalance)}
             </div>
           )}
           {!isLoading && !isError && change24h !== undefined && (
-            <Badge variant={change24h >= 0 ? 'success' : 'error'} className="mt-1">
-              {formatChange(change24h)} · 24h
+            <Badge variant={change24h >= 0 ? 'success' : 'error'} className="mt-1.5">
+              {formatChange(change24h)} &middot; {changeLabel}
             </Badge>
           )}
           {!isLoading && isError && (

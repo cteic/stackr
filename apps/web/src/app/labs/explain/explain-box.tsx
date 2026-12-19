@@ -160,7 +160,11 @@ function ExplainForm({
             </SelectContent>
           </Select>
         </div>
-        <Button type="submit" disabled={!ready} className="h-10 ml-auto px-6">
+        <Button
+          type="submit"
+          disabled={!ready}
+          className="ml-auto h-10 px-6 disabled:cursor-not-allowed disabled:opacity-40"
+        >
           Explain
         </Button>
       </div>
@@ -187,7 +191,7 @@ function Examples({ id, ready, onPick }: ExamplesProps) {
               type="button"
               disabled={!ready}
               onClick={() => onPick(example.value)}
-              className="flex w-full flex-col items-start gap-1.5 border border-border bg-card p-4 hover:bg-accent text-left transition-colors hover:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex w-full cursor-pointer flex-col items-start gap-1.5 border border-border bg-card p-4 text-left transition-colors hover:border-ring hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
             >
               <span className="flex items-center gap-2 text-sm text-foreground">
                 <Badge variant={example.kind === 'Invalid' ? 'error' : 'default'}>

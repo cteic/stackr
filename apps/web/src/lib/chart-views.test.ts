@@ -23,6 +23,13 @@ afterAll(() => {
 
 const btc: ChartAsset = { kind: 'crypto', chain: 'btc', label: 'Bitcoin (BTC)' };
 const eth: ChartAsset = { kind: 'crypto', chain: 'eth', label: 'Ethereum (ETH)' };
+const vtx: ChartAsset = {
+  kind: 'tokenized',
+  symbol: 'VTx',
+  label: 'Vanguard All-World (VTx)',
+  wsPair: 'VTx/USD',
+  midPrice: 147,
+};
 const stock: ChartAsset = { kind: 'stock', symbol: 'AAPL', label: 'AAPL' };
 
 function ids(asset: ChartAsset | undefined): string[] {
@@ -34,8 +41,9 @@ describe('availableChartViews', () => {
     expect(ids(btc)).toEqual(['price', 'candles', 'stock-to-flow']);
   });
 
-  it('offers price and candles for other crypto assets', () => {
+  it('offers price and candles for other crypto assets and Kraken tokenized ETFs', () => {
     expect(ids(eth)).toEqual(['price', 'candles']);
+    expect(ids(vtx)).toEqual(['price', 'candles']);
   });
 
   it('offers only the price line for stocks and for no asset', () => {

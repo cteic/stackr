@@ -58,6 +58,19 @@ export {
   krakenCandleAdapter,
   type KrakenOhlcRow,
 } from './ohlc.js';
+export {
+  KRAKEN_TOKENIZED_ASSETS,
+  getKrakenTokenizedAsset,
+  isKrakenTokenizedSymbol,
+  resolveKrakenTokenizedAsset,
+  searchKrakenTokenizedAssets,
+  parseKrakenTokenizedTickers,
+  fetchKrakenTokenizedQuotes,
+  fetchKrakenTokenizedOhlc,
+  fetchKrakenTokenizedPriceHistory,
+  type KrakenTokenizedAsset,
+  type KrakenTokenizedCategory,
+} from './kraken-xstocks.js';
 export { fetchGoldPrice, normalizeGoldPrice, type GoldPrice } from './gold.js';
 export { ETH_PROXY_PATH, ethPublicRpcUrl, resolveEthRpcUrl } from './eth-rpc.js';
 export {

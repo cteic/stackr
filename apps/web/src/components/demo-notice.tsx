@@ -1,19 +1,41 @@
 'use client';
 
+import { hasDemoHoldingsAtom, removeDemoHoldingsAtom } from '@/lib/holdings-store';
 import { hasDemoWalletsAtom, removeDemoWalletsAtom } from '@/lib/wallet-store';
 import { useAtomValue, useSetAtom } from 'jotai';
 
+/**
+ * Shown on the dashboard whenever synthetic demo wallets or holdings are active.
+ * Lets a visitor clear only the synthetic demo entries in one click without
+ * disturbing any personal addresses or holdings they added alongside them.
+ */
 export function DemoNotice() {
-  const hasDemos = useAtomValue(hasDemoWalletsAtom);
-  const remove = useSetAtom(removeDemoWalletsAtom);
-  if (!hasDemos) return null;
+  const hasWallets = useAtomValue(hasDemoWalletsAtom);
+  const hasHoldings = useAtomValue(hasDemoHoldingsAtom);
+  const removeWallets = useSetAtom(removeDemoWalletsAtom);
+  const removeHoldings = useSetAtom(removeDemoHoldingsAtom);
+  if (!hasWallets && !hasHoldings) return null;
+
+  function removeDemo() {
+    removeWallets();
+    removeHoldings();
+  }
+
   return (
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-l-2 border-chain-btc bg-muted/50 px-4 py-3 text-xs">
-      <p>
-        <strong>Demo portfolio</strong> · Public wallets count towards your total.
+    <div
+      role="status"
+      className="mb-4 flex flex-wrap items-center justify-between gap-3 border border-border border-l-2 border-l-chain-btc bg-muted/50 px-4 py-3 text-xs"
+    >
+      <p className="text-muted-foreground">
+        <strong className="text-foreground">Synthetic demo portfolio</strong> · Sample balances,
+        lending health and activity run locally with no live keys.
       </p>
-      <button type="button" className="underline underline-offset-4" onClick={() => remove()}>
-        Remove demo wallets
+      <button
+        type="button"
+        className="cursor-pointer font-medium text-primary underline underline-offset-4 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+        onClick={removeDemo}
+      >
+        Remove demo portfolio
       </button>
     </div>
   );

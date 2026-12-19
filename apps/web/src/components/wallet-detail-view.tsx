@@ -4,6 +4,12 @@ import { Header } from '@/components/header';
 import { TokenPositions } from '@/components/token-positions';
 import { TransactionList } from '@/components/transaction-list';
 import { useActivityState, useTrackWallet } from '@/lib/controllers/activity-controller-provider';
+import {
+  getDemoBalance,
+  getDemoPrices,
+  getDemoTransactions,
+  isDemoAddress,
+} from '@/lib/demo-portfolio';
 import { maskFiat } from '@/lib/mask-fiat';
 import { currencyAtom, hideBalanceAtom } from '@/lib/settings-store';
 import { removeWalletAtom, updateLabelAtom, walletsAtom } from '@/lib/wallet-store';
@@ -61,8 +67,17 @@ export function WalletDetailView({
   const updateLabel = useSetAtom(updateLabelAtom);
   const currency = useAtomValue(currencyAtom);
   const hideBalance = useAtomValue(hideBalanceAtom);
-  const { data: balance, isLoading, error } = useBalance(chain, address);
-  const { data: prices } = usePrices([chain], currency);
+  const isDemo = chainResult.success && isDemoAddress(chain, address);
+  const {
+    data: liveBalance,
+    isLoading: liveLoading,
+    error: liveError,
+  } = useBalance(chain, isDemo ? '' : address);
+  const { data: livePrices } = usePrices(isDemo ? [] : [chain], currency);
+  const balance = isDemo ? getDemoBalance(chain, address) : liveBalance;
+  const isLoading = isDemo ? false : liveLoading;
+  const error = isDemo ? null : liveError;
+  const prices = isDemo ? getDemoPrices([chain], currency) : livePrices;
   const price = prices?.[0];
   const fiatValue = balance && price ? parseFloat(balance.balance) * price.fiatPrice : undefined;
 
@@ -71,16 +86,19 @@ export function WalletDetailView({
   // wallet was reached by direct URL and is not in the store.
   const trackWallet = useTrackWallet();
   useEffect(() => {
-    trackWallet({ chain, address });
-  }, [trackWallet, chain, address]);
+    if (!isDemo) trackWallet({ chain, address });
+  }, [trackWallet, chain, address, isDemo]);
 
   const activityState = useActivityState();
-  const transactions = selectActivityByWallet(activityState, address).filter(
-    (activity) => activity.source === chain
-  );
-  const txLoading =
-    (activityState.status === 'loading' || activityState.status === 'idle') &&
-    transactions.length === 0;
+  const transactions = isDemo
+    ? getDemoTransactions(chain, address)
+    : selectActivityByWallet(activityState, address).filter(
+        (activity) => activity.source === chain
+      );
+  const txLoading = isDemo
+    ? false
+    : (activityState.status === 'loading' || activityState.status === 'idle') &&
+      transactions.length === 0;
 
   const [editLabel, setEditLabel] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -177,11 +195,11 @@ export function WalletDetailView({
             <div className="text-base text-destructive">Failed to load balance</div>
           ) : balance ? (
             <>
-              <div className="break-all text-2xl font-mono font-bold">
-                {maskFiat(balance.balance, hideBalance)} {meta.symbol}
+              <div className="break-all text-2xl font-mono font-bold tabular-nums">
+                {maskFiat(`${balance.balance} ${meta.symbol}`, hideBalance)}
               </div>
               {fiatValue !== undefined && (
-                <div className="text-sm text-muted-foreground mt-1">
+                <div className="mt-1 text-sm tabular-nums text-muted-foreground">
                   {maskFiat(formatFiat(fiatValue, currency), hideBalance)}
                 </div>
               )}
@@ -189,14 +207,19 @@ export function WalletDetailView({
           ) : null}
         </Card>
 
-        {supportsTokenPositions(chain) ? (
+        {!isDemo && supportsTokenPositions(chain) ? (
           <TokenPositions chain={chain} address={address} hideBalance={hideBalance} />
         ) : null}
 
         <Card className="mt-6 overflow-hidden">
-          <div className="text-sm text-muted-foreground p-4 border-b">Recent Transactions</div>
+          <div className="border-b p-4 text-sm text-muted-foreground">Recent Transactions</div>
           <div className="p-2">
-            <TransactionList transactions={transactions} chain={chain} isLoading={txLoading} />
+            <TransactionList
+              transactions={transactions}
+              chain={chain}
+              isLoading={txLoading}
+              hideBalance={hideBalance}
+            />
           </div>
         </Card>
 

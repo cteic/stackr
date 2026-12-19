@@ -1,8 +1,11 @@
 import { chainMeta, type Chain } from '@stackr/models';
 
-import { HIDDEN_VALUE, truncateAddress } from '../format';
-import { Col, Label, Panel, Row, Value } from '../primitives';
+import { HIDDEN_VALUE } from '../format';
+import { Col, Panel, Row, Value } from '../primitives';
+import { Badge } from './badge';
 import { ChainBadge } from './chain-badge';
+import { CopyButton, type CopyText } from './copy-button';
+import { MonoValue } from './mono-value';
 
 export interface BalanceCardProps {
   chain: Chain;
@@ -10,7 +13,13 @@ export interface BalanceCardProps {
   balance: string;
   /** Display-ready fiat value, already currency-formatted. */
   fiatValue?: string;
+  /** Optional 24h change text, e.g. `+2.4%`. */
+  changeText?: string;
+  /** Direction for `changeText` tone. */
+  changeDirection?: 'positive' | 'negative';
   address?: string;
+  /** When provided with `address`, renders a `CopyButton` for receiving funds. */
+  onCopyAddress?: CopyText;
   /** Privacy mode: mask every amount. */
   hidden?: boolean;
 }
@@ -20,23 +29,43 @@ export function BalanceCard({
   chain,
   balance,
   fiatValue,
+  changeText,
+  changeDirection,
   address,
+  onCopyAddress,
   hidden = false,
 }: BalanceCardProps) {
-  const { symbol } = chainMeta[chain];
+  const { name, symbol } = chainMeta[chain];
 
   return (
     <Panel gap="3">
-      <Row justifyContent="space-between">
+      <Row justifyContent="space-between" gap="2">
         <ChainBadge chain={chain} />
-        {address !== undefined ? <Label>{truncateAddress(address)}</Label> : null}
+        {changeText !== undefined ? (
+          <Badge tone={changeDirection === 'positive' ? 'success' : 'danger'}>{changeText}</Badge>
+        ) : null}
       </Row>
+
       <Col gap="1">
         <Value emphasis>{hidden ? HIDDEN_VALUE : `${balance} ${symbol}`}</Value>
         {fiatValue !== undefined ? (
           <Value tone="muted">{hidden ? HIDDEN_VALUE : fiatValue}</Value>
         ) : null}
       </Col>
+
+      {address !== undefined ? (
+        <Row justifyContent="space-between" gap="2">
+          <MonoValue value={address} head={8} tail={4} />
+          {onCopyAddress !== undefined ? (
+            <CopyButton
+              value={address}
+              label="Copy"
+              context={`${name} address`}
+              copy={onCopyAddress}
+            />
+          ) : null}
+        </Row>
+      ) : null}
     </Panel>
   );
 }

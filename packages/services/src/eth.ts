@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import { assertValidAddress } from './address-guard.js';
 import { formatBaseUnits } from './base-units.js';
+import { resolveEthRpcUrl } from './eth-rpc.js';
 import { resolveEtherscanBase } from './etherscan-config.js';
 import type { BalanceAdapter } from './ports.js';
 import { parseOrThrow } from './validate.js';
@@ -20,8 +21,31 @@ const EtherscanBalanceSchema = z.object({
   result: z.string(),
 });
 
-export async function fetchEthBalance(address: string): Promise<Balance> {
-  assertValidAddress('eth', address);
+const EthRpcBalanceSchema = z.object({
+  result: z.string().regex(/^0x[0-9a-fA-F]+$/),
+});
+
+async function fetchEthBalanceViaRpc(address: string): Promise<string> {
+  const res = await fetch(resolveEthRpcUrl(), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'eth_getBalance',
+      params: [address, 'latest'],
+    }),
+  });
+
+  if (!res.ok) {
+    throw new Error(`Failed to fetch ETH balance via RPC: ${res.status} ${res.statusText}`);
+  }
+
+  const data = parseOrThrow(EthRpcBalanceSchema, await res.json(), 'eth.fetchBalanceRpc(ingress)');
+  return BigInt(data.result).toString();
+}
+
+async function fetchEthBalanceViaEtherscan(address: string): Promise<string> {
   const params = new URLSearchParams({
     module: 'account',
     action: 'balance',
@@ -29,9 +53,6 @@ export async function fetchEthBalance(address: string): Promise<Balance> {
     tag: 'latest',
   });
 
-  // In the browser this resolves to the same-origin proxy, which appends the
-  // server-only `ETHERSCAN_API_KEY`; the client never carries a key. Outside
-  // the browser it hits the public base keyless (rate-limited, but functional).
   const res = await fetch(`${resolveEtherscanBase()}?${params}`);
 
   if (!res.ok) {
@@ -45,8 +66,29 @@ export async function fetchEthBalance(address: string): Promise<Balance> {
     throw new Error(`Etherscan API error: ${data.message}`);
   }
 
+  return data.result;
+}
+
+export async function fetchEthBalance(address: string): Promise<Balance> {
+  assertValidAddress('eth', address);
+
+  let rawBalance: string;
+  try {
+    rawBalance = await fetchEthBalanceViaEtherscan(address);
+  } catch (etherscanError) {
+    // Etherscan V2 requires an API key and returns status "0" on keyless
+    // requests; fall back to the same-origin JSON-RPC proxy (which forwards
+    // keyless to public mainnet RPC) so local dev and unkeyed deploys still read
+    // real ETH balances. If the fallback also fails, preserve the original
+    // Etherscan error so callers see the primary failure reason.
+    try {
+      rawBalance = await fetchEthBalanceViaRpc(address);
+    } catch {
+      throw etherscanError;
+    }
+  }
+
   const { decimals } = chainMeta.eth;
-  const rawBalance = data.result;
   const balance = formatBaseUnits(rawBalance, decimals);
 
   // Egress boundary: guarantee a valid domain `Balance` leaves the adapter.

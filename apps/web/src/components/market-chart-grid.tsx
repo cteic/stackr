@@ -13,6 +13,7 @@ interface ChartBodyProps {
   isLoading: boolean;
   isError: boolean;
   onRetry: () => void;
+  onUseSynthetic?: () => void;
   points: DataPoint[];
   studies: PriceStudies;
   currency: Currency;
@@ -23,6 +24,7 @@ function ChartBody({
   isLoading,
   isError,
   onRetry,
+  onUseSynthetic,
   points,
   studies,
   currency,
@@ -37,16 +39,23 @@ function ChartBody({
         <Callout variant="error" className="w-full">
           Couldn&apos;t load price history — the data source failed to respond.
         </Callout>
-        <Button variant="outline" size="sm" onClick={onRetry}>
-          Retry
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" onClick={onRetry}>
+            Retry
+          </Button>
+          {onUseSynthetic && (
+            <Button variant="primary" size="sm" onClick={onUseSynthetic}>
+              Use synthetic feed
+            </Button>
+          )}
+        </div>
       </div>
     );
   }
   if (points.length < 2) {
     return (
-      <div className="flex h-[360px] items-center justify-center text-sm text-muted-foreground">
-        No price data available.
+      <div className="flex h-[360px] items-center justify-center px-4 text-center text-sm text-muted-foreground">
+        Not enough price history for this range. Try a longer range.
       </div>
     );
   }

@@ -62,6 +62,7 @@ describe('ExplainBoxView', () => {
     expect(explain).toHaveBeenCalledWith('0200', { nowUnix: 1_765_000_000, network: 'mainnet' });
     expect(screen.getByTestId('explain-announcer').textContent).toBe(RESULT.headline);
     expect(screen.getByTestId('explain-result')).toBeTruthy();
+
     fireEvent.change(input, { target: { value: '0300' } });
     expect(screen.queryByTestId('explain-result')).toBeNull();
   });

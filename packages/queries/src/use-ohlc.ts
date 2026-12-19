@@ -1,5 +1,5 @@
 import type { Candle, CandleInterval, Chain } from '@stackr/models';
-import { fetchOhlc } from '@stackr/services';
+import { fetchKrakenTokenizedOhlc, fetchOhlc } from '@stackr/services';
 import { queryOptions, useQuery } from '@tanstack/react-query';
 
 import { queryKeys } from './keys.js';
@@ -40,4 +40,26 @@ export function useOhlc(
   { enabled = true }: UseOhlcOptions = {}
 ) {
   return useQuery({ ...ohlcQueryOptions(chain, interval), enabled });
+}
+
+export function tokenizedOhlcQueryOptions(symbol: string, interval: CandleInterval) {
+  return queryOptions<Candle[], RemoteReadError>({
+    queryKey: queryKeys.tokenizedOhlc(symbol, interval),
+    queryFn: () => fetchKrakenTokenizedOhlc(symbol, interval),
+    staleTime: 60_000,
+    refetchInterval: 300_000,
+    retry: retryRemoteRead,
+  });
+}
+
+/** USD-quoted OHLC candles for a Kraken tokenized equity/ETF, oldest first. */
+export function useTokenizedOhlc(
+  symbol: string,
+  interval: CandleInterval,
+  { enabled = true }: UseOhlcOptions = {}
+) {
+  return useQuery({
+    ...tokenizedOhlcQueryOptions(symbol, interval),
+    enabled: enabled && symbol.length > 0,
+  });
 }

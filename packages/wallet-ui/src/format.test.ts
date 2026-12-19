@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatRelativeTime, formatSignedAmount, truncateAddress } from './format';
+import { formatRelativeTime, formatSignedAmount, truncateAddress, truncateMiddle } from './format';
+
+describe('truncateMiddle', () => {
+  it('uses default head=6 and tail=4 when options omitted', () => {
+    expect(truncateMiddle('0x1234567890abcdef1234567890abcdef')).toBe('0x1234…cdef');
+  });
+
+  it('returns short strings unchanged', () => {
+    expect(truncateMiddle('abc123')).toBe('abc123');
+  });
+});
 
 describe('truncateAddress', () => {
   it('middle-truncates a long address keeping both ends recognisable', () => {

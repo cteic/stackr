@@ -4,7 +4,13 @@ export { useBalance, type UseBalanceOptions } from './use-balance.js';
 export { useBalances } from './use-balances.js';
 export { usePrices } from './use-prices.js';
 export { usePriceHistory } from './use-price-history.js';
-export { useOhlc, ohlcQueryOptions, type UseOhlcOptions } from './use-ohlc.js';
+export {
+  useOhlc,
+  ohlcQueryOptions,
+  useTokenizedOhlc,
+  tokenizedOhlcQueryOptions,
+  type UseOhlcOptions,
+} from './use-ohlc.js';
 export {
   useBtcLongHistory,
   btcLongHistoryQueryOptions,

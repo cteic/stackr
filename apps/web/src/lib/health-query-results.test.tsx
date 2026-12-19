@@ -1,5 +1,6 @@
 import type { HealthPosition } from '@stackr/models';
 import { useHealthPositions } from '@stackr/queries';
+import type * as ServicesModule from '@stackr/services';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -11,7 +12,7 @@ const { fetchLegacy, fetchZestV2 } = vi.hoisted(() => ({
 }));
 
 vi.mock('@stackr/services', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@stackr/services')>();
+  const actual = await importOriginal<typeof ServicesModule>();
   return {
     ...actual,
     // Use real TanStack queries with replaceable service boundaries.

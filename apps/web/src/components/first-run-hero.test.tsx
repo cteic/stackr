@@ -1,3 +1,11 @@
+import { DEMO_CASH_HOLDING, DEMO_GOLD_HOLDING } from '@/lib/demo-portfolio';
+import {
+  addCashHoldingAtom,
+  addGoldHoldingAtom,
+  holdingsAtom,
+  onlyDemoGoldAtom,
+  rehydrateHoldings,
+} from '@/lib/holdings-store';
 import {
   addWalletAtom,
   rehydrateWallets,
@@ -27,6 +35,7 @@ describe('FirstRunHero', () => {
     const wallets = store.get(walletsAtom);
     const removeWallet = (id: string) => store.set(removeWalletAtom, id);
     wallets.forEach((w) => removeWallet(w.id));
+    store.set(holdingsAtom, []);
   });
 
   it('links the primary CTAs to the add-wallet and add-holding flows', () => {
@@ -86,21 +95,21 @@ describe('FirstRunHero', () => {
     render(<DemoNotice />);
     const writes = vi.spyOn(localStorage, 'setItem');
     try {
-      fireEvent.click(screen.getByRole('button', { name: 'Remove demo wallets' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Remove demo portfolio' }));
       expect(writes.mock.calls.filter(([key]) => key === 'stackr-wallets')).toHaveLength(1);
     } finally {
       writes.mockRestore();
     }
     rehydrateWallets();
     expect(store.get(walletsAtom)).toEqual([personal]);
-    expect(screen.queryByRole('button', { name: 'Remove demo wallets' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Remove demo portfolio' })).toBeNull();
   });
 
   it('does not offer bulk removal for manually entered or legacy sample addresses', () => {
     for (const wallet of DEMO_WALLETS) store.set(addWalletAtom, wallet);
     rehydrateWallets();
     render(<DemoNotice />);
-    expect(screen.queryByRole('button', { name: 'Remove demo wallets' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Remove demo portfolio' })).toBeNull();
   });
 
   it('ships demo addresses that pass the same validation as user input', () => {
@@ -108,23 +117,71 @@ describe('FirstRunHero', () => {
       expect(validateAddress(w.chain, w.address).valid).toBe(true);
     });
   });
-});
 
-it('removes just the demo wallets and leaves a personal address intact', () => {
-  render(
-    <>
-      <FirstRunHero />
-      <DemoNotice />
-    </>
-  );
-  store.set(addWalletAtom, {
-    chain: 'btc',
-    address: '1BoatSLRHtKNngkdXEeobR76b53LETtpyT',
-    label: 'Personal',
+  it('removes only synthetic demo wallets and holdings, leaving personal entries intact', () => {
+    render(
+      <>
+        <FirstRunHero />
+        <DemoNotice />
+      </>
+    );
+
+    store.set(addWalletAtom, {
+      chain: 'btc',
+      address: '1BoatSLRHtKNngkdXEeobR76b53LETtpyT',
+      label: 'Personal Vault',
+    });
+    store.set(addCashHoldingAtom, {
+      label: 'Personal Savings',
+      amount: 5000,
+      currency: 'eur',
+      interestRate: 2,
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Load demo portfolio' }));
+    expect(store.get(walletsAtom)).toHaveLength(DEMO_WALLETS.length + 1);
+    expect(store.get(holdingsAtom)).toHaveLength(3);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove demo portfolio' }));
+    expect(store.get(walletsAtom).map((w) => w.label)).toEqual(['Personal Vault']);
+    expect(store.get(holdingsAtom).map((h) => (h.type === 'cash' ? h.label : ''))).toEqual([
+      'Personal Savings',
+    ]);
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Load demo portfolio' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Remove demo wallets' }));
-  expect(store.get(walletsAtom).map((wallet) => wallet.label)).toEqual(['Personal']);
-  cleanup();
-  store.set(walletsAtom, []);
+
+  it('keeps manually entered copies of the samples after reload and removal', () => {
+    const wallet = DEMO_WALLETS[0];
+    if (!wallet) throw new Error('Empty fixture');
+    const hero = render(<FirstRunHero />);
+    const load = screen.getByRole('button', { name: 'Load demo portfolio' });
+    fireEvent.click(load);
+    fireEvent.click(load);
+    expect(store.get(holdingsAtom)).toHaveLength(2);
+    expect(store.get(onlyDemoGoldAtom)).toBe(true);
+    hero.unmount();
+    store.set(addCashHoldingAtom, DEMO_CASH_HOLDING);
+    store.set(addGoldHoldingAtom, DEMO_GOLD_HOLDING);
+    store.set(addWalletAtom, wallet);
+    const personal = store.get(holdingsAtom).slice(-2);
+    const savedWallet = store.get(walletsAtom).at(-1);
+    rehydrateHoldings();
+    rehydrateWallets();
+    expect(store.get(onlyDemoGoldAtom)).toBe(false);
+    render(<DemoNotice />);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove demo portfolio' }));
+    rehydrateHoldings();
+    rehydrateWallets();
+    expect(store.get(holdingsAtom)).toEqual(personal);
+    expect(store.get(walletsAtom)).toEqual([savedWallet]);
+    expect(screen.queryByRole('button', { name: 'Remove demo portfolio' })).toBeNull();
+  });
+
+  it('does not classify a personal holding by its label when no samples were loaded', () => {
+    store.set(addCashHoldingAtom, DEMO_CASH_HOLDING);
+    store.set(addGoldHoldingAtom, DEMO_GOLD_HOLDING);
+    rehydrateHoldings();
+    expect(store.get(onlyDemoGoldAtom)).toBe(false);
+    render(<DemoNotice />);
+    expect(screen.queryByRole('button', { name: 'Remove demo portfolio' })).toBeNull();
+  });
 });

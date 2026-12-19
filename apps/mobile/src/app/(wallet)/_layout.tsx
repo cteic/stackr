@@ -1,22 +1,17 @@
 import { BackupInterstitial } from '@/components/backup-interstitial';
 import { useBackupStatus } from '@/lib/use-backup-status';
+import { terminalDark } from '@stackr/wallet-ui';
 import { Tabs, useRouter } from 'expo-router';
 import { Text } from 'tamagui';
-
-const colors = {
-  background: '#0b0d10',
-  border: '#232830',
-  active: '#ff9f0a',
-  inactive: '#5c6470',
-};
 
 function TabLabel({ label, focused }: { label: string; focused: boolean }) {
   return (
     <Text
+      fontFamily="mono"
       fontSize="2"
       textTransform="uppercase"
       letterSpacing={1}
-      color={focused ? colors.active : colors.inactive}
+      color={focused ? 'primary' : 'mutedForeground'}
     >
       {label}
     </Text>
@@ -33,11 +28,11 @@ export default function WalletLayout() {
         screenOptions={{
           headerShown: false,
           tabBarStyle: {
-            backgroundColor: colors.background,
-            borderTopColor: colors.border,
+            backgroundColor: terminalDark.background,
+            borderTopColor: terminalDark.border,
           },
-          tabBarActiveTintColor: colors.active,
-          tabBarInactiveTintColor: colors.inactive,
+          tabBarActiveTintColor: terminalDark.primary,
+          tabBarInactiveTintColor: terminalDark.mutedForeground,
         }}
       >
         <Tabs.Screen

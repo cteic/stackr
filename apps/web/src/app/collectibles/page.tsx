@@ -3,6 +3,7 @@
 import { Collectibles } from '@/components/collectibles';
 import { Header } from '@/components/header';
 import { buildCollectibleAddresses, hasCollectibleAddresses } from '@/lib/collectible-addresses';
+import { isDemoWallet } from '@/lib/demo-portfolio';
 import { hideBalanceAtom } from '@/lib/settings-store';
 import { connectedAddressesAtom, walletsAtom } from '@/lib/wallet-store';
 import { useAtomValue } from 'jotai';
@@ -13,7 +14,10 @@ export default function CollectiblesPage() {
   const connectedAddresses = useAtomValue(connectedAddressesAtom);
   const hideBalance = useAtomValue(hideBalanceAtom);
 
-  const addressesByChain = buildCollectibleAddresses(wallets, connectedAddresses);
+  const addressesByChain = buildCollectibleAddresses(
+    wallets.filter((wallet) => !isDemoWallet(wallet)),
+    connectedAddresses
+  );
   const hasAddresses = hasCollectibleAddresses(addressesByChain);
 
   return (

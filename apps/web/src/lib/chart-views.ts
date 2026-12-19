@@ -19,7 +19,9 @@ const STOCK_TO_FLOW: ChartViewOption = { id: 'stock-to-flow', label: 'Stock-to-F
  * stocks get the price line alone and only BTC gets all three.
  */
 export function availableChartViews(asset: ChartAsset | undefined): ChartViewOption[] {
-  if (asset?.kind !== 'crypto') return [PRICE];
+  if (!asset) return [PRICE];
+  if (asset.kind === 'tokenized') return [PRICE, CANDLES];
+  if (asset.kind !== 'crypto') return [PRICE];
   return asset.chain === 'btc' ? [PRICE, CANDLES, STOCK_TO_FLOW] : [PRICE, CANDLES];
 }
 
@@ -82,4 +84,8 @@ export function formatCandleAxisTime(ms: number, interval: CandleInterval): stri
 
 export function candleChartTitle(chain: Chain): string {
   return `${chainMeta[chain].symbol}/USD · Heikin Ashi`;
+}
+
+export function tokenizedCandleChartTitle(symbol: string): string {
+  return `${symbol}/USD · Heikin Ashi`;
 }

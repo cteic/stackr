@@ -6,10 +6,11 @@ import {
   formatCandleAxisTime,
   formatCrosshairTime,
   hasEnoughCandleHistory,
+  tokenizedCandleChartTitle,
   VISIBLE_CANDLES,
 } from '@/lib/chart-views';
 import type { Candle, CandleInterval, Chain } from '@stackr/models';
-import { useOhlc } from '@stackr/queries';
+import { useOhlc, useTokenizedOhlc } from '@stackr/queries';
 import { formatFiat } from '@stackr/services';
 import { Button, Callout, Skeleton } from '@stackr/ui';
 import { useState } from 'react';
@@ -87,17 +88,28 @@ function ChartHelp() {
 }
 
 interface MarketCandleViewProps {
-  chain: Chain;
+  chain?: Chain;
+  tokenizedSymbol?: string;
 }
 
 /**
- * Heikin Ashi candles with the Accelerator Oscillator and the Directional
- * Movement Index, the only two indicators this view offers. Candles are
- * always quoted in USD.
+ * Heikin Ashi candles with Bollinger Bands, Volume, Awesome Oscillator and
+ * RSI 14, powered by Kraken's public USD OHLC feed for both native chains and
+ * Kraken tokenized equities/ETFs.
  */
-export function MarketCandleView({ chain }: MarketCandleViewProps) {
+export function MarketCandleView({ chain, tokenizedSymbol }: MarketCandleViewProps) {
   const [interval, setInterval] = useState<CandleInterval>('1d');
-  const query = useOhlc(chain, interval);
+  const isTokenized = Boolean(tokenizedSymbol);
+  const cryptoQuery = useOhlc(chain ?? 'btc', interval, {
+    enabled: !isTokenized && Boolean(chain),
+  });
+  const tokenizedQuery = useTokenizedOhlc(tokenizedSymbol ?? '', interval, {
+    enabled: isTokenized,
+  });
+  const query = isTokenized ? tokenizedQuery : cryptoQuery;
+  const title = tokenizedSymbol
+    ? tokenizedCandleChartTitle(tokenizedSymbol)
+    : candleChartTitle(chain ?? 'btc');
 
   return (
     <div data-testid="candle-chart" className="w-full">
@@ -110,7 +122,7 @@ export function MarketCandleView({ chain }: MarketCandleViewProps) {
         }}
         candles={query.data ?? []}
         interval={interval}
-        title={candleChartTitle(chain)}
+        title={title}
       />
       <ChartHelp />
     </div>
