@@ -444,6 +444,30 @@ export async function fetchHyperliquidAccount(
   };
 }
 
+const MaxBuilderFeeResponseSchema = z.number().int().nonnegative();
+
+/**
+ * The most a builder may charge this user, in tenths of a basis point, as
+ * approved with `approveBuilderFee`. 0 means no approval: an order that names
+ * this builder would be refused.
+ */
+export async function fetchHyperliquidMaxBuilderFee(
+  user: string,
+  builder: string,
+  options?: HyperliquidReadOptions
+): Promise<number> {
+  const trimmedUser = user.trim();
+  const trimmedBuilder = builder.trim();
+  if (!EVM_ADDRESS_RE.test(trimmedUser) || !EVM_ADDRESS_RE.test(trimmedBuilder)) {
+    throw new Error('Hyperliquid builder fee lookup requires valid 0x EVM addresses');
+  }
+  const payload = await postHyperliquidInfo(
+    { type: 'maxBuilderFee', user: trimmedUser, builder: trimmedBuilder.toLowerCase() },
+    options
+  );
+  return parseOrThrow(MaxBuilderFeeResponseSchema, payload, 'hyperliquid.maxBuilderFee(ingress)');
+}
+
 export async function fetchHyperliquidOpenOrders(
   address: string,
   options?: HyperliquidReadOptions

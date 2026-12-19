@@ -79,6 +79,7 @@ export {
   fetchHyperliquidCandles,
   fetchHyperliquidOrderBook,
   fetchHyperliquidAccount,
+  fetchHyperliquidMaxBuilderFee,
   fetchHyperliquidOpenOrders,
   formatHyperliquidDecimal,
   formatHyperliquidPrice,
@@ -122,6 +123,7 @@ export {
   selectBtcUtxos,
   broadcastBtcTx,
   broadcastBtcTxOutcome,
+  rebroadcastBtcTxOutcome,
   type BtcUtxo,
   type BtcFeeRates,
   type SelectBtcUtxosParams,
@@ -175,6 +177,7 @@ export {
   type StxSendQuote,
   broadcastStxTx,
   broadcastStxTxOutcome,
+  rebroadcastStxTxOutcome,
 } from './stx-send.js';
 export {
   ETH_DEFAULT_PRIORITY_FEE_WEI,
@@ -182,6 +185,7 @@ export {
   ETH_TRANSFER_GAS_LIMIT,
   broadcastEthTx,
   broadcastEthTxOutcome,
+  rebroadcastEthTxOutcome,
   fetchEthFeeData,
   fetchEthNonce,
   assertEthChainId,
@@ -201,6 +205,8 @@ export {
   SOL_BASE_FEE_LAMPORTS,
   broadcastSolTx,
   broadcastSolTxOutcome,
+  rebroadcastSolTxOutcome,
+  solSignatureOf,
   fetchSolLatestBlockhash,
   type SolBlockhashInfo,
 } from './sol-send.js';
@@ -210,6 +216,7 @@ export {
   SUI_PUBLIC_RPC_URL,
   broadcastSuiTx,
   broadcastSuiTxOutcome,
+  rebroadcastSuiTxOutcome,
   fetchSuiReferenceGasPrice,
   SUI_GRAPHQL_URL,
   buildSuiTransferTxBytes,
@@ -424,8 +431,11 @@ export {
   BROADCAST_TIMEOUT_MS,
   BroadcastOutcomeError,
   isBroadcastOutcomeError,
+  REBROADCAST_CHECK_ACTIVITY,
   type BroadcastOutcome,
+  type RebroadcastOutcome,
 } from './broadcast-outcome.js';
+export { btcTxidFromRawHex } from './btc-txid.js';
 export {
   decodeSuiTransactionData,
   encodeSuiTransferTransactionData,

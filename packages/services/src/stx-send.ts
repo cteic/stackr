@@ -3,10 +3,14 @@ import { z } from 'zod';
 import { assertValidAddress } from './address-guard.js';
 import {
   ALREADY_KNOWN_PATTERN,
+  getForBroadcastCheck,
   isUncertainHttpStatus,
+  parseJsonText,
   postForBroadcast,
+  toRebroadcastOutcome,
   unwrapBroadcastOutcome,
   type BroadcastOutcome,
+  type RebroadcastOutcome,
 } from './broadcast-outcome.js';
 import { resolveHiroBase } from './hiro-config.js';
 import { parseOrThrow } from './validate.js';
@@ -28,6 +32,15 @@ const HiroNonceSchema = z.object({
 });
 
 const HiroTransferFeeSchema = z.string().regex(/^\d+$/, 'expected a non-negative integer');
+
+/** The body a Stacks node returns when it refuses a transaction. */
+const StxRejectionSchema = z.object({
+  txid: z.string().regex(/^[0-9a-fA-F]{64}$/),
+  error: z.string(),
+  reason: z.string().optional(),
+});
+
+const HiroTxStatusSchema = z.object({ tx_status: z.string() });
 
 const HiroBroadcastTxidSchema = z
   .string()
@@ -134,10 +147,16 @@ export async function broadcastStxTxOutcome(
   const detail = res.text.trim();
   if (!res.ok) {
     const reason = `Failed to broadcast STX transaction: ${res.status} ${res.statusText}${detail ? ` — ${detail}` : ''}`;
-    if (isUncertainHttpStatus(res.status) || ALREADY_KNOWN_PATTERN.test(detail)) {
+    const rejection = StxRejectionSchema.safeParse(parseJsonText(detail));
+    const rejectedTxid = rejection.success ? `0x${rejection.data.txid}` : undefined;
+    if (ALREADY_KNOWN_PATTERN.test(detail)) {
+      if (rejectedTxid !== undefined) return { status: 'accepted', txid: rejectedTxid };
       return { status: 'uncertain', reason, signed: normalizedHex };
     }
-    return { status: 'rejected', reason, httpStatus: res.status };
+    if (isUncertainHttpStatus(res.status)) {
+      return { status: 'uncertain', reason, signed: normalizedHex };
+    }
+    return { status: 'rejected', reason, httpStatus: res.status, txid: rejectedTxid };
   }
 
   const unquoted = detail.replace(/^"|"$/g, '').trim();
@@ -150,6 +169,32 @@ export async function broadcastStxTxOutcome(
     };
   }
   return { status: 'accepted', txid: parsed.data };
+}
+
+/**
+ * Send the same signed STX transaction again after an uncertain result. A
+ * repeat that already landed is refused with BadNonce or
+ * ConflictingNonceInMempool, so a refusal is never final here: the txid from
+ * the refusal is looked up, and a pending or successful transaction counts as
+ * accepted. Anything else is uncertain, so the app never signs a second
+ * payment.
+ */
+export async function rebroadcastStxTxOutcome(
+  signedTxHex: string
+): Promise<RebroadcastOutcome<string>> {
+  const outcome = await broadcastStxTxOutcome(signedTxHex);
+  if (outcome.status !== 'rejected') return outcome;
+  const normalizedHex = signedTxHex.trim().replace(/^0[xX]/, '');
+  if (outcome.txid !== undefined) {
+    const res = await getForBroadcastCheck(`${resolveHiroBase()}/extended/v1/tx/${outcome.txid}`);
+    if (res.kind === 'response' && res.ok) {
+      const tx = HiroTxStatusSchema.safeParse(parseJsonText(res.text));
+      if (tx.success && (tx.data.tx_status === 'success' || tx.data.tx_status === 'pending')) {
+        return { status: 'accepted', txid: outcome.txid };
+      }
+    }
+  }
+  return toRebroadcastOutcome(outcome, normalizedHex);
 }
 
 export async function broadcastStxTx(signedTxHex: string): Promise<{ txid: string }> {
