@@ -1,4 +1,11 @@
 import {
+  computeOrderTicketMetrics,
+  parsePositiveDecimalInput,
+  resolveLimitPriceInput,
+  type OrderTicketMetrics,
+  type ResolvedLimitPrice,
+} from '@stackr/features';
+import {
   buildHyperliquidApproveBuilderFeeTypedData,
   buildHyperliquidPhantomAgentTypedData,
   submitHyperliquidApproveBuilderFee,
@@ -32,7 +39,9 @@ export function resolveInjectedEvmProvider(): Eip1193Provider | null {
 }
 
 const EVM_ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
-const POSITIVE_DECIMAL_RE = /^(?:\d+(?:\.\d+)?|\.\d+)$/;
+
+export { computeOrderTicketMetrics, parsePositiveDecimalInput, resolveLimitPriceInput };
+export type { OrderTicketMetrics, ResolvedLimitPrice };
 
 export async function connectInjectedEvmAccount(provider: Eip1193Provider): Promise<string> {
   const result = await provider.request({ method: 'eth_requestAccounts' });
@@ -65,50 +74,6 @@ export function subscribeEvmAccountChanges(
   return () => {
     provider.removeListener?.('accountsChanged', listener);
   };
-}
-
-/**
- * Strictly parse a positive decimal string. Rejects trailing junk (`100abc`),
- * zero, negatives, and non-finite inputs.
- */
-export function parsePositiveDecimalInput(raw: string): number | null {
-  const trimmed = raw.trim();
-  if (!POSITIVE_DECIMAL_RE.test(trimmed)) return null;
-  const parsed = Number(trimmed);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
-}
-
-export interface ResolvedLimitPrice {
-  valid: boolean;
-  price: number | null;
-  error: string | null;
-}
-
-/**
- * Resolve the limit price input for an order ticket. Only an empty input falls
- * back to `markPx`; any non-empty invalid string (0, negative, non-numeric) is
- * rejected rather than silently defaulting to market price.
- */
-export function resolveLimitPriceInput(
-  rawInput: string,
-  markPx: number | undefined
-): ResolvedLimitPrice {
-  const trimmed = rawInput.trim();
-  if (trimmed === '') {
-    if (markPx !== undefined && Number.isFinite(markPx) && markPx > 0) {
-      return { valid: true, price: markPx, error: null };
-    }
-    return { valid: false, price: null, error: null };
-  }
-  const parsed = parsePositiveDecimalInput(trimmed);
-  if (parsed === null) {
-    return {
-      valid: false,
-      price: null,
-      error: 'Enter a valid positive limit price, or leave blank to use mark price.',
-    };
-  }
-  return { valid: true, price: parsed, error: null };
 }
 
 const EIP712_DOMAIN_TYPE = [

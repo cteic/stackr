@@ -1,0 +1,17 @@
+# Local onboarding -> BTC Send screen -> Ordinals & Runes protection card visible.
+appId: ie.stackr.wallet
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: 'local-create-wallet'
+- tapOn:
+    id: 'interstitial-later'
+    optional: true
+- assertVisible: 'Self-custody accounts'
+- tapOn: 'Send'
+- assertVisible: 'Send'
+- assertVisible: 'Bitcoin'
+- assertVisible: 'Ordinals & Runes protection'
+- tapOn: 'Cancel'
+- assertVisible: 'Self-custody accounts'

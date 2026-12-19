@@ -1,0 +1,175 @@
+import { expect, test } from '@playwright/test';
+
+const MOCK_MARKETS_RESPONSE = [
+  {
+    universe: [
+      { name: 'BTC', szDecimals: 5, maxLeverage: 50 },
+      { name: 'ETH', szDecimals: 4, maxLeverage: 50 },
+      { name: 'SOL', szDecimals: 2, maxLeverage: 20 },
+    ],
+  },
+  [
+    {
+      funding: '0.0000125',
+      openInterest: '12000',
+      prevDayPx: '98000',
+      dayNtlVlm: '1500000000',
+      markPx: '100000',
+      midPx: '100000',
+    },
+    {
+      funding: '0.00001',
+      openInterest: '80000',
+      prevDayPx: '3400',
+      dayNtlVlm: '800000000',
+      markPx: '3500',
+      midPx: '3500',
+    },
+    {
+      funding: '0.00001',
+      openInterest: '500000',
+      prevDayPx: '190',
+      dayNtlVlm: '400000000',
+      markPx: '200',
+      midPx: '200',
+    },
+  ],
+];
+
+const MOCK_CANDLES = [
+  { t: 1700000000000, o: '99000', h: '100500', l: '98800', c: '100000', v: '1200' },
+  { t: 1700003600000, o: '100000', h: '101000', l: '99500', c: '100000', v: '950' },
+];
+
+const MOCK_L2_BOOK = {
+  coin: 'BTC',
+  time: 1700003600000,
+  levels: [
+    [
+      { px: '99500', sz: '1.25', n: 4 },
+      { px: '99000', sz: '2.50', n: 7 },
+    ],
+    [
+      { px: '100500', sz: '1.10', n: 3 },
+      { px: '101000', sz: '2.00', n: 5 },
+    ],
+  ],
+};
+
+test('Hyperliquid $100k paper trading demo executes market, limit cancel, close, and reset flows', async ({
+  page,
+}) => {
+  await page.route('https://api.hyperliquid.xyz/info', async (route) => {
+    const rawBody = route.request().postData() ?? '{}';
+    const parsed: unknown = JSON.parse(rawBody);
+    const reqType =
+      typeof parsed === 'object' && parsed !== null && 'type' in parsed ? parsed.type : '';
+
+    if (reqType === 'metaAndAssetCtxs') {
+      await route.fulfill({ json: MOCK_MARKETS_RESPONSE });
+      return;
+    }
+    if (reqType === 'candleSnapshot') {
+      await route.fulfill({ json: MOCK_CANDLES });
+      return;
+    }
+    if (reqType === 'l2Book') {
+      await route.fulfill({ json: MOCK_L2_BOOK });
+      return;
+    }
+    await route.fulfill({ json: [] });
+  });
+
+  await page.goto('/trade');
+  await expect(page.getByRole('heading', { name: 'Hyperliquid Perps' })).toBeVisible({
+    timeout: 15_000,
+  });
+
+  // Starts in Paper Demo mode with $100,000.00 synthetic equity.
+  await expect(page.getByText('Paper Trading Portfolio')).toBeVisible();
+  await expect(page.getByTestId('paper-equity')).toHaveText('$100,000.00');
+
+  // 1. Place a Market Long BTC order at 5x leverage.
+  await page.getByRole('button', { name: 'Submit Paper Long (market)' }).click();
+  await expect(page.getByText(/Paper BUY filled/i)).toBeVisible();
+  await expect(page.getByText('Open Paper Positions (1)')).toBeVisible();
+  await expect(page.getByText('BTC-PERP (5x)')).toBeVisible();
+
+  // 2. Click a bid row in the L2 book to switch to Limit at $99,500 and rest an order.
+  await page.getByTitle('Fill limit price 99500').click();
+  await expect(page.getByLabel('Limit Price (USD)')).toHaveValue('99500');
+  await page.getByRole('button', { name: 'Submit Paper Long (limit)' }).click();
+  await expect(page.getByText('Open Paper Orders (1)')).toBeVisible();
+
+  // 3. Cancel the resting paper order in 1 click.
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByText('Open Paper Orders (0)')).toBeVisible();
+
+  // 4. Close the open paper position in 1 click and verify the closing fill row is recorded.
+  await page.getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByText('Open Paper Positions (0)')).toBeVisible();
+  await expect(page.getByText('Recent Paper Fills (2)')).toBeVisible();
+  await expect(page.getByRole('row', { name: /BTC-PERP close sell/i })).toBeVisible();
+
+  // 5. Reset the synthetic account back to $100,000.00 and verify fill history is cleared.
+  await page.getByRole('button', { name: 'Reset $100k Demo' }).click();
+  await expect(page.getByTestId('paper-equity')).toHaveText('$100,000.00');
+  await expect(page.getByText(/Recent Paper Fills/)).toBeHidden();
+
+  // 6. Verify strict limit price validation rejects invalid input instead of falling back to markPx.
+  await page.getByRole('button', { name: 'Limit', exact: true }).click();
+  await page.getByLabel('Limit Price (USD)').fill('0');
+  await expect(page.getByText(/valid positive limit price/i)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Submit Paper Long (limit)' })).toBeDisabled();
+});
+
+test('Hyperliquid paper demo persists state across reload and supports mode switching', async ({
+  page,
+}) => {
+  await page.route('https://api.hyperliquid.xyz/info', async (route) => {
+    const rawBody = route.request().postData() ?? '{}';
+    const parsed: unknown = JSON.parse(rawBody);
+    const reqType =
+      typeof parsed === 'object' && parsed !== null && 'type' in parsed ? parsed.type : '';
+
+    if (reqType === 'metaAndAssetCtxs') {
+      await route.fulfill({ json: MOCK_MARKETS_RESPONSE });
+      return;
+    }
+    if (reqType === 'candleSnapshot') {
+      await route.fulfill({ json: MOCK_CANDLES });
+      return;
+    }
+    if (reqType === 'l2Book') {
+      await route.fulfill({ json: MOCK_L2_BOOK });
+      return;
+    }
+    await route.fulfill({ json: [] });
+  });
+
+  await page.goto('/trade');
+  await expect(page.getByTestId('paper-equity')).toHaveText('$100,000.00', { timeout: 15_000 });
+
+  // Open a Short limit order via L2 ask row click.
+  await page.getByRole('button', { name: 'Short / Sell' }).click();
+  await page.getByTitle('Fill limit price 100500').click();
+  await expect(page.getByLabel('Limit Price (USD)')).toHaveValue('100500');
+  await page.getByRole('button', { name: 'Submit Paper Short (limit)' }).click();
+  await expect(page.getByText('Open Paper Orders (1)')).toBeVisible();
+
+  // Reload the page and confirm the exact resting paper order survives via localStorage.
+  await page.reload();
+  await expect(page.getByText('Open Paper Orders (1)')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('row', { name: /BTC-PERP sell \$100,500\.00/i })).toBeVisible();
+
+  // Switch to Testnet mode and verify EIP-712 wallet prompt appears while paper portfolio hides.
+  await page.getByRole('button', { name: 'Testnet', exact: true }).click();
+  await expect(page.getByText('Order Ticket (EIP-712 Preview)')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Connect EVM Wallet to Sign' })).toBeVisible();
+  await expect(page.getByText('Paper Trading Portfolio')).toBeHidden();
+
+  // Switch back to Paper Demo and confirm the resting order is still tracked.
+  await page.getByRole('button', { name: 'Paper Demo', exact: true }).click();
+  await expect(page.getByText('Open Paper Orders (1)')).toBeVisible();
+  await expect(page.getByRole('row', { name: /BTC-PERP sell \$100,500\.00/i })).toBeVisible();
+});
