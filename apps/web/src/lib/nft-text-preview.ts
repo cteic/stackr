@@ -23,7 +23,7 @@ export function isSafeHttpsUrl(url: string): boolean {
 }
 
 export function isSameOriginPath(url: string): boolean {
-  return url.startsWith('/') && !url.startsWith('//');
+  return url.startsWith('/') && !url.startsWith('//') && !url.includes('\\');
 }
 
 export function isJsonContentType(contentType: string | null): boolean {
@@ -86,6 +86,14 @@ export function parseTextPreviewPayload(raw: unknown): TextPreviewPayload | null
   return { text: raw.text, truncated };
 }
 
+function parseJsonOrNull(raw: string): unknown {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchTextPreview(
   previewUrl: string,
   fetchImpl: typeof fetch = fetch
@@ -98,13 +106,13 @@ export async function fetchTextPreview(
     throw new Error(`Failed to fetch text preview: ${res.status}`);
   }
   const contentType = res.headers.get('content-type') ?? '';
+  const rawText = await res.text();
   if (contentType.toLowerCase().includes('application/json')) {
-    const parsed = parseTextPreviewPayload(await res.json());
+    const parsed = parseTextPreviewPayload(parseJsonOrNull(rawText));
     if (parsed !== null) {
       return parsed;
     }
   }
-  const rawText = await res.text();
   if (rawText.length > MAX_TEXT_PREVIEW_BYTES) {
     return { text: rawText.slice(0, MAX_TEXT_PREVIEW_BYTES), truncated: true };
   }

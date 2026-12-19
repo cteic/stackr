@@ -28,6 +28,11 @@ describe('isSameOriginPath', () => {
     expect(isSameOriginPath('//evil.example/x')).toBe(false);
     expect(isSameOriginPath('https://evil.example/x')).toBe(false);
   });
+
+  it('rejects backslash paths that browsers treat as protocol-relative', () => {
+    expect(isSameOriginPath('/\\evil.example/x')).toBe(false);
+    expect(isSameOriginPath('/api\\..\\x')).toBe(false);
+  });
 });
 
 describe('isJsonContentType and textPreviewBadge', () => {
@@ -137,6 +142,12 @@ describe('fetchTextPreview', () => {
     );
     await expect(fetchTextPreview('/api/ordinals/content/3', shortTextFetch)).resolves.toEqual({
       text: 'plain note',
+      truncated: false,
+    });
+
+    const jsonWithoutText = vi.fn(async () => Response.json({ p: 'brc-20' }));
+    await expect(fetchTextPreview('/api/ordinals/content/5', jsonWithoutText)).resolves.toEqual({
+      text: '{"p":"brc-20"}',
       truncated: false,
     });
 
