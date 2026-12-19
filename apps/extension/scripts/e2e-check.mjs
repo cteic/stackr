@@ -115,6 +115,16 @@ async function run() {
     assert(match !== null && match[1] !== undefined, `Unexpected service worker URL: ${swUrl}`);
     const extensionId = match[1];
 
+    // Local storage holds the vault and site grants: this browser must keep
+    // it away from content scripts.
+    const localRestricted = await worker.evaluate(() =>
+      chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' }).then(
+        () => true,
+        () => false
+      )
+    );
+    assert(localRestricted, 'chrome.storage.local.setAccessLevel(TRUSTED_CONTEXTS) failed');
+
     const page = await context.newPage();
     const pageErrors = [];
     page.on('pageerror', (err) => pageErrors.push(err.message));
@@ -319,10 +329,23 @@ async function run() {
       `Expected eth_accounts to return the approved account, got ${JSON.stringify(connectedAccounts)}`
     );
 
+    await dappPage.evaluate(() => {
+      window.__accountsChanged = [];
+      window.stackr.ethereum.on('accountsChanged', (accounts) =>
+        window.__accountsChanged.push(accounts)
+      );
+    });
+
     // A locked wallet shares no accounts, even with a connected site.
     await page.bringToFront();
     await page.getByRole('button', { name: 'Lock' }).click();
     await page.getByText('Unlock Stackr Wallet').waitFor({ timeout: 5_000 });
+    // The worker tells the connected tab, so the page drops its accounts.
+    await dappPage.waitForFunction(
+      () => window.__accountsChanged.some((accounts) => accounts.length === 0),
+      undefined,
+      { timeout: 5_000 }
+    );
     const lockedAccounts = await dappPage.evaluate(() =>
       window.stackr.ethereum.request({ method: 'eth_accounts' })
     );

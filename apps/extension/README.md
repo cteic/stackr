@@ -4,10 +4,10 @@ Manifest V3 browser extension for Chrome, Brave, and Chromium browsers. Shares `
 
 ## Features
 
-- **Unified self-custody vault:** One BIP-39 recovery phrase encrypted with PBKDF2-SHA256 (600,000 iterations) and AES-256-GCM in `chrome.storage.local`, unlocked into `chrome.storage.session` (trusted extension contexts only) with a 15-minute idle auto-lock.
+- **Unified self-custody vault:** One BIP-39 recovery phrase encrypted with PBKDF2-SHA256 (600,000 iterations) and AES-256-GCM in `chrome.storage.local`, unlocked into `chrome.storage.session` (trusted extension contexts only) with a 15-minute idle auto-lock that only user actions reset. Local storage is restricted to the extension's own contexts.
 - **Multi-chain accounts:** Bitcoin (Taproot P2TR), Stacks (Leather BIP-44), Ethereum (EIP-1193/EIP-6963), Solana, and Sui, with one-click copy and Receive QR codes.
 - **Browser-verified origin approvals:** Chrome supplies `sender.origin` directly on every dapp connection and signing request. Grants are per site and per chain, survive the worker stopping, and can be revoked from the Requests tab.
-- **Sends with the fee you approved:** BTC, STX, ETH, SOL and SUI sends show the fee and total debit before Confirm and sign exactly that quote. An uncertain broadcast offers Check again, which re-sends the same signed transaction.
+- **Sends with the fee you approved:** BTC, STX, ETH, SOL and SUI sends show the fee and total debit before Confirm and sign exactly that quote. An uncertain broadcast offers Check again, which re-sends the same signed transaction and never treats a refusal as not sent.
 - **Provider standards:**
   - Bitcoin: WBIP-004 (`window.stackr.btc`, `window.btc` fallback)
   - Stacks: SIP-030 (`window.stackr.stacks`, `window.StacksProvider` fallback)

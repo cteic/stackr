@@ -129,13 +129,6 @@ export const SendOutcomeViewSchema = z.discriminatedUnion('status', [
     reason: z.string(),
     retryId: z.string(),
   }),
-  /** A re-send was refused, which can mean the first send landed. */
-  z.object({
-    status: z.literal('possiblySent'),
-    chain: WalletChainSchema,
-    reason: z.string(),
-    retryId: z.string(),
-  }),
 ]);
 
 export type SendOutcomeView = z.infer<typeof SendOutcomeViewSchema>;

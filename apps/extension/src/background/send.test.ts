@@ -6,6 +6,7 @@ import {
   type BtcUtxo,
   type BtcUtxoAssetIndexer,
   type EthSendQuote,
+  type RebroadcastOutcome,
 } from '@stackr/services';
 import { createSigner, type SecureStorage } from '@stackr/signer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -164,7 +165,14 @@ describe('extension send helpers', () => {
       const next = outcomes.shift();
       return next ?? { status: 'uncertain', reason: 'no reply within 30s', signed: hex };
     });
-    const sends = createSendService({ signer, network: btcNetwork({ broadcastBtc: broadcast }) });
+    const rebroadcast = vi.fn(async (): Promise<RebroadcastOutcome<string>> => ({
+      status: 'accepted',
+      txid: TXID,
+    }));
+    const sends = createSendService({
+      signer,
+      network: btcNetwork({ broadcastBtc: broadcast, rebroadcastBtc: rebroadcast }),
+    });
 
     const quote = await sends.quote({ chain: 'btc', recipient, amountText: '0.001' });
     const first = await sends.confirm(quote.quoteId, { acknowledgeHeuristic: true });
@@ -175,37 +183,48 @@ describe('extension send helpers', () => {
       'already submitted'
     );
 
-    outcomes.push({ status: 'accepted', txid: TXID });
     const checked = await sends.rebroadcast(first.retryId);
     expect(checked).toMatchObject({ status: 'accepted', txid: TXID });
-    expect(broadcast).toHaveBeenCalledTimes(2);
-    expect(broadcast.mock.calls[1]?.[0]).toBe(broadcast.mock.calls[0]?.[0]);
+    expect(broadcast).toHaveBeenCalledTimes(1);
+    expect(rebroadcast).toHaveBeenCalledWith(broadcast.mock.calls[0]?.[0]);
 
     await expect(sends.rebroadcast(first.retryId)).rejects.toThrow('no signed transaction');
   });
 
-  it('treats a refused re-send as possibly sent and keeps the signed bytes', async () => {
+  it('keeps the signed bytes and Confirm blocked while a re-send stays uncertain', async () => {
     const signer = await unlockedSigner();
     const recipient = (await signer.getAccount('btc', 1)).address;
-    const outcomes: BroadcastOutcome<string>[] = [];
-    const broadcast = vi.fn(async (hex: string): Promise<BroadcastOutcome<string>> => {
-      const next = outcomes.shift();
-      return next ?? { status: 'uncertain', reason: 'no reply within 30s', signed: hex };
+    const broadcast = vi.fn(async (hex: string): Promise<BroadcastOutcome<string>> => ({
+      status: 'uncertain',
+      reason: 'no reply within 30s',
+      signed: hex,
+    }));
+    const rebroadcasts: RebroadcastOutcome<string>[] = [];
+    const rebroadcast = vi.fn(async (hex: string): Promise<RebroadcastOutcome<string>> => {
+      return (
+        rebroadcasts.shift() ?? {
+          status: 'uncertain',
+          reason: 'txn-already-known. Check your activity before sending again.',
+          signed: hex,
+        }
+      );
     });
-    const sends = createSendService({ signer, network: btcNetwork({ broadcastBtc: broadcast }) });
+    const sends = createSendService({
+      signer,
+      network: btcNetwork({ broadcastBtc: broadcast, rebroadcastBtc: rebroadcast }),
+    });
     const quote = await sends.quote({ chain: 'btc', recipient, amountText: '0.001' });
     const first = await sends.confirm(quote.quoteId, { acknowledgeHeuristic: true });
     if (first.status !== 'uncertain') throw new Error('expected uncertain');
 
-    outcomes.push({ status: 'rejected', reason: 'txn-already-known', httpStatus: 400 });
-    expect(await sends.rebroadcast(first.retryId)).toEqual({
-      status: 'possiblySent',
-      chain: 'btc',
-      reason: 'txn-already-known',
+    expect(await sends.rebroadcast(first.retryId)).toMatchObject({
+      status: 'uncertain',
       retryId: first.retryId,
+      reason: expect.stringContaining('Check your activity'),
     });
-    outcomes.push({ status: 'accepted', txid: TXID });
+    rebroadcasts.push({ status: 'accepted', txid: TXID });
     expect(await sends.rebroadcast(first.retryId)).toMatchObject({ status: 'accepted' });
+    expect(broadcast).toHaveBeenCalledTimes(1);
   });
 
   it('forgets signed bytes on clear and after the time limit', async () => {
@@ -220,7 +239,10 @@ describe('extension send helpers', () => {
     const retryStorage = createFakeBrowser().session;
     const sends = createSendService({
       signer,
-      network: btcNetwork({ broadcastBtc: broadcast }),
+      network: btcNetwork({
+        broadcastBtc: broadcast,
+        rebroadcastBtc: async () => ({ status: 'accepted', txid: TXID }),
+      }),
       retryStorage,
       now: () => clock,
     });

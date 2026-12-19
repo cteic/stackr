@@ -113,10 +113,15 @@ describe('SendPanel', () => {
     expect(screen.getByRole('alert').textContent).toContain('dust output');
   });
 
-  it('after a refused re-send, says it may already be sent and offers no new send', async () => {
+  it('after a re-send that stays uncertain, still offers no new send', async () => {
     const cmds = commands([
-      { status: 'uncertain', chain: 'eth', reason: 'no reply within 30s', retryId: 'retry-1' },
-      { status: 'possiblySent', chain: 'eth', reason: 'nonce too low', retryId: 'retry-1' },
+      { status: 'uncertain', chain: 'btc', reason: 'no reply within 30s', retryId: 'retry-1' },
+      {
+        status: 'uncertain',
+        chain: 'btc',
+        reason: 'nonce too low. Check your activity before sending again.',
+        retryId: 'retry-1',
+      },
     ]);
     render(<SendPanel fromAddresses={ADDRESSES} balances={{}} commands={cmds} onSent={vi.fn()} />);
     await reviewBtcSend();
@@ -125,12 +130,11 @@ describe('SendPanel', () => {
     await screen.findByText(/may have been sent/);
     fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
 
-    await screen.findByText(
-      'This may already have been sent. Check activity before sending again.'
-    );
+    await screen.findByText(/Check your activity before sending again/);
     expect(screen.queryByText(/Not sent/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Confirm & Send' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Edit and review again' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Review Transfer' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Check again' })).toBeTruthy();
   });
 });

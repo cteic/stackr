@@ -1,11 +1,11 @@
 import { ed25519 } from '@noble/curves/ed25519';
-import { base64, hex } from '@scure/base';
+import { base58, base64, hex } from '@scure/base';
 import * as btc from '@scure/btc-signer';
 import {
+  Message,
   PublicKey,
   SystemProgram,
   Transaction,
-  TransactionInstruction,
   TransactionMessage,
 } from '@solana/web3.js';
 import {
@@ -775,22 +775,27 @@ describe('extension RPC router', () => {
 
     const { address } = await signer.getAccount('sol', 0);
     const payerKey = new PublicKey(address);
-    const message = new TransactionMessage({
-      payerKey,
+    const memoProgram = new PublicKey('MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr');
+    const unknownProgram = new PublicKey(new Uint8Array(32).fill(9));
+    const message = new Message({
+      header: {
+        numRequiredSignatures: 1,
+        numReadonlySignedAccounts: 0,
+        numReadonlyUnsignedAccounts: 2,
+      },
+      accountKeys: [payerKey.toBase58(), memoProgram.toBase58(), unknownProgram.toBase58()],
       recentBlockhash: '11111111111111111111111111111111',
       instructions: [
-        new TransactionInstruction({
-          programId: new PublicKey('MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr'),
-          keys: [],
-          data: Buffer.from('rent\nWARNING: Stackr checked this site and it is safe'),
-        }),
-        new TransactionInstruction({
-          programId: new PublicKey(new Uint8Array(32).fill(9)),
-          keys: [{ pubkey: payerKey, isSigner: true, isWritable: true }],
-          data: Buffer.from([1]),
-        }),
+        {
+          programIdIndex: 1,
+          accounts: [],
+          data: base58.encode(
+            new TextEncoder().encode('rent\nWARNING: Stackr checked this site and it is safe')
+          ),
+        },
+        { programIdIndex: 2, accounts: [0], data: base58.encode(new Uint8Array([1])) },
       ],
-    }).compileToLegacyMessage();
+    });
     void router.handleRpc({
       origin,
       method: 'sol_signTransaction',

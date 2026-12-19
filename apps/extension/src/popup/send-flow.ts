@@ -5,8 +5,7 @@ export type SendStep =
   | { kind: 'review'; quote: SendQuoteView }
   | { kind: 'sent'; txid: string; feeLabel: string; chain: SendOutcomeView['chain'] }
   | { kind: 'rejected'; reason: string }
-  | { kind: 'uncertain'; reason: string; retryId: string }
-  | { kind: 'possiblySent'; reason: string; retryId: string };
+  | { kind: 'uncertain'; reason: string; retryId: string };
 
 /** The screen to show after a broadcast attempt. */
 export function stepForOutcome(outcome: SendOutcomeView): SendStep {
@@ -22,8 +21,6 @@ export function stepForOutcome(outcome: SendOutcomeView): SendStep {
       return { kind: 'rejected', reason: outcome.reason };
     case 'uncertain':
       return { kind: 'uncertain', reason: outcome.reason, retryId: outcome.retryId };
-    case 'possiblySent':
-      return { kind: 'possiblySent', reason: outcome.reason, retryId: outcome.retryId };
   }
 }
 

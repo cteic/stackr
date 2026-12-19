@@ -20,6 +20,11 @@ import {
   quoteBtcSend,
   quoteEthSend,
   quoteStxSend,
+  rebroadcastBtcTxOutcome,
+  rebroadcastEthTxOutcome,
+  rebroadcastSolTxOutcome,
+  rebroadcastStxTxOutcome,
+  rebroadcastSuiTxOutcome,
   selectProtectedCoinTransferUtxos,
   SOL_BASE_FEE_LAMPORTS,
   unconfiguredUtxoAssetIndexer,
@@ -28,6 +33,7 @@ import {
   type BtcUtxo,
   type BtcUtxoAssetIndexer,
   type EthSendQuote,
+  type RebroadcastOutcome,
   type StxSendQuote,
   type SuiFeeEstimate,
 } from '@stackr/services';
@@ -266,6 +272,12 @@ export interface SendNetwork {
   estimateSuiFee: typeof estimateSuiTransferFee;
   buildSuiTransfer: typeof buildSuiTransferTxBytes;
   broadcastSui: typeof broadcastSuiTxOutcome;
+  /** "Check again": the same bytes, where a refusal is never final. */
+  rebroadcastBtc: typeof rebroadcastBtcTxOutcome;
+  rebroadcastStx: typeof rebroadcastStxTxOutcome;
+  rebroadcastEth: typeof rebroadcastEthTxOutcome;
+  rebroadcastSol: typeof rebroadcastSolTxOutcome;
+  rebroadcastSui: typeof rebroadcastSuiTxOutcome;
 }
 
 export const defaultSendNetwork: SendNetwork = {
@@ -285,6 +297,11 @@ export const defaultSendNetwork: SendNetwork = {
   estimateSuiFee: estimateSuiTransferFee,
   buildSuiTransfer: buildSuiTransferTxBytes,
   broadcastSui: broadcastSuiTxOutcome,
+  rebroadcastBtc: rebroadcastBtcTxOutcome,
+  rebroadcastStx: rebroadcastStxTxOutcome,
+  rebroadcastEth: rebroadcastEthTxOutcome,
+  rebroadcastSol: rebroadcastSolTxOutcome,
+  rebroadcastSui: rebroadcastSuiTxOutcome,
 };
 
 export interface SendService {
@@ -373,8 +390,7 @@ export function createSendService(deps: {
   async function toOutcomeView(
     outcome: BroadcastOutcome<RetryEntry['signed']>,
     retry: RetryEntry,
-    retryId: string,
-    resent: boolean
+    retryId: string
   ): Promise<SendOutcomeView> {
     if (outcome.status === 'accepted') {
       await writeRetry(retryId, null);
@@ -384,12 +400,6 @@ export function createSendService(deps: {
         txid: outcome.txid,
         feeLabel: retry.feeLabel,
       };
-    }
-    if (outcome.status === 'rejected' && resent) {
-      // A node refuses bytes it already has ("nonce too low", "already known",
-      // inputs spent), so after a re-send a refusal can mean it was sent.
-      await writeRetry(retryId, retry);
-      return { status: 'possiblySent', chain: retry.chain, reason: outcome.reason, retryId };
     }
     if (outcome.status === 'rejected') {
       await writeRetry(retryId, null);
@@ -401,18 +411,18 @@ export function createSendService(deps: {
 
   async function broadcastRetry(
     retry: RetryEntry
-  ): Promise<BroadcastOutcome<RetryEntry['signed']>> {
+  ): Promise<RebroadcastOutcome<RetryEntry['signed']>> {
     switch (retry.chain) {
       case 'btc':
-        return net.broadcastBtc(retry.signed);
+        return net.rebroadcastBtc(retry.signed);
       case 'stx':
-        return net.broadcastStx(retry.signed);
+        return net.rebroadcastStx(retry.signed);
       case 'eth':
-        return net.broadcastEth(retry.signed);
+        return net.rebroadcastEth(retry.signed);
       case 'sol':
-        return net.broadcastSol(retry.signed);
+        return net.rebroadcastSol(retry.signed);
       case 'sui':
-        return net.broadcastSui(retry.signed);
+        return net.rebroadcastSui(retry.signed);
     }
   }
 
@@ -720,7 +730,7 @@ export function createSendService(deps: {
         throw new Error('This fee quote has expired. Review the send again for a fresh fee.');
       }
       const { retry, outcome } = await signAndBroadcast(entry.stored, acknowledgeHeuristic);
-      return toOutcomeView(outcome, retry, makeId(), false);
+      return toOutcomeView(outcome, retry, makeId());
     },
 
     async rebroadcast(retryId) {
@@ -730,7 +740,7 @@ export function createSendService(deps: {
         if (retry !== undefined) await writeRetry(retryId, null);
         throw new Error('There is no signed transaction to check again. Look for it in Activity.');
       }
-      return toOutcomeView(await broadcastRetry(retry), retry, retryId, true);
+      return toOutcomeView(await broadcastRetry(retry), retry, retryId);
     },
 
     async clear() {
