@@ -1,0 +1,14 @@
+# Subflow: start the app from a clean state and wait for its first screen.
+# The emulator is slow, and a cold start sometimes misses the wait, so the
+# whole launch is retried.
+appId: ie.stackr.wallet
+---
+- retry:
+    maxRetries: 3
+    commands:
+      - launchApp:
+          clearState: true
+      - runFlow: dismiss-not-responding.yaml
+      - extendedWaitUntil:
+          visible: 'Stackr Wallet'
+          timeout: 60000
