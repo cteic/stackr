@@ -1,22 +1,40 @@
 import { validateAddress } from '@stackr/models';
 import {
   broadcastBtcTx,
+  broadcastEthTx,
+  broadcastSolTx,
   broadcastStxTx,
+  broadcastSuiTx,
+  buildSuiTransferTxBytes,
   classifyBtcUtxos,
+  estimateSuiTransferFee,
   fetchBtcFeeRates,
   fetchBtcUtxos,
+  fetchEthFeeData,
+  fetchEthNonce,
+  fetchSolLatestBlockhash,
   fetchStxAccountNonce,
   fetchStxTransferFeeRate,
   selectProtectedCoinTransferUtxos,
   selectVerifiedBtcUtxos,
+  SOL_BASE_FEE_LAMPORTS,
   unconfiguredUtxoAssetIndexer,
   type BtcUtxo,
   type BtcUtxoAssetIndexer,
 } from '@stackr/services';
-import { buildUnsignedBtcPsbt, buildUnsignedStxTransfer, type StackrSigner } from '@stackr/signer';
+import {
+  buildUnsignedBtcPsbt,
+  buildUnsignedEthTransfer,
+  buildUnsignedSolTransfer,
+  buildUnsignedStxTransfer,
+  type StackrSigner,
+} from '@stackr/signer';
 
 const BTC_DECIMALS = 8;
 const STX_DECIMALS = 6;
+const ETH_DECIMALS = 18;
+const SOL_DECIMALS = 9;
+const SUI_DECIMALS = 9;
 const STX_MAX_MEMO_BYTES = 34;
 
 export type BtcFeeTier = 'slow' | 'medium' | 'fast';
@@ -57,6 +75,43 @@ export interface ExtensionStxSendParams {
 export interface ExtensionStxSendResult {
   txid: string;
   feeMicroStx: string;
+}
+
+export interface ExtensionEthSendParams {
+  signer: StackrSigner;
+  recipient: string;
+  amountText: string;
+  accountIndex?: number;
+}
+
+export interface ExtensionEthSendResult {
+  txid: string;
+  estimatedFeeWei: string;
+  maxFeeWei: string;
+}
+
+export interface ExtensionSolSendParams {
+  signer: StackrSigner;
+  recipient: string;
+  amountText: string;
+  accountIndex?: number;
+}
+
+export interface ExtensionSolSendResult {
+  txid: string;
+  feeLamports: string;
+}
+
+export interface ExtensionSuiSendParams {
+  signer: StackrSigner;
+  recipient: string;
+  amountText: string;
+  accountIndex?: number;
+}
+
+export interface ExtensionSuiSendResult {
+  txid: string;
+  estimatedFeeMist: string;
 }
 
 /**
@@ -269,5 +324,128 @@ export async function executeExtensionStxSend(
   return {
     txid,
     feeMicroStx: feeMicroStx.toString(),
+  };
+}
+
+export async function executeExtensionEthSend(
+  params: ExtensionEthSendParams
+): Promise<ExtensionEthSendResult> {
+  const recipient = params.recipient.trim();
+  const validation = validateAddress('eth', recipient);
+  if (!validation.valid) {
+    throw new Error(validation.error ?? 'Invalid ETH recipient address');
+  }
+
+  const amountWei = parseDecimalBaseUnits(params.amountText, ETH_DECIMALS);
+  if (amountWei === null || amountWei <= 0n) {
+    throw new Error('Enter a valid positive ETH amount (up to 18 decimal places)');
+  }
+
+  const accountIndex = params.accountIndex ?? 0;
+  const senderAccount = await params.signer.getAccount('eth', accountIndex);
+  const [nonce, feeData] = await Promise.all([
+    fetchEthNonce(senderAccount.address),
+    fetchEthFeeData(),
+  ]);
+
+  const unsigned = buildUnsignedEthTransfer({
+    nonce,
+    recipientAddress: recipient,
+    amountWei,
+    gasLimit: feeData.gasLimit,
+    maxFeePerGasWei: feeData.maxFeePerGasWei,
+    maxPriorityFeePerGasWei: feeData.maxPriorityFeePerGasWei,
+  });
+
+  const signed = await params.signer.signTransaction('eth', accountIndex, unsigned.payload);
+  if (signed.kind !== 'transaction' || signed.encoding !== 'hex') {
+    throw new Error('ETH transaction signing returned unexpected encoding');
+  }
+
+  const { txid } = await broadcastEthTx(signed.signedTransaction);
+  return {
+    txid,
+    estimatedFeeWei: feeData.estimatedFeeWei.toString(),
+    maxFeeWei: feeData.maxFeeWei.toString(),
+  };
+}
+
+export async function executeExtensionSolSend(
+  params: ExtensionSolSendParams
+): Promise<ExtensionSolSendResult> {
+  const recipient = params.recipient.trim();
+  const validation = validateAddress('sol', recipient);
+  if (!validation.valid) {
+    throw new Error(validation.error ?? 'Invalid SOL recipient address');
+  }
+
+  const amountLamports = parseDecimalBaseUnits(params.amountText, SOL_DECIMALS);
+  if (amountLamports === null || amountLamports <= 0n) {
+    throw new Error('Enter a valid positive SOL amount (up to 9 decimal places)');
+  }
+
+  const accountIndex = params.accountIndex ?? 0;
+  const senderAccount = await params.signer.getAccount('sol', accountIndex);
+  const { blockhash } = await fetchSolLatestBlockhash();
+
+  const { messageBase64 } = buildUnsignedSolTransfer({
+    senderAddress: senderAccount.address,
+    recipientAddress: recipient,
+    amountLamports,
+    recentBlockhash: blockhash,
+  });
+
+  const signed = await params.signer.signTransaction('sol', accountIndex, {
+    messageBase64,
+    serializeTransaction: true,
+  });
+  if (signed.kind !== 'transaction' || signed.encoding !== 'base64') {
+    throw new Error('SOL transaction signing returned unexpected encoding');
+  }
+
+  const { txid } = await broadcastSolTx(signed.signedTransaction);
+  return {
+    txid,
+    feeLamports: SOL_BASE_FEE_LAMPORTS.toString(),
+  };
+}
+
+export async function executeExtensionSuiSend(
+  params: ExtensionSuiSendParams
+): Promise<ExtensionSuiSendResult> {
+  const recipient = params.recipient.trim();
+  const validation = validateAddress('sui', recipient);
+  if (!validation.valid) {
+    throw new Error(validation.error ?? 'Invalid SUI recipient address');
+  }
+
+  const amountMist = parseDecimalBaseUnits(params.amountText, SUI_DECIMALS);
+  if (amountMist === null || amountMist <= 0n) {
+    throw new Error('Enter a valid positive SUI amount (up to 9 decimal places)');
+  }
+
+  const accountIndex = params.accountIndex ?? 0;
+  const senderAccount = await params.signer.getAccount('sui', accountIndex);
+  const feeEstimate = await estimateSuiTransferFee();
+
+  const { txBytesBase64 } = await buildSuiTransferTxBytes({
+    sender: senderAccount.address,
+    recipient,
+    amountMist,
+    gasBudgetMist: feeEstimate.gasBudgetMist,
+  });
+
+  const signed = await params.signer.signTransaction('sui', accountIndex, { txBytesBase64 });
+  if (signed.kind !== 'signature' || signed.encoding !== 'sui-base64') {
+    throw new Error('SUI transaction signing returned unexpected encoding');
+  }
+
+  const { txid } = await broadcastSuiTx({
+    txBytesBase64,
+    signatureBase64: signed.signature,
+  });
+  return {
+    txid,
+    estimatedFeeMist: feeEstimate.estimatedFeeMist.toString(),
   };
 }

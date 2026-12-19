@@ -44,10 +44,16 @@ export {
 } from './describe-transaction.js';
 export {
   buildUnsignedBtcPsbt,
+  buildUnsignedEthTransfer,
+  buildUnsignedSolTransfer,
   buildUnsignedStxTransfer,
   type BuildUnsignedBtcPsbtParams,
+  type BuildUnsignedEthTransferParams,
+  type BuildUnsignedSolTransferParams,
   type BuildUnsignedStxTransferParams,
   type UnsignedBtcPsbtInput,
   type UnsignedBtcPsbtResult,
+  type UnsignedEthTransferResult,
+  type UnsignedSolTransferResult,
   type UnsignedStxTransferResult,
 } from './tx-builders.js';
