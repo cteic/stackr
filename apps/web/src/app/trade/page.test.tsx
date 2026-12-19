@@ -1,5 +1,6 @@
 import type * as HyperliquidWalletModule from '@/lib/hyperliquid-wallet';
 import type * as ServicesModule from '@stackr/services';
+import { formatHyperliquidPrice, formatHyperliquidSize } from '@stackr/services';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -136,6 +137,24 @@ describe('TradePage paper mode', () => {
     fireEvent.click(submit);
     expect(await screen.findByText(/^Buy filled: .* \(paper\)$/)).toBeTruthy();
     expect(wallet.signAndSubmit).not.toHaveBeenCalled();
+  });
+});
+
+describe('TradePage live order ticket', () => {
+  it('shows the price and size rounded to exchange rules before signing', async () => {
+    renderTradePage();
+    await connectSignerInTestnet();
+    fireEvent.change(screen.getByLabelText('Limit Price (USD)'), {
+      target: { value: '100000.123' },
+    });
+    fireEvent.change(screen.getByLabelText(/^Size/), { target: { value: '0.123456789' } });
+
+    const size = formatHyperliquidSize(0.123456789, 5);
+    const price = formatHyperliquidPrice(100000.123, 5);
+    expect(size).toBe('0.12345');
+    expect((await screen.findByTestId('rounded-order')).textContent).toContain(
+      `Sends ${size} BTC at $${price}`
+    );
   });
 });
 

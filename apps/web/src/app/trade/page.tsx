@@ -47,6 +47,7 @@ import {
   fetchHyperliquidOrderBook,
   formatFiat,
   type HyperliquidCandleInterval,
+  type HyperliquidLimitOrderAction,
   type HyperliquidMarket,
   type HyperliquidOpenOrder,
   type HyperliquidTimeInForce,
@@ -214,29 +215,39 @@ export default function TradePage() {
     [sizeInput, resolvedSize]
   );
 
-  const orderPreview = useMemo(() => {
+  const orderPreviewState = useMemo((): {
+    action: HyperliquidLimitOrderAction | null;
+    error: string | null;
+  } => {
     if (
       activeMarket === null ||
       !limitPriceState.valid ||
       resolvedPrice <= 0 ||
       resolvedSize <= 0
     ) {
-      return null;
+      return { action: null, error: null };
     }
     try {
-      return buildHyperliquidLimitOrderAction({
-        assetIndex: activeMarket.assetIndex,
-        isBuy: side === 'buy',
-        limitPx: resolvedPrice,
-        size: resolvedSize,
-        reduceOnly,
-        tif,
-        ...(configuredBuilder !== null && builderApproved
-          ? { builder: configuredBuilder.config }
-          : {}),
-      });
-    } catch {
-      return null;
+      return {
+        action: buildHyperliquidLimitOrderAction({
+          assetIndex: activeMarket.assetIndex,
+          isBuy: side === 'buy',
+          limitPx: resolvedPrice,
+          size: resolvedSize,
+          reduceOnly,
+          tif,
+          szDecimals: activeMarket.szDecimals,
+          ...(configuredBuilder !== null && builderApproved
+            ? { builder: configuredBuilder.config }
+            : {}),
+        }),
+        error: null,
+      };
+    } catch (err) {
+      return {
+        action: null,
+        error: err instanceof Error ? err.message : 'This order does not fit the market rules.',
+      };
     }
   }, [
     activeMarket,
@@ -249,6 +260,8 @@ export default function TradePage() {
     configuredBuilder,
     builderApproved,
   ]);
+  const orderPreview = orderPreviewState.action;
+  const roundedOrder = orderPreview?.orders[0] ?? null;
 
   const markPricesByCoin = useMemo(
     () => new Map<string, number>((marketsQuery.data ?? []).map((m) => [m.coin, m.markPx])),
@@ -927,6 +940,16 @@ export default function TradePage() {
                   <Callout variant={orderStatus.kind === 'ok' ? 'info' : 'error'}>
                     {orderStatus.message}
                   </Callout>
+                ) : null}
+
+                {isLiveMode && roundedOrder !== null ? (
+                  <p className="text-xs" data-testid="rounded-order">
+                    Sends {roundedOrder.s} {selectedCoin} at ${roundedOrder.p}, rounded to
+                    Hyperliquid&apos;s size and price rules.
+                  </p>
+                ) : null}
+                {isLiveMode && orderPreviewState.error !== null ? (
+                  <p className="text-[11px] text-rose-400">{orderPreviewState.error}</p>
                 ) : null}
 
                 {orderPreview !== null ? (
