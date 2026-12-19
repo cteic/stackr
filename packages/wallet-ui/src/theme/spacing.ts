@@ -15,7 +15,6 @@ export const space = {
   10: 40,
   12: 48,
   16: 64,
-  true: 16,
 };
 
 export const size = {
@@ -33,7 +32,6 @@ export const radius = {
   2: 0,
   3: 0,
   4: 0,
-  true: 0,
 };
 
 export const zIndex = {

@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./hold-to-confirm": "./src/hold-to-confirm.ts",
     "./theme": "./src/theme/index.ts",
     "./tamagui.config": "./tamagui.config.ts"
   },
@@ -14,15 +15,16 @@
     "lint:fix": "eslint src/ tamagui.config.ts --fix"
   },
   "dependencies": {
+    "@cteic/tokens": "^1.0.0",
     "@stackr/models": "workspace:*",
-    "@tamagui/animations-react-native": "2.0.0-rc.42",
-    "@tamagui/core": "2.0.0-rc.42",
-    "@tamagui/shorthands": "2.0.0-rc.42",
-    "@tamagui/web": "2.0.0-rc.42",
-    "tamagui": "2.0.0-rc.42"
+    "@tamagui/animations-react-native": "3.3.3",
+    "@tamagui/core": "3.3.3",
+    "@tamagui/shorthands": "3.3.3",
+    "@tamagui/web": "3.3.3",
+    "tamagui": "3.3.3"
   },
   "peerDependencies": {
-    "react": "^18.0.0 || ^19.0.0",
+    "react": "^19.0.0",
     "react-native": "*"
   },
   "peerDependenciesMeta": {
@@ -33,9 +35,9 @@
   "devDependencies": {
     "@stackr/eslint-config": "workspace:*",
     "@stackr/tsconfig-config": "workspace:*",
-    "@types/react": "~18.3.12",
+    "@types/react": "~19.3.3",
     "eslint": "^9.17.0",
-    "react": "^19.3.1",
+    "react": "19.3.0",
     "typescript": "^5.7.3",
     "vitest": "^5.1.2"
   }

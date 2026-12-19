@@ -1,6 +1,7 @@
+import { Button } from '@/components/controls';
 import type { BackupBanner as BannerVariant } from '@/lib/backup-status';
 import { Link } from 'expo-router';
-import { Button, Text, XStack, YStack } from 'tamagui';
+import { Text, XStack, YStack } from 'tamagui';
 
 interface BackupBannerProps {
   variant: BannerVariant;
@@ -35,14 +36,14 @@ export function BackupBanner({ variant, onDismiss }: BackupBannerProps) {
       </Text>
       <XStack gap="$2">
         <Link href="/(wallet)/backup" asChild>
-          <Button size="$3" backgroundColor="$accent" flexGrow={1}>
+          <Button size="sm" backgroundColor="$accent" flexGrow={1}>
             <Text color="$accentText" fontSize="$3" fontWeight="700">
               Back up now
             </Text>
           </Button>
         </Link>
         {urgent ? null : (
-          <Button size="$3" chromeless onPress={onDismiss}>
+          <Button size="sm" chromeless onPress={onDismiss}>
             <Text color="$textMuted" fontSize="$3">
               Later
             </Text>
