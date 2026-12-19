@@ -87,4 +87,114 @@ describe('createLocalWalletStore', () => {
     await store.bootstrap();
     expect(seen).toEqual(['preparing', 'ready']);
   });
+
+  it('restores a mnemonic, replaces derived BTC/STX/SUI addresses, and marks seedResult existing', async () => {
+    const originalMnemonic =
+      'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
+    const restoredMnemonic =
+      'legal winner thank year wave sausage worth useful legal winner thank yellow';
+
+    const storage = memoryStorage();
+    const signer = createSigner(storage);
+    const store = createLocalWalletStore({
+      signer,
+      generate: () => originalMnemonic,
+    });
+
+    await store.bootstrap();
+    const before = store.getState();
+    expect(before.status).toBe('ready');
+    expect(before.seedResult).toBe('created');
+
+    // Also verify normalization (mixed case + extra whitespace/newlines) during restore.
+    const messyRestored = `  LEGAL  winner\nthank\tyear wave sausage worth useful legal winner thank   YELLOW  `;
+    await store.restore(messyRestored);
+
+    const after = store.getState();
+    expect(after.status).toBe('ready');
+    expect(after.seedResult).toBe('existing');
+    expect(after.addresses.btc).toMatch(/^bc1p/);
+    expect(after.addresses.stx).toMatch(/^SP/);
+    expect(after.addresses.sui).toMatch(/^0x/);
+    expect(after.addresses.btc).not.toBe(before.addresses.btc);
+    expect(after.addresses.stx).not.toBe(before.addresses.stx);
+    expect(after.addresses.sui).not.toBe(before.addresses.sui);
+    expect(await signer.revealMnemonic()).toBe(restoredMnemonic);
+  });
+
+  it('rejects an invalid phrase without wiping the existing seed or changing derived addresses', async () => {
+    const originalMnemonic =
+      'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
+    const storage = memoryStorage();
+    const deleteSpy = vi.spyOn(storage, 'delete');
+    const signer = createSigner(storage);
+    const store = createLocalWalletStore({
+      signer,
+      generate: () => originalMnemonic,
+    });
+
+    await store.bootstrap();
+    const before = store.getState();
+
+    // Wrong word count
+    await expect(store.restore('not enough words')).rejects.toThrow(/Expected 12/);
+    // Invalid checksum (12 valid words with bad checksum)
+    await expect(
+      store.restore(
+        'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon'
+      )
+    ).rejects.toThrow(/not valid/i);
+
+    expect(deleteSpy).not.toHaveBeenCalled();
+    expect(store.getState()).toEqual(before);
+    expect(await signer.revealMnemonic()).toBe(originalMnemonic);
+  });
+
+  it('restores directly from idle state without running bootstrap first', async () => {
+    const restoredMnemonic =
+      'legal winner thank year wave sausage worth useful legal winner thank yellow';
+    const generate = vi.fn(generateMnemonic);
+    const signer = createSigner(memoryStorage());
+    const store = createLocalWalletStore({ signer, generate });
+
+    await store.restore(restoredMnemonic);
+
+    const state = store.getState();
+    expect(state.status).toBe('ready');
+    expect(state.seedResult).toBe('existing');
+    expect(state.addresses.btc).toMatch(/^bc1p/);
+    expect(state.addresses.stx).toMatch(/^SP/);
+    expect(state.addresses.sui).toMatch(/^0x/);
+    expect(generate).not.toHaveBeenCalled();
+    expect(await signer.revealMnemonic()).toBe(restoredMnemonic);
+  });
+
+  it('keeps the old seed, and hides its addresses, when the replacement write fails', async () => {
+    const originalMnemonic =
+      'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
+    const storage = memoryStorage();
+    let fail = false;
+    const signer = createSigner({
+      ...storage,
+      set: (key, value) =>
+        fail ? Promise.reject(new Error('keystore busy')) : storage.set(key, value),
+    });
+    const generate = vi.fn(() => originalMnemonic);
+    const store = createLocalWalletStore({ signer, generate });
+    await store.bootstrap();
+    const before = store.getState().addresses;
+
+    fail = true;
+    await expect(
+      store.restore('legal winner thank year wave sausage worth useful legal winner thank yellow')
+    ).rejects.toThrow('keystore busy');
+    expect(await signer.revealMnemonic()).toBe(originalMnemonic);
+    expect(store.getState().status).toBe('error');
+    expect(store.getState().addresses.btc).toBeNull();
+
+    fail = false;
+    await store.bootstrap();
+    expect(store.getState().addresses).toEqual(before);
+    expect(generate).toHaveBeenCalledTimes(1);
+  });
 });

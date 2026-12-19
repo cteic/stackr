@@ -1,4 +1,5 @@
 import { BackupBanner } from '@/components/backup-banner';
+import { useCurrency } from '@/lib/currency-store';
 import { useLinkSession } from '@/lib/link-singleton';
 import { bootstrapLocalWallet } from '@/lib/local-wallet-singleton';
 import { usePrivacySettings } from '@/lib/privacy-store';
@@ -22,13 +23,11 @@ import {
   Value,
 } from '@stackr/wallet-ui';
 import * as Clipboard from 'expo-clipboard';
-import { Link, useFocusEffect } from 'expo-router';
+import { Link, router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo } from 'react';
 import { RefreshControl } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScrollView } from 'tamagui';
-
-const DISPLAY_CURRENCY = 'usd';
 
 export default function BalanceScreen() {
   const insets = useSafeAreaInsets();
@@ -36,13 +35,14 @@ export default function BalanceScreen() {
   const { queue } = useSignQueue();
   const { link } = useLinkSession();
   const { hideBalances, toggleHideBalances } = usePrivacySettings();
+  const { currency, cycleCurrency } = useCurrency();
 
   const balances = useAccountBalances(accountsView.accounts);
   const chains = useMemo(
     () => [...new Set(accountsView.accounts.map((account) => account.wallet.chain))],
     [accountsView.accounts]
   );
-  const prices = usePrices(chains, DISPLAY_CURRENCY);
+  const prices = usePrices(chains, currency);
 
   const accountRows = useMemo(() => {
     return accountsView.accounts.map((account) => {
@@ -54,7 +54,7 @@ export default function BalanceScreen() {
         wallet: account.wallet,
         balance,
         price,
-        settings: { currency: DISPLAY_CURRENCY, hideBalance: hideBalances },
+        settings: { currency, hideBalance: hideBalances },
       });
       return {
         id: account.wallet.id,
@@ -66,7 +66,7 @@ export default function BalanceScreen() {
         changeDirection: view.changeDirection ?? undefined,
       };
     });
-  }, [accountsView.accounts, balances.data, prices.data, hideBalances]);
+  }, [accountsView.accounts, balances.data, prices.data, currency, hideBalances]);
 
   const portfolio = useMemo(
     () =>
@@ -74,7 +74,7 @@ export default function BalanceScreen() {
         accountCount: accountsView.accounts.length,
         balances: balances.data,
         prices: prices.data,
-        currency: DISPLAY_CURRENCY,
+        currency,
         balancesPending: balances.isPending,
         pricesPending: prices.isPending,
         hasError: balances.isError || prices.isError,
@@ -87,6 +87,7 @@ export default function BalanceScreen() {
       prices.data,
       prices.isPending,
       prices.isError,
+      currency,
     ]
   );
 
@@ -124,12 +125,12 @@ export default function BalanceScreen() {
       }
     >
       <Col padding="4" paddingTop={insets.top + 16} paddingBottom={insets.bottom + 24} gap="4">
-        <Row justifyContent="space-between" gap="2">
+        <Row justifyContent="space-between" gap="2" flexWrap="wrap">
           <Col gap="1">
             <Value fontWeight="600">Stackr Wallet</Value>
             {link.status === 'paired' ? <Badge tone="success">Linked to web</Badge> : null}
           </Col>
-          <Row gap="2">
+          <Row gap="2" flexWrap="wrap">
             {queue.length === 0 ? null : (
               <Link href="/sign" asChild>
                 <Button variant="primary" size="sm">
@@ -137,12 +138,15 @@ export default function BalanceScreen() {
                 </Button>
               </Link>
             )}
+            <Button variant="secondary" size="sm" onPress={cycleCurrency}>
+              {currency.toUpperCase()}
+            </Button>
             <Button variant="secondary" size="sm" onPress={toggleHideBalances}>
               {hideBalances ? 'Show' : 'Hide'}
             </Button>
             <Link href="/link" asChild>
               <Button variant="ghost" size="sm">
-                Link
+                Link web
               </Button>
             </Link>
             <Button variant="ghost" size="sm" onPress={() => void logout()}>
@@ -183,6 +187,12 @@ export default function BalanceScreen() {
               changeDirection={row.changeDirection}
               address={row.address}
               onCopyAddress={copyAddress}
+              onReceive={() =>
+                router.push({
+                  pathname: '/receive',
+                  params: { chain: row.chain },
+                })
+              }
               hidden={hideBalances}
             />
           ))}
