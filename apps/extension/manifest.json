@@ -24,7 +24,7 @@
   },
   "content_scripts": [
     {
-      "matches": ["https://*/*", "http://localhost/*"],
+      "matches": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
       "js": ["content.js"],
       "run_at": "document_start"
     }
@@ -32,7 +32,7 @@
   "web_accessible_resources": [
     {
       "resources": ["inpage.js"],
-      "matches": ["https://*/*", "http://localhost/*"]
+      "matches": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"]
     }
   ]
 }

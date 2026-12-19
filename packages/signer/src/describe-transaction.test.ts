@@ -1,16 +1,31 @@
 import { base64, hex } from '@scure/base';
 import * as btc from '@scure/btc-signer';
+import {
+  AddressLookupTableAccount,
+  ComputeBudgetProgram,
+  PublicKey,
+  SystemProgram,
+  Transaction,
+  TransactionInstruction,
+  TransactionMessage,
+} from '@solana/web3.js';
 import { makeUnsignedContractCall, serializeTransaction, uintCV } from '@stacks/transactions';
 import { describe, expect, it } from 'vitest';
 
 import { deriveAccount } from './derive.js';
-import { describeBtcPsbt, describeStxTransaction } from './describe-transaction.js';
+import {
+  describeBtcPsbt,
+  describeSolTransaction,
+  describeStxTransaction,
+} from './describe-transaction.js';
 import { buildUnsignedBtcPsbt, buildUnsignedStxTransfer } from './tx-builders.js';
 
 const MNEMONIC =
   'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
 const btcAccount = deriveAccount(MNEMONIC, 'btc', 0);
 const stxAccount = deriveAccount(MNEMONIC, 'stx', 0);
+const solAccount = deriveAccount(MNEMONIC, 'sol', 0);
+const solRecipientAccount = deriveAccount(MNEMONIC, 'sol', 1);
 const stranger = 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4';
 
 describe('describeBtcPsbt', () => {
@@ -48,6 +63,26 @@ describe('describeBtcPsbt', () => {
 
   it('refuses a PSBT it cannot read', () => {
     expect(() => describeBtcPsbt('AAAA', btcAccount.publicKey)).toThrow(/cannot be shown/);
+  });
+
+  it('shows selected input indices and rejects out-of-range signAtIndex', () => {
+    const { psbtBase64 } = buildUnsignedBtcPsbt({
+      inputs: [
+        { txid: '11'.repeat(32), vout: 0, valueSats: 200_000n },
+        { txid: '22'.repeat(32), vout: 1, valueSats: 300_000n },
+      ],
+      senderXOnlyPublicKeyHex: btcAccount.publicKey,
+      recipientAddress: stranger,
+      amountSats: 450_000n,
+      changeAddress: btcAccount.address,
+      changeSats: 40_000n,
+    });
+    expect(describeBtcPsbt(psbtBase64, btcAccount.publicKey, { signAtIndex: [1] })).toContain(
+      'Signing inputs: 1'
+    );
+    expect(() => describeBtcPsbt(psbtBase64, btcAccount.publicKey, { signAtIndex: [2] })).toThrow(
+      /cannot be shown/
+    );
   });
 });
 
@@ -92,5 +127,110 @@ describe('describeStxTransaction', () => {
 
   it('refuses bytes it cannot read', () => {
     expect(() => describeStxTransaction('00ff')).toThrow(/cannot be shown/);
+  });
+});
+
+describe('describeSolTransaction', () => {
+  const sampleBlockhash = '11111111111111111111111111111111';
+
+  it('describes a legacy SOL transfer with amount, sender, recipient, and blockhash', () => {
+    const payer = new PublicKey(solAccount.address);
+    const recipient = new PublicKey(solRecipientAccount.address);
+    const tx = new Transaction({ feePayer: payer, recentBlockhash: sampleBlockhash }).add(
+      SystemProgram.transfer({
+        fromPubkey: payer,
+        toPubkey: recipient,
+        lamports: 500_000_000,
+      })
+    );
+    const text = describeSolTransaction(base64.encode(tx.serializeMessage()), solAccount.address);
+    expect(text).toContain('Solana legacy transaction (1 instruction)');
+    expect(text).toContain(`Fee payer: ${solAccount.address} (you)`);
+    expect(text).toContain(
+      `1. Send 0.5 SOL from ${solAccount.address} (you) to ${solRecipientAccount.address}`
+    );
+    expect(text).toContain(`Recent blockhash: ${sampleBlockhash}`);
+  });
+
+  it('describes a v0 transaction with transfer, compute budget, and memo instructions', () => {
+    const payer = new PublicKey(solAccount.address);
+    const recipient = new PublicKey(solRecipientAccount.address);
+    const memoProgram = new PublicKey('MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr');
+    const v0Message = new TransactionMessage({
+      payerKey: payer,
+      recentBlockhash: sampleBlockhash,
+      instructions: [
+        ComputeBudgetProgram.setComputeUnitLimit({ units: 200_000 }),
+        SystemProgram.transfer({
+          fromPubkey: payer,
+          toPubkey: recipient,
+          lamports: 1_250_000_000,
+        }),
+        new TransactionInstruction({
+          programId: memoProgram,
+          keys: [],
+          data: Buffer.from('invoice-42', 'utf8'),
+        }),
+      ],
+    }).compileToV0Message();
+
+    const text = describeSolTransaction(base64.encode(v0Message.serialize()), solAccount.address);
+    expect(text).toContain('Solana v0 transaction (3 instructions)');
+    expect(text).toContain('1. Set compute unit limit: 200000');
+    expect(text).toContain(
+      `2. Send 1.25 SOL from ${solAccount.address} (you) to ${solRecipientAccount.address}`
+    );
+    expect(text).toContain('3. Memo: invoice-42');
+  });
+
+  it('refuses arbitrary text, truncated bytes, trailing bytes, ALTs, and wrong signer', () => {
+    const textPayload = base64.encode(
+      new TextEncoder().encode('solana-serialized-tx-message-bytes')
+    );
+    expect(() => describeSolTransaction(textPayload, solAccount.address)).toThrow(
+      /cannot be shown/
+    );
+
+    const payer = new PublicKey(solAccount.address);
+    const recipient = new PublicKey(solRecipientAccount.address);
+    const tx = new Transaction({ feePayer: payer, recentBlockhash: sampleBlockhash }).add(
+      SystemProgram.transfer({ fromPubkey: payer, toPubkey: recipient, lamports: 1000 })
+    );
+    const validBytes = tx.serializeMessage();
+
+    // Trailing byte must fail closed.
+    const withTrailing = new Uint8Array(validBytes.length + 1);
+    withTrailing.set(validBytes);
+    withTrailing[validBytes.length] = 0x00;
+    expect(() => describeSolTransaction(base64.encode(withTrailing), solAccount.address)).toThrow(
+      /cannot be shown/
+    );
+
+    // Wrong signer account must be rejected.
+    expect(() =>
+      describeSolTransaction(base64.encode(validBytes), solRecipientAccount.address)
+    ).toThrow(/does not require a signature from your account/);
+
+    // v0 message with address lookup tables cannot be described offline and must fail closed.
+    const lookupTable = new AddressLookupTableAccount({
+      key: new PublicKey('BPFLoaderUpgradeab1e11111111111111111111111'),
+      state: {
+        deactivationSlot: BigInt('18446744073709551615'),
+        lastExtendedSlot: 0,
+        lastExtendedSlotStartIndex: 0,
+        authority: payer,
+        addresses: [recipient],
+      },
+    });
+    const altMessage = new TransactionMessage({
+      payerKey: payer,
+      recentBlockhash: sampleBlockhash,
+      instructions: [
+        SystemProgram.transfer({ fromPubkey: payer, toPubkey: recipient, lamports: 1000 }),
+      ],
+    }).compileToV0Message([lookupTable]);
+    expect(() =>
+      describeSolTransaction(base64.encode(altMessage.serialize()), solAccount.address)
+    ).toThrow(/cannot be shown/);
   });
 });

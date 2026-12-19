@@ -2,7 +2,7 @@ import type { z } from 'zod';
 
 import { wipe } from './bytes.js';
 import type { DerivedAccount, SignerChain } from './chains.js';
-import { signBtcMessage, signBtcTransaction } from './chains/btc.js';
+import { signBtcBip322Message, signBtcMessage, signBtcTransaction } from './chains/btc.js';
 import { signEthMessage, signEthTransaction, signEthTypedData } from './chains/eth.js';
 import { signSolMessage, signSolTransaction } from './chains/sol.js';
 import { signStxMessage, signStxTransaction } from './chains/stx.js';
@@ -22,6 +22,7 @@ import {
   SolTransactionPayloadSchema,
   StxTransactionPayloadSchema,
   SuiTransactionPayloadSchema,
+  type BtcSignMessageOptions,
   type EthTypedDataPayload,
   type SignMessageResult,
   type SignTransactionResult,
@@ -57,7 +58,12 @@ export interface StackrSigner {
    */
   revealMnemonic(): Promise<string>;
   getAccount(chain: SignerChain, index: number): Promise<DerivedAccount>;
-  signMessage(chain: SignerChain, index: number, message: string): Promise<SignMessageResult>;
+  signMessage(
+    chain: SignerChain,
+    index: number,
+    message: string,
+    options?: BtcSignMessageOptions
+  ): Promise<SignMessageResult>;
   signTypedData(
     chain: 'eth',
     accountIndex: number,
@@ -170,17 +176,26 @@ export function createSigner(storage: SecureStorage): StackrSigner {
     async signMessage(
       chain: SignerChain,
       index: number,
-      message: string
+      message: string,
+      options?: BtcSignMessageOptions
     ): Promise<SignMessageResult> {
       if (typeof message !== 'string' || message.length === 0) {
         throw new SignerError(signerErrorCodes.invalidMessage, 'Message must be non-empty');
+      }
+      if (options?.format !== undefined && chain !== 'btc') {
+        throw new SignerError(
+          signerErrorCodes.invalidPayload,
+          `Message format '${options.format}' is only supported for btc`
+        );
       }
       return withPrivateKey(chain, index, (privateKey) => {
         switch (chain) {
           case 'eth':
             return signEthMessage(privateKey, message);
           case 'btc':
-            return signBtcMessage(privateKey, message);
+            return options?.format === 'bip322'
+              ? signBtcBip322Message(privateKey, message)
+              : signBtcMessage(privateKey, message);
           case 'sol':
             return signSolMessage(privateKey, message);
           case 'stx':

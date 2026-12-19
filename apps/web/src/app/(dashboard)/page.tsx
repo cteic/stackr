@@ -1,13 +1,9 @@
 'use client';
 
-import { Collectibles } from '@/components/collectibles';
 import { DemoNotice } from '@/components/demo-notice';
 import { FirstRunHero } from '@/components/first-run-hero';
 import { Header } from '@/components/header';
-import { LiquidationHealth } from '@/components/liquidation-health';
-import { PortfolioBreakdown } from '@/components/portfolio-breakdown';
 import { PortfolioSummary } from '@/components/portfolio-summary';
-import { RecentActivity } from '@/components/recent-activity';
 import { WalletCard } from '@/components/wallet-card';
 import { WidgetErrorBoundary } from '@/components/widget-error-boundary';
 import { buildCollectibleAddresses, hasCollectibleAddresses } from '@/lib/collectible-addresses';
@@ -39,7 +35,23 @@ import { useBalances, usePriceHistory, usePrices, useStockQuotes } from '@stackr
 import { formatFiat } from '@stackr/services';
 import { Button, Card } from '@stackr/ui';
 import { useAtomValue } from 'jotai';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
+
+// Load secondary panels only for portfolios with the relevant holdings or wallets.
+const Collectibles = dynamic(() =>
+  import('@/components/collectibles').then((module) => module.Collectibles)
+);
+const LiquidationHealth = dynamic(() =>
+  import('@/components/liquidation-health').then((module) => module.LiquidationHealth)
+);
+
+const PortfolioBreakdown = dynamic(() =>
+  import('@/components/portfolio-breakdown').then((module) => module.PortfolioBreakdown)
+);
+const RecentActivity = dynamic(() =>
+  import('@/components/recent-activity').then((module) => module.RecentActivity)
+);
 
 export default function DashboardPage() {
   const wallets = useAtomValue(walletsAtom);
