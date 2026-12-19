@@ -149,7 +149,9 @@ export function getDemoSparkline(
   seeds: SyntheticPriceSeeds = {}
 ): number[] {
   const base = syntheticUsdPrice(chain, seeds) * FX_RATE[currency];
-  return SPARKLINE_SHAPES[chain].map((factor) => Number((base * factor).toFixed(2)));
+  return SPARKLINE_SHAPES[chain].map((factor) =>
+    Number((base * factor).toFixed(base >= 100 ? 2 : 6))
+  );
 }
 
 export function generateSyntheticHistoryForPrice(

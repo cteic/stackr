@@ -73,4 +73,11 @@ describe('synthetic prices', () => {
     ).toEqual({ btc: { usdPrice: 46_000, change24h: 0 } });
     expect(parseSyntheticSeeds(null)).toEqual({});
   });
+
+  it('keeps the sparkline shape for a coin priced below a dollar', () => {
+    const seeds = mergeSyntheticSeeds({}, [livePrice('stx', 0.2)]);
+    const sparkline = getDemoSparkline('stx', 'usd', seeds);
+    expect(new Set(sparkline).size).toBe(sparkline.length);
+    expect(sparkline.at(-1)).toBe(0.2);
+  });
 });
