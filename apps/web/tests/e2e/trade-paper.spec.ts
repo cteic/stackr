@@ -85,9 +85,12 @@ test('Hyperliquid $100k paper trading demo executes market, limit cancel, close,
     timeout: 15_000,
   });
 
-  // Starts in Paper Demo mode with $100,000.00 synthetic equity.
+  // Starts in Paper Demo mode with $100,000.00 synthetic equity and no live signing UI.
   await expect(page.getByText('Paper Trading Portfolio')).toBeVisible();
   await expect(page.getByTestId('paper-equity')).toHaveText('$100,000.00');
+  await expect(page.getByRole('status')).toContainText(/Simulated: no real funds/i);
+  await expect(page.getByText('Canonical Hyperliquid L1 Action')).toBeHidden();
+  await expect(page.getByText('Hyperliquid Perp Positions & Margin Monitor')).toBeHidden();
 
   // 1. Place a Market Long BTC order at 5x leverage.
   await page.getByRole('button', { name: 'Submit Paper Long (market)' }).click();
