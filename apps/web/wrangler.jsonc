@@ -2,6 +2,9 @@
   "name": "stackr",
   "compatibility_date": "2025-08-16",
   "compatibility_flags": ["nodejs_compat"],
+  // Disable esbuild keepNames so Wrangler does not inject __name(...) helpers
+  // into serialized inline scripts such as next-themes pre-hydration code.
+  "keep_names": false,
   "main": ".open-next/worker.js",
   "assets": {
     "directory": ".open-next/assets",
