@@ -56,7 +56,7 @@ export function validateRestorePhrase(
   if (!validate(phrase)) {
     return {
       ok: false,
-      error: 'Recovery phrase is not valid — check word spelling and order.',
+      error: 'Recovery phrase is not valid. Check the spelling and order of the words.',
       wordCount,
     };
   }

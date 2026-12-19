@@ -19,11 +19,12 @@ export type RevealAuthResult = 'passed' | 'failed' | 'unavailable';
  */
 export async function authenticateForReveal(
   module: LocalAuthModule,
-  platform: string
+  platform: string,
+  promptMessage = 'Unlock your recovery phrase'
 ): Promise<RevealAuthResult> {
   try {
     const result = await module.authenticateAsync({
-      promptMessage: 'Unlock your recovery phrase',
+      promptMessage,
       cancelLabel: 'Cancel',
       disableDeviceFallback: false,
     });

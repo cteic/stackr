@@ -1,4 +1,6 @@
+import { useWalletState } from '@/lib/use-wallet-state';
 import { useWatchedWallets } from '@/lib/watch-singleton';
+import { isOwnedAddress } from '@/lib/watch-store';
 import { chainMeta, type Chain } from '@stackr/models';
 import {
   Badge,
@@ -21,6 +23,7 @@ const CHAINS: readonly Chain[] = ['btc', 'stx', 'eth', 'sol', 'sui'];
 export default function WatchScreen() {
   const insets = useSafeAreaInsets();
   const { watchedWallets, addWatchedWallet, removeWatchedWallet } = useWatchedWallets();
+  const { accountsView } = useWalletState();
 
   const [chain, setChain] = useState<Chain>('btc');
   const [address, setAddress] = useState('');
@@ -30,6 +33,11 @@ export default function WatchScreen() {
 
   async function handleAdd(): Promise<void> {
     if (busy) return;
+    const owned = accountsView.accounts.map((account) => account.wallet);
+    if (isOwnedAddress(owned, chain, address)) {
+      setError('This address is already in your wallet.');
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
