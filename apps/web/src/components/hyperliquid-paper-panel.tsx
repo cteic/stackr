@@ -7,7 +7,7 @@ import type {
   PaperPositionView,
 } from '@stackr/features';
 import { formatFiat } from '@stackr/services';
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from '@stackr/ui';
+import { Badge, Button, Callout, Card, CardContent, CardHeader, CardTitle } from '@stackr/ui';
 
 export interface HyperliquidPaperPanelProps {
   summary: PaperAccountSummary;
@@ -227,7 +227,12 @@ function PaperFillsTable({ fills }: PaperFillsTableProps) {
             {fills.slice(0, 10).map((fill) => (
               <tr key={fill.id} className="border-b last:border-0">
                 <td className="py-2 pr-3 font-semibold">{fill.coin}-PERP</td>
-                <td className="py-2 pr-3 uppercase text-muted-foreground">{fill.kind}</td>
+                <td className="py-2 pr-3 text-muted-foreground">
+                  <span className="uppercase">{fill.kind}</span>
+                  {fill.kind === 'cancelled' && fill.note !== undefined ? (
+                    <span className="block text-[11px] normal-case">{fill.note}</span>
+                  ) : null}
+                </td>
                 <td
                   className={`py-2 pr-3 uppercase ${
                     fill.side === 'buy' ? 'text-emerald-400' : 'text-rose-400'
@@ -285,6 +290,15 @@ export function HyperliquidPaperPanel({
       </CardHeader>
 
       <CardContent className="space-y-6">
+        {summary.markPricesStale ? (
+          <Callout variant="warning">
+            No live price for {summary.markUnavailableCoins.join(', ')}. Values for{' '}
+            {summary.markUnavailableCoins.length === 1
+              ? 'this position use'
+              : 'these positions use'}{' '}
+            the entry price until prices return.
+          </Callout>
+        ) : null}
         <PaperMetricsGrid summary={summary} />
         <PaperPositionsTable positions={summary.positions} onClosePosition={onClosePosition} />
         <PaperOrdersTable openOrders={openOrders} onCancelOrder={onCancelOrder} />
