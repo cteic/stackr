@@ -72,6 +72,21 @@ feature('chart asset options', () => {
       expect(findAsset(options, 'stock:AAPL')?.kind).toBe('stock');
     });
   });
+
+  scenario('marks an xStock outside the curated list as having no live feed', () => {
+    const options = buildAssetOptions({
+      walletChains: ['btc'],
+      connectedChains: [],
+      stockSymbols: ['VTx', 'ZZZQx'],
+    });
+    then('the curated fund has a live feed and the unknown symbol does not', () => {
+      expect(findAsset(options, 'tokenized:VTx')).toMatchObject({ liveFeed: true });
+      expect(findAsset(options, 'tokenized:ZZZQx')).toMatchObject({
+        liveFeed: false,
+        midPrice: null,
+      });
+    });
+  });
 });
 
 feature('asset id round-trip', () => {

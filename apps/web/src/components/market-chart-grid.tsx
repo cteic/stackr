@@ -1,6 +1,6 @@
 'use client';
 
-import { Orderbook } from '@/components/orderbook';
+import { Orderbook, SyntheticDataBadge } from '@/components/orderbook';
 import { formatAxisTime, getMarketChangeClass, getMarketChartColumnSpan } from '@/lib/chart-assets';
 import type { DataPoint, PriceStudies, PriceStudySelection } from '@stackr/charts/core';
 import { DepthChart, PriceChart } from '@stackr/charts/react';
@@ -122,6 +122,12 @@ interface MarketChartGridProps {
   last?: number;
   changePct?: number;
   orderbook: OrderBook | null;
+  /** The price line is generated, not fetched. */
+  syntheticChart?: boolean;
+  /** The order book and depth chart are generated, not live. */
+  syntheticBook?: boolean;
+  /** The asset has no known live feed, so no order book is drawn. */
+  noLiveFeed?: boolean;
   /** Buttons that pick the chart view, drawn above the chart. */
   viewSwitch?: ReactNode;
   /** A chart to draw in place of the price line and its indicator controls. */
@@ -139,16 +145,22 @@ export function MarketChartGrid({
   last,
   changePct,
   orderbook,
+  syntheticChart = false,
+  syntheticBook = false,
+  noLiveFeed = false,
   viewSwitch,
   alternateChart,
 }: MarketChartGridProps) {
   return (
     <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
-      <div className={`flex min-w-0 flex-col gap-4 ${getMarketChartColumnSpan(isCrypto)}`}>
+      <div
+        className={`flex min-w-0 flex-col gap-4 ${getMarketChartColumnSpan(isCrypto || noLiveFeed)}`}
+      >
         <Card className="p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3">
               <div className="text-sm font-semibold">{assetLabel ?? '—'}</div>
+              {syntheticChart && <SyntheticDataBadge />}
               {viewSwitch}
             </div>
             {last !== undefined && (
@@ -180,9 +192,12 @@ export function MarketChartGrid({
 
         {isCrypto && (
           <Card className="p-4" role="region" aria-labelledby="depth-chart-title">
-            <h2 id="depth-chart-title" className="mb-3 text-sm font-semibold">
-              Depth Chart — {assetLabel}
-            </h2>
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h2 id="depth-chart-title" className="text-sm font-semibold">
+                Depth Chart — {assetLabel}
+              </h2>
+              {syntheticBook && <SyntheticDataBadge />}
+            </div>
             {orderbook ? (
               <DepthChart
                 key={pair}
@@ -200,7 +215,7 @@ export function MarketChartGrid({
       {isCrypto && (
         <div className="min-w-0">
           {orderbook ? (
-            <Orderbook orderbook={orderbook} />
+            <Orderbook orderbook={orderbook} synthetic={syntheticBook} />
           ) : (
             <Card className="p-4">
               <div className="mb-3 text-sm font-semibold">Order Book — {pair}</div>
@@ -208,6 +223,12 @@ export function MarketChartGrid({
             </Card>
           )}
         </div>
+      )}
+
+      {!isCrypto && noLiveFeed && (
+        <Card className="min-w-0 p-4">
+          <p className="text-sm text-muted-foreground">No live feed for this asset</p>
+        </Card>
       )}
     </div>
   );

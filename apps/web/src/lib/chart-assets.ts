@@ -1,11 +1,25 @@
 import type { DataPoint } from '@stackr/charts';
 import { chainMeta } from '@stackr/models';
 import type { Chain, Currency, PriceHistoryPoint } from '@stackr/models';
-import { KRAKEN_TOKENIZED_ASSETS, resolveKrakenTokenizedAsset, type Tick } from '@stackr/services';
+import {
+  getKrakenTokenizedAsset,
+  KRAKEN_TOKENIZED_ASSETS,
+  resolveKrakenTokenizedAsset,
+  type Tick,
+} from '@stackr/services';
 
 export type ChartAsset =
   | { kind: 'crypto'; chain: Chain; label: string }
-  | { kind: 'tokenized'; symbol: string; label: string; wsPair: string; midPrice: number }
+  | {
+      kind: 'tokenized';
+      symbol: string;
+      label: string;
+      wsPair: string;
+      /** Null for a symbol with no live feed: it has no known price to centre a book on. */
+      midPrice: number | null;
+      /** False for a symbol outside the curated Kraken list: it has no known feed or price. */
+      liveFeed: boolean;
+    }
   | { kind: 'stock'; symbol: string; label: string };
 
 export interface ChartRange {
@@ -51,12 +65,14 @@ export function buildAssetOptions(input: {
     const key = resolved.symbol.toLowerCase();
     if (!seenTokenized.has(key)) {
       seenTokenized.add(key);
+      const curated = getKrakenTokenizedAsset(symbol) !== undefined;
       tokenized.push({
         kind: 'tokenized',
         symbol: resolved.symbol,
         label: resolved.shortLabel,
         wsPair: resolved.wsPair,
-        midPrice: resolved.fallbackMidPrice,
+        midPrice: curated ? resolved.fallbackMidPrice : null,
+        liveFeed: curated,
       });
     }
     return true;

@@ -20,7 +20,7 @@ import {
   isDemoWallet,
 } from '@/lib/demo-portfolio';
 import { useGoldPrice } from '@/lib/gold-price-queries';
-import { holdingsAtom, onlyDemoGoldAtom } from '@/lib/holdings-store';
+import { demoHoldingIdsAtom, holdingsAtom, onlyDemoGoldAtom } from '@/lib/holdings-store';
 import { maskFiat } from '@/lib/mask-fiat';
 import {
   aggregateCryptoPositions,
@@ -58,7 +58,8 @@ export default function DashboardPage() {
   const connectedAddresses = useAtomValue(connectedAddressesAtom);
   const currency = useAtomValue(currencyAtom);
   const hideBalance = useAtomValue(hideBalanceAtom);
-  const holdings = useAtomValue(holdingsAtom);
+  const allHoldings = useAtomValue(holdingsAtom);
+  const demoHoldingIds = useAtomValue(demoHoldingIdsAtom);
 
   // Connected addresses that are not already watch-listed become virtual
   // wallets, so an ETH or SOL account reached through a wallet renders through
@@ -72,16 +73,25 @@ export default function DashboardPage() {
   const liveWallets = allWallets.filter((w) => !isDemoWallet(w));
   const liveWalletIndexById = new Map(liveWallets.map((w, idx) => [w.id, idx]));
 
+  // Demo entries are never summed with real ones: once any live wallet or real
+  // holding exists, totals count only the real entries.
+  const realHoldings = allHoldings.filter(({ id }) => !demoHoldingIds.has(id));
+  const hasDemoEntries = liveWallets.length < allWallets.length || demoHoldingIds.size > 0;
+  const excludeDemoFromTotal =
+    hasDemoEntries && (liveWallets.length > 0 || realHoldings.length > 0);
+  const holdings = excludeDemoFromTotal ? realHoldings : allHoldings;
+  const totalWallets = excludeDemoFromTotal ? liveWallets : allWallets;
+
   // Addresses (watched + connected) feed the liquidation-health adapters,
   // grouped by chain: EVM -> Aave, Solana -> Kamino, Stacks -> Zest + Granite.
   const evmAddresses = [
-    ...new Set(allWallets.filter((w) => w.chain === 'eth').map((w) => w.address)),
+    ...new Set(totalWallets.filter((w) => w.chain === 'eth').map((w) => w.address)),
   ];
   const solAddresses = [
-    ...new Set(allWallets.filter((w) => w.chain === 'sol').map((w) => w.address)),
+    ...new Set(totalWallets.filter((w) => w.chain === 'sol').map((w) => w.address)),
   ];
   const stxAddresses = [
-    ...new Set(allWallets.filter((w) => w.chain === 'stx').map((w) => w.address)),
+    ...new Set(totalWallets.filter((w) => w.chain === 'stx').map((w) => w.address)),
   ];
   // Collectibles only query real Stacks addresses — synthetic demo addresses have no SIP-9 NFTs.
   const liveStxAddresses = stxAddresses.filter((addr) => !isDemoAddress('stx', addr));
@@ -93,7 +103,7 @@ export default function DashboardPage() {
   );
 
   const uniqueChains = [
-    ...new Set([...allWallets.map((w) => w.chain), ...cryptoHoldings.map((h) => h.chain)]),
+    ...new Set([...totalWallets.map((w) => w.chain), ...cryptoHoldings.map((h) => h.chain)]),
   ] as Chain[];
 
   const isPureDemoCrypto =
@@ -149,6 +159,7 @@ export default function DashboardPage() {
   // Wallet balances and manual holdings collapse to the same priced shape, so
   // a manual position is indistinguishable from a watched balance downstream.
   const walletPositions = allWallets.flatMap<CryptoPosition>((wallet, i) => {
+    if (excludeDemoFromTotal && isDemoWallet(wallet)) return [];
     const balance = resolvedBalances[i]?.data;
     return balance ? [{ chain: wallet.chain, quantity: parseFloat(balance.balance) }] : [];
   });
@@ -237,7 +248,7 @@ export default function DashboardPage() {
       ? getDemoSparkline(primaryChain, currency)
       : undefined
     : livePriceHistory?.map((p) => p.price);
-  const hasAnything = allWallets.length > 0 || holdings.length > 0;
+  const hasAnything = allWallets.length > 0 || allHoldings.length > 0;
   const hasNonCryptoSummary = cashTotal > 0 || stockTotal > 0 || goldTotal > 0 || assetTotal > 0;
 
   return (
@@ -260,7 +271,7 @@ export default function DashboardPage() {
           <FirstRunHero />
         ) : (
           <>
-            <DemoNotice />
+            <DemoNotice excludedFromTotal={excludeDemoFromTotal} />
             {incomplete && (
               <div
                 role="status"
@@ -351,6 +362,10 @@ export default function DashboardPage() {
             <div className="flex flex-col gap-3">
               {allWallets.map((wallet, i) => {
                 const resolved = resolvedBalances[i];
+                const isDemo = isDemoWallet(wallet);
+                const walletPrice = isDemo
+                  ? getDemoPrices([wallet.chain], currency)[0]
+                  : priceMap.get(wallet.chain);
                 const walletSparkline = isDemoWallet(wallet)
                   ? getDemoSparkline(wallet.chain, currency)
                   : uniqueChains.length > 1 && wallet.chain === primaryChain
@@ -363,12 +378,13 @@ export default function DashboardPage() {
                     balance={resolved?.data}
                     isLoading={resolved?.isLoading}
                     isError={
-                      resolved?.isError ||
-                      pricesError ||
-                      (!pricesLoading && !priceMap.has(wallet.chain))
+                      !isDemo &&
+                      (resolved?.isError ||
+                        pricesError ||
+                        (!pricesLoading && !priceMap.has(wallet.chain)))
                     }
                     sparklineData={walletSparkline}
-                    price={priceMap.get(wallet.chain)}
+                    price={walletPrice}
                     currency={currency}
                     connected={isConnectedWallet(connectedKeys, wallet)}
                     hideBalance={hideBalance}

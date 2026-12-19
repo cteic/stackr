@@ -86,12 +86,22 @@ test('Hyperliquid $100k paper trading demo executes market, limit cancel, close,
   });
 
   // Starts in Paper Demo mode with $100,000.00 synthetic equity.
-  await expect(page.getByText('Paper Trading Portfolio')).toBeVisible();
+  const paperPanel = page.getByRole('region', { name: 'Paper trading portfolio' });
+  await expect(paperPanel).toBeVisible();
   await expect(page.getByTestId('paper-equity')).toHaveText('$100,000.00');
+
+  // No live signer controls in paper mode: nothing here can reach a wallet.
+  await expect(page.getByText('Simulated: no real funds')).toBeVisible();
+  await expect(
+    page.getByRole('button', {
+      name: /Connect EVM Wallet|Sign & Submit|Approve Optional Builder Fee/i,
+    })
+  ).toHaveCount(0);
+  await expect(page.getByLabel('Hyperliquid EVM account address')).toHaveCount(0);
 
   // 1. Place a Market Long BTC order at 5x leverage.
   await page.getByRole('button', { name: 'Submit Paper Long (market)' }).click();
-  await expect(page.getByText(/Paper BUY filled/i)).toBeVisible();
+  await expect(page.getByText(/^Buy filled: .* \(paper\)$/)).toBeVisible();
   await expect(page.getByText('Open Paper Positions (1)')).toBeVisible();
   await expect(page.getByText('BTC-PERP (5x)')).toBeVisible();
 
@@ -102,11 +112,11 @@ test('Hyperliquid $100k paper trading demo executes market, limit cancel, close,
   await expect(page.getByText('Open Paper Orders (1)')).toBeVisible();
 
   // 3. Cancel the resting paper order in 1 click.
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await paperPanel.getByRole('button', { name: 'Cancel' }).click();
   await expect(page.getByText('Open Paper Orders (0)')).toBeVisible();
 
   // 4. Close the open paper position in 1 click and verify the closing fill row is recorded.
-  await page.getByRole('button', { name: 'Close' }).click();
+  await paperPanel.getByRole('button', { name: 'Close' }).click();
   await expect(page.getByText('Open Paper Positions (0)')).toBeVisible();
   await expect(page.getByText('Recent Paper Fills (2)')).toBeVisible();
   await expect(page.getByRole('row', { name: /BTC-PERP close sell/i })).toBeVisible();
@@ -119,7 +129,12 @@ test('Hyperliquid $100k paper trading demo executes market, limit cancel, close,
   // 6. Verify strict limit price validation rejects invalid input instead of falling back to markPx.
   await page.getByRole('button', { name: 'Limit', exact: true }).click();
   await page.getByLabel('Limit Price (USD)').fill('0');
-  await expect(page.getByText(/valid positive limit price/i)).toBeVisible();
+  await expect(page.getByLabel('Limit Price (USD)')).toHaveValue('0');
+  await expect(
+    page.getByText('Enter a valid positive limit price, or leave blank to use mark price.', {
+      exact: true,
+    })
+  ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Submit Paper Long (limit)' })).toBeDisabled();
 });
 

@@ -1,30 +1,82 @@
+import type * as ChartAssetsModule from '@/lib/chart-assets';
+import { holdingsAtom } from '@/lib/holdings-store';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { getDefaultStore } from 'jotai';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import MarketsPage from './page';
 
 const REAL_PRICE = 43_210;
 
+const stockSymbols = vi.hoisted((): string[] => []);
+const orderbookRequests = vi.hoisted((): { pair: string; midPrice?: number }[] => []);
+
+const assetOverride = vi.hoisted(() => {
+  const state: { options: ChartAssetsModule.ChartAsset[] | null } = { options: null };
+  return state;
+});
+
 vi.mock('@/components/header', () => ({ Header: () => null }));
 vi.mock('@/components/market-chart-grid', () => ({
-  MarketChartGrid: ({ last }: { last?: number }) => <output aria-label="Last price">{last}</output>,
+  MarketChartGrid: ({
+    last,
+    isCrypto,
+    syntheticChart,
+    syntheticBook,
+    noLiveFeed,
+  }: {
+    last?: number;
+    isCrypto: boolean;
+    syntheticChart?: boolean;
+    syntheticBook?: boolean;
+    noLiveFeed?: boolean;
+  }) => (
+    <>
+      <output aria-label="Last price">{last}</output>
+      <output aria-label="Flags">
+        {JSON.stringify({ isCrypto, syntheticChart, syntheticBook, noLiveFeed })}
+      </output>
+    </>
+  ),
 }));
+vi.mock('@/lib/chart-assets', async (importOriginal) => {
+  const actual = await importOriginal<typeof ChartAssetsModule>();
+  return {
+    ...actual,
+    buildAssetOptions: (input: Parameters<typeof actual.buildAssetOptions>[0]) =>
+      assetOverride.options ?? actual.buildAssetOptions(input),
+  };
+});
 vi.mock('@stackr/queries', () => ({
   useLiveTicks: () => [],
-  useOrderbook: () => ({ orderbook: null }),
+  useOrderbook: (options: { pair: string; midPrice?: number }) => {
+    orderbookRequests.push(options);
+    return { orderbook: null };
+  },
   usePriceHistory: () => ({
     data: [
       { timestamp: 1_765_000_000_000, price: REAL_PRICE },
       { timestamp: 1_765_000_060_000, price: REAL_PRICE },
     ],
   }),
-  useStockPriceHistory: () => ({ data: undefined }),
+  useStockPriceHistory: (symbol: string) => {
+    stockSymbols.push(symbol);
+    return { data: undefined };
+  },
 }));
+
+function flags() {
+  return JSON.parse(screen.getByLabelText('Flags').textContent ?? '{}');
+}
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  assetOverride.options = null;
+  stockSymbols.length = 0;
+  orderbookRequests.length = 0;
+  getDefaultStore().set(holdingsAtom, []);
 });
 
 it('keeps real prices when the order book falls back, and invents them only on request', () => {
@@ -36,4 +88,71 @@ it('keeps real prices when the order book falls back, and invents them only on r
   fireEvent.click(screen.getByRole('button', { name: 'Mock' }));
   fireEvent.click(screen.getByRole('button', { name: 'Live' }));
   expect(screen.getByLabelText('Last price').textContent).not.toBe(String(REAL_PRICE));
+});
+
+it('labels the book as synthetic after the live feed falls back, and the chart only on request', () => {
+  render(<MarketsPage />);
+  expect(flags()).toMatchObject({ syntheticChart: false, syntheticBook: false });
+
+  act(() => vi.advanceTimersByTime(10_000));
+  expect(flags()).toMatchObject({ syntheticChart: false, syntheticBook: true });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Mock' }));
+  expect(flags()).toMatchObject({ syntheticChart: false, syntheticBook: false });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Live' }));
+  expect(flags()).toMatchObject({ syntheticChart: true, syntheticBook: true });
+});
+
+it('shows no live feed instead of a mock book for an xStock outside the curated list', () => {
+  assetOverride.options = [
+    {
+      kind: 'tokenized',
+      symbol: 'ZZZQx',
+      label: 'ZZZQx',
+      wsPair: 'ZZZQx/USD',
+      midPrice: null,
+      liveFeed: false,
+    },
+  ];
+  render(<MarketsPage />);
+  expect(flags()).toMatchObject({ isCrypto: false, noLiveFeed: true, syntheticBook: false });
+  expect(orderbookRequests.some((request) => request.pair === 'ZZZQx/USD')).toBe(false);
+  expect(orderbookRequests.some((request) => request.midPrice === 100)).toBe(false);
+  expect(screen.queryByRole('button', { name: 'Live' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Mock' })).toBeNull();
+});
+
+it('starts a newly picked asset live, so a synthetic choice never strands an asset with no feed', () => {
+  assetOverride.options = [{ kind: 'crypto', chain: 'btc', label: 'Bitcoin (BTC)' }];
+  render(<MarketsPage />);
+  fireEvent.click(screen.getByRole('button', { name: 'Live' }));
+  expect(flags()).toMatchObject({ syntheticChart: true });
+
+  assetOverride.options = [
+    {
+      kind: 'tokenized',
+      symbol: 'ZZZQx',
+      label: 'ZZZQx',
+      wsPair: 'ZZZQx/USD',
+      midPrice: null,
+      liveFeed: false,
+    },
+  ];
+  stockSymbols.length = 0;
+  act(() => {
+    getDefaultStore().set(holdingsAtom, [
+      {
+        id: crypto.randomUUID(),
+        type: 'stock',
+        symbol: 'ZZZQx',
+        name: 'ZZZQx',
+        shares: 1,
+        createdAt: new Date(0).toISOString(),
+      },
+    ]);
+  });
+
+  expect(flags()).toMatchObject({ noLiveFeed: true, syntheticChart: false });
+  expect(stockSymbols.at(-1)).toBe('ZZZQx');
 });

@@ -22,7 +22,7 @@ import type { GoldPrice } from '@stackr/services';
  * Real watch-only and connected wallets continue to use live chain adapters.
  */
 export const DEMO_BTC_ADDRESS = 'bc1qdemo0000000000000000000000000000000001';
-export const DEMO_ETH_ADDRESS = '0xDe00000000000000000000000000000000000001';
+export const DEMO_ETH_ADDRESS = '0xDE00000000000000000000000000000000000001';
 export const DEMO_STX_ADDRESS = 'SP2DEMO00000000000000000000000000000001';
 export const DEMO_SOL_ADDRESS = 'Demo111111111111111111111111111111111111111';
 
@@ -248,7 +248,7 @@ export function getDemoTransactions(
         chain: 'eth',
         type: 'receive',
         amount: '1.8500',
-        counterparty: '0xDe00000000000000000000000000000000000091',
+        counterparty: '0xde00000000000000000000000000000000000091',
         timestamp: hoursAgoIso(3, nowMs),
         confirmed: true,
       },
@@ -257,7 +257,7 @@ export function getDemoTransactions(
         chain: 'eth',
         type: 'send',
         amount: '0.4500',
-        counterparty: '0xDe00000000000000000000000000000000000092',
+        counterparty: '0xde00000000000000000000000000000000000092',
         timestamp: hoursAgoIso(18, nowMs),
         confirmed: true,
       },

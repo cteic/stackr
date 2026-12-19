@@ -2,14 +2,19 @@
 
 import type { OrderBook } from '@stackr/models';
 import { formatUsd } from '@stackr/services';
-import { Card } from '@stackr/ui';
+import { Badge, Card } from '@stackr/ui';
 import { useState } from 'react';
 
 interface OrderbookProps {
   orderbook: OrderBook;
+  synthetic?: boolean;
 }
 
-export function Orderbook({ orderbook }: OrderbookProps) {
+export function SyntheticDataBadge() {
+  return <Badge variant="warning">Synthetic data</Badge>;
+}
+
+export function Orderbook({ orderbook, synthetic = false }: OrderbookProps) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const [hoveredSide, setHoveredSide] = useState<'bid' | 'ask' | null>(null);
 
@@ -23,7 +28,10 @@ export function Orderbook({ orderbook }: OrderbookProps) {
 
   return (
     <Card className="overflow-hidden">
-      <div className="p-3 text-sm font-semibold border-b">Order Book — {orderbook.pair}</div>
+      <div className="flex items-center justify-between gap-2 p-3 text-sm font-semibold border-b">
+        <span>Order Book — {orderbook.pair}</span>
+        {synthetic && <SyntheticDataBadge />}
+      </div>
 
       {/* Asks (reversed so lowest ask is at bottom) */}
       <div>

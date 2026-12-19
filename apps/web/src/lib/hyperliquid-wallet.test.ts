@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  describeHyperliquidSigningError,
   parsePositiveDecimalInput,
   resolveConfiguredHyperliquidBuilder,
+  resolveInjectedEvmProvider,
   resolveLimitPriceInput,
   signAndApproveHyperliquidBuilderFee,
   subscribeEvmAccountChanges,
@@ -136,6 +138,28 @@ describe('signAndApproveHyperliquidBuilderFee', () => {
     expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toMatchObject({ action: terms });
   });
 
+  it('says the user cancelled when they reject the network switch', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch');
+    const request = vi.fn(async (args: { method: string; params?: unknown[] }) => {
+      if (args.method === 'eth_chainId') return '0x1';
+      if (args.method === 'wallet_switchEthereumChain') {
+        throw Object.assign(new Error('User rejected the request.'), { code: 4001 });
+      }
+      return null;
+    });
+
+    await expect(
+      signAndApproveHyperliquidBuilderFee({
+        provider: { request },
+        account,
+        builder,
+        maxFeeRate: '0.05%',
+        isTestnet: true,
+      })
+    ).rejects.toThrow('You cancelled the network switch in your wallet.');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('switches chain or fails cleanly when wallet network does not match builder approval chain', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch');
     const request = vi.fn(async (args: { method: string; params?: unknown[] }) => {
@@ -172,5 +196,85 @@ describe('signAndApproveHyperliquidBuilderFee', () => {
       })
     ).rejects.toThrow('did not return a signature');
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each([[undefined], [null], [42], [''], ['arbitrum']])(
+    'fails closed without signing when the wallet reports chain id %j',
+    async (chainId) => {
+      const fetchMock = vi.spyOn(globalThis, 'fetch');
+      const request = vi.fn(async (args: { method: string; params?: unknown[] }) =>
+        args.method === 'eth_chainId' ? chainId : `0x${'aa'.repeat(65)}`
+      );
+      await expect(
+        signAndApproveHyperliquidBuilderFee({
+          provider: { request },
+          account,
+          builder,
+          maxFeeRate: '0.05%',
+          isTestnet: true,
+        })
+      ).rejects.toThrow(/did not report its network/);
+      expect(request.mock.calls.some(([req]) => req.method === 'eth_signTypedData_v4')).toBe(false);
+      expect(fetchMock).not.toHaveBeenCalled();
+    }
+  );
+
+  it('re-reads the chain after a switch and refuses to sign when it did not change', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch');
+    const request = vi.fn(async (args: { method: string; params?: unknown[] }) => {
+      if (args.method === 'eth_chainId') return '0x1';
+      if (args.method === 'wallet_switchEthereumChain') return null;
+      return `0x${'aa'.repeat(65)}`;
+    });
+    await expect(
+      signAndApproveHyperliquidBuilderFee({
+        provider: { request },
+        account,
+        builder,
+        maxFeeRate: '0.05%',
+        isTestnet: true,
+      })
+    ).rejects.toThrow(/Arbitrum Sepolia/);
+    expect(request.mock.calls.filter(([req]) => req.method === 'eth_chainId')).toHaveLength(2);
+    expect(request.mock.calls.some(([req]) => req.method === 'eth_signTypedData_v4')).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('describeHyperliquidSigningError', () => {
+  it('names the chain 1337 refusal instead of passing on raw wallet text', () => {
+    const refusal = new Error('Provided chainId "1337" must match the active chainId "1"');
+    expect(describeHyperliquidSigningError(refusal)).toMatch(/refused the Hyperliquid order/);
+    expect(describeHyperliquidSigningError(refusal)).toMatch(/Stackr extension/);
+  });
+
+  it('reports a user rejection from a plain wallet error object', () => {
+    expect(describeHyperliquidSigningError({ code: 4001, message: 'User denied' })).toBe(
+      'You rejected the signature in your wallet.'
+    );
+  });
+
+  it('passes other messages through and falls back when there is none', () => {
+    expect(describeHyperliquidSigningError(new Error('Network down'))).toBe('Network down');
+    expect(describeHyperliquidSigningError(undefined)).toBe('Signing or submission failed.');
+  });
+});
+
+describe('resolveInjectedEvmProvider', () => {
+  afterEach(() => {
+    Reflect.deleteProperty(window, 'ethereum');
+    Reflect.deleteProperty(window, 'stackr');
+  });
+
+  it('prefers the Stackr provider and ignores values that are not providers', () => {
+    const injected = { request: vi.fn() };
+    const stackr = { request: vi.fn() };
+    Reflect.set(window, 'ethereum', injected);
+    expect(resolveInjectedEvmProvider()).toBe(injected);
+    Reflect.set(window, 'stackr', { ethereum: stackr });
+    expect(resolveInjectedEvmProvider()).toBe(stackr);
+    Reflect.set(window, 'stackr', { ethereum: 'not a provider' });
+    Reflect.set(window, 'ethereum', { request: 'nope' });
+    expect(resolveInjectedEvmProvider()).toBeNull();
   });
 });
