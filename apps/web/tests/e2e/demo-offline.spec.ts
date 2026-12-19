@@ -9,9 +9,18 @@ const DEMO_ADDRESSES = [
   'Demo111111111111111111111111111111111111111',
 ].map((address) => address.toLowerCase());
 
+// Navigating to the app's own demo wallet pages is fine. Data requests are
+// not: any other origin, or the app's own API proxies.
+function isDataRequest(page: Page, requestUrl: string): boolean {
+  const url = new URL(requestUrl);
+  const appOrigin = new URL(page.url() === 'about:blank' ? requestUrl : page.url()).origin;
+  return url.origin !== appOrigin || url.pathname.startsWith('/api/');
+}
+
 function recordDemoAddressRequests(page: Page): string[] {
   const leaks: string[] = [];
   page.on('request', (request) => {
+    if (!isDataRequest(page, request.url())) return;
     const url = request.url().toLowerCase();
     const body = (request.postData() ?? '').toLowerCase();
     if (DEMO_ADDRESSES.some((address) => url.includes(address) || body.includes(address))) {
