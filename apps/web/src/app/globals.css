@@ -422,8 +422,26 @@
   .candle-chart [data-layer='legend'] text:nth-of-type(2) > tspan:last-child {
     display: none;
   }
-  /* Six time labels do not fit a phone-width chart: show every other one. */
-  .candle-chart [data-layer='axes'] text[text-anchor='middle']:nth-of-type(even) {
+  .candle-chart [data-layer='legend'] text {
+    stroke-width: 8px;
+  }
+  /* Six time labels do not fit a phone-width chart: show the 2nd, 4th and 6th.
+     The 1st sits on the plot's left edge, where a long label would be cut. */
+  .candle-chart [data-layer='axes'] text:not([text-anchor]) + text[text-anchor='middle'],
+  .candle-chart
+    [data-layer='axes']
+    text:not([text-anchor])
+    + text[text-anchor='middle']
+    + text[text-anchor='middle']
+    + text[text-anchor='middle'],
+  .candle-chart
+    [data-layer='axes']
+    text:not([text-anchor])
+    + text[text-anchor='middle']
+    + text[text-anchor='middle']
+    + text[text-anchor='middle']
+    + text[text-anchor='middle']
+    + text[text-anchor='middle'] {
     display: none;
   }
 }

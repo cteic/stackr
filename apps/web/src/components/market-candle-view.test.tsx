@@ -106,7 +106,7 @@ describe('CandleChartBody', () => {
       ".candle-chart [data-layer='legend'] text:nth-of-type(2) > tspan:last-child"
     );
     expect(css).toContain(
-      ".candle-chart [data-layer='axes'] text[text-anchor='middle']:nth-of-type(even)"
+      ".candle-chart [data-layer='axes'] text:not([text-anchor]) + text[text-anchor='middle']"
     );
   });
 

@@ -251,6 +251,16 @@ test('paper tables and the candle legend stay readable at 375px', async ({ page 
   expect(shownLabels.length).toBeGreaterThan(1);
   expect(shownLabels.length).toBeLessThan(await timeLabels.count());
   expect(new Set(shownLabels).size).toBe(shownLabels.length);
+  const labelsInside = await timeLabels.evaluateAll((nodes) =>
+    nodes
+      .filter((node) => getComputedStyle(node).display !== 'none')
+      .every((node) => {
+        const box = node.closest('svg')?.getBoundingClientRect();
+        const label = node.getBoundingClientRect();
+        return box !== undefined && label.left >= box.left && label.right <= box.right;
+      })
+  );
+  expect(labelsInside).toBe(true);
 
   // The venue pill stays on one line.
   const pill = page.getByText('Non-custodial L1 DEX');
