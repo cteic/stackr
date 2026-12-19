@@ -18,6 +18,7 @@ const vtx: ChartAsset = {
   label: 'Vanguard All-World (VTx)',
   wsPair: 'VTx/USD',
   midPrice: 147,
+  liveFeed: true,
 };
 const stock: ChartAsset = { kind: 'stock', symbol: 'AAPL', label: 'AAPL' };
 

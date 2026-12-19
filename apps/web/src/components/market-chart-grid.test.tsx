@@ -62,4 +62,10 @@ describe('MarketChartGrid synthetic labels', () => {
     renderGrid({ syntheticChart: true });
     expect(screen.getAllByText('Synthetic data')).toHaveLength(1);
   });
+
+  it('says there is no live feed instead of drawing a book', () => {
+    renderGrid({ isCrypto: false, noLiveFeed: true, orderbook: null });
+    expect(screen.getByText('No live feed for this asset')).toBeTruthy();
+    expect(screen.queryByText(/Order Book/)).toBeNull();
+  });
 });

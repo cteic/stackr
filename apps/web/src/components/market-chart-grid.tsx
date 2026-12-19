@@ -126,6 +126,8 @@ interface MarketChartGridProps {
   syntheticChart?: boolean;
   /** The order book and depth chart are generated, not live. */
   syntheticBook?: boolean;
+  /** The asset has no known live feed, so no order book is drawn. */
+  noLiveFeed?: boolean;
   /** Buttons that pick the chart view, drawn above the chart. */
   viewSwitch?: ReactNode;
   /** A chart to draw in place of the price line and its indicator controls. */
@@ -145,12 +147,15 @@ export function MarketChartGrid({
   orderbook,
   syntheticChart = false,
   syntheticBook = false,
+  noLiveFeed = false,
   viewSwitch,
   alternateChart,
 }: MarketChartGridProps) {
   return (
     <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
-      <div className={`flex min-w-0 flex-col gap-4 ${getMarketChartColumnSpan(isCrypto)}`}>
+      <div
+        className={`flex min-w-0 flex-col gap-4 ${getMarketChartColumnSpan(isCrypto || noLiveFeed)}`}
+      >
         <Card className="p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3">
@@ -218,6 +223,12 @@ export function MarketChartGrid({
             </Card>
           )}
         </div>
+      )}
+
+      {!isCrypto && noLiveFeed && (
+        <Card className="min-w-0 p-4">
+          <p className="text-sm text-muted-foreground">No live feed for this asset</p>
+        </Card>
       )}
     </div>
   );

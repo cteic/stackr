@@ -96,7 +96,10 @@ export default function MarketsPage() {
         : undefined;
   const isCrypto = cryptoChain !== undefined;
   const isTokenized = tokenizedAsset !== undefined;
-  const hasKrakenFeed = isCrypto || isTokenized;
+  // A symbol outside the curated Kraken list has no known pair or price, so it
+  // gets no order book rather than one built around a made-up mid price.
+  const noLiveFeed = isTokenized && !tokenizedAsset.liveFeed;
+  const hasKrakenFeed = isCrypto || (isTokenized && !noLiveFeed);
   const quoteCurrency = isCrypto ? currency : 'usd';
 
   // Kraken quotes both native crypto pairs and tokenized xStocks (e.g. VTx/USD).
@@ -133,7 +136,7 @@ export default function MarketsPage() {
   const syntheticHistory = useMemo(() => {
     if (!syntheticPrices) return undefined;
     if (isCrypto) return generateSyntheticPriceHistory(cryptoChain, rangeDays, currency);
-    if (isTokenized) {
+    if (isTokenized && tokenizedAsset.liveFeed) {
       return generateSyntheticHistoryForPrice(
         tokenizedAsset.midPrice,
         rangeDays,
@@ -254,6 +257,7 @@ export default function MarketsPage() {
           orderbook={orderbook}
           syntheticChart={syntheticHistory !== undefined}
           syntheticBook={hasKrakenFeed && bookMode === 'mock'}
+          noLiveFeed={noLiveFeed}
           selection={selection}
           onToggle={toggleStudy}
           viewSwitch={

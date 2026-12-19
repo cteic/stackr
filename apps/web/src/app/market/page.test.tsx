@@ -18,16 +18,18 @@ vi.mock('@/components/market-chart-grid', () => ({
     isCrypto,
     syntheticChart,
     syntheticBook,
+    noLiveFeed,
   }: {
     last?: number;
     isCrypto: boolean;
     syntheticChart?: boolean;
     syntheticBook?: boolean;
+    noLiveFeed?: boolean;
   }) => (
     <>
       <output aria-label="Last price">{last}</output>
       <output aria-label="Flags">
-        {JSON.stringify({ isCrypto, syntheticChart, syntheticBook })}
+        {JSON.stringify({ isCrypto, syntheticChart, syntheticBook, noLiveFeed })}
       </output>
     </>
   ),
@@ -86,4 +88,21 @@ it('labels the book as synthetic after the live feed falls back, and the chart o
 
   fireEvent.click(screen.getByRole('button', { name: 'Live' }));
   expect(flags()).toMatchObject({ syntheticChart: true, syntheticBook: true });
+});
+
+it('shows no live feed instead of a mock book for an xStock outside the curated list', () => {
+  assetOverride.options = [
+    {
+      kind: 'tokenized',
+      symbol: 'ZZZQx',
+      label: 'ZZZQx',
+      wsPair: 'ZZZQx/USD',
+      midPrice: 100,
+      liveFeed: false,
+    },
+  ];
+  render(<MarketsPage />);
+  expect(flags()).toMatchObject({ isCrypto: false, noLiveFeed: true, syntheticBook: false });
+  expect(screen.queryByRole('button', { name: 'Live' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Mock' })).toBeNull();
 });
