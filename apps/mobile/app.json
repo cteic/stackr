@@ -55,7 +55,8 @@
           "cameraPermission": "Stackr uses the camera to scan the pairing code shown on stackr.ie.",
           "recordAudioAndroid": false
         }
-      ]
+      ],
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true

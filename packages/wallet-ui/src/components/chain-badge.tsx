@@ -11,12 +11,12 @@ export interface ChainBadgeProps {
 /** Chain identity: brand-colored square dot + uppercase name. */
 export function ChainBadge({ chain }: ChainBadgeProps) {
   return (
-    <Row gap="$2">
+    <Row gap="2">
       <View width={8} height={8} backgroundColor={chainColors[chain]} />
       <Text
-        color="$mutedForeground"
-        fontFamily="$mono"
-        fontSize="$1"
+        color="mutedForeground"
+        fontFamily="mono"
+        fontSize="1"
         letterSpacing={1}
         textTransform="uppercase"
       >

@@ -75,7 +75,7 @@ export default function BalanceScreen() {
           chain: account.wallet.chain,
           label: account.wallet.label,
           address: account.wallet.address,
-          balanceText: balance?.balance ?? '—',
+          balanceText: balance?.balance ?? '-',
           fiatText: view.fiatText ?? undefined,
           changeText: view.changeText ?? undefined,
           changeDirection: view.changeDirection ?? undefined,
@@ -164,13 +164,7 @@ export default function BalanceScreen() {
   return (
     <ScrollView
       flex={1}
-      backgroundColor="$background"
-      contentContainerStyle={{
-        padding: 16,
-        paddingTop: insets.top + 16,
-        paddingBottom: insets.bottom + 24,
-        gap: 16,
-      }}
+      backgroundColor="background"
       refreshControl={
         <RefreshControl
           refreshing={balances.isRefetching || prices.isRefetching}
@@ -179,156 +173,158 @@ export default function BalanceScreen() {
         />
       }
     >
-      <Row justifyContent="space-between" gap="$2" flexWrap="wrap">
-        <Col gap="$1">
-          <Value fontWeight="600">Stackr Wallet</Value>
-          {link.status === 'paired' ? <Badge tone="success">Linked to web</Badge> : null}
-        </Col>
-        <Row gap="$2" flexWrap="wrap">
-          {queue.length === 0 ? null : (
-            <Link href="/sign" asChild>
-              <Button variant="primary" size="sm">
-                {`${queue.length} to sign`}
-              </Button>
-            </Link>
-          )}
-          <Button variant="secondary" size="sm" onPress={cycleCurrency}>
-            {currency.toUpperCase()}
-          </Button>
-          <Button variant="secondary" size="sm" onPress={toggleHideBalances}>
-            {hideBalances ? 'Show' : 'Hide'}
-          </Button>
-          <Link href="/watch" asChild>
-            <Button variant="secondary" size="sm">
-              + Watch
+      <Col padding="4" paddingTop={insets.top + 16} paddingBottom={insets.bottom + 24} gap="4">
+        <Row justifyContent="space-between" gap="2" flexWrap="wrap">
+          <Col gap="1">
+            <Value fontWeight="600">Stackr Wallet</Value>
+            {link.status === 'paired' ? <Badge tone="success">Linked to web</Badge> : null}
+          </Col>
+          <Row gap="2" flexWrap="wrap">
+            {queue.length === 0 ? null : (
+              <Link href="/sign" asChild>
+                <Button variant="primary" size="sm">
+                  {`${queue.length} to sign`}
+                </Button>
+              </Link>
+            )}
+            <Button variant="secondary" size="sm" onPress={cycleCurrency}>
+              {currency.toUpperCase()}
             </Button>
-          </Link>
-          <Link href="/link" asChild>
-            <Button variant="ghost" size="sm">
-              Link web
+            <Button variant="secondary" size="sm" onPress={toggleHideBalances}>
+              {hideBalances ? 'Show' : 'Hide'}
             </Button>
-          </Link>
-          <Link href="/settings" asChild>
-            <Button variant="ghost" size="sm">
-              Settings
-            </Button>
-          </Link>
-          {logout === null ? null : (
-            <Button variant="ghost" size="sm" onPress={() => void logout()}>
-              Out
-            </Button>
-          )}
-        </Row>
-      </Row>
-
-      <BackupBanner variant={backup.banner} onDismiss={backup.dismissBanner} />
-
-      <Col gap="$1">
-        <Label>{watchedRows.length > 0 ? 'Total portfolio balance' : 'Total balance'}</Label>
-        <Value fontSize="$9" fontWeight="600">
-          {hideBalances ? HIDDEN_VALUE : portfolio.displayText}
-        </Value>
-      </Col>
-
-      {portfolio.isIncomplete ? (
-        <Card borderColor="$warning" gap="$2">
-          <Badge tone="warning">Partial data</Badge>
-          <Value tone="muted" fontSize="$2">
-            Some balances or live prices could not be loaded. Pull down or retry to refresh.
-          </Value>
-          <Button variant="secondary" size="sm" onPress={refreshAll}>
-            Retry refresh
-          </Button>
-        </Card>
-      ) : null}
-
-      <Col gap="$3">
-        <Label>Self-custody accounts</Label>
-        {selfCustodyRows.map((row) => (
-          <BalanceCard
-            key={row.id}
-            chain={row.chain}
-            balance={row.balanceText}
-            fiatValue={row.fiatText}
-            changeText={row.changeText}
-            changeDirection={row.changeDirection}
-            address={row.address}
-            onCopyAddress={copyAddress}
-            onSend={
-              row.chain === 'btc' || row.chain === 'stx'
-                ? () =>
-                    router.push({
-                      pathname: '/send',
-                      params: { chain: row.chain },
-                    })
-                : undefined
-            }
-            onReceive={() =>
-              router.push({
-                pathname: '/receive',
-                params: { chain: row.chain },
-              })
-            }
-            hidden={hideBalances}
-          />
-        ))}
-      </Col>
-
-      {watchedRows.length > 0 ? (
-        <Col gap="$3">
-          <Row justifyContent="space-between">
-            <Label>Watched portfolio</Label>
             <Link href="/watch" asChild>
-              <Button variant="ghost" size="sm">
-                Manage
+              <Button variant="secondary" size="sm">
+                + Watch
               </Button>
             </Link>
+            <Link href="/link" asChild>
+              <Button variant="ghost" size="sm">
+                Link web
+              </Button>
+            </Link>
+            <Link href="/settings" asChild>
+              <Button variant="ghost" size="sm">
+                Settings
+              </Button>
+            </Link>
+            {logout === null ? null : (
+              <Button variant="ghost" size="sm" onPress={() => void logout()}>
+                Out
+              </Button>
+            )}
           </Row>
-          {watchedRows.map((row) => (
-            <Col key={row.id} gap="$1">
-              <Row justifyContent="space-between">
-                <Label>{row.label}</Label>
-                <Badge tone="neutral">Watch-only</Badge>
-              </Row>
-              <BalanceCard
-                chain={row.chain}
-                balance={row.balanceText}
-                fiatValue={row.fiatText}
-                changeText={row.changeText}
-                changeDirection={row.changeDirection}
-                address={row.address}
-                onCopyAddress={copyAddress}
-                onReceive={() =>
-                  router.push({
-                    pathname: '/receive',
-                    params: { chain: row.chain, watched: row.id },
-                  })
-                }
-                hidden={hideBalances}
-              />
-            </Col>
+        </Row>
+
+        <BackupBanner variant={backup.banner} onDismiss={backup.dismissBanner} />
+
+        <Col gap="1">
+          <Label>{watchedRows.length > 0 ? 'Total portfolio balance' : 'Total balance'}</Label>
+          <Value fontSize="9" fontWeight="600">
+            {hideBalances ? HIDDEN_VALUE : portfolio.displayText}
+          </Value>
+        </Col>
+
+        {portfolio.isIncomplete ? (
+          <Card borderColor="warning" gap="2">
+            <Badge tone="warning">Partial data</Badge>
+            <Value tone="muted" fontSize="2">
+              Some balances or live prices could not be loaded. Pull down or retry to refresh.
+            </Value>
+            <Button variant="secondary" size="sm" onPress={refreshAll}>
+              Retry refresh
+            </Button>
+          </Card>
+        ) : null}
+
+        <Col gap="3">
+          <Label>Self-custody accounts</Label>
+          {selfCustodyRows.map((row) => (
+            <BalanceCard
+              key={row.id}
+              chain={row.chain}
+              balance={row.balanceText}
+              fiatValue={row.fiatText}
+              changeText={row.changeText}
+              changeDirection={row.changeDirection}
+              address={row.address}
+              onCopyAddress={copyAddress}
+              onSend={
+                row.chain === 'btc' || row.chain === 'stx'
+                  ? () =>
+                      router.push({
+                        pathname: '/send',
+                        params: { chain: row.chain },
+                      })
+                  : undefined
+              }
+              onReceive={() =>
+                router.push({
+                  pathname: '/receive',
+                  params: { chain: row.chain },
+                })
+              }
+              hidden={hideBalances}
+            />
           ))}
         </Col>
-      ) : null}
 
-      {localWallet.status === 'error' ? (
-        <Card borderColor="$destructive" gap="$2">
-          <Badge tone="danger">Local keys unavailable</Badge>
-          <Value tone="muted" fontSize="$2">
-            Could not derive Bitcoin, Stacks and Sui keys from device storage.
-          </Value>
-          <Button variant="secondary" size="sm" onPress={() => void bootstrapLocalWallet()}>
-            Retry key setup
-          </Button>
-        </Card>
-      ) : pendingNames.length === 0 ? null : (
-        <Card borderStyle="dashed" gap="$1">
-          <Label>{pendingNames.join(' · ')}</Label>
-          <Value tone="muted" fontSize="$2">
-            Setting up local keys on this device…
-          </Value>
-        </Card>
-      )}
+        {watchedRows.length > 0 ? (
+          <Col gap="3">
+            <Row justifyContent="space-between">
+              <Label>Watched portfolio</Label>
+              <Link href="/watch" asChild>
+                <Button variant="ghost" size="sm">
+                  Manage
+                </Button>
+              </Link>
+            </Row>
+            {watchedRows.map((row) => (
+              <Col key={row.id} gap="1">
+                <Row justifyContent="space-between">
+                  <Label>{row.label}</Label>
+                  <Badge tone="neutral">Watch-only</Badge>
+                </Row>
+                <BalanceCard
+                  chain={row.chain}
+                  balance={row.balanceText}
+                  fiatValue={row.fiatText}
+                  changeText={row.changeText}
+                  changeDirection={row.changeDirection}
+                  address={row.address}
+                  onCopyAddress={copyAddress}
+                  onReceive={() =>
+                    router.push({
+                      pathname: '/receive',
+                      params: { chain: row.chain, watched: row.id },
+                    })
+                  }
+                  hidden={hideBalances}
+                />
+              </Col>
+            ))}
+          </Col>
+        ) : null}
+
+        {localWallet.status === 'error' ? (
+          <Card borderColor="destructive" gap="2">
+            <Badge tone="danger">Local keys unavailable</Badge>
+            <Value tone="muted" fontSize="2">
+              Could not derive Bitcoin, Stacks and Sui keys from device storage.
+            </Value>
+            <Button variant="secondary" size="sm" onPress={() => void bootstrapLocalWallet()}>
+              Retry key setup
+            </Button>
+          </Card>
+        ) : pendingNames.length === 0 ? null : (
+          <Card borderStyle="dashed" gap="1">
+            <Label>{pendingNames.join(' · ')}</Label>
+            <Value tone="muted" fontSize="2">
+              Setting up local keys on this device…
+            </Value>
+          </Card>
+        )}
+      </Col>
     </ScrollView>
   );
 }
