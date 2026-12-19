@@ -82,6 +82,42 @@ describe('buildUnsignedBtcPsbt', () => {
     }
   });
 
+  it('signals replace-by-fee on every input so a stuck send can be bumped', async () => {
+    const signer = await initializedSigner();
+    const sender = await signer.getAccount('btc', 0);
+    const { psbtBase64 } = buildUnsignedBtcPsbt({
+      inputs: [
+        { txid: SAMPLE_TXID, vout: 0, valueSats: 50_000n },
+        { txid: SAMPLE_TXID_2, vout: 1, valueSats: 30_000n },
+      ],
+      senderXOnlyPublicKeyHex: sender.publicKey,
+      recipientAddress: sender.address,
+      amountSats: 60_000n,
+      changeAddress: sender.address,
+      changeSats: 18_500n,
+    });
+    const tx = btc.Transaction.fromPSBT(base64.decode(psbtBase64));
+    expect(tx.getInput(0).sequence).toBe(0xfffffffd);
+    expect(tx.getInput(1).sequence).toBe(0xfffffffd);
+  });
+
+  it('refuses to build when the implied fee is above the approved maximum', async () => {
+    const signer = await initializedSigner();
+    const sender = await signer.getAccount('btc', 0);
+    const params = {
+      inputs: [{ txid: SAMPLE_TXID, vout: 0, valueSats: 50_000n }],
+      senderXOnlyPublicKeyHex: sender.publicKey,
+      recipientAddress: sender.address,
+      amountSats: 40_000n,
+      changeAddress: sender.address,
+      changeSats: 8_000n,
+    };
+    expect(() => buildUnsignedBtcPsbt({ ...params, maxFeeSats: 1_999n })).toThrow(
+      /above the approved maximum/
+    );
+    expect(() => buildUnsignedBtcPsbt({ ...params, maxFeeSats: 2_000n })).not.toThrow();
+  });
+
   it('omits the change output when changeSats is zero', async () => {
     const signer = await initializedSigner();
     const sender = await signer.getAccount('btc', 0);
@@ -414,6 +450,26 @@ describe('buildUnsignedEthTransfer', () => {
         maxPriorityFeePerGasWei: 10n,
       })
     ).toThrow(/cannot be less than maxPriorityFeePerGas/i);
+  });
+});
+
+describe('buildUnsignedStxTransfer max fee', () => {
+  it('refuses a fee above the approved maximum', async () => {
+    const signer = await initializedSigner();
+    const sender = await signer.getAccount('stx', 0);
+    const params = {
+      senderPublicKeyHex: sender.publicKey,
+      recipientAddress: 'SP2J6ZY48GV1EZ5V2V5RB9MP66SW86PYKKNRV9EJ7',
+      amountMicroStx: 1_000_000n,
+      feeMicroStx: 500n,
+      nonce: 0n,
+    };
+    await expect(buildUnsignedStxTransfer({ ...params, maxFeeMicroStx: 499n })).rejects.toThrow(
+      /above the approved maximum/
+    );
+    await expect(
+      buildUnsignedStxTransfer({ ...params, maxFeeMicroStx: 500n })
+    ).resolves.toHaveProperty('transactionHex');
   });
 });
 
