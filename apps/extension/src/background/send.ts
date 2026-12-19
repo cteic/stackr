@@ -1,34 +1,48 @@
 import { validateAddress } from '@stackr/models';
 import {
   broadcastBtcTx,
-  broadcastEthTx,
-  broadcastSolTx,
-  broadcastStxTx,
-  broadcastSuiTx,
+  broadcastBtcTxOutcome,
+  broadcastEthTxOutcome,
+  broadcastSolTxOutcome,
+  broadcastStxTxOutcome,
+  broadcastSuiTxOutcome,
+  BtcAssetVerificationError,
   buildSuiTransferTxBytes,
   classifyBtcUtxos,
   estimateSuiTransferFee,
   fetchBtcFeeRates,
   fetchBtcUtxos,
-  fetchEthFeeData,
   fetchEthNonce,
   fetchSolLatestBlockhash,
   fetchStxAccountNonce,
-  fetchStxTransferFeeRate,
+  planBtcSendFromQuote,
+  prepareEthSendFromQuote,
+  quoteBtcSend,
+  quoteEthSend,
+  quoteStxSend,
   selectProtectedCoinTransferUtxos,
-  selectVerifiedBtcUtxos,
   SOL_BASE_FEE_LAMPORTS,
   unconfiguredUtxoAssetIndexer,
+  type BroadcastOutcome,
+  type BtcSendQuote,
   type BtcUtxo,
   type BtcUtxoAssetIndexer,
+  type EthSendQuote,
+  type StxSendQuote,
+  type SuiFeeEstimate,
 } from '@stackr/services';
 import {
   buildUnsignedBtcPsbt,
   buildUnsignedEthTransfer,
   buildUnsignedSolTransfer,
   buildUnsignedStxTransfer,
+  type SignerChain,
   type StackrSigner,
 } from '@stackr/signer';
+import { z } from 'zod';
+
+import type { ChromeStorageArea } from '../chrome-types.js';
+import type { SendOutcomeView, SendQuoteView } from '../messages.js';
 
 const BTC_DECIMALS = 8;
 const STX_DECIMALS = 6;
@@ -36,18 +50,11 @@ const ETH_DECIMALS = 18;
 const SOL_DECIMALS = 9;
 const SUI_DECIMALS = 9;
 const STX_MAX_MEMO_BYTES = 34;
+/** A quote older than this must be reviewed again before it can be signed. */
+export const SEND_QUOTE_TTL_MS = 5 * 60_000;
+export const SEND_RETRY_STORAGE_KEY = 'stackr.sendRetries.v1';
 
 export type BtcFeeTier = 'slow' | 'medium' | 'fast';
-
-export interface ExtensionBtcSendParams {
-  signer: StackrSigner;
-  recipient: string;
-  amountText: string;
-  feeTier: BtcFeeTier;
-  accountIndex?: number;
-  indexer?: BtcUtxoAssetIndexer;
-  unprotectedAssetIds?: ReadonlySet<string>;
-}
 
 export interface ExtensionProtectedCoinTransferParams {
   signer: StackrSigner;
@@ -62,56 +69,6 @@ export interface ExtensionProtectedCoinTransferParams {
 export interface ExtensionBtcSendResult {
   txid: string;
   feeSats: string;
-}
-
-export interface ExtensionStxSendParams {
-  signer: StackrSigner;
-  recipient: string;
-  amountText: string;
-  memo?: string;
-  accountIndex?: number;
-}
-
-export interface ExtensionStxSendResult {
-  txid: string;
-  feeMicroStx: string;
-}
-
-export interface ExtensionEthSendParams {
-  signer: StackrSigner;
-  recipient: string;
-  amountText: string;
-  accountIndex?: number;
-}
-
-export interface ExtensionEthSendResult {
-  txid: string;
-  estimatedFeeWei: string;
-  maxFeeWei: string;
-}
-
-export interface ExtensionSolSendParams {
-  signer: StackrSigner;
-  recipient: string;
-  amountText: string;
-  accountIndex?: number;
-}
-
-export interface ExtensionSolSendResult {
-  txid: string;
-  feeLamports: string;
-}
-
-export interface ExtensionSuiSendParams {
-  signer: StackrSigner;
-  recipient: string;
-  amountText: string;
-  accountIndex?: number;
-}
-
-export interface ExtensionSuiSendResult {
-  txid: string;
-  estimatedFeeMist: string;
 }
 
 /**
@@ -142,65 +99,12 @@ export function parseDecimalBaseUnits(text: string, decimals: number): bigint | 
   return whole * scale + frac;
 }
 
-export async function executeExtensionBtcSend(
-  params: ExtensionBtcSendParams
-): Promise<ExtensionBtcSendResult> {
-  const recipient = params.recipient.trim();
-  const validation = validateAddress('btc', recipient);
-  if (!validation.valid) {
-    throw new Error(validation.error ?? 'Invalid BTC recipient address');
-  }
-
-  const amountSats = parseDecimalBaseUnits(params.amountText, BTC_DECIMALS);
-  if (amountSats === null || amountSats <= 0n) {
-    throw new Error('Enter a valid positive BTC amount (up to 8 decimal places)');
-  }
-
-  if (params.feeTier !== 'slow' && params.feeTier !== 'medium' && params.feeTier !== 'fast') {
-    throw new Error('Invalid BTC fee tier');
-  }
-
-  const accountIndex = params.accountIndex ?? 0;
-  const senderAccount = await params.signer.getAccount('btc', accountIndex);
-  const indexer = params.indexer ?? unconfiguredUtxoAssetIndexer;
-
-  const [utxos, feeRates, indexResult] = await Promise.all([
-    fetchBtcUtxos(senderAccount.address),
-    fetchBtcFeeRates(),
-    indexer.fetchAddressUtxoAssets(senderAccount.address),
-  ]);
-
-  const selection = selectVerifiedBtcUtxos({
-    utxos,
-    indexResult,
-    amountSats,
-    feeRateSatPerVbyte: feeRates[params.feeTier],
-    unprotectedAssetIds: params.unprotectedAssetIds,
-  });
-
-  const { psbtBase64 } = buildUnsignedBtcPsbt({
-    inputs: selection.inputs.map((utxo) => ({
-      txid: utxo.txid,
-      vout: utxo.vout,
-      valueSats: utxo.valueSats,
-    })),
-    senderXOnlyPublicKeyHex: senderAccount.publicKey,
-    recipientAddress: recipient,
-    amountSats,
-    changeAddress: senderAccount.address,
-    changeSats: selection.changeSats,
-  });
-
-  const signed = await params.signer.signTransaction('btc', accountIndex, { psbtBase64 });
-  if (signed.kind !== 'transaction' || signed.encoding !== 'hex') {
-    throw new Error('BTC transaction could not be finalized for broadcast');
-  }
-
-  const { txid } = await broadcastBtcTx(signed.signedTransaction);
-  return {
-    txid,
-    feeSats: selection.feeSats.toString(),
-  };
+export function formatBaseUnitsExact(units: bigint, decimals: number): string {
+  if (decimals <= 0) return units.toString();
+  const scale = 10n ** BigInt(decimals);
+  const whole = units / scale;
+  const frac = (units % scale).toString().padStart(decimals, '0').replace(/0+$/, '');
+  return frac.length > 0 ? `${whole.toString()}.${frac}` : whole.toString();
 }
 
 export async function executeExtensionProtectedCoinTransfer(
@@ -279,173 +183,513 @@ export async function executeExtensionProtectedCoinTransfer(
   };
 }
 
-export async function executeExtensionStxSend(
-  params: ExtensionStxSendParams
-): Promise<ExtensionStxSendResult> {
-  const recipient = params.recipient.trim();
-  const validation = validateAddress('stx', recipient);
-  if (!validation.valid) {
-    throw new Error(validation.error ?? 'Invalid STX recipient address');
-  }
+// ---------------------------------------------------------------------------
+// Quote, confirm, re-broadcast
+// ---------------------------------------------------------------------------
 
-  const amountMicroStx = parseDecimalBaseUnits(params.amountText, STX_DECIMALS);
-  if (amountMicroStx === null || amountMicroStx <= 0n) {
-    throw new Error('Enter a valid positive STX amount (up to 6 decimal places)');
-  }
-
-  const memo = params.memo?.trim() ?? '';
-  if (new TextEncoder().encode(memo).length > STX_MAX_MEMO_BYTES) {
-    throw new Error(`STX memo must be ${STX_MAX_MEMO_BYTES} bytes or fewer`);
-  }
-
-  const accountIndex = params.accountIndex ?? 0;
-  const senderAccount = await params.signer.getAccount('stx', accountIndex);
-
-  const [nonce, feeMicroStx] = await Promise.all([
-    fetchStxAccountNonce(senderAccount.address),
-    fetchStxTransferFeeRate(),
-  ]);
-
-  const { transactionHex } = await buildUnsignedStxTransfer({
-    senderPublicKeyHex: senderAccount.publicKey,
-    recipientAddress: recipient,
-    amountMicroStx,
-    feeMicroStx,
-    nonce,
-    memo: memo.length > 0 ? memo : undefined,
-  });
-
-  const signed = await params.signer.signTransaction('stx', accountIndex, { transactionHex });
-  if (signed.kind !== 'transaction' || signed.encoding !== 'hex') {
-    throw new Error('STX transaction signing returned unexpected encoding');
-  }
-
-  const { txid } = await broadcastStxTx(signed.signedTransaction);
-  return {
-    txid,
-    feeMicroStx: feeMicroStx.toString(),
-  };
+export interface SendQuoteInput {
+  chain: SignerChain;
+  recipient: string;
+  amountText: string;
+  feeTier?: BtcFeeTier;
+  memo?: string;
 }
 
-export async function executeExtensionEthSend(
-  params: ExtensionEthSendParams
-): Promise<ExtensionEthSendResult> {
-  const recipient = params.recipient.trim();
-  const validation = validateAddress('eth', recipient);
-  if (!validation.valid) {
-    throw new Error(validation.error ?? 'Invalid ETH recipient address');
-  }
+type StoredQuote =
+  | { chain: 'btc'; quote: BtcSendQuote }
+  | { chain: 'stx'; quote: StxSendQuote; recipient: string; memo: string }
+  | { chain: 'eth'; quote: EthSendQuote }
+  | { chain: 'sol'; recipient: string; amountLamports: bigint; feeLamports: bigint }
+  | { chain: 'sui'; recipient: string; amountMist: bigint; fee: SuiFeeEstimate };
 
-  const amountWei = parseDecimalBaseUnits(params.amountText, ETH_DECIMALS);
-  if (amountWei === null || amountWei <= 0n) {
-    throw new Error('Enter a valid positive ETH amount (up to 18 decimal places)');
-  }
-
-  const accountIndex = params.accountIndex ?? 0;
-  const senderAccount = await params.signer.getAccount('eth', accountIndex);
-  const [nonce, feeData] = await Promise.all([
-    fetchEthNonce(senderAccount.address),
-    fetchEthFeeData(),
-  ]);
-
-  const unsigned = buildUnsignedEthTransfer({
-    nonce,
-    recipientAddress: recipient,
-    amountWei,
-    gasLimit: feeData.gasLimit,
-    maxFeePerGasWei: feeData.maxFeePerGasWei,
-    maxPriorityFeePerGasWei: feeData.maxPriorityFeePerGasWei,
-  });
-
-  const signed = await params.signer.signTransaction('eth', accountIndex, unsigned.payload);
-  if (signed.kind !== 'transaction' || signed.encoding !== 'hex') {
-    throw new Error('ETH transaction signing returned unexpected encoding');
-  }
-
-  const { txid } = await broadcastEthTx(signed.signedTransaction);
-  return {
-    txid,
-    estimatedFeeWei: feeData.estimatedFeeWei.toString(),
-    maxFeeWei: feeData.maxFeeWei.toString(),
-  };
+interface QuoteEntry {
+  stored: StoredQuote;
+  createdAt: number;
 }
 
-export async function executeExtensionSolSend(
-  params: ExtensionSolSendParams
-): Promise<ExtensionSolSendResult> {
-  const recipient = params.recipient.trim();
-  const validation = validateAddress('sol', recipient);
-  if (!validation.valid) {
-    throw new Error(validation.error ?? 'Invalid SOL recipient address');
-  }
+const SuiSignedSchema = z.object({ txBytesBase64: z.string(), signatureBase64: z.string() });
 
-  const amountLamports = parseDecimalBaseUnits(params.amountText, SOL_DECIMALS);
-  if (amountLamports === null || amountLamports <= 0n) {
-    throw new Error('Enter a valid positive SOL amount (up to 9 decimal places)');
-  }
+const RetryEntrySchema = z.discriminatedUnion('chain', [
+  z.object({ chain: z.literal('btc'), signed: z.string(), feeLabel: z.string() }),
+  z.object({ chain: z.literal('stx'), signed: z.string(), feeLabel: z.string() }),
+  z.object({ chain: z.literal('eth'), signed: z.string(), feeLabel: z.string() }),
+  z.object({ chain: z.literal('sol'), signed: z.string(), feeLabel: z.string() }),
+  z.object({ chain: z.literal('sui'), signed: SuiSignedSchema, feeLabel: z.string() }),
+]);
 
-  const accountIndex = params.accountIndex ?? 0;
-  const senderAccount = await params.signer.getAccount('sol', accountIndex);
-  const { blockhash } = await fetchSolLatestBlockhash();
+type RetryEntry = z.infer<typeof RetryEntrySchema>;
 
-  const { messageBase64 } = buildUnsignedSolTransfer({
-    senderAddress: senderAccount.address,
-    recipientAddress: recipient,
-    amountLamports,
-    recentBlockhash: blockhash,
-  });
+const RetryStoreSchema = z.record(z.string(), RetryEntrySchema);
 
-  const signed = await params.signer.signTransaction('sol', accountIndex, {
-    messageBase64,
-    serializeTransaction: true,
-  });
-  if (signed.kind !== 'transaction' || signed.encoding !== 'base64') {
-    throw new Error('SOL transaction signing returned unexpected encoding');
-  }
-
-  const { txid } = await broadcastSolTx(signed.signedTransaction);
-  return {
-    txid,
-    feeLamports: SOL_BASE_FEE_LAMPORTS.toString(),
-  };
+/** Network calls a send makes; tests replace them. */
+export interface SendNetwork {
+  fetchBtcUtxos: typeof fetchBtcUtxos;
+  fetchBtcFeeRates: typeof fetchBtcFeeRates;
+  btcIndexer: BtcUtxoAssetIndexer;
+  broadcastBtc: typeof broadcastBtcTxOutcome;
+  quoteStx: typeof quoteStxSend;
+  fetchStxNonce: typeof fetchStxAccountNonce;
+  broadcastStx: typeof broadcastStxTxOutcome;
+  quoteEth: typeof quoteEthSend;
+  prepareEth: typeof prepareEthSendFromQuote;
+  fetchEthNonce: typeof fetchEthNonce;
+  broadcastEth: typeof broadcastEthTxOutcome;
+  fetchSolBlockhash: typeof fetchSolLatestBlockhash;
+  broadcastSol: typeof broadcastSolTxOutcome;
+  estimateSuiFee: typeof estimateSuiTransferFee;
+  buildSuiTransfer: typeof buildSuiTransferTxBytes;
+  broadcastSui: typeof broadcastSuiTxOutcome;
 }
 
-export async function executeExtensionSuiSend(
-  params: ExtensionSuiSendParams
-): Promise<ExtensionSuiSendResult> {
-  const recipient = params.recipient.trim();
-  const validation = validateAddress('sui', recipient);
+export const defaultSendNetwork: SendNetwork = {
+  fetchBtcUtxos,
+  fetchBtcFeeRates,
+  btcIndexer: unconfiguredUtxoAssetIndexer,
+  broadcastBtc: broadcastBtcTxOutcome,
+  quoteStx: quoteStxSend,
+  fetchStxNonce: fetchStxAccountNonce,
+  broadcastStx: broadcastStxTxOutcome,
+  quoteEth: quoteEthSend,
+  prepareEth: prepareEthSendFromQuote,
+  fetchEthNonce,
+  broadcastEth: broadcastEthTxOutcome,
+  fetchSolBlockhash: fetchSolLatestBlockhash,
+  broadcastSol: broadcastSolTxOutcome,
+  estimateSuiFee: estimateSuiTransferFee,
+  buildSuiTransfer: buildSuiTransferTxBytes,
+  broadcastSui: broadcastSuiTxOutcome,
+};
+
+export interface SendService {
+  quote(input: SendQuoteInput): Promise<SendQuoteView>;
+  confirm(quoteId: string, options: { acknowledgeHeuristic: boolean }): Promise<SendOutcomeView>;
+  rebroadcast(retryId: string): Promise<SendOutcomeView>;
+  /** Forget every quote, such as when the wallet locks. */
+  clearQuotes(): void;
+}
+
+function requireRecipient(chain: SignerChain, raw: string): string {
+  const recipient = raw.trim();
+  const validation = validateAddress(chain, recipient);
   if (!validation.valid) {
-    throw new Error(validation.error ?? 'Invalid SUI recipient address');
+    throw new Error(validation.error ?? `Invalid ${chain.toUpperCase()} recipient address`);
+  }
+  return recipient;
+}
+
+function requireAmount(text: string, decimals: number, symbol: string): bigint {
+  const amount = parseDecimalBaseUnits(text, decimals);
+  if (amount === null || amount <= 0n) {
+    throw new Error(`Enter a valid positive ${symbol} amount (up to ${decimals} decimal places)`);
+  }
+  return amount;
+}
+
+function btcLabel(sats: bigint): string {
+  return `${formatBaseUnitsExact(sats, BTC_DECIMALS)} BTC (${sats.toString()} sats)`;
+}
+
+function describeIndexerFailure(err: unknown): never {
+  if (err instanceof BtcAssetVerificationError && err.status === 'failed') {
+    throw new Error(
+      `Bitcoin sends are paused: the Ordinals and Runes check failed, so no coin can be shown to be safe to spend. ${err.message}`
+    );
+  }
+  throw err;
+}
+
+export function createSendService(deps: {
+  signer: StackrSigner;
+  network?: Partial<SendNetwork>;
+  /** Session storage, so a "Check again" survives the worker restarting. */
+  retryStorage?: ChromeStorageArea;
+  now?: () => number;
+  makeId?: () => string;
+}): SendService {
+  const net: SendNetwork = { ...defaultSendNetwork, ...deps.network };
+  const now = deps.now ?? (() => Date.now());
+  const quotes = new Map<string, QuoteEntry>();
+  const memoryRetries = new Map<string, RetryEntry>();
+  let seq = 0;
+  const makeId =
+    deps.makeId ??
+    (() => {
+      seq += 1;
+      return `send-${now()}-${seq}`;
+    });
+
+  async function readRetries(): Promise<Record<string, RetryEntry>> {
+    if (deps.retryStorage === undefined) return Object.fromEntries(memoryRetries);
+    const stored = await deps.retryStorage.get(SEND_RETRY_STORAGE_KEY);
+    const parsed = RetryStoreSchema.safeParse(stored[SEND_RETRY_STORAGE_KEY] ?? {});
+    return parsed.success ? parsed.data : {};
   }
 
-  const amountMist = parseDecimalBaseUnits(params.amountText, SUI_DECIMALS);
-  if (amountMist === null || amountMist <= 0n) {
-    throw new Error('Enter a valid positive SUI amount (up to 9 decimal places)');
+  async function writeRetry(id: string, entry: RetryEntry | null): Promise<void> {
+    if (deps.retryStorage === undefined) {
+      if (entry === null) memoryRetries.delete(id);
+      else memoryRetries.set(id, entry);
+      return;
+    }
+    const current = await readRetries();
+    const { [id]: _previous, ...rest } = current;
+    await deps.retryStorage.set({
+      [SEND_RETRY_STORAGE_KEY]: entry === null ? rest : { ...rest, [id]: entry },
+    });
   }
 
-  const accountIndex = params.accountIndex ?? 0;
-  const senderAccount = await params.signer.getAccount('sui', accountIndex);
-  const feeEstimate = await estimateSuiTransferFee();
-
-  const { txBytesBase64 } = await buildSuiTransferTxBytes({
-    sender: senderAccount.address,
-    recipient,
-    amountMist,
-    gasBudgetMist: feeEstimate.gasBudgetMist,
-  });
-
-  const signed = await params.signer.signTransaction('sui', accountIndex, { txBytesBase64 });
-  if (signed.kind !== 'signature' || signed.encoding !== 'sui-base64') {
-    throw new Error('SUI transaction signing returned unexpected encoding');
+  async function toOutcomeView(
+    outcome: BroadcastOutcome<RetryEntry['signed']>,
+    retry: RetryEntry,
+    retryId: string
+  ): Promise<SendOutcomeView> {
+    if (outcome.status === 'accepted') {
+      await writeRetry(retryId, null);
+      return {
+        status: 'accepted',
+        chain: retry.chain,
+        txid: outcome.txid,
+        feeLabel: retry.feeLabel,
+      };
+    }
+    if (outcome.status === 'rejected') {
+      await writeRetry(retryId, null);
+      return { status: 'rejected', chain: retry.chain, reason: outcome.reason };
+    }
+    await writeRetry(retryId, retry);
+    return { status: 'uncertain', chain: retry.chain, reason: outcome.reason, retryId };
   }
 
-  const { txid } = await broadcastSuiTx({
-    txBytesBase64,
-    signatureBase64: signed.signature,
-  });
+  async function broadcastRetry(
+    retry: RetryEntry
+  ): Promise<BroadcastOutcome<RetryEntry['signed']>> {
+    switch (retry.chain) {
+      case 'btc':
+        return net.broadcastBtc(retry.signed);
+      case 'stx':
+        return net.broadcastStx(retry.signed);
+      case 'eth':
+        return net.broadcastEth(retry.signed);
+      case 'sol':
+        return net.broadcastSol(retry.signed);
+      case 'sui':
+        return net.broadcastSui(retry.signed);
+    }
+  }
+
+  async function quoteFor(
+    input: SendQuoteInput
+  ): Promise<{ stored: StoredQuote; view: Omit<SendQuoteView, 'quoteId'> }> {
+    switch (input.chain) {
+      case 'btc': {
+        const recipient = requireRecipient('btc', input.recipient);
+        const amountSats = requireAmount(input.amountText, BTC_DECIMALS, 'BTC');
+        const feeTier = input.feeTier ?? 'medium';
+        const sender = await deps.signer.getAccount('btc', 0);
+        const [utxos, rates, indexResult] = await Promise.all([
+          net.fetchBtcUtxos(sender.address),
+          net.fetchBtcFeeRates(),
+          net.btcIndexer.fetchAddressUtxoAssets(sender.address),
+        ]);
+        let quote: BtcSendQuote;
+        try {
+          quote = quoteBtcSend({
+            utxos,
+            indexResult,
+            recipient,
+            amountSats,
+            feeRateSatPerVbyte: rates[feeTier],
+          });
+        } catch (err) {
+          describeIndexerFailure(err);
+        }
+        return {
+          stored: { chain: 'btc', quote },
+          view: {
+            chain: 'btc',
+            recipient: quote.recipient,
+            amountLabel: btcLabel(quote.amountSats),
+            feeLabel: btcLabel(quote.feeSats),
+            details: [
+              { label: 'Fee rate', value: `${quote.feeRateSatPerVbyte} sat/vB (${feeTier})` },
+              {
+                label: 'Inputs',
+                value: `${quote.inputCount} coin${quote.inputCount === 1 ? '' : 's'}`,
+              },
+              { label: 'Change', value: btcLabel(quote.changeSats) },
+            ],
+            totalLabel: btcLabel(quote.totalDebitSats),
+            protectionNotice: quote.protectionNotice,
+            requiresAcknowledgement: quote.protectionIsHeuristic,
+          },
+        };
+      }
+      case 'stx': {
+        const recipient = requireRecipient('stx', input.recipient);
+        const amountMicroStx = requireAmount(input.amountText, STX_DECIMALS, 'STX');
+        const memo = input.memo?.trim() ?? '';
+        if (new TextEncoder().encode(memo).length > STX_MAX_MEMO_BYTES) {
+          throw new Error(`STX memo must be ${STX_MAX_MEMO_BYTES} bytes or fewer`);
+        }
+        const quote = await net.quoteStx({ amountMicroStx });
+        const details = memo.length > 0 ? [{ label: 'Memo', value: memo }] : [];
+        return {
+          stored: { chain: 'stx', quote, recipient, memo },
+          view: {
+            chain: 'stx',
+            recipient,
+            amountLabel: `${formatBaseUnitsExact(quote.amountMicroStx, STX_DECIMALS)} STX`,
+            feeLabel: `${formatBaseUnitsExact(quote.feeMicroStx, STX_DECIMALS)} STX`,
+            details,
+            totalLabel: `${formatBaseUnitsExact(quote.totalDebitMicroStx, STX_DECIMALS)} STX`,
+            protectionNotice: null,
+            requiresAcknowledgement: false,
+          },
+        };
+      }
+      case 'eth': {
+        const recipient = requireRecipient('eth', input.recipient);
+        const amountWei = requireAmount(input.amountText, ETH_DECIMALS, 'ETH');
+        const sender = await deps.signer.getAccount('eth', 0);
+        const quote = await net.quoteEth({ from: sender.address, to: recipient, amountWei });
+        return {
+          stored: { chain: 'eth', quote },
+          view: {
+            chain: 'eth',
+            recipient,
+            amountLabel: `${formatBaseUnitsExact(amountWei, ETH_DECIMALS)} ETH`,
+            feeLabel: `about ${formatBaseUnitsExact(quote.estimatedFeeWei, ETH_DECIMALS)} ETH`,
+            details: [
+              {
+                label: 'Max fee',
+                value: `${formatBaseUnitsExact(quote.maxFeeWei, ETH_DECIMALS)} ETH`,
+              },
+              { label: 'Gas limit', value: quote.gasLimit.toString() },
+            ],
+            totalLabel: `at most ${formatBaseUnitsExact(quote.totalMaxDebitWei, ETH_DECIMALS)} ETH`,
+            protectionNotice: null,
+            requiresAcknowledgement: false,
+          },
+        };
+      }
+      case 'sol': {
+        const recipient = requireRecipient('sol', input.recipient);
+        const amountLamports = requireAmount(input.amountText, SOL_DECIMALS, 'SOL');
+        // One signature, no priority fee: the base fee is exactly what is paid.
+        const feeLamports = SOL_BASE_FEE_LAMPORTS;
+        return {
+          stored: { chain: 'sol', recipient, amountLamports, feeLamports },
+          view: {
+            chain: 'sol',
+            recipient,
+            amountLabel: `${formatBaseUnitsExact(amountLamports, SOL_DECIMALS)} SOL`,
+            feeLabel: `${formatBaseUnitsExact(feeLamports, SOL_DECIMALS)} SOL`,
+            details: [],
+            totalLabel: `${formatBaseUnitsExact(amountLamports + feeLamports, SOL_DECIMALS)} SOL`,
+            protectionNotice: null,
+            requiresAcknowledgement: false,
+          },
+        };
+      }
+      case 'sui': {
+        const recipient = requireRecipient('sui', input.recipient);
+        const amountMist = requireAmount(input.amountText, SUI_DECIMALS, 'SUI');
+        const fee = await net.estimateSuiFee();
+        return {
+          stored: { chain: 'sui', recipient, amountMist, fee },
+          view: {
+            chain: 'sui',
+            recipient,
+            amountLabel: `${formatBaseUnitsExact(amountMist, SUI_DECIMALS)} SUI`,
+            feeLabel: `about ${formatBaseUnitsExact(fee.estimatedFeeMist, SUI_DECIMALS)} SUI`,
+            details: [
+              {
+                label: 'Max fee (gas budget)',
+                value: `${formatBaseUnitsExact(fee.gasBudgetMist, SUI_DECIMALS)} SUI`,
+              },
+            ],
+            totalLabel: `at most ${formatBaseUnitsExact(amountMist + fee.gasBudgetMist, SUI_DECIMALS)} SUI`,
+            protectionNotice: null,
+            requiresAcknowledgement: false,
+          },
+        };
+      }
+    }
+  }
+
+  async function signAndBroadcast(
+    stored: StoredQuote,
+    acknowledgeHeuristic: boolean
+  ): Promise<{ retry: RetryEntry; outcome: BroadcastOutcome<RetryEntry['signed']> }> {
+    switch (stored.chain) {
+      case 'btc': {
+        const sender = await deps.signer.getAccount('btc', 0);
+        const [utxos, indexResult] = await Promise.all([
+          net.fetchBtcUtxos(sender.address),
+          net.btcIndexer.fetchAddressUtxoAssets(sender.address),
+        ]);
+        let plan: ReturnType<typeof planBtcSendFromQuote>;
+        try {
+          plan = planBtcSendFromQuote({
+            quote: stored.quote,
+            utxos,
+            indexResult,
+            heuristicAcknowledged: acknowledgeHeuristic,
+          });
+        } catch (err) {
+          describeIndexerFailure(err);
+        }
+        const { psbtBase64 } = buildUnsignedBtcPsbt({
+          inputs: plan.inputs.map((utxo) => ({
+            txid: utxo.txid,
+            vout: utxo.vout,
+            valueSats: utxo.valueSats,
+          })),
+          senderXOnlyPublicKeyHex: sender.publicKey,
+          recipientAddress: plan.recipient,
+          amountSats: plan.amountSats,
+          changeAddress: sender.address,
+          changeSats: plan.changeSats,
+          maxFeeSats: plan.maxFeeSats,
+        });
+        const signed = await deps.signer.signTransaction('btc', 0, { psbtBase64 });
+        if (signed.kind !== 'transaction' || signed.encoding !== 'hex') {
+          throw new Error('BTC transaction could not be finalized for broadcast');
+        }
+        const retry: RetryEntry = {
+          chain: 'btc',
+          signed: signed.signedTransaction,
+          feeLabel: btcLabel(plan.feeSats),
+        };
+        return { retry, outcome: await net.broadcastBtc(signed.signedTransaction) };
+      }
+      case 'stx': {
+        const sender = await deps.signer.getAccount('stx', 0);
+        const nonce = await net.fetchStxNonce(sender.address);
+        const { transactionHex } = await buildUnsignedStxTransfer({
+          senderPublicKeyHex: sender.publicKey,
+          recipientAddress: stored.recipient,
+          amountMicroStx: stored.quote.amountMicroStx,
+          feeMicroStx: stored.quote.feeMicroStx,
+          maxFeeMicroStx: stored.quote.feeMicroStx,
+          nonce,
+          memo: stored.memo.length > 0 ? stored.memo : undefined,
+        });
+        const signed = await deps.signer.signTransaction('stx', 0, { transactionHex });
+        if (signed.kind !== 'transaction' || signed.encoding !== 'hex') {
+          throw new Error('STX transaction signing returned unexpected encoding');
+        }
+        const retry: RetryEntry = {
+          chain: 'stx',
+          signed: signed.signedTransaction,
+          feeLabel: `${formatBaseUnitsExact(stored.quote.feeMicroStx, STX_DECIMALS)} STX`,
+        };
+        return { retry, outcome: await net.broadcastStx(signed.signedTransaction) };
+      }
+      case 'eth': {
+        const { quote } = stored;
+        const fee = await net.prepareEth(quote);
+        const nonce = await net.fetchEthNonce(quote.from);
+        const unsigned = buildUnsignedEthTransfer({
+          chainId: fee.chainId,
+          nonce,
+          recipientAddress: quote.to,
+          amountWei: quote.amountWei,
+          gasLimit: fee.gasLimit,
+          maxFeePerGasWei: fee.maxFeePerGasWei,
+          maxPriorityFeePerGasWei: fee.maxPriorityFeePerGasWei,
+        });
+        const signed = await deps.signer.signTransaction('eth', 0, unsigned.payload);
+        if (signed.kind !== 'transaction' || signed.encoding !== 'hex') {
+          throw new Error('ETH transaction signing returned unexpected encoding');
+        }
+        const retry: RetryEntry = {
+          chain: 'eth',
+          signed: signed.signedTransaction,
+          feeLabel: `at most ${formatBaseUnitsExact(unsigned.maxFeeWei, ETH_DECIMALS)} ETH`,
+        };
+        return { retry, outcome: await net.broadcastEth(signed.signedTransaction) };
+      }
+      case 'sol': {
+        const sender = await deps.signer.getAccount('sol', 0);
+        const { blockhash } = await net.fetchSolBlockhash();
+        const { messageBase64 } = buildUnsignedSolTransfer({
+          senderAddress: sender.address,
+          recipientAddress: stored.recipient,
+          amountLamports: stored.amountLamports,
+          recentBlockhash: blockhash,
+        });
+        const signed = await deps.signer.signTransaction('sol', 0, {
+          messageBase64,
+          serializeTransaction: true,
+        });
+        if (signed.kind !== 'transaction' || signed.encoding !== 'base64') {
+          throw new Error('SOL transaction signing returned unexpected encoding');
+        }
+        const retry: RetryEntry = {
+          chain: 'sol',
+          signed: signed.signedTransaction,
+          feeLabel: `${formatBaseUnitsExact(stored.feeLamports, SOL_DECIMALS)} SOL`,
+        };
+        return { retry, outcome: await net.broadcastSol(signed.signedTransaction) };
+      }
+      case 'sui': {
+        const sender = await deps.signer.getAccount('sui', 0);
+        const { txBytesBase64 } = await net.buildSuiTransfer({
+          sender: sender.address,
+          recipient: stored.recipient,
+          amountMist: stored.amountMist,
+          gasBudgetMist: stored.fee.gasBudgetMist,
+          gasPriceMist: stored.fee.referenceGasPriceMist,
+        });
+        const signed = await deps.signer.signTransaction('sui', 0, { txBytesBase64 });
+        if (signed.kind !== 'signature' || signed.encoding !== 'sui-base64') {
+          throw new Error('SUI transaction signing returned unexpected encoding');
+        }
+        const suiSigned = { txBytesBase64, signatureBase64: signed.signature };
+        const retry: RetryEntry = {
+          chain: 'sui',
+          signed: suiSigned,
+          feeLabel: `at most ${formatBaseUnitsExact(stored.fee.gasBudgetMist, SUI_DECIMALS)} SUI`,
+        };
+        return { retry, outcome: await net.broadcastSui(suiSigned) };
+      }
+    }
+  }
+
   return {
-    txid,
-    estimatedFeeMist: feeEstimate.estimatedFeeMist.toString(),
+    async quote(input) {
+      const { stored, view } = await quoteFor(input);
+      const quoteId = makeId();
+      quotes.set(quoteId, { stored, createdAt: now() });
+      return { ...view, quoteId };
+    },
+
+    async confirm(quoteId, { acknowledgeHeuristic }) {
+      const entry = quotes.get(quoteId);
+      // One quote signs at most once, so a second click cannot send twice.
+      quotes.delete(quoteId);
+      if (entry === undefined) {
+        throw new Error('This send was already submitted or has expired. Review it again.');
+      }
+      if (now() - entry.createdAt > SEND_QUOTE_TTL_MS) {
+        throw new Error('This fee quote has expired. Review the send again for a fresh fee.');
+      }
+      const { retry, outcome } = await signAndBroadcast(entry.stored, acknowledgeHeuristic);
+      return toOutcomeView(outcome, retry, makeId());
+    },
+
+    async rebroadcast(retryId) {
+      const retries = await readRetries();
+      const retry = retries[retryId];
+      if (retry === undefined) {
+        throw new Error('There is no signed transaction to check again. Look for it in Activity.');
+      }
+      return toOutcomeView(await broadcastRetry(retry), retry, retryId);
+    },
+
+    clearQuotes() {
+      quotes.clear();
+    },
   };
 }

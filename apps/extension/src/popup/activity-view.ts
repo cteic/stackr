@@ -45,3 +45,40 @@ export function formatExtensionActivityRow(tx: Transaction): ExtensionActivityRo
     timestamp: tx.timestamp,
   };
 }
+
+/** Rows kept per chain, so one busy chain cannot push the others out of view. */
+export const ACTIVITY_ROWS_PER_CHAIN = 10;
+
+export interface ChainActivityResult {
+  chain: SignerChain;
+  result: PromiseSettledResult<readonly Transaction[]>;
+}
+
+export interface MergedActivity {
+  rows: Transaction[];
+  failedChains: SignerChain[];
+}
+
+/**
+ * Keep the newest `perChain` rows of each chain, then sort everything newest
+ * first. Chains whose fetch failed are listed so the panel can say so.
+ */
+export function mergeChainActivity(
+  results: readonly ChainActivityResult[],
+  perChain: number = ACTIVITY_ROWS_PER_CHAIN
+): MergedActivity {
+  const rows: Transaction[] = [];
+  const failedChains: SignerChain[] = [];
+  for (const { chain, result } of results) {
+    if (result.status === 'rejected') {
+      failedChains.push(chain);
+      continue;
+    }
+    const newest = [...result.value]
+      .sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp))
+      .slice(0, perChain);
+    rows.push(...newest);
+  }
+  rows.sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp));
+  return { rows, failedChains };
+}
