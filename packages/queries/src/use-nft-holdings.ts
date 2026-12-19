@@ -1,5 +1,5 @@
-import type { Chain, NftAsset } from '@stackr/models';
-import { nftAdapters } from '@stackr/services';
+import type { Chain, NftAsset, NftProtocol } from '@stackr/models';
+import { isNftSourceUnavailableError, nftAdapters } from '@stackr/services';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 
 import { queryKeys } from './keys.js';
@@ -28,8 +28,12 @@ export interface UseNftHoldingsResult {
   isLoading: boolean;
   /** True while any holding query is (re)fetching, e.g. after a manual refresh. */
   isFetching: boolean;
-  /** True if any adapter read failed. */
+  /** True if any adapter read failed. An unconfigured source is not a failure. */
   isError: boolean;
+  /** Protocols whose read failed, so the UI can scope the warning. */
+  failedProtocols: NftProtocol[];
+  /** Protocols with no source configured on the server: a quiet, known state. */
+  unavailableProtocols: NftProtocol[];
   /** Explicit on-demand refresh — invalidates every NFT query. */
   refresh: () => void;
 }
@@ -45,6 +49,36 @@ export function nftQueryPairs(addressesByChain: NftAddressesByChain): NftQueryPa
   return nftAdapters.flatMap((adapter) =>
     (addressesByChain[adapter.chain] ?? []).map((address) => ({ adapter, address }))
   );
+}
+
+const MAX_NFT_RETRIES = 3;
+
+/** Retries real failures, but never an unconfigured source: it cannot recover. */
+export function shouldRetryNftRead(failureCount: number, error: unknown): boolean {
+  return !isNftSourceUnavailableError(error) && failureCount < MAX_NFT_RETRIES;
+}
+
+export interface NftQueryOutcome {
+  protocol: NftProtocol;
+  error: unknown;
+}
+
+/** Splits query errors into real failures and unconfigured sources. */
+export function classifyNftErrors(outcomes: NftQueryOutcome[]): {
+  failedProtocols: NftProtocol[];
+  unavailableProtocols: NftProtocol[];
+} {
+  const failed = new Set<NftProtocol>();
+  const unavailable = new Set<NftProtocol>();
+  for (const { protocol, error } of outcomes) {
+    if (error === null || error === undefined) continue;
+    if (isNftSourceUnavailableError(error)) {
+      unavailable.add(protocol);
+    } else {
+      failed.add(protocol);
+    }
+  }
+  return { failedProtocols: [...failed], unavailableProtocols: [...unavailable] };
 }
 
 /** Flatten the per-query asset lists into one, dropping the misses. */
@@ -70,15 +104,22 @@ export function useNftHoldings(addressesByChain: NftAddressesByChain): UseNftHol
       queryFn: () => adapter.fetchNfts(address),
       staleTime: NFT_STALE_TIME,
       refetchOnWindowFocus: false,
+      retry: shouldRetryNftRead,
       // Deliberately no refetchInterval — NFTs are never background-polled.
     })),
   });
+
+  const { failedProtocols, unavailableProtocols } = classifyNftErrors(
+    pairs.map((pair, index) => ({ protocol: pair.adapter.protocol, error: queries[index]?.error }))
+  );
 
   return {
     assets: mergeNftAssets(queries.map((query) => query.data)),
     isLoading: queries.some((query) => query.isLoading),
     isFetching: queries.some((query) => query.isFetching),
-    isError: queries.some((query) => query.isError),
+    isError: failedProtocols.length > 0,
+    failedProtocols,
+    unavailableProtocols,
     refresh: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.nfts() });
     },
