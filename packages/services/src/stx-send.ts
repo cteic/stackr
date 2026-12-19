@@ -70,6 +70,50 @@ export async function fetchStxTransferFeeRate(): Promise<bigint> {
   return fee < STX_MIN_TRANSFER_FEE_MICRO_STX ? STX_MIN_TRANSFER_FEE_MICRO_STX : fee;
 }
 
+/**
+ * Highest fee a plain STX transfer may pay: 1 STX, over 5,000 times the
+ * 180 microSTX floor. A transfer fee above it means a broken fee feed.
+ */
+export const STX_MAX_TRANSFER_FEE_MICRO_STX = 1_000_000n;
+
+/** Fee may be at most half of the amount sent; above that the send is refused. */
+export const STX_MAX_FEE_SHARE_BPS = 5_000n;
+
+export interface StxSendQuote {
+  amountMicroStx: bigint;
+  feeMicroStx: bigint;
+  /** amount + fee: what leaves the wallet. */
+  totalDebitMicroStx: bigint;
+}
+
+/** Check a fee against the absolute cap and the share-of-amount cap. */
+export function assertStxTransferFee(amountMicroStx: bigint, feeMicroStx: bigint): void {
+  if (amountMicroStx <= 0n) throw new Error('STX send amount must be positive');
+  if (feeMicroStx > STX_MAX_TRANSFER_FEE_MICRO_STX) {
+    throw new Error(
+      `STX fee of ${feeMicroStx} microSTX is above the ${STX_MAX_TRANSFER_FEE_MICRO_STX} microSTX safety cap`
+    );
+  }
+  if (feeMicroStx * 10_000n > amountMicroStx * STX_MAX_FEE_SHARE_BPS) {
+    throw new Error('The STX network fee is more than half of the amount');
+  }
+}
+
+/**
+ * Fee and total debit to show before signing. Sign with `quote.feeMicroStx`
+ * and pass it as `maxFeeMicroStx` to `buildUnsignedStxTransfer`, so the
+ * signed fee is exactly the previewed one.
+ */
+export async function quoteStxSend(params: { amountMicroStx: bigint }): Promise<StxSendQuote> {
+  const feeMicroStx = await fetchStxTransferFeeRate();
+  assertStxTransferFee(params.amountMicroStx, feeMicroStx);
+  return {
+    amountMicroStx: params.amountMicroStx,
+    feeMicroStx,
+    totalDebitMicroStx: params.amountMicroStx + feeMicroStx,
+  };
+}
+
 /** Broadcast a signed STX transaction and say what happened; see `BroadcastOutcome`. */
 export async function broadcastStxTxOutcome(
   signedTxHex: string
