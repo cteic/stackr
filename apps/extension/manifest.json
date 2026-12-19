@@ -2,6 +2,7 @@
   "manifest_version": 3,
   "name": "Stackr Wallet",
   "version": "0.1.0",
+  "minimum_chrome_version": "102",
   "description": "Self-custody multi-chain wallet for Bitcoin, Stacks, Ethereum, Solana, Sui, and Hyperliquid.",
   "permissions": ["storage", "alarms", "activeTab"],
   "icons": {
@@ -24,7 +25,7 @@
   },
   "content_scripts": [
     {
-      "matches": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
+      "matches": ["https://*/*"],
       "js": ["content.js"],
       "run_at": "document_start"
     }
@@ -32,7 +33,7 @@
   "web_accessible_resources": [
     {
       "resources": ["inpage.js"],
-      "matches": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"]
+      "matches": ["https://*/*"]
     }
   ]
 }

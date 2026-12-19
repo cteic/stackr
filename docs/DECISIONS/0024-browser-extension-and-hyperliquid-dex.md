@@ -19,38 +19,58 @@ Stackr already isolates its core logic in platform-independent workspace package
 
 ### 1. Stackr Browser Extension (`apps/extension`, Manifest V3)
 
-Build `apps/extension` as a Manifest V3 browser extension targeting Chrome, Brave, and Firefox, modelled on Leather, MetaMask, and Phantom. The extension reuses roughly 90% of the existing monorepo: `@stackr/signer` for derivation and signing, `@stackr/models` and `@stackr/services` for chain data, `@stackr/features` for view-models, and `@stackr/wallet-ui` rendered to the web DOM through Tamagui.
+Build `apps/extension` as a Manifest V3 browser extension, modelled on Leather, MetaMask, and Phantom. It ships for Chrome and other Chromium browsers only for now; Firefox is not built or tested. The extension reuses `@stackr/signer` for derivation and signing and `@stackr/models` and `@stackr/services` for chain data. The popup is its own small React UI with inline styles; it does not use `@stackr/features` or `@stackr/wallet-ui` yet.
 
 #### Vault and custody boundary
 
-- **Encrypted vault at rest:** The BIP-39 mnemonic is encrypted with AES-256-GCM using a key derived via PBKDF2-SHA256 (600,000 iterations, unique random salt and IV) and persisted in `chrome.storage.local`.
-- **Session key lifecycle:** On unlock, the derived symmetric key lives only in `chrome.storage.session` (in-memory in MV3, cleared on browser exit) with a configurable idle auto-lock alarm that wipes the session key and locks the vault.
-- **Zero plaintext leakage:** No plaintext mnemonic, seed, or private key ever touches `localStorage`, console logs, analytics, or content scripts. `@stackr/signer` derives keys just-in-time and zeroes key buffers on every exit path.
+- **Encrypted vault at rest:** The BIP-39 mnemonic is encrypted with AES-256-GCM using a key derived via PBKDF2-SHA256 (600,000 iterations, unique random salt and IV) and persisted in `chrome.storage.local`. A stored vault whose iteration count is not a whole number from 600,000 to 10,000,000 is refused, so a tampered record cannot weaken or stall unlock.
+- **Unlocked session (accepted trade-off):** While unlocked, the plaintext mnemonic is held in `chrome.storage.session`. The worker sets that area to `TRUSTED_CONTEXTS`, so only the worker and the extension's own pages can read it; content scripts and web pages cannot. We accept this because an MV3 worker is stopped after about 30 seconds idle and loses its memory: holding the phrase in session storage is what keeps the wallet unlocked across those restarts. The area is cleared when the browser closes.
+- **Auto-lock:** An idle timer of 15 minutes. Unlocking starts it. User actions start it again: approving or rejecting a request, removing a site, quoting, confirming or re-checking a send. Reading wallet state does not, because the prompt window reads it whenever a site queues a request, and a site must not be able to keep the wallet unlocked. When it fires, the session copy is removed, open send quotes and kept signed transactions are dropped, every waiting dapp request is rejected, and connected sites' tabs are told so their Ethereum provider emits `accountsChanged` with `[]`. The timer is not configurable yet.
+- **Keys stay in the extension:** The mnemonic is never written to `localStorage`, logs, or analytics, and never reaches content scripts or pages. JavaScript strings cannot be wiped, so we make no claim that key material is zeroed in memory.
 
 #### MV3 process model
 
-| Surface                   | Runtime context                               | Responsibilities                                                                                                                               |
-| ------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Background Service Worker | Extension service worker                      | Owns the encrypted vault, RPC method router, per-origin permission grants, and serialised approval queue (following ADR 0013 state isolation). |
-| Content bridge            | Isolated world (`content_scripts`)            | Bridges `window.postMessage` from the page to `chrome.runtime.connect` ports on the service worker; validates message framing and shape.       |
-| Inpage provider           | Page `MAIN` world (`chrome.scripting`)        | Exposes chain-standard provider globals and Wallet Standard registrations with zero access to vault state or extension APIs.                   |
-| Popup and approval window | Extension DOM (`@stackr/wallet-ui` + Tamagui) | Portfolio, account switching, vault lock/unlock, and human-readable signing prompts with reject as the default-weight action.                  |
+| Surface                   | Runtime context                                      | Responsibilities                                                                                                                                                     |
+| ------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Background service worker | Extension service worker                             | Owns the vault, the RPC router, per-origin per-chain grants, the request queue, send quotes, and the prompt window.                                                  |
+| Content bridge            | Isolated world (`content_scripts`)                   | Injects the inpage script with a `<script>` tag, relays `window.postMessage` requests with `chrome.runtime.sendMessage`, and tells the page when a grant is removed. |
+| Inpage provider           | Page main world (script tag from the content script) | Exposes provider globals (EIP-1193 + EIP-6963, a Leather-style provider, a Phantom-style Solana shim, Sui) with no access to vault state or extension APIs.          |
+| Popup and prompt window   | Extension pages (React)                              | Accounts, sends, activity, lock and unlock, backup, and readable signing prompts. One prompt window is reused for all waiting requests.                              |
 
-#### Origin trust advantage
+Messaging is one-shot `chrome.runtime.sendMessage`, not long-lived ports. Each request carries an id; the page side times a request out after 10 minutes.
 
-Chrome, Brave, and Firefox populate `sender.origin` (and `sender.url`) on every `chrome.runtime` port and message from the browser's own process model. The service worker binds permissions and renders approval prompts strictly from this browser-verified origin, never from page-supplied metadata. That closes the unverified-peer origin gap inherent in QR-paired remote signing.
+#### Origin trust and grants
 
-#### Chain-by-chain provider injection standards
+Chrome fills in `sender.origin` and `sender.url` on every runtime message. The worker binds grants and prompts to that origin, never to page-supplied metadata. That closes the unverified-peer origin gap inherent in QR-paired remote signing.
 
-Provider injection ships in phases, prioritising Bitcoin and Stacks first to match Stackr's deepest chain support:
+- **Popup channel:** Commands that unlock, reveal the phrase, approve requests or move funds are accepted only from the popup page: the sender id must match, `sender.origin` must be `chrome-extension://<id>`, and the `url` must be `popup.html`. A content script shares the extension id but its `url` and `origin` are the web page's, so it is refused. `sender.tab` is not used for this check because the prompt window is itself a tab.
+- **Grants per origin per chain:** A connect request shares only the chains it names. `eth_requestAccounts` shares Ethereum, `sol_connect` shares Solana, Leather `getAddresses` shares Bitcoin and Stacks. The prompt lists exactly what is shared. A signing request needs a grant for its own chain. Grants are stored in `chrome.storage.local`, so they survive the worker stopping, and are written only after address derivation succeeds. A connect whose site was removed while it was being approved does not grant.
+- **Storage access:** `chrome.storage.local` is open to content scripts by default, so the worker sets it to `TRUSTED_CONTEXTS` at every start (Chrome 102+, the manifest's minimum). If that call fails, the worker ignores stored grants and sites must connect again. Stored grants are re-checked on load: the key must be a valid site origin and the value a list of known chains. Content scripts read no storage.
+- **Site events:** The worker remembers which tabs each site used the wallet from, in session storage. When a site is removed, or the wallet locks, it sends the event with `chrome.tabs.sendMessage` to that site's tabs only, which needs no extra permission. The content script forwards it to the page only if the tab still shows that site.
+- **Request queue:** Waiting requests are listed in `chrome.storage.session`. A request cannot outlive its worker, because the page's message channel closes with it, so a restarted worker drops any it finds. A site may have five requests waiting. A request expires with 4900 after 10.5 minutes, just after the page stops waiting, which frees its slot. Revoking a site rejects its waiting requests; locking rejects all of them. Approving claims the request before any await, then re-checks the unlock state and the grant, so two clicks run it once. Closing the prompt window rejects what is waiting.
+- **Warnings:** Wallet warnings travel in their own field, filled only from the signer's own warning lines. Site text, such as a message that starts with `WARNING:`, is shown as quoted text and never in the "Check before approving" box.
+- **Locked wallet:** A connect request on a locked wallet opens the prompt on the unlock screen and waits there. Signing requests on a locked wallet are refused. `eth_accounts` returns `[]` while locked.
+- **Provider errors:** Errors carry EIP-1193 codes: 4001 user rejected, 4100 unauthorized or locked, 4200 unsupported method, 4900 disconnected, plus JSON-RPC -32602, -32603 and -32002 (too many waiting). The Leather-style provider rejects with a JSON-RPC 2.0 error response.
+- **Development hosts:** The production manifest runs on HTTPS pages only. `build:dev` adds `http://localhost` and `http://127.0.0.1` for local dapps and the E2E check.
 
-| Phase   | Chain | Standard / global                                | Initial methods                                                                                           |
-| ------- | ----- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| Phase 1 | BTC   | WBIP-004 / `LeatherProvider` / `window.btc`      | `getAddresses`, `signPsbt`, `signMessage`, `sendTransfer`                                                 |
-| Phase 2 | STX   | SIP-030 `StacksProvider`                         | `stx_getAddresses`, `stx_transferStx`, `stx_callContract`, `stx_signMessage`, `stx_signStructuredMessage` |
-| Phase 3 | ETH   | EIP-1193 + EIP-6963 multi-provider discovery     | `eth_requestAccounts`, `personal_sign`, `eth_signTypedData_v4`, `eth_sendTransaction`                     |
-| Phase 4 | SOL   | Solana Wallet Standard (`@wallet-standard/base`) | `standard:connect`, `solana:signMessage`, `solana:signTransaction`, `solana:signAndSendTransaction`       |
-| Phase 4 | SUI   | Sui Wallet Standard (`@mysten/wallet-standard`)  | `standard:connect`, `sui:signPersonalMessage`, `sui:signTransaction`, `sui:signAndExecuteTransaction`     |
+#### Providers that ship
+
+| Chain | Global                                                   | Methods                                                                                       |
+| ----- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| BTC   | `LeatherProvider`, `window.btc`, `window.stackr.btc`     | `getAddresses`, `btc_getAddresses`, `signMessage` (BIP-322), `btc_signMessage`, `signPsbt`    |
+| STX   | `StacksProvider` (Leather-style), `window.stackr.stacks` | `stx_getAddresses`, `stx_signMessage`, `stx_signTransaction`                                  |
+| ETH   | EIP-1193 + EIP-6963, `window.ethereum`                   | `eth_requestAccounts`, `eth_accounts`, `eth_chainId`, `personal_sign`, `eth_signTypedData_v4` |
+| SOL   | Phantom-style `window.phantom.solana`                    | `connect`, `disconnect`, `signMessage`, `signTransaction` (legacy and v0 message bytes)       |
+| SUI   | `window.stackr.sui`                                      | `getAddress`, `signMessage`                                                                   |
+
+Not built yet: Wallet Standard registration for Solana and Sui, `signAndSendTransaction`, `signAllTransactions`, `eth_sendTransaction`, Stacks contract calls and structured messages, and BTC `sendTransfer`. Sites that only discover wallets through Wallet Standard will not see Stackr.
+
+#### Sends from the popup
+
+The worker builds a quote before the user confirms: fee, fee rate, inputs, change and total debit for BTC; fee and total for STX; likely fee, max fee and total for ETH; the base fee for SOL; the gas budget as the max fee for SUI. The quote is signed as shown: a fee that rose past it is refused, and the user reviews again. A quote signs at most once and expires after five minutes.
+
+- **BTC coin protection:** With no Ordinals or Runes indexer configured, BTC sends use the size rule: only confirmed coins above 10,000 sats are spent. The prompt shows the notice and the user must tick an acknowledgement for each send. A configured indexer that fails blocks BTC sends.
+- **Broadcast results:** A broadcast is accepted, rejected (not sent, with the node's reason), or uncertain. An uncertain send keeps its signed bytes; the popup disables Confirm and offers Check again, which re-sends those same bytes instead of signing a new transaction. Check again uses the re-broadcast calls, which never report `rejected`: a node refuses bytes it already has, so a refusal is looked up on chain and stays uncertain unless found. Confirm stays disabled unless the result is accepted. Signed bytes are dropped on lock, on a new or imported wallet, and after 30 minutes.
 
 ### 2. Hyperliquid DEX integration (Perps and Spot)
 
@@ -96,18 +116,19 @@ Why this replaces the mandatory Privy split in v1:
 
 **Positive:**
 
-- Roughly 90% of domain logic, signing, and wallet UI (`@stackr/signer`, `@stackr/models`, `@stackr/services`, `@stackr/features`, `@stackr/wallet-ui`) is shared across Web, Mobile, and the Browser Extension.
+- Signing and chain data (`@stackr/signer`, `@stackr/models`, `@stackr/services`) are shared across Web, Mobile, and the Browser Extension. The extension popup does not share UI with the other apps yet.
 - Browser-verified `sender.origin` gives desktop dapp signing a stronger origin trust boundary than QR-paired sessions.
 - Users get one 12-word BIP-39 phrase covering BTC, STX, ETH, SOL, SUI, and Hyperliquid with no mandatory third-party auth vendor.
 - Hyperliquid read-only telemetry integrates into Portfolio and Liquidation Health across all three surfaces immediately, while Phase 2 trading ships on Web and Extension without putting mobile store approval at risk.
 
 **Negative / trade-offs:**
 
-- Manifest V3 service workers are ephemeral and can be terminated after idle periods; pending approval queues and session-unlock state must survive worker restarts via `chrome.storage.session` rather than module globals.
+- Manifest V3 service workers are stopped after idle periods. Grants live in `chrome.storage.local` and the unlocked phrase in `chrome.storage.session`, so both survive a restart; a request that was waiting when the worker stopped is dropped, and the site must ask again.
+- Holding the phrase in `chrome.storage.session` while unlocked means anything running with extension privileges can read it during that time. We accept this instead of asking for the password after every worker restart.
 - PBKDF2 at 600,000 iterations introduces noticeable latency (~100-300 ms depending on CPU) on vault unlock and creation, which is an intentional trade-off against offline brute-force cracking.
 - Without Privy in v1, first-time users who want recovery across devices must complete a seed-phrase backup; deferred backup prompts and recovery-phrase verification remain critical UX.
 - Keeping Hyperliquid order entry off Mobile v1 means mobile users monitor positions and liquidation risk on the phone but execute perp orders from desktop Web or the Extension until store compliance permits otherwise.
-- Maintaining Firefox and Chromium MV3 manifests adds packaging and QA surface (differences in background scripts/service-worker support and `chrome.scripting` registration).
+- Chrome and Chromium browsers only for now. Firefox support would add packaging and QA surface (background scripts instead of a service worker, different storage-area access rules).
 
 ## Notes
 
@@ -115,5 +136,7 @@ Why this replaces the mandatory Privy split in v1:
 - **Follow-up work:**
   - Add EIP-712 typed-data signing (`signTypedData`) support to `@stackr/signer` for Hyperliquid L1 actions and `eth_signTypedData_v4`.
   - Add keyless `api.hyperliquid.xyz/info` service adapters in `@stackr/services` for markets, funding, candles, L2 depth, and open perp positions.
-  - Scaffold `apps/extension` (MV3 build, PBKDF2 + AES-256-GCM vault, BTC/STX provider injection first).
+  - Scaffold `apps/extension` (MV3 build, PBKDF2 + AES-256-GCM vault, BTC/STX provider injection first). Done.
+  - Register Stackr through Wallet Standard for Solana and Sui, and add `signAndSendTransaction`.
+  - Configure an Ordinals and Runes indexer so BTC sends no longer rely on the size rule.
   - Track opt-in Hyperliquid Builder Code fee disclosure and configuration under issue #122.

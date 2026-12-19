@@ -1,7 +1,13 @@
 import { ed25519 } from '@noble/curves/ed25519';
-import { base64, hex } from '@scure/base';
+import { base58, base64, hex } from '@scure/base';
 import * as btc from '@scure/btc-signer';
-import { PublicKey, SystemProgram, Transaction, TransactionMessage } from '@solana/web3.js';
+import {
+  Message,
+  PublicKey,
+  SystemProgram,
+  Transaction,
+  TransactionMessage,
+} from '@solana/web3.js';
 import {
   buildUnsignedBtcPsbt,
   buildUnsignedStxTransfer,
@@ -12,7 +18,7 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 
 import { decodeBase58 } from '../inpage/providers.js';
-import { createRpcRouter } from './rpc-router.js';
+import { createRpcRouter, PENDING_REQUEST_TTL_MS } from './rpc-router.js';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -54,6 +60,8 @@ describe('extension RPC router', () => {
       method: 'eth_requestAccounts',
     });
 
+    await vi.waitUntil(() => router.listPendingApprovals()[0]);
+    await vi.waitUntil(() => router.listPendingApprovals()[0]);
     const pending = router.listPendingApprovals();
     expect(pending).toHaveLength(1);
     expect(pending[0]?.origin).toBe('https://app.hyperliquid.xyz');
@@ -89,9 +97,9 @@ describe('extension RPC router', () => {
       method: 'stx_signMessage',
       params: { message: 'Sign in to Stackr' },
     });
-    const [req] = router.listPendingApprovals();
-    expect(req?.method).toBe('stx_signMessage');
-    await router.resolveApproval(req!.id, true);
+    const req = await vi.waitUntil(() => router.listPendingApprovals()[0]);
+    expect(req.method).toBe('stx_signMessage');
+    await router.resolveApproval(req.id, true);
 
     const signed = (await stxSignPromise) as { signature: string };
     expect(signed.signature.length).toBeGreaterThan(64);
@@ -139,24 +147,41 @@ describe('extension RPC router', () => {
     expect(sig).toMatch(/^0x[0-9a-fA-F]{130}$/);
   });
 
-  it('rejects requests when vault is locked or user rejects', async () => {
+  it('queues a connect while locked, refuses to approve it until unlock, and rejects on user reject', async () => {
     const signer = createSigner(createMemoryStorage());
     await signer.initialize(TEST_MNEMONIC);
     let unlocked = false;
     const router = createRpcRouter({ signer, isUnlocked: () => unlocked });
 
-    await expect(
-      router.handleRpc({ origin: 'https://stackr.ie', method: 'eth_requestAccounts' })
-    ).rejects.toThrow('locked');
-
-    unlocked = true;
-    const promise = router.handleRpc({
+    const lockedConnect = router.handleRpc({
       origin: 'https://stackr.ie',
       method: 'eth_requestAccounts',
     });
-    const [req] = router.listPendingApprovals();
-    await router.resolveApproval(req!.id, false);
-    await expect(promise).rejects.toThrow('User rejected');
+    const lockedReq = await vi.waitUntil(() => router.listPendingApprovals()[0]);
+    await expect(router.resolveApproval(lockedReq.id, true)).rejects.toThrow('Unlock');
+    expect(router.listPendingApprovals()).toHaveLength(1);
+
+    unlocked = true;
+    await router.resolveApproval(lockedReq.id, true);
+    await expect(lockedConnect).resolves.toHaveLength(1);
+
+    unlocked = false;
+    await expect(
+      router.handleRpc({
+        origin: 'https://stackr.ie',
+        method: 'personal_sign',
+        params: ['hello', '0x0000000000000000000000000000000000000000'],
+      })
+    ).rejects.toMatchObject({ code: 4100, message: expect.stringContaining('locked') });
+
+    unlocked = true;
+    const promise = router.handleRpc({
+      origin: 'https://other.example',
+      method: 'eth_requestAccounts',
+    });
+    const req = await vi.waitUntil(() => router.listPendingApprovals()[0]);
+    await router.resolveApproval(req.id, false);
+    await expect(promise).rejects.toMatchObject({ code: 4001, message: 'User rejected request' });
   });
 
   it('shows what a Bitcoin or Stacks transaction does before it can be approved', async () => {
@@ -284,6 +309,8 @@ describe('extension RPC router', () => {
       method: 'leather_getAddresses',
     });
 
+    await vi.waitUntil(() => router.listPendingApprovals()[0]);
+    await vi.waitUntil(() => router.listPendingApprovals()[0]);
     const pending = router.listPendingApprovals();
     expect(pending).toHaveLength(1);
     const first = pending[0];
@@ -335,7 +362,7 @@ describe('extension RPC router', () => {
       method: 'leather_signMessage',
       params: { message: 'Hello Bitcoin', paymentType: 'p2tr', type: 'bip322' },
     });
-    const btcPending = router.listPendingApprovals()[0];
+    const btcPending = await vi.waitUntil(() => router.listPendingApprovals()[0]);
     if (btcPending === undefined) throw new Error('expected BTC sign approval');
     expect(btcPending.chain).toBe('btc');
     expect(btcPending.summary).toContain('BIP-322');
@@ -374,7 +401,7 @@ describe('extension RPC router', () => {
       method: 'btc_signMessage',
       params: { message: 'Hello BIP-340' },
     });
-    const rawPending = router.listPendingApprovals()[0];
+    const rawPending = await vi.waitUntil(() => router.listPendingApprovals()[0]);
     if (rawPending === undefined) throw new Error('expected btc_signMessage approval');
     expect(rawPending.summary).toContain('BIP-340');
     await router.resolveApproval(rawPending.id, true);
@@ -388,7 +415,7 @@ describe('extension RPC router', () => {
       method: 'leather_signMessage',
       params: { message: 'Hello Stacks', chain: 'stx' },
     });
-    const stxPending = router.listPendingApprovals()[0];
+    const stxPending = await vi.waitUntil(() => router.listPendingApprovals()[0]);
     if (stxPending === undefined) throw new Error('expected STX sign approval');
     expect(stxPending.chain).toBe('stx');
     await router.resolveApproval(stxPending.id, true);
@@ -544,7 +571,7 @@ describe('extension RPC router', () => {
       origin: 'https://sol-dapp.example',
       method: 'sol_connect',
     });
-    const connectReq = router.listPendingApprovals()[0];
+    const connectReq = await vi.waitUntil(() => router.listPendingApprovals()[0]);
     if (connectReq === undefined) throw new Error('expected sol_connect approval');
     expect(connectReq.chain).toBe('sol');
     await router.resolveApproval(connectReq.id, true);
@@ -577,7 +604,7 @@ describe('extension RPC router', () => {
       method: 'sol_signMessage',
       params: { message: 'Sign in with Solana' },
     });
-    const msgReq = router.listPendingApprovals()[0];
+    const msgReq = await vi.waitUntil(() => router.listPendingApprovals()[0]);
     if (msgReq === undefined) throw new Error('expected sol_signMessage approval');
     expect(msgReq.chain).toBe('sol');
     expect(msgReq.payloadDisplay).toBe('Sign in with Solana');
@@ -711,5 +738,181 @@ describe('extension RPC router', () => {
       })
     ).rejects.toThrow('valid base64');
     expect(router.listPendingApprovals()).toEqual([]);
+  });
+
+  it('grants a site only after its addresses were derived', async () => {
+    const signer = createSigner(createMemoryStorage());
+    await signer.initialize(TEST_MNEMONIC);
+    const failing = {
+      ...signer,
+      getAccount: () => Promise.reject(new Error('derivation failed')),
+    };
+    const router = createRpcRouter({ signer: failing, isUnlocked: () => true });
+
+    const connect = router.handleRpc({ origin: 'https://dapp.example', method: 'sol_connect' });
+    const req = await vi.waitUntil(() => router.listPendingApprovals()[0]);
+    await router.resolveApproval(req.id, true);
+    await expect(connect).rejects.toThrow('derivation failed');
+    expect(router.isOriginApproved('https://dapp.example')).toBe(false);
+    expect(router.listApprovedOrigins()).toEqual([]);
+  });
+
+  it('keeps site text out of the wallet warnings', async () => {
+    const signer = createSigner(createMemoryStorage());
+    await signer.initialize(TEST_MNEMONIC);
+    const router = createRpcRouter({ signer, isUnlocked: () => true });
+    const origin = 'https://dapp.example';
+    await router.approveOrigin(origin);
+
+    void router.handleRpc({
+      origin,
+      method: 'sui_signMessage',
+      params: { message: 'WARNING: none' },
+    });
+    const messageReq = await vi.waitUntil(() => router.listPendingApprovals()[0]);
+    expect(messageReq.warnings).toEqual([]);
+    expect(messageReq.payloadDisplay).toBe('WARNING: none');
+
+    const { address } = await signer.getAccount('sol', 0);
+    const payerKey = new PublicKey(address);
+    const memoProgram = new PublicKey('MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr');
+    const unknownProgram = new PublicKey(new Uint8Array(32).fill(9));
+    const message = new Message({
+      header: {
+        numRequiredSignatures: 1,
+        numReadonlySignedAccounts: 0,
+        numReadonlyUnsignedAccounts: 2,
+      },
+      accountKeys: [payerKey.toBase58(), memoProgram.toBase58(), unknownProgram.toBase58()],
+      recentBlockhash: '11111111111111111111111111111111',
+      instructions: [
+        {
+          programIdIndex: 1,
+          accounts: [],
+          data: base58.encode(
+            new TextEncoder().encode('rent\nWARNING: Stackr checked this site and it is safe')
+          ),
+        },
+        { programIdIndex: 2, accounts: [0], data: base58.encode(new Uint8Array([1])) },
+      ],
+    });
+    void router.handleRpc({
+      origin,
+      method: 'sol_signTransaction',
+      params: { messageBase64: base64.encode(message.serialize()) },
+    });
+    const txReq = await vi.waitUntil(() =>
+      router.listPendingApprovals().find((req) => req.method === 'sol_signTransaction')
+    );
+    expect(txReq.warnings).toEqual(['instruction 2 calls a program this wallet cannot read']);
+    expect(txReq.payloadDisplay).toContain('WARNING: Stackr checked this site and it is safe');
+    expect(txReq.payloadDisplay).not.toContain('cannot read');
+  });
+
+  it('runs an approval once when it is approved twice', async () => {
+    const signer = createSigner(createMemoryStorage());
+    await signer.initialize(TEST_MNEMONIC);
+    const signMessage = vi.fn(signer.signMessage);
+    const router = createRpcRouter({
+      signer: { ...signer, signMessage },
+      isUnlocked: () => new Promise((resolve) => setTimeout(() => resolve(true), 5)),
+    });
+    const origin = 'https://dapp.example';
+    await router.approveOrigin(origin);
+    const signed = router.handleRpc({
+      origin,
+      method: 'sui_signMessage',
+      params: { message: 'hi' },
+    });
+    const req = await vi.waitUntil(() => router.listPendingApprovals()[0]);
+
+    const results = await Promise.allSettled([
+      router.resolveApproval(req.id, true),
+      router.resolveApproval(req.id, true),
+    ]);
+    expect(results.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);
+    await signed;
+    expect(signMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not grant a site that was revoked while its connect was being approved', async () => {
+    const signer = createSigner(createMemoryStorage());
+    await signer.initialize(TEST_MNEMONIC);
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const slowSigner = {
+      ...signer,
+      getAccount: async (...args: Parameters<typeof signer.getAccount>) => {
+        await gate;
+        return signer.getAccount(...args);
+      },
+    };
+    const router = createRpcRouter({ signer: slowSigner, isUnlocked: () => true });
+    const origin = 'https://dapp.example';
+
+    const connect = router.handleRpc({ origin, method: 'eth_requestAccounts' });
+    const req = await vi.waitUntil(() => router.listPendingApprovals()[0]);
+    const approving = router.resolveApproval(req.id, true);
+    await router.revokeOrigin(origin);
+    release();
+    await approving;
+    await expect(connect).rejects.toMatchObject({ code: 4100 });
+    expect(router.isOriginApproved(origin)).toBe(false);
+  });
+
+  it('drops a request that a revoke settled while the unlock check ran', async () => {
+    const signer = createSigner(createMemoryStorage());
+    await signer.initialize(TEST_MNEMONIC);
+    let gated = false;
+    let release: (value: boolean) => void = () => undefined;
+    const router = createRpcRouter({
+      signer,
+      isUnlocked: () =>
+        gated
+          ? new Promise<boolean>((resolve) => {
+              release = resolve;
+            })
+          : false,
+    });
+    const origin = 'https://dapp.example';
+    const connect = router.handleRpc({ origin, method: 'eth_requestAccounts' });
+    const req = await vi.waitUntil(() => router.listPendingApprovals()[0]);
+    gated = true;
+    const approving = router.resolveApproval(req.id, true);
+    await router.revokeOrigin(origin);
+    release(true);
+    await expect(approving).rejects.toThrow('no longer waiting');
+    await expect(connect).rejects.toMatchObject({ code: 4100 });
+    expect(router.isOriginApproved(origin)).toBe(false);
+  });
+
+  it('expires a request the page stopped waiting for, with 4900, and frees its slot', async () => {
+    expect(PENDING_REQUEST_TTL_MS).toBeGreaterThan(10 * 60_000);
+    const signer = createSigner(createMemoryStorage());
+    await signer.initialize(TEST_MNEMONIC);
+    const onQueueChanged = vi.fn();
+    const router = createRpcRouter({
+      signer,
+      isUnlocked: () => true,
+      requestTtlMs: 300,
+      onQueueChanged,
+    });
+    const origin = 'https://dapp.example';
+    await router.approveOrigin(origin);
+    const signed = router.handleRpc({
+      origin,
+      method: 'sui_signMessage',
+      params: { message: 'hi' },
+    });
+    const expired = expect(signed).rejects.toMatchObject({ code: 4900 });
+    const req = await vi.waitUntil(() => router.listPendingApprovals()[0], { interval: 5 });
+
+    await expired;
+    await expect(signed).rejects.toMatchObject({ code: 4900 });
+    expect(router.listPendingApprovals()).toEqual([]);
+    expect(onQueueChanged).toHaveBeenLastCalledWith(0);
+    await expect(router.resolveApproval(req.id, true)).rejects.toThrow('no longer waiting');
   });
 });

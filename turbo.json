@@ -38,7 +38,7 @@
     },
     "@stackr/extension#build": {
       "dependsOn": ["^build"],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/mobile/scripts/generate-brand-assets.mjs"],
+      "inputs": ["$TURBO_DEFAULT$"],
       "outputs": ["dist/**"]
     }
   }
