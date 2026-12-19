@@ -16,6 +16,7 @@ import {
   signAndSubmitHyperliquidAction,
   subscribeEvmAccountChanges,
 } from '@/lib/hyperliquid-wallet';
+import { formatPerpUsdPrice } from '@/lib/orderbook-format';
 import { walletsAtom } from '@/lib/wallet-store';
 import {
   cancelPaperOrder,
@@ -556,7 +557,7 @@ export default function TradePage() {
                   Mark Price
                 </div>
                 <div className="font-mono text-base font-semibold mt-0.5">
-                  {formatFiat(activeMarket.markPx, 'usd')}
+                  {formatPerpUsdPrice(activeMarket.markPx)}
                 </div>
               </CardContent>
             </Card>
@@ -916,7 +917,7 @@ export default function TradePage() {
                             className="flex w-full justify-between rounded px-1 py-0.5 text-rose-400 transition-colors hover:bg-muted/60 cursor-pointer"
                             title={`Fill limit price ${level.price}`}
                           >
-                            <span>{formatFiat(level.price, 'usd')}</span>
+                            <span>{formatPerpUsdPrice(level.price)}</span>
                             <span>{level.size.toFixed(4)}</span>
                           </button>
                         ))}
@@ -924,8 +925,13 @@ export default function TradePage() {
                     <div className="border-y py-1 text-center text-[11px] text-muted-foreground">
                       Spread:{' '}
                       {bookQuery.data.spread !== null
-                        ? formatFiat(bookQuery.data.spread, 'usd')
-                        : '—'}
+                        ? formatPerpUsdPrice(
+                            bookQuery.data.spread,
+                            bookQuery.data.bids[0]?.price ??
+                              bookQuery.data.asks[0]?.price ??
+                              activeMarket?.markPx
+                          )
+                        : '-'}
                     </div>
                     <div className="space-y-0.5">
                       {bookQuery.data.bids.slice(0, 6).map((level) => (
@@ -939,7 +945,7 @@ export default function TradePage() {
                           className="flex w-full justify-between rounded px-1 py-0.5 text-emerald-400 transition-colors hover:bg-muted/60 cursor-pointer"
                           title={`Fill limit price ${level.price}`}
                         >
-                          <span>{formatFiat(level.price, 'usd')}</span>
+                          <span>{formatPerpUsdPrice(level.price)}</span>
                           <span>{level.size.toFixed(4)}</span>
                         </button>
                       ))}
