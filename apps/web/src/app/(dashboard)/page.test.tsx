@@ -1,6 +1,6 @@
 import { holdingsAtom } from '@/lib/holdings-store';
 import { walletsAtom } from '@/lib/wallet-store';
-import type { NftAsset } from '@stackr/models';
+import type { NftAsset, NftProtocol } from '@stackr/models';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { getDefaultStore } from 'jotai';
@@ -13,6 +13,8 @@ interface NftFeedResult {
   isLoading: boolean;
   isFetching: boolean;
   isError: boolean;
+  failedProtocols: NftProtocol[];
+  unavailableProtocols: NftProtocol[];
   refresh: () => void;
 }
 
