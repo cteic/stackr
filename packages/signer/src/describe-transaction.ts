@@ -107,11 +107,21 @@ export function describeBtcPsbt(
   }
 }
 
+const STX_MAINNET_TRANSACTION_VERSION = 0x00;
+const STX_TESTNET_TRANSACTION_VERSION = 0x80;
+
+/** Unknown versions throw, so a prompt never shows bytes for an unnamed network. */
+function describeStxNetwork(transactionVersion: number): string {
+  if (transactionVersion === STX_MAINNET_TRANSACTION_VERSION) return 'Network: Stacks mainnet';
+  if (transactionVersion === STX_TESTNET_TRANSACTION_VERSION) return 'Network: Stacks testnet';
+  throw new Error('unknown Stacks transaction version');
+}
+
 export function describeStxTransaction(transactionHex: string): string {
   try {
     const transaction = deserializeTransaction(transactionHex);
     const { payload } = transaction;
-    const lines: string[] = [];
+    const lines: string[] = [describeStxNetwork(transaction.transactionVersion)];
 
     switch (payload.payloadType) {
       case PayloadType.TokenTransfer:
@@ -275,6 +285,26 @@ function describeSolInstruction(
     if (disc === 9 && data.length === 1 && accounts.length >= 3) {
       return `${tokenLabel} close account ${label(accounts[0])} (destination ${label(accounts[1])})`;
     }
+    if (disc === 5 && data.length === 1 && accounts.length >= 2) {
+      return `${tokenLabel} revoke delegate on ${label(accounts[0])}`;
+    }
+    if (disc === 8 && data.length === 9 && accounts.length >= 3) {
+      const amount = readU64LE(data, 1);
+      return `${tokenLabel} burn: ${amount} raw units from ${label(accounts[0])} (mint ${label(accounts[1])})`;
+    }
+    if (disc === 15 && data.length === 10 && accounts.length >= 3) {
+      const amount = readU64LE(data, 1);
+      const decimals = data[9] ?? 0;
+      return `${tokenLabel} burn: ${formatUnits(amount, decimals, 'tokens')} from ${label(accounts[0])} (mint ${label(accounts[1])})`;
+    }
+    if (disc === 6 && data.length >= 3 && accounts.length >= 2) {
+      const authorityType = data[1] ?? 0;
+      const hasNewAuthority = data[2] === 1;
+      if (hasNewAuthority && data.length !== 35) throw new Error('malformed SetAuthority');
+      if (!hasNewAuthority && data.length !== 3) throw new Error('malformed SetAuthority');
+      const newAuthority = hasNewAuthority ? label(base58.encode(data.subarray(3, 35))) : 'nobody';
+      return `${tokenLabel} set authority (type ${authorityType}) on ${label(accounts[0])} to ${newAuthority}`;
+    }
     return `${tokenLabel} instruction #${disc} (${data.length} bytes, accounts: ${accounts.map((a) => labelSolAccount(a, ownAddress)).join(', ')})`;
   }
 
@@ -304,6 +334,50 @@ function describeSolInstruction(
       ? accounts.map((addr) => labelSolAccount(addr, ownAddress)).join(', ')
       : '(none)';
   return `Call program ${programId} (accounts: ${shownAccounts}; data ${data.length} bytes${shownData.length > 0 ? `: 0x${shownData}` : ''})`;
+}
+
+const SOL_TOKEN_WARNINGS: ReadonlyMap<number, string> = new Map([
+  [4, 'lets a delegate move your tokens'],
+  [5, 'changes who may move your tokens'],
+  [6, 'changes the authority of a token account or mint'],
+  [8, 'destroys tokens'],
+  [9, 'closes a token account'],
+  [13, 'lets a delegate move your tokens'],
+  [15, 'destroys tokens'],
+]);
+
+/** Token instructions that move or create value in the expected way. */
+const SOL_ROUTINE_TOKEN_INSTRUCTIONS: ReadonlySet<number> = new Set([3, 12]);
+
+/** System Program instructions this wallet reads as routine: CreateAccount, Transfer, TransferWithSeed. */
+const SOL_ROUTINE_SYSTEM_INSTRUCTIONS: ReadonlySet<number> = new Set([0, 2, 11]);
+
+/**
+ * A warning for any instruction that is not a plain transfer, so an unusual
+ * request never reads as routine on the approval prompt. Null means routine.
+ */
+function solInstructionWarning(programId: string, data: Uint8Array): string | null {
+  if (programId === SOL_SYSTEM_PROGRAM) {
+    const kind = data.length >= 4 ? readU32LE(data, 0) : -1;
+    if (SOL_ROUTINE_SYSTEM_INSTRUCTIONS.has(kind)) return null;
+    return kind === 1
+      ? 'hands control of an account to another program'
+      : 'is a System Program instruction this wallet does not recognise';
+  }
+  if (programId === SOL_TOKEN_PROGRAM || programId === SOL_TOKEN_2022_PROGRAM) {
+    const disc = data[0] ?? -1;
+    if (SOL_ROUTINE_TOKEN_INSTRUCTIONS.has(disc)) return null;
+    return SOL_TOKEN_WARNINGS.get(disc) ?? 'is a token instruction this wallet does not recognise';
+  }
+  if (
+    programId === SOL_ATA_PROGRAM ||
+    programId === SOL_COMPUTE_BUDGET_PROGRAM ||
+    programId === SOL_MEMO_PROGRAM_V1 ||
+    programId === SOL_MEMO_PROGRAM_V2
+  ) {
+    return null;
+  }
+  return 'calls a program this wallet cannot read';
 }
 
 /**
@@ -406,6 +480,10 @@ export function describeSolTransaction(messageBase64: string, ownAddress?: strin
       ),
       `Recent blockhash: ${recentBlockhash}`,
     ];
+    instructions.forEach((ix, idx) => {
+      const warning = solInstructionWarning(ix.programId, ix.data);
+      if (warning !== null) lines.push(`WARNING: instruction ${idx + 1} ${warning}`);
+    });
     return lines.join('\n');
   } catch (err) {
     if (err instanceof SignerError) {

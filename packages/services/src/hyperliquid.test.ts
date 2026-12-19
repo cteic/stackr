@@ -6,9 +6,12 @@ import {
   fetchHyperliquidAccount,
   fetchHyperliquidCandles,
   fetchHyperliquidMarkets,
+  fetchHyperliquidMaxBuilderFee,
   fetchHyperliquidOpenOrders,
   fetchHyperliquidOrderBook,
   formatHyperliquidDecimal,
+  formatHyperliquidPrice,
+  formatHyperliquidSize,
   HYPERLIQUID_INFO_URL,
   HYPERLIQUID_TESTNET_INFO_URL,
 } from './hyperliquid.js';
@@ -280,6 +283,27 @@ describe('hyperliquid services', () => {
     ]);
   });
 
+  it('reads the approved builder fee and refuses a reply that is not a fee', async () => {
+    const user = '0x1111111111111111111111111111111111111111';
+    const builder = '0xABCDEFabcdefABCDEFabcdefABCDEFabcdefABCD';
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(() => Promise.resolve(mockJsonResponse(10)));
+    await expect(fetchHyperliquidMaxBuilderFee(user, builder)).resolves.toBe(10);
+    expect(fetchMock).toHaveBeenCalledWith(
+      HYPERLIQUID_INFO_URL,
+      expect.objectContaining({
+        body: JSON.stringify({ type: 'maxBuilderFee', user, builder: builder.toLowerCase() }),
+      })
+    );
+
+    fetchMock.mockImplementation(() => Promise.resolve(mockJsonResponse({ fee: 10 })));
+    await expect(fetchHyperliquidMaxBuilderFee(user, builder)).rejects.toThrow();
+    await expect(fetchHyperliquidMaxBuilderFee('nope', builder)).rejects.toThrow(
+      'valid 0x EVM addresses'
+    );
+  });
+
   it('reads every market input from Testnet when asked to', async () => {
     const fetchMock = vi
       .spyOn(globalThis, 'fetch')
@@ -295,5 +319,57 @@ describe('hyperliquid services', () => {
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(
       Array.from({ length: 5 }, () => HYPERLIQUID_TESTNET_INFO_URL)
     );
+  });
+
+  describe('Hyperliquid tick and lot rounding', () => {
+    it('rounds an ETH perp price to 5 significant figures', () => {
+      // ETH perp: szDecimals 4, so at most 2 price decimals.
+      expect(formatHyperliquidPrice(3456.75, 4)).toBe('3456.8');
+      expect(formatHyperliquidPrice(3456.7, 4)).toBe('3456.7');
+    });
+
+    it('rounds a BTC size down to 5 size decimals', () => {
+      expect(formatHyperliquidSize(0.123456, 5)).toBe('0.12345');
+      expect(formatHyperliquidSize(0.1, 5)).toBe('0.1');
+    });
+
+    it('keeps an integer price of any length', () => {
+      expect(formatHyperliquidPrice(123456, 5)).toBe('123456');
+      expect(formatHyperliquidPrice(98765.4, 5)).toBe('98765');
+    });
+
+    it('applies the documented perp examples', () => {
+      expect(formatHyperliquidPrice(1234.56, 0)).toBe('1234.6');
+      expect(formatHyperliquidPrice(0.001234, 0)).toBe('0.001234');
+      expect(formatHyperliquidPrice(0.0012345, 0)).toBe('0.001235');
+      expect(formatHyperliquidPrice(0.012345, 1)).toBe('0.01235');
+      expect(formatHyperliquidPrice(0.012345, 2)).toBe('0.0123');
+    });
+
+    it('allows 8 - szDecimals price decimals on spot', () => {
+      expect(formatHyperliquidPrice(0.0001234, 1, 'spot')).toBe('0.0001234');
+      expect(formatHyperliquidPrice(0.0001234, 3, 'spot')).toBe('0.00012');
+    });
+
+    it('refuses a size that rounds to zero', () => {
+      expect(() => formatHyperliquidSize(0.000004, 5)).toThrow(/rounds to zero/);
+    });
+
+    it('expands numbers JavaScript prints in exponent form', () => {
+      expect(formatHyperliquidPrice(1e-7, 0, 'spot')).toBe('0.0000001');
+      expect(formatHyperliquidSize(1e21, 0)).toBe('1000000000000000000000');
+    });
+
+    it('rounds the order action when the market size decimals are given', () => {
+      const action = buildHyperliquidLimitOrderAction({
+        assetIndex: 0,
+        isBuy: true,
+        limitPx: 101234.56,
+        size: 0.123456,
+        szDecimals: 5,
+      });
+      expect(action.orders[0].p).toBe('101235');
+      expect(action.orders[0].s).toBe('0.12345');
+    });
   });
 });

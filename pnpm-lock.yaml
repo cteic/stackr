@@ -694,6 +694,9 @@ importers:
 
   packages/models:
     dependencies:
+      viem:
+        specifier: ^2.58.8
+        version: 2.58.8(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@6.0.6)(zod@4.6.7)
       zod:
         specifier: ^4.6.6
         version: 4.6.7
@@ -750,6 +753,9 @@ importers:
 
   packages/services:
     dependencies:
+      '@scure/base':
+        specifier: ^1.2.6
+        version: 1.2.6
       '@stackr/models':
         specifier: workspace:*
         version: link:../models

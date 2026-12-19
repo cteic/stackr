@@ -219,11 +219,14 @@ describe('broadcastBtcTx', () => {
 
     const result = await broadcastBtcTx('020000000001deadbeef');
     expect(result).toEqual({ txid: TXID_1 });
-    expect(fetchMock).toHaveBeenCalledWith('https://blockstream.info/api/tx', {
-      method: 'POST',
-      headers: { 'content-type': 'text/plain' },
-      body: '020000000001deadbeef',
-    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://blockstream.info/api/tx',
+      expect.objectContaining({
+        method: 'POST',
+        headers: { 'content-type': 'text/plain' },
+        body: '020000000001deadbeef',
+      })
+    );
   });
 
   it('rejects malformed raw tx hex before fetching', async () => {

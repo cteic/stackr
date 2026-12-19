@@ -1,6 +1,17 @@
 import { z } from 'zod';
 
 import { assertValidAddress } from './address-guard.js';
+import {
+  ALREADY_KNOWN_PATTERN,
+  getForBroadcastCheck,
+  isUncertainHttpStatus,
+  postForBroadcast,
+  toRebroadcastOutcome,
+  unwrapBroadcastOutcome,
+  type BroadcastOutcome,
+  type RebroadcastOutcome,
+} from './broadcast-outcome.js';
+import { tryBtcTxidFromRawHex } from './btc-txid.js';
 import { parseOrThrow } from './validate.js';
 
 const BLOCKSTREAM_API = 'https://blockstream.info/api';
@@ -214,27 +225,70 @@ export function selectBtcUtxos(params: SelectBtcUtxosParams): BtcUtxoSelection {
   throw new Error('Insufficient BTC balance');
 }
 
-export async function broadcastBtcTx(rawTxHex: string): Promise<{ txid: string }> {
+/**
+ * Broadcast a signed BTC transaction and say what happened. Never throws for a
+ * node or network failure: see `BroadcastOutcome`. The signed hex comes back
+ * on an uncertain result so the same bytes can be sent again.
+ */
+export async function broadcastBtcTxOutcome(rawTxHex: string): Promise<BroadcastOutcome<string>> {
   const normalizedHex = rawTxHex.trim();
   if (!EVEN_HEX_REGEX.test(normalizedHex)) {
     throw new Error('Invalid raw BTC transaction hex');
   }
 
-  const res = await fetch(`${BLOCKSTREAM_API}/tx`, {
-    method: 'POST',
+  const res = await postForBroadcast(`${BLOCKSTREAM_API}/tx`, {
     headers: { 'content-type': 'text/plain' },
     body: normalizedHex,
   });
-
-  if (!res.ok) {
-    const detail = (await res.text().catch(() => '')).trim();
-    throw new Error(
-      `Failed to broadcast BTC transaction: ${res.status} ${res.statusText}${detail ? ` — ${detail}` : ''}`
-    );
+  if (res.kind === 'network') {
+    return { status: 'uncertain', reason: `BTC broadcast: ${res.reason}`, signed: normalizedHex };
   }
 
-  const rawTxid = (await res.text()).trim();
-  const txid = parseOrThrow(BtcBroadcastTxidSchema, rawTxid, 'btc.broadcastTx(ingress)');
+  const detail = res.text.trim();
+  if (!res.ok) {
+    const reason = `Failed to broadcast BTC transaction: ${res.status} ${res.statusText}${detail ? ` — ${detail}` : ''}`;
+    if (ALREADY_KNOWN_PATTERN.test(detail)) {
+      const txid = tryBtcTxidFromRawHex(normalizedHex);
+      if (txid !== undefined) return { status: 'accepted', txid };
+      return { status: 'uncertain', reason, signed: normalizedHex };
+    }
+    if (isUncertainHttpStatus(res.status)) {
+      return { status: 'uncertain', reason, signed: normalizedHex };
+    }
+    return { status: 'rejected', reason, httpStatus: res.status };
+  }
 
-  return { txid: txid.toLowerCase() };
+  const parsed = BtcBroadcastTxidSchema.safeParse(detail);
+  if (!parsed.success) {
+    return {
+      status: 'uncertain',
+      reason: `btc.broadcastTx(ingress) failed validation: ${parsed.error.message}`,
+      signed: normalizedHex,
+    };
+  }
+  return { status: 'accepted', txid: parsed.data.toLowerCase() };
+}
+
+/**
+ * Send the same signed BTC transaction again after an uncertain result. A
+ * refusal is never final here: if the node refuses, the txid is looked up, and
+ * a transaction the indexer knows counts as accepted. Anything else is
+ * uncertain, so the app never signs a second payment.
+ */
+export async function rebroadcastBtcTxOutcome(
+  rawTxHex: string
+): Promise<RebroadcastOutcome<string>> {
+  const outcome = await broadcastBtcTxOutcome(rawTxHex);
+  if (outcome.status !== 'rejected') return outcome;
+  const normalizedHex = rawTxHex.trim();
+  const txid = tryBtcTxidFromRawHex(normalizedHex);
+  if (txid !== undefined) {
+    const status = await getForBroadcastCheck(`${BLOCKSTREAM_API}/tx/${txid}/status`);
+    if (status.kind === 'response' && status.ok) return { status: 'accepted', txid };
+  }
+  return toRebroadcastOutcome(outcome, normalizedHex);
+}
+
+export async function broadcastBtcTx(rawTxHex: string): Promise<{ txid: string }> {
+  return unwrapBroadcastOutcome(await broadcastBtcTxOutcome(rawTxHex));
 }
