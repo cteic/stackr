@@ -4,6 +4,7 @@ import { ChainCoin } from '@/components/chain-coin';
 import { isDemoWallet } from '@/lib/demo-portfolio';
 import { useEnsName } from '@/lib/ens-queries';
 import { isEthAddress } from '@/lib/eth-address';
+import { maskFiat } from '@/lib/mask-fiat';
 import { walletHref } from '@/lib/wallet-href';
 import { createPortfolioRowView } from '@stackr/features';
 import type { Balance, Currency, Price, Wallet } from '@stackr/models';
@@ -81,7 +82,7 @@ export function WalletCard({
                   </span>
                 )}
                 <span className="font-mono text-sm tabular-nums text-foreground">
-                  {view.symbolText}
+                  {maskFiat(view.symbolText, hideBalance)}
                 </span>
               </div>
             ) : (
