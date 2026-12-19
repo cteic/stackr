@@ -47,4 +47,15 @@ describe('send flow', () => {
       reason: 'nonce too low',
     });
   });
+
+  it('never offers Confirm after a refused re-send', () => {
+    const step = stepForOutcome({
+      status: 'possiblySent',
+      chain: 'eth',
+      reason: 'nonce too low',
+      retryId: 'send-2',
+    });
+    expect(step).toEqual({ kind: 'possiblySent', reason: 'nonce too low', retryId: 'send-2' });
+    expect(canConfirmSend(step, true, false)).toBe(false);
+  });
 });

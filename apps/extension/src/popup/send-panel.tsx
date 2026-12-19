@@ -121,7 +121,7 @@ export function SendPanel({ fromAddresses, balances, commands, onSent }: SendPan
   }
 
   async function handleCheckAgain() {
-    if (step.kind !== 'uncertain' || busy) return;
+    if ((step.kind !== 'uncertain' && step.kind !== 'possiblySent') || busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -234,6 +234,22 @@ export function SendPanel({ fromAddresses, balances, commands, onSent }: SendPan
           </div>
           <div style={styles.muted}>Reason: {step.reason}</div>
           <button style={styles.primaryBtn} disabled={busy} onClick={() => void handleCheckAgain()}>
+            {busy ? 'Checking…' : 'Check again'}
+          </button>
+        </div>
+      ) : null}
+
+      {step.kind === 'possiblySent' ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div role="alert" style={styles.warningBox}>
+            This may already have been sent. Check activity before sending again.
+          </div>
+          <div style={styles.muted}>The network said: {step.reason}</div>
+          <button
+            style={styles.secondaryBtn}
+            disabled={busy}
+            onClick={() => void handleCheckAgain()}
+          >
             {busy ? 'Checking…' : 'Check again'}
           </button>
         </div>

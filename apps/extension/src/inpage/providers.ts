@@ -334,6 +334,7 @@ export function createEthereumProvider(
   events?.onGrantsRemoved((chains) => {
     if (chains.includes('eth')) notifyAccountsIfChanged([]);
   });
+  events?.onLocked(() => notifyAccountsIfChanged([]));
 
   return {
     isStackr: true,

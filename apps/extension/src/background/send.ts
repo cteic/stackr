@@ -52,6 +52,8 @@ const SUI_DECIMALS = 9;
 const STX_MAX_MEMO_BYTES = 34;
 /** A quote older than this must be reviewed again before it can be signed. */
 export const SEND_QUOTE_TTL_MS = 5 * 60_000;
+/** How long a signed transaction is kept for "Check again". */
+export const SEND_RETRY_TTL_MS = 30 * 60_000;
 export const SEND_RETRY_STORAGE_KEY = 'stackr.sendRetries.v1';
 
 export type BtcFeeTier = 'slow' | 'medium' | 'fast';
@@ -210,11 +212,36 @@ interface QuoteEntry {
 const SuiSignedSchema = z.object({ txBytesBase64: z.string(), signatureBase64: z.string() });
 
 const RetryEntrySchema = z.discriminatedUnion('chain', [
-  z.object({ chain: z.literal('btc'), signed: z.string(), feeLabel: z.string() }),
-  z.object({ chain: z.literal('stx'), signed: z.string(), feeLabel: z.string() }),
-  z.object({ chain: z.literal('eth'), signed: z.string(), feeLabel: z.string() }),
-  z.object({ chain: z.literal('sol'), signed: z.string(), feeLabel: z.string() }),
-  z.object({ chain: z.literal('sui'), signed: SuiSignedSchema, feeLabel: z.string() }),
+  z.object({
+    chain: z.literal('btc'),
+    signed: z.string(),
+    feeLabel: z.string(),
+    createdAt: z.number(),
+  }),
+  z.object({
+    chain: z.literal('stx'),
+    signed: z.string(),
+    feeLabel: z.string(),
+    createdAt: z.number(),
+  }),
+  z.object({
+    chain: z.literal('eth'),
+    signed: z.string(),
+    feeLabel: z.string(),
+    createdAt: z.number(),
+  }),
+  z.object({
+    chain: z.literal('sol'),
+    signed: z.string(),
+    feeLabel: z.string(),
+    createdAt: z.number(),
+  }),
+  z.object({
+    chain: z.literal('sui'),
+    signed: SuiSignedSchema,
+    feeLabel: z.string(),
+    createdAt: z.number(),
+  }),
 ]);
 
 type RetryEntry = z.infer<typeof RetryEntrySchema>;
@@ -264,8 +291,8 @@ export interface SendService {
   quote(input: SendQuoteInput): Promise<SendQuoteView>;
   confirm(quoteId: string, options: { acknowledgeHeuristic: boolean }): Promise<SendOutcomeView>;
   rebroadcast(retryId: string): Promise<SendOutcomeView>;
-  /** Forget every quote, such as when the wallet locks. */
-  clearQuotes(): void;
+  /** Forget every quote and signed transaction, such as when the wallet locks or changes. */
+  clear(): Promise<void>;
 }
 
 function requireRecipient(chain: SignerChain, raw: string): string {
@@ -325,6 +352,11 @@ export function createSendService(deps: {
     return parsed.success ? parsed.data : {};
   }
 
+  function isFresh(entry: RetryEntry): boolean {
+    const age = now() - entry.createdAt;
+    return age >= 0 && age <= SEND_RETRY_TTL_MS;
+  }
+
   async function writeRetry(id: string, entry: RetryEntry | null): Promise<void> {
     if (deps.retryStorage === undefined) {
       if (entry === null) memoryRetries.delete(id);
@@ -341,7 +373,8 @@ export function createSendService(deps: {
   async function toOutcomeView(
     outcome: BroadcastOutcome<RetryEntry['signed']>,
     retry: RetryEntry,
-    retryId: string
+    retryId: string,
+    resent: boolean
   ): Promise<SendOutcomeView> {
     if (outcome.status === 'accepted') {
       await writeRetry(retryId, null);
@@ -351,6 +384,12 @@ export function createSendService(deps: {
         txid: outcome.txid,
         feeLabel: retry.feeLabel,
       };
+    }
+    if (outcome.status === 'rejected' && resent) {
+      // A node refuses bytes it already has ("nonce too low", "already known",
+      // inputs spent), so after a re-send a refusal can mean it was sent.
+      await writeRetry(retryId, retry);
+      return { status: 'possiblySent', chain: retry.chain, reason: outcome.reason, retryId };
     }
     if (outcome.status === 'rejected') {
       await writeRetry(retryId, null);
@@ -558,6 +597,7 @@ export function createSendService(deps: {
         }
         const retry: RetryEntry = {
           chain: 'btc',
+          createdAt: now(),
           signed: signed.signedTransaction,
           feeLabel: btcLabel(plan.feeSats),
         };
@@ -581,6 +621,7 @@ export function createSendService(deps: {
         }
         const retry: RetryEntry = {
           chain: 'stx',
+          createdAt: now(),
           signed: signed.signedTransaction,
           feeLabel: `${formatBaseUnitsExact(stored.quote.feeMicroStx, STX_DECIMALS)} STX`,
         };
@@ -605,6 +646,7 @@ export function createSendService(deps: {
         }
         const retry: RetryEntry = {
           chain: 'eth',
+          createdAt: now(),
           signed: signed.signedTransaction,
           feeLabel: `at most ${formatBaseUnitsExact(unsigned.maxFeeWei, ETH_DECIMALS)} ETH`,
         };
@@ -628,6 +670,7 @@ export function createSendService(deps: {
         }
         const retry: RetryEntry = {
           chain: 'sol',
+          createdAt: now(),
           signed: signed.signedTransaction,
           feeLabel: `${formatBaseUnitsExact(stored.feeLamports, SOL_DECIMALS)} SOL`,
         };
@@ -649,6 +692,7 @@ export function createSendService(deps: {
         const suiSigned = { txBytesBase64, signatureBase64: signed.signature };
         const retry: RetryEntry = {
           chain: 'sui',
+          createdAt: now(),
           signed: suiSigned,
           feeLabel: `at most ${formatBaseUnitsExact(stored.fee.gasBudgetMist, SUI_DECIMALS)} SUI`,
         };
@@ -676,20 +720,23 @@ export function createSendService(deps: {
         throw new Error('This fee quote has expired. Review the send again for a fresh fee.');
       }
       const { retry, outcome } = await signAndBroadcast(entry.stored, acknowledgeHeuristic);
-      return toOutcomeView(outcome, retry, makeId());
+      return toOutcomeView(outcome, retry, makeId(), false);
     },
 
     async rebroadcast(retryId) {
       const retries = await readRetries();
       const retry = retries[retryId];
-      if (retry === undefined) {
+      if (retry === undefined || !isFresh(retry)) {
+        if (retry !== undefined) await writeRetry(retryId, null);
         throw new Error('There is no signed transaction to check again. Look for it in Activity.');
       }
-      return toOutcomeView(await broadcastRetry(retry), retry, retryId);
+      return toOutcomeView(await broadcastRetry(retry), retry, retryId, true);
     },
 
-    clearQuotes() {
+    async clear() {
       quotes.clear();
+      memoryRetries.clear();
+      await deps.retryStorage?.remove(SEND_RETRY_STORAGE_KEY);
     },
   };
 }

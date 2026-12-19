@@ -9,8 +9,13 @@ import {
   type StackrSigner,
 } from '@stackr/signer';
 
-import type { DappRpcResponse } from '../bridge-messages.js';
-import type { ChromeApi, ChromeMessageSender } from '../chrome-types.js';
+import {
+  WALLET_EVENT_CHANNEL,
+  type DappRpcResponse,
+  type WalletEvent,
+  type WalletEventBody,
+} from '../bridge-messages.js';
+import type { ChromeApi, ChromeMessageSender, ChromeStorageArea } from '../chrome-types.js';
 import {
   DappRpcMessageSchema,
   PopupCommandSchema,
@@ -29,10 +34,24 @@ import { saveNewVault, VAULT_LOCAL_KEY } from '../vault/storage.js';
 import { createApprovalWindowManager } from './approval-window.js';
 import { createRpcRouter, type RpcRouter } from './rpc-router.js';
 import { createSendService, type SendNetwork, type SendService } from './send.js';
+import { createTabRegistry } from './tab-registry.js';
 
 export const SESSION_MNEMONIC_KEY = 'stackr.session.mnemonic';
 export const LOCK_ALARM_NAME = 'stackr-auto-lock';
 export const AUTO_LOCK_MINUTES = 15;
+
+/**
+ * Popup commands that count as the user using the wallet, so they push the
+ * auto-lock back. `getState` is not one: the prompt window calls it whenever
+ * a site queues a request, and a site must not keep the wallet unlocked.
+ */
+const ACTIVITY_COMMANDS: ReadonlySet<PopupCommand['type']> = new Set<PopupCommand['type']>([
+  'resolveApproval',
+  'revokeOrigin',
+  'quoteSend',
+  'confirmSend',
+  'rebroadcastSend',
+]);
 
 export interface BackgroundDeps {
   chromeApi: ChromeApi;
@@ -55,16 +74,31 @@ export interface Background {
 }
 
 /**
- * Only the extension's own pages may use the popup channel. A content script
- * shares the extension id, so the id alone is not enough: its `url` and
- * `origin` are the web page's, never `chrome-extension://<id>/`.
+ * Only the extension's own popup page may use the popup channel. A content
+ * script shares the extension id, so the id alone is not enough: its `url`
+ * and `origin` are the web page's, never `chrome-extension://<id>/`. The
+ * toolbar popup and the prompt window both load `popup.html`.
  */
 export function isTrustedPopupSender(sender: ChromeMessageSender, chromeApi: ChromeApi): boolean {
   if (sender.id !== chromeApi.runtime.id) return false;
-  const base = chromeApi.runtime.getURL('');
-  if (typeof sender.url !== 'string' || !sender.url.startsWith(base)) return false;
-  if (sender.origin !== undefined && `${sender.origin}/` !== base) return false;
-  return true;
+  if (sender.origin !== `chrome-extension://${chromeApi.runtime.id}`) return false;
+  if (typeof sender.url !== 'string') return false;
+  const [page] = sender.url.split(/[?#]/);
+  return page === chromeApi.runtime.getURL('popup.html');
+}
+
+/**
+ * Keep an area away from content scripts. Resolves false when the browser
+ * cannot, so the caller can stop trusting what the area holds.
+ */
+async function restrictToExtension(area: ChromeStorageArea): Promise<boolean> {
+  if (area.setAccessLevel === undefined) return false;
+  try {
+    await area.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Origin of a content script message, as the browser reported it. */
@@ -104,6 +138,10 @@ export function createBackground(deps: BackgroundDeps): Background {
   };
 
   const signer = createSigner(sessionStorageAdapter);
+  const tabRegistry = createTabRegistry(chromeApi.storage.session);
+  // Web pages can read and write local storage until this applies. If it
+  // cannot, grants in local storage may have been written by a page.
+  const localRestricted = restrictToExtension(chromeApi.storage.local);
 
   async function isUnlocked(): Promise<boolean> {
     const current = await sessionStorageAdapter.get(MNEMONIC_STORAGE_KEY);
@@ -122,10 +160,27 @@ export function createBackground(deps: BackgroundDeps): Background {
     );
   });
 
+  /** Tell the open tabs of one site, and no other, about a wallet event. */
+  async function notifySite(origin: string, body: WalletEventBody): Promise<void> {
+    const tabs = chromeApi.tabs;
+    if (tabs === undefined) return;
+    const message: WalletEvent = { ...body, channel: WALLET_EVENT_CHANNEL, origin };
+    const tabIds = await tabRegistry.tabsFor(origin);
+    await Promise.all(
+      tabIds.map((tabId) =>
+        tabs.sendMessage(tabId, message).catch(() => tabRegistry.forget(origin, tabId))
+      )
+    );
+  }
+
   const router: RpcRouter = createRpcRouter({
     signer,
     isUnlocked,
     storage: { local: chromeApi.storage.local, session: chromeApi.storage.session },
+    trustStoredGrants: localRestricted,
+    onGrantsRemoved: (origin, chains) => {
+      void notifySite(origin, { event: 'grantsRemoved', chains });
+    },
     onApprovalQueued: () => {
       void approvalWindow.open();
     },
@@ -138,6 +193,7 @@ export function createBackground(deps: BackgroundDeps): Background {
     // The mnemonic sits in session storage while unlocked: keep it away from
     // content scripts, which Chrome would otherwise let read the session area.
     await chromeApi.storage.session.setAccessLevel?.({ accessLevel: 'TRUSTED_CONTEXTS' });
+    await localRestricted;
     await router.ready;
     await approvalWindow.closeStale();
   }
@@ -152,9 +208,12 @@ export function createBackground(deps: BackgroundDeps): Background {
   async function lockVault(): Promise<void> {
     await chromeApi.storage.session.remove(SESSION_MNEMONIC_KEY);
     await chromeApi.alarms.clear(LOCK_ALARM_NAME);
-    sends.clearQuotes();
+    await sends.clear();
     await router.rejectAllPending(
       new ProviderRpcError(RPC_ERROR_CODES.unauthorized, 'Stackr Wallet was locked')
+    );
+    await Promise.all(
+      router.listApprovedOrigins().map(({ origin }) => notifySite(origin, { event: 'locked' }))
     );
   }
 
@@ -190,6 +249,7 @@ export function createBackground(deps: BackgroundDeps): Background {
   }
 
   async function startSession(mnemonic: string): Promise<void> {
+    await sends.clear();
     await sessionStorageAdapter.set(MNEMONIC_STORAGE_KEY, mnemonic);
     await resetAutoLockAlarm();
   }
@@ -199,8 +259,7 @@ export function createBackground(deps: BackgroundDeps): Background {
   }
 
   async function runPopupCommand(command: PopupCommand): Promise<unknown> {
-    // Any popup use while unlocked pushes the auto-lock back: an idle timer.
-    if (command.type !== 'lock' && (await isUnlocked())) {
+    if (ACTIVITY_COMMANDS.has(command.type) && (await isUnlocked())) {
       await resetAutoLockAlarm();
     }
     switch (command.type) {
@@ -280,6 +339,8 @@ export function createBackground(deps: BackgroundDeps): Background {
       });
       return;
     }
+    const tabId = sender.tab?.id;
+    if (tabId !== undefined) void tabRegistry.remember(origin, tabId);
     void ready
       .then(() => router.handleRpc({ origin, method, params }))
       .then((result) => sendResponse({ ok: true, result }))

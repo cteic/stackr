@@ -3,9 +3,9 @@ import {
   DAPP_RPC_CHANNEL,
   parseDappRpcResponse,
   parseInpageRequest,
+  parseWalletEvent,
 } from '../bridge-messages.js';
 import { getChromeApi } from '../chrome-types.js';
-import { GRANTS_STORAGE_KEY, lostChains, parseGrants } from '../grants.js';
 import { RPC_ERROR_CODES } from '../rpc-errors.js';
 
 /**
@@ -67,19 +67,12 @@ window.addEventListener('message', (event: MessageEvent) => {
     });
 });
 
-// Tell the page when this site loses a chain grant, so its provider can emit
-// `accountsChanged` / `disconnect` instead of still looking connected.
-chromeApi.storage.onChanged?.addListener((changes, areaName) => {
-  if (areaName !== 'local') return;
-  const change = changes[GRANTS_STORAGE_KEY];
-  if (change === undefined) return;
-  const origin = window.location.origin;
-  const before = parseGrants(change.oldValue)[origin] ?? [];
-  const after = parseGrants(change.newValue)[origin] ?? [];
-  const lost = lostChains(before, after);
-  if (lost.length === 0) return;
-  window.postMessage(
-    { source: CONTENT_SOURCE, event: 'grantsRemoved', chains: lost },
-    window.location.origin
-  );
+// The worker tells this tab when the site loses a chain grant or the wallet
+// locks, so its providers can emit `accountsChanged` / `disconnect`.
+chromeApi.runtime.onMessage.addListener((message, sender) => {
+  if (sender.id !== chromeApi.runtime.id) return;
+  const walletEvent = parseWalletEvent(message);
+  if (walletEvent === null || walletEvent.origin !== window.location.origin) return;
+  const { channel: _channel, origin: _origin, ...body } = walletEvent;
+  window.postMessage({ source: CONTENT_SOURCE, ...body }, window.location.origin);
 });

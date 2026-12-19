@@ -1,6 +1,6 @@
 import type { SignerChain } from '@stackr/signer';
 
-import { INPAGE_SOURCE, parseContentGrantEvent, parseContentReply } from '../bridge-messages.js';
+import { INPAGE_SOURCE, parseContentReply, parseContentWalletEvent } from '../bridge-messages.js';
 import { isRpcErrorCode, ProviderRpcError, RPC_ERROR_CODES } from '../rpc-errors.js';
 
 /** Long enough for a person to read and answer a prompt; short enough not to leak forever. */
@@ -10,6 +10,8 @@ export type GrantsRemovedListener = (chains: SignerChain[]) => void;
 
 export interface GrantEvents {
   onGrantsRemoved(listener: GrantsRemovedListener): void;
+  /** The wallet locked: accounts stay hidden until the user unlocks. */
+  onLocked(listener: () => void): void;
 }
 
 export interface InpageBridge extends GrantEvents {
@@ -38,6 +40,7 @@ export function createInpageBridge(options: {
   const timeoutMs = options.timeoutMs ?? INPAGE_REQUEST_TIMEOUT_MS;
   const inflight = new Map<string, PendingCall>();
   const grantListeners = new Set<GrantsRemovedListener>();
+  const lockListeners = new Set<() => void>();
   let nextId = 0;
   const makeId =
     options.makeId ??
@@ -83,11 +86,15 @@ export function createInpageBridge(options: {
     },
 
     handleMessage(data) {
-      const grantEvent = parseContentGrantEvent(data);
-      if (grantEvent !== null) {
-        for (const listener of grantListeners) {
+      const walletEvent = parseContentWalletEvent(data);
+      if (walletEvent !== null) {
+        const notify =
+          walletEvent.event === 'locked'
+            ? [...lockListeners].map((listener) => () => listener())
+            : [...grantListeners].map((listener) => () => listener(walletEvent.chains));
+        for (const run of notify) {
           try {
-            listener(grantEvent.chains);
+            run();
           } catch {
             // One provider failing must not stop the others hearing it.
           }
@@ -108,6 +115,10 @@ export function createInpageBridge(options: {
 
     onGrantsRemoved(listener) {
       grantListeners.add(listener);
+    },
+
+    onLocked(listener) {
+      lockListeners.add(listener);
     },
 
     inflightCount: () => inflight.size,

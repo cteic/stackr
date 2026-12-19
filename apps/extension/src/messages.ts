@@ -70,6 +70,7 @@ export const PendingApprovalSchema = z.object({
   method: z.string(),
   summary: z.string(),
   payloadDisplay: z.string(),
+  warnings: z.array(z.string()),
   createdAt: z.string(),
 });
 
@@ -124,6 +125,13 @@ export const SendOutcomeViewSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('rejected'), chain: WalletChainSchema, reason: z.string() }),
   z.object({
     status: z.literal('uncertain'),
+    chain: WalletChainSchema,
+    reason: z.string(),
+    retryId: z.string(),
+  }),
+  /** A re-send was refused, which can mean the first send landed. */
+  z.object({
+    status: z.literal('possiblySent'),
     chain: WalletChainSchema,
     reason: z.string(),
     retryId: z.string(),

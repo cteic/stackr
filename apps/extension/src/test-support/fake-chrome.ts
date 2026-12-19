@@ -9,15 +9,19 @@ type ChangeListener = (changes: Record<string, ChromeStorageChange>, areaName: s
 
 export interface FakeStorageArea extends ChromeStorageArea {
   readonly data: Map<string, unknown>;
+  /** The level last set, or null while Chrome's default applies. */
+  readonly access: { level: string | null; failWith: Error | null };
 }
 
 function createArea(areaName: string, listeners: Set<ChangeListener>): FakeStorageArea {
   const data = new Map<string, unknown>();
+  const access: FakeStorageArea['access'] = { level: null, failWith: null };
   function clone(value: unknown): unknown {
     return value === undefined ? undefined : structuredClone(value);
   }
   return {
     data,
+    access,
     async get(keys) {
       const out: Record<string, unknown> = {};
       for (const key of typeof keys === 'string' ? [keys] : keys) {
@@ -42,8 +46,9 @@ function createArea(areaName: string, listeners: Set<ChangeListener>): FakeStora
       }
       for (const listener of listeners) listener(changes, areaName);
     },
-    async setAccessLevel() {
-      // Recorded by Chrome; nothing to do in memory.
+    async setAccessLevel({ accessLevel }) {
+      if (access.failWith !== null) throw access.failWith;
+      access.level = accessLevel;
     },
   };
 }
@@ -55,6 +60,10 @@ export interface FakeBrowser {
   alarms: Map<string, number>;
   openWindows: Set<number>;
   createdWindows: number[];
+  /** Messages the worker sent to tabs, in order. */
+  tabMessages: { tabId: number; message: unknown }[];
+  /** Tabs with no content script listening: sending to them fails. */
+  closedTabs: Set<number>;
   /** A fresh `ChromeApi` over the same storage, as a restarted worker would see it. */
   api(): FakeChromeApi;
 }
@@ -76,12 +85,12 @@ export const POPUP_SENDER: ChromeMessageSender = {
 };
 
 /** Sender for our content script on a web page: same id, page url. */
-export function contentScriptSender(pageOrigin: string): ChromeMessageSender {
+export function contentScriptSender(pageOrigin: string, tabId = 7): ChromeMessageSender {
   return {
     id: EXTENSION_ID,
     url: `${pageOrigin}/`,
     origin: pageOrigin,
-    tab: { id: 7 },
+    tab: { id: tabId },
   };
 }
 
@@ -97,6 +106,8 @@ export function createFakeBrowser(): FakeBrowser {
   const alarms = new Map<string, number>();
   const openWindows = new Set<number>();
   const createdWindows: number[] = [];
+  const tabMessages: { tabId: number; message: unknown }[] = [];
+  const closedTabs = new Set<number>();
   let nextWindowId = 100;
   // Only the newest worker's listeners are live, as in a real restart.
   let alarmListeners: ((alarm: { name: string }) => void)[] = [];
@@ -140,6 +151,13 @@ export function createFakeBrowser(): FakeBrowser {
           },
         },
       },
+      tabs: {
+        async sendMessage(tabId, message) {
+          if (closedTabs.has(tabId)) throw new Error('Receiving end does not exist.');
+          tabMessages.push({ tabId, message: structuredClone(message) });
+          return undefined;
+        },
+      },
       windows: {
         async create() {
           nextWindowId += 1;
@@ -172,5 +190,5 @@ export function createFakeBrowser(): FakeBrowser {
     };
   }
 
-  return { local, session, alarms, openWindows, createdWindows, api };
+  return { local, session, alarms, openWindows, createdWindows, tabMessages, closedTabs, api };
 }

@@ -10,11 +10,14 @@ import {
 import { createSigner, type SecureStorage } from '@stackr/signer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { createFakeBrowser } from '../test-support/fake-chrome.js';
 import {
   createSendService,
   executeExtensionProtectedCoinTransfer,
   parseDecimalBaseUnits,
   SEND_QUOTE_TTL_MS,
+  SEND_RETRY_STORAGE_KEY,
+  SEND_RETRY_TTL_MS,
   type SendNetwork,
 } from './send.js';
 
@@ -179,6 +182,64 @@ describe('extension send helpers', () => {
     expect(broadcast.mock.calls[1]?.[0]).toBe(broadcast.mock.calls[0]?.[0]);
 
     await expect(sends.rebroadcast(first.retryId)).rejects.toThrow('no signed transaction');
+  });
+
+  it('treats a refused re-send as possibly sent and keeps the signed bytes', async () => {
+    const signer = await unlockedSigner();
+    const recipient = (await signer.getAccount('btc', 1)).address;
+    const outcomes: BroadcastOutcome<string>[] = [];
+    const broadcast = vi.fn(async (hex: string): Promise<BroadcastOutcome<string>> => {
+      const next = outcomes.shift();
+      return next ?? { status: 'uncertain', reason: 'no reply within 30s', signed: hex };
+    });
+    const sends = createSendService({ signer, network: btcNetwork({ broadcastBtc: broadcast }) });
+    const quote = await sends.quote({ chain: 'btc', recipient, amountText: '0.001' });
+    const first = await sends.confirm(quote.quoteId, { acknowledgeHeuristic: true });
+    if (first.status !== 'uncertain') throw new Error('expected uncertain');
+
+    outcomes.push({ status: 'rejected', reason: 'txn-already-known', httpStatus: 400 });
+    expect(await sends.rebroadcast(first.retryId)).toEqual({
+      status: 'possiblySent',
+      chain: 'btc',
+      reason: 'txn-already-known',
+      retryId: first.retryId,
+    });
+    outcomes.push({ status: 'accepted', txid: TXID });
+    expect(await sends.rebroadcast(first.retryId)).toMatchObject({ status: 'accepted' });
+  });
+
+  it('forgets signed bytes on clear and after the time limit', async () => {
+    const signer = await unlockedSigner();
+    const recipient = (await signer.getAccount('btc', 1)).address;
+    let clock = 1_000_000;
+    const broadcast = vi.fn(async (hex: string): Promise<BroadcastOutcome<string>> => ({
+      status: 'uncertain',
+      reason: 'no reply within 30s',
+      signed: hex,
+    }));
+    const retryStorage = createFakeBrowser().session;
+    const sends = createSendService({
+      signer,
+      network: btcNetwork({ broadcastBtc: broadcast }),
+      retryStorage,
+      now: () => clock,
+    });
+
+    async function uncertainSend(): Promise<string> {
+      const quote = await sends.quote({ chain: 'btc', recipient, amountText: '0.001' });
+      const outcome = await sends.confirm(quote.quoteId, { acknowledgeHeuristic: true });
+      if (outcome.status !== 'uncertain') throw new Error('expected uncertain');
+      return outcome.retryId;
+    }
+
+    const cleared = await uncertainSend();
+    await sends.clear();
+    expect(retryStorage.data.has(SEND_RETRY_STORAGE_KEY)).toBe(false);
+    await expect(sends.rebroadcast(cleared)).rejects.toThrow('no signed transaction');
+
+    const expired = await uncertainSend();
+    clock += SEND_RETRY_TTL_MS + 1;
+    await expect(sends.rebroadcast(expired)).rejects.toThrow('no signed transaction');
   });
 
   it('says a rejected broadcast was not sent', async () => {

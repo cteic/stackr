@@ -12,12 +12,15 @@ import type { ChromeStorageArea } from '../chrome-types.js';
 import {
   CHAIN_LABELS,
   GRANTS_STORAGE_KEY,
+  normalizeSiteOrigin,
   parseGrants,
   WALLET_CHAINS,
   type Grants,
 } from '../grants.js';
+import { INPAGE_REQUEST_TIMEOUT_MS } from '../inpage/bridge.js';
 import { ProviderRpcError, RPC_ERROR_CODES } from '../rpc-errors.js';
 import { PENDING_STORAGE_KEY } from '../storage-keys.js';
+import { splitSignerWarnings } from './signer-warnings.js';
 
 /**
  * Multi-chain RPC router for the Stackr MV3 extension background service worker.
@@ -61,7 +64,10 @@ export interface PendingApproval {
   chains: SignerChain[];
   method: SupportedRpcMethod;
   summary: string;
+  /** What the site asked for, shown as quoted text: it may hold site-chosen words. */
   payloadDisplay: string;
+  /** Warnings the wallet wrote about this request; never site text. */
+  warnings: string[];
   createdAt: string;
 }
 
@@ -75,6 +81,7 @@ interface QueuedEntry {
   execute: () => Promise<unknown>;
   resolve: (value: unknown) => void;
   reject: (reason: Error) => void;
+  expiry: ReturnType<typeof setTimeout>;
 }
 
 export interface RpcRouterStorage {
@@ -100,6 +107,8 @@ export interface RpcRouter {
 export { PENDING_STORAGE_KEY };
 /** A site may have this many requests waiting; more are refused until it gets answers. */
 export const MAX_PENDING_PER_ORIGIN = 5;
+/** A little longer than the page waits, so the page gives up first and the slot frees soon after. */
+export const PENDING_REQUEST_TTL_MS = INPAGE_REQUEST_TIMEOUT_MS + 30_000;
 
 const DEFAULT_ETH_CHAIN_ID = '0x1';
 
@@ -114,26 +123,11 @@ type ConnectMethod =
   | 'sui_getAddress';
 
 function requireOrigin(origin: string): string {
-  const trimmed = origin.trim();
-  let parsed: URL;
-  try {
-    parsed = new URL(trimmed);
-  } catch {
+  const normalized = normalizeSiteOrigin(origin);
+  if (normalized === null) {
     throw new Error('Rejected RPC request from unverified or non-HTTPS origin');
   }
-  const isHttps = parsed.protocol === 'https:';
-  const isLoopbackHttp =
-    parsed.protocol === 'http:' &&
-    (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1');
-  if (
-    (!isHttps && !isLoopbackHttp) ||
-    parsed.pathname !== '/' ||
-    parsed.search !== '' ||
-    parsed.hash !== ''
-  ) {
-    throw new Error('Rejected RPC request from unverified or non-HTTPS origin');
-  }
-  return parsed.origin;
+  return normalized;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -338,9 +332,22 @@ export function createRpcRouter(deps: {
   onQueueChanged?: (remaining: number) => void;
   /** Leave out for an in-memory router (tests). */
   storage?: RpcRouterStorage;
+  /**
+   * Resolves false when stored grants cannot be trusted, such as when web
+   * pages could have written to local storage. The router then starts with none.
+   */
+  trustStoredGrants?: Promise<boolean>;
+  /** Called when a site loses chains, so its open tabs can be told. */
+  onGrantsRemoved?: (origin: string, chains: SignerChain[]) => void;
+  requestTtlMs?: number;
 }): RpcRouter {
   let grants: Grants = {};
   const pending = new Map<string, QueuedEntry>();
+  /** Ids an approval is running for, so a second click does nothing. */
+  const resolving = new Set<string>();
+  /** Counts revokes per origin, so a connect that was running then does not grant. */
+  const revocations = new Map<string, number>();
+  const requestTtlMs = deps.requestTtlMs ?? PENDING_REQUEST_TTL_MS;
   let seq = 0;
 
   const makeId =
@@ -352,7 +359,8 @@ export function createRpcRouter(deps: {
 
   async function load(): Promise<void> {
     if (deps.storage === undefined) return;
-    const stored = await deps.storage.local.get(GRANTS_STORAGE_KEY);
+    const trusted = deps.trustStoredGrants === undefined ? true : await deps.trustStoredGrants;
+    const stored = trusted ? await deps.storage.local.get(GRANTS_STORAGE_KEY) : {};
     // Merge so a grant made before loading finished is kept.
     grants = { ...parseGrants(stored[GRANTS_STORAGE_KEY]), ...grants };
     // Requests left from a stopped worker have lost their caller; drop them.
@@ -413,6 +421,8 @@ export function createRpcRouter(deps: {
     const entry = pending.get(id);
     if (entry === undefined) return undefined;
     pending.delete(id);
+    resolving.delete(id);
+    clearTimeout(entry.expiry);
     void persistPending();
     deps.onQueueChanged?.(pending.size);
     return entry;
@@ -448,15 +458,31 @@ export function createRpcRouter(deps: {
       createdAt: new Date().toISOString(),
     };
     return new Promise((resolve, reject) => {
-      pending.set(id, { approval: fullApproval, execute, resolve, reject });
+      // The page stops waiting after its own timeout; free the slot soon after.
+      const expiry = setTimeout(() => {
+        const entry = settle(id);
+        entry?.reject(
+          new ProviderRpcError(
+            RPC_ERROR_CODES.disconnected,
+            'This request expired before it was answered. Try it again.'
+          )
+        );
+      }, requestTtlMs);
+      pending.set(id, { approval: fullApproval, execute, resolve, reject, expiry });
       void persistPending();
       deps.onApprovalQueued?.();
     });
   }
 
+  function revocationCount(origin: string): number {
+    return revocations.get(origin) ?? 0;
+  }
+
   /** Queue a signing request; the origin must hold a grant for its chain. */
   function enqueue(
-    approval: Omit<PendingApproval, 'id' | 'createdAt' | 'kind' | 'chains'>,
+    approval: Omit<PendingApproval, 'id' | 'createdAt' | 'kind' | 'chains' | 'warnings'> & {
+      warnings?: string[];
+    },
     execute: () => Promise<unknown>
   ): Promise<unknown> {
     if (!hasGrant(approval.origin, approval.chain)) {
@@ -467,7 +493,10 @@ export function createRpcRouter(deps: {
         )
       );
     }
-    return queue({ ...approval, kind: 'sign', chains: [approval.chain] }, execute);
+    return queue(
+      { ...approval, kind: 'sign', chains: [approval.chain], warnings: approval.warnings ?? [] },
+      execute
+    );
   }
 
   return {
@@ -478,13 +507,15 @@ export function createRpcRouter(deps: {
     },
     async revokeOrigin(origin) {
       await ready;
-      const { [origin]: _removed, ...rest } = grants;
+      revocations.set(origin, revocationCount(origin) + 1);
+      const { [origin]: removed, ...rest } = grants;
       grants = rest;
       rejectWhere(
         (approval) => approval.origin === origin,
         new ProviderRpcError(RPC_ERROR_CODES.unauthorized, 'Access for this site was removed')
       );
       await persistGrants();
+      if (removed !== undefined && removed.length > 0) deps.onGrantsRemoved?.(origin, removed);
     },
     async rejectAllPending(error) {
       rejectWhere(() => true, error);
@@ -498,7 +529,7 @@ export function createRpcRouter(deps: {
 
     async resolveApproval(id, approved) {
       const entry = pending.get(id);
-      if (entry === undefined) {
+      if (entry === undefined || resolving.has(id)) {
         throw new Error('This request is no longer waiting. It may have been answered or expired.');
       }
       if (!approved) {
@@ -506,7 +537,19 @@ export function createRpcRouter(deps: {
         entry.reject(new ProviderRpcError(RPC_ERROR_CODES.userRejected, 'User rejected request'));
         return;
       }
-      if (!(await deps.isUnlocked())) {
+      // Claim the request before any await, so a second Approve cannot run it twice.
+      resolving.add(id);
+      let unlocked: boolean;
+      try {
+        unlocked = await deps.isUnlocked();
+      } finally {
+        resolving.delete(id);
+      }
+      // A revoke, lock, expiry or the window closing may have settled it meanwhile.
+      if (pending.get(id) !== entry) {
+        throw new Error('This request is no longer waiting. It may have been answered or expired.');
+      }
+      if (!unlocked) {
         throw new Error('Unlock Stackr Wallet before approving this request.');
       }
       const { approval } = entry;
@@ -631,6 +674,7 @@ export function createRpcRouter(deps: {
         // A locked wallet queues the request too: the prompt opens on the
         // unlock screen and shows the request once the user unlocks.
         const [firstChain = 'eth'] = chains;
+        const revokedBefore = revocationCount(origin);
         return queue(
           {
             origin,
@@ -640,10 +684,17 @@ export function createRpcRouter(deps: {
             method,
             summary: `Connect ${origin}`,
             payloadDisplay: describeConnectGrant(origin, chains),
+            warnings: [],
           },
           async () => {
             // Derive first: a failed derivation must not leave a grant behind.
             const result = await returnForMethod();
+            if (revocationCount(origin) !== revokedBefore) {
+              throw new ProviderRpcError(
+                RPC_ERROR_CODES.unauthorized,
+                'Access for this site was removed'
+              );
+            }
             await addGrant(origin, chains);
             return result;
           }
@@ -717,10 +768,12 @@ export function createRpcRouter(deps: {
           if (psbtBase64 === '') throw new Error('signPsbt requires psbtBase64 or hex');
           const signAtIndex = parseSignAtIndex(rec.signAtIndex, method);
           const { publicKey } = await deps.signer.getAccount('btc', 0);
-          const payloadDisplay = describeBtcPsbt(
-            psbtBase64,
-            publicKey,
-            signAtIndex !== undefined ? { signAtIndex } : undefined
+          const { payloadDisplay, warnings } = splitSignerWarnings(
+            describeBtcPsbt(
+              psbtBase64,
+              publicKey,
+              signAtIndex !== undefined ? { signAtIndex } : undefined
+            )
           );
           return enqueue(
             {
@@ -729,6 +782,7 @@ export function createRpcRouter(deps: {
               method,
               summary: 'Sign Bitcoin PSBT transaction',
               payloadDisplay,
+              warnings,
             },
             () =>
               deps.signer.signTransaction('btc', 0, {
@@ -753,10 +807,12 @@ export function createRpcRouter(deps: {
           }
           const signAtIndex = parseSignAtIndex(rec.signAtIndex, method);
           const { publicKey } = await deps.signer.getAccount('btc', 0);
-          const payloadDisplay = describeBtcPsbt(
-            psbtBase64,
-            publicKey,
-            signAtIndex !== undefined ? { signAtIndex } : undefined
+          const { payloadDisplay, warnings } = splitSignerWarnings(
+            describeBtcPsbt(
+              psbtBase64,
+              publicKey,
+              signAtIndex !== undefined ? { signAtIndex } : undefined
+            )
           );
           return enqueue(
             {
@@ -765,6 +821,7 @@ export function createRpcRouter(deps: {
               method,
               summary: 'Sign Bitcoin PSBT transaction',
               payloadDisplay,
+              warnings,
             },
             async () => {
               const signed = await deps.signer.signTransaction('btc', 0, {
@@ -805,13 +862,17 @@ export function createRpcRouter(deps: {
           if (transactionHex === '') {
             throw new Error('stx_signTransaction requires transactionHex');
           }
+          const { payloadDisplay, warnings } = splitSignerWarnings(
+            describeStxTransaction(transactionHex)
+          );
           return enqueue(
             {
               origin,
               chain: 'stx',
               method,
               summary: 'Sign Stacks transaction',
-              payloadDisplay: describeStxTransaction(transactionHex),
+              payloadDisplay,
+              warnings,
             },
             () => deps.signer.signTransaction('stx', 0, { transactionHex })
           );
@@ -894,7 +955,9 @@ export function createRpcRouter(deps: {
           }
           const { messageBase64 } = parsed.data;
           const { address } = await deps.signer.getAccount('sol', 0);
-          const payloadDisplay = describeSolTransaction(messageBase64, address);
+          const { payloadDisplay, warnings } = splitSignerWarnings(
+            describeSolTransaction(messageBase64, address)
+          );
           return enqueue(
             {
               origin,
@@ -902,6 +965,7 @@ export function createRpcRouter(deps: {
               method,
               summary: 'Sign Solana transaction',
               payloadDisplay,
+              warnings,
             },
             async () => {
               const [account, signed] = await Promise.all([

@@ -122,4 +122,23 @@ describe('inpage bridge', () => {
     expect(solana.publicKey).toBeNull();
     expect(disconnects).toHaveLength(1);
   });
+
+  it('tells the Ethereum provider when the wallet locks', async () => {
+    const { bridge } = bridgeWithPosts();
+    const ethereum = createEthereumProvider(bridge.call, bridge);
+    const accountsChanged: unknown[] = [];
+    ethereum.on('accountsChanged', (accounts) => accountsChanged.push(accounts));
+
+    const accounts = ethereum.request({ method: 'eth_accounts' });
+    bridge.handleMessage({
+      source: 'stackr-content',
+      id: 'call-1',
+      ok: true,
+      result: ['0x9858EfFD232B4033E47d90003D41EC34EcaEda94'],
+    });
+    await accounts;
+    bridge.handleMessage({ source: 'stackr-content', event: 'locked' });
+    bridge.handleMessage({ source: 'stackr-page', event: 'locked' });
+    expect(accountsChanged).toEqual([['0x9858EfFD232B4033E47d90003D41EC34EcaEda94'], []]);
+  });
 });

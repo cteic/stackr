@@ -1,6 +1,5 @@
 import { CHAIN_LABELS } from '../grants.js';
 import type { PopupStateSnapshot } from '../messages.js';
-import { splitApprovalWarnings } from './approval-view.js';
 import { styles } from './styles.js';
 
 type PendingApproval = PopupStateSnapshot['pendingApprovals'][number];
@@ -11,7 +10,7 @@ interface ApprovalCardProps {
 }
 
 function ApprovalCard({ request, onResolve }: ApprovalCardProps) {
-  const { warnings, body } = splitApprovalWarnings(request.payloadDisplay);
+  const { warnings, payloadDisplay } = request;
   return (
     <div style={{ ...styles.card, borderColor: '#f5a623' }}>
       <div style={{ fontSize: 11, color: '#00d68f' }}>Verified origin: {request.origin}</div>
@@ -29,7 +28,7 @@ function ApprovalCard({ request, onResolve }: ApprovalCardProps) {
           wordBreak: 'break-all',
         }}
       >
-        {body}
+        {payloadDisplay}
       </pre>
       {warnings.length > 0 ? (
         <div

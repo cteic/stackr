@@ -22,4 +22,9 @@ describe('extension manifest', () => {
     const dev = buildManifest(manifest, { dev: true });
     for (const host of DEV_MATCHES) expect(allMatches(dev)).toContain(`"${host}"`);
   });
+
+  it('needs a Chrome that can keep storage away from web pages, without the tabs permission', () => {
+    expect(Number(manifest.minimum_chrome_version)).toBeGreaterThanOrEqual(102);
+    expect(manifest.permissions).not.toContain('tabs');
+  });
 });

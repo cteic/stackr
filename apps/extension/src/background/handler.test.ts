@@ -52,12 +52,19 @@ async function state(background: Background) {
   return PopupStateSchema.parse(await popupOk(background, { type: 'getState' }));
 }
 
-function dapp(background: Background, method: string, params?: unknown, origin = DAPP) {
+function dapp(background: Background, method: string, params?: unknown, origin = DAPP, tabId = 7) {
   return call(
     background,
     { channel: 'stackr:dapp-rpc', method, params },
-    contentScriptSender(origin)
+    contentScriptSender(origin, tabId)
   );
+}
+
+async function connectEth(background: Background, origin = DAPP, tabId = 7) {
+  const connect = dapp(background, 'eth_requestAccounts', undefined, origin, tabId);
+  const [request] = await waitForPending(background);
+  await popupOk(background, { type: 'resolveApproval', id: request?.id ?? '', approved: true });
+  expect(await connect).toMatchObject({ ok: true });
 }
 
 async function startUnlocked(browser: FakeBrowser = createFakeBrowser()) {
@@ -103,6 +110,16 @@ describe('background popup channel', () => {
     expect(isTrustedPopupSender({ ...POPUP_SENDER, origin: 'https://evil.example' }, api)).toBe(
       false
     );
+  });
+
+  it('accepts only the popup page, with its origin, as a popup sender', () => {
+    const api = createFakeBrowser().api();
+    const base = `chrome-extension://${EXTENSION_ID}/`;
+    expect(isTrustedPopupSender({ ...POPUP_SENDER, url: `${base}popup.html?prompt=1` }, api)).toBe(
+      true
+    );
+    expect(isTrustedPopupSender({ ...POPUP_SENDER, url: `${base}inpage.js` }, api)).toBe(false);
+    expect(isTrustedPopupSender({ id: EXTENSION_ID, url: `${base}popup.html` }, api)).toBe(false);
   });
 
   it('rejects a dapp message whose sender url cannot be parsed', async () => {
@@ -153,7 +170,7 @@ describe('background popup channel', () => {
     expect(revealed).toEqual({ mnemonic: TEST_MNEMONIC });
   });
 
-  it('locks when the auto-lock alarm fires, and popup use pushes the alarm back', async () => {
+  it('locks when the auto-lock alarm fires, and only user actions push the alarm back', async () => {
     const browser = createFakeBrowser();
     const api = browser.api();
     const background = createBackground({ chromeApi: api });
@@ -164,13 +181,86 @@ describe('background popup channel', () => {
       mnemonic: TEST_MNEMONIC,
     });
 
+    // The prompt window reads state whenever a site queues a request: that
+    // must not keep the wallet unlocked.
     browser.alarms.delete(LOCK_ALARM_NAME);
     await state(background);
+    expect(browser.alarms.has(LOCK_ALARM_NAME)).toBe(false);
+
+    await popupOk(background, { type: 'revokeOrigin', origin: DAPP });
     expect(browser.alarms.has(LOCK_ALARM_NAME)).toBe(true);
 
     background.handleAlarm({ name: LOCK_ALARM_NAME });
     await vi.waitUntil(() => !browser.session.data.has(SESSION_MNEMONIC_KEY));
     expect((await state(background)).unlocked).toBe(false);
+  });
+});
+
+describe('background storage and site events', () => {
+  it('keeps local storage away from web pages at start', async () => {
+    const browser = createFakeBrowser();
+    const background = createBackground({ chromeApi: browser.api() });
+    await background.ready;
+    expect(browser.local.access.level).toBe('TRUSTED_CONTEXTS');
+    expect(browser.session.access.level).toBe('TRUSTED_CONTEXTS');
+  });
+
+  it('ignores stored grants when local storage cannot be kept from web pages', async () => {
+    const browser = createFakeBrowser();
+    browser.local.data.set(GRANTS_STORAGE_KEY, { [DAPP]: ['eth'] });
+    browser.local.access.failWith = new Error('not supported');
+    const background = createBackground({ chromeApi: browser.api() });
+    await background.ready;
+    expect((await state(background)).approvedOrigins).toEqual([]);
+  });
+
+  it('loads only stored grants for valid site origins and known chains', async () => {
+    const browser = createFakeBrowser();
+    browser.local.data.set(GRANTS_STORAGE_KEY, {
+      [DAPP]: ['eth', 'eth', 'sol'],
+      'http://evil.example': ['eth'],
+      'javascript:alert(1)': ['eth'],
+      'https://path.example/app': ['eth'],
+      'HTTPS://upper.example': ['eth'],
+      'https://bad-chain.example': ['eth', 'doge'],
+      'https://empty.example': [],
+    });
+    const background = createBackground({ chromeApi: browser.api() });
+    await background.ready;
+    expect((await state(background)).approvedOrigins).toEqual([
+      { origin: DAPP, chains: ['eth', 'sol'] },
+    ]);
+  });
+
+  it("tells only the revoked site's tabs that it lost its grant", async () => {
+    const { background, browser } = await startUnlocked();
+    await connectEth(background, DAPP, 7);
+    await dapp(background, 'eth_accounts', undefined, 'https://other.example', 8);
+    await dapp(background, 'eth_accounts', undefined, DAPP, 9);
+    browser.closedTabs.add(9);
+
+    await popupOk(background, { type: 'revokeOrigin', origin: DAPP });
+    await vi.waitUntil(() => browser.tabMessages.length > 0);
+    expect(browser.tabMessages).toEqual([
+      {
+        tabId: 7,
+        message: {
+          channel: 'stackr:wallet-event',
+          origin: DAPP,
+          event: 'grantsRemoved',
+          chains: ['eth'],
+        },
+      },
+    ]);
+  });
+
+  it('tells connected sites when the wallet locks', async () => {
+    const { background, browser } = await startUnlocked();
+    await connectEth(background, DAPP, 7);
+    await popupOk(background, { type: 'lock' });
+    expect(browser.tabMessages).toEqual([
+      { tabId: 7, message: { channel: 'stackr:wallet-event', origin: DAPP, event: 'locked' } },
+    ]);
   });
 });
 

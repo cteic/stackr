@@ -8,6 +8,8 @@ import { WALLET_CHAINS } from './grants.js';
  * into every page stay small.
  */
 export const DAPP_RPC_CHANNEL = 'stackr:dapp-rpc';
+/** Worker to content script, over `chrome.tabs.sendMessage`. */
+export const WALLET_EVENT_CHANNEL = 'stackr:wallet-event';
 /** Inpage to content script, over `window.postMessage`. */
 export const INPAGE_SOURCE = 'stackr-inpage';
 /** Content script to inpage, over `window.postMessage`. */
@@ -32,11 +34,17 @@ export interface ContentReply {
   code?: number;
 }
 
-export interface ContentGrantEvent {
-  source: typeof CONTENT_SOURCE;
-  event: 'grantsRemoved';
-  chains: SignerChain[];
-}
+/** Something the page should know: a lost grant, or the wallet locking. */
+export type WalletEventBody =
+  { event: 'grantsRemoved'; chains: SignerChain[] } | { event: 'locked' };
+
+export type WalletEvent = WalletEventBody & {
+  channel: typeof WALLET_EVENT_CHANNEL;
+  /** The site the event is for; a tab now showing another site ignores it. */
+  origin: string;
+};
+
+export type ContentWalletEvent = WalletEventBody & { source: typeof CONTENT_SOURCE };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -85,10 +93,25 @@ export function parseContentReply(value: unknown): ContentReply | null {
   };
 }
 
-export function parseContentGrantEvent(value: unknown): ContentGrantEvent | null {
-  if (!isRecord(value) || value.source !== CONTENT_SOURCE) return null;
+function parseWalletEventBody(value: Record<string, unknown>): WalletEventBody | null {
+  if (value.event === 'locked') return { event: 'locked' };
   if (value.event !== 'grantsRemoved' || !Array.isArray(value.chains)) return null;
   const chains = value.chains.filter(isWalletChain);
   if (chains.length !== value.chains.length) return null;
-  return { source: CONTENT_SOURCE, event: 'grantsRemoved', chains };
+  return { event: 'grantsRemoved', chains };
+}
+
+export function parseWalletEvent(value: unknown): WalletEvent | null {
+  if (!isRecord(value) || value.channel !== WALLET_EVENT_CHANNEL) return null;
+  if (typeof value.origin !== 'string') return null;
+  const body = parseWalletEventBody(value);
+  if (body === null) return null;
+  return { ...body, channel: WALLET_EVENT_CHANNEL, origin: value.origin };
+}
+
+export function parseContentWalletEvent(value: unknown): ContentWalletEvent | null {
+  if (!isRecord(value) || value.source !== CONTENT_SOURCE) return null;
+  const body = parseWalletEventBody(value);
+  if (body === null) return null;
+  return { ...body, source: CONTENT_SOURCE };
 }

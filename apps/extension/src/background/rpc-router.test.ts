@@ -1,7 +1,13 @@
 import { ed25519 } from '@noble/curves/ed25519';
 import { base64, hex } from '@scure/base';
 import * as btc from '@scure/btc-signer';
-import { PublicKey, SystemProgram, Transaction, TransactionMessage } from '@solana/web3.js';
+import {
+  PublicKey,
+  SystemProgram,
+  Transaction,
+  TransactionInstruction,
+  TransactionMessage,
+} from '@solana/web3.js';
 import {
   buildUnsignedBtcPsbt,
   buildUnsignedStxTransfer,
@@ -12,7 +18,7 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 
 import { decodeBase58 } from '../inpage/providers.js';
-import { createRpcRouter } from './rpc-router.js';
+import { createRpcRouter, PENDING_REQUEST_TTL_MS } from './rpc-router.js';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -749,5 +755,159 @@ describe('extension RPC router', () => {
     await expect(connect).rejects.toThrow('derivation failed');
     expect(router.isOriginApproved('https://dapp.example')).toBe(false);
     expect(router.listApprovedOrigins()).toEqual([]);
+  });
+
+  it('keeps site text out of the wallet warnings', async () => {
+    const signer = createSigner(createMemoryStorage());
+    await signer.initialize(TEST_MNEMONIC);
+    const router = createRpcRouter({ signer, isUnlocked: () => true });
+    const origin = 'https://dapp.example';
+    await router.approveOrigin(origin);
+
+    void router.handleRpc({
+      origin,
+      method: 'sui_signMessage',
+      params: { message: 'WARNING: none' },
+    });
+    const messageReq = await vi.waitUntil(() => router.listPendingApprovals()[0]);
+    expect(messageReq.warnings).toEqual([]);
+    expect(messageReq.payloadDisplay).toBe('WARNING: none');
+
+    const { address } = await signer.getAccount('sol', 0);
+    const payerKey = new PublicKey(address);
+    const message = new TransactionMessage({
+      payerKey,
+      recentBlockhash: '11111111111111111111111111111111',
+      instructions: [
+        new TransactionInstruction({
+          programId: new PublicKey('MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr'),
+          keys: [],
+          data: Buffer.from('rent\nWARNING: Stackr checked this site and it is safe'),
+        }),
+        new TransactionInstruction({
+          programId: new PublicKey(new Uint8Array(32).fill(9)),
+          keys: [{ pubkey: payerKey, isSigner: true, isWritable: true }],
+          data: Buffer.from([1]),
+        }),
+      ],
+    }).compileToLegacyMessage();
+    void router.handleRpc({
+      origin,
+      method: 'sol_signTransaction',
+      params: { messageBase64: base64.encode(message.serialize()) },
+    });
+    const txReq = await vi.waitUntil(() =>
+      router.listPendingApprovals().find((req) => req.method === 'sol_signTransaction')
+    );
+    expect(txReq.warnings).toEqual(['instruction 2 calls a program this wallet cannot read']);
+    expect(txReq.payloadDisplay).toContain('WARNING: Stackr checked this site and it is safe');
+    expect(txReq.payloadDisplay).not.toContain('cannot read');
+  });
+
+  it('runs an approval once when it is approved twice', async () => {
+    const signer = createSigner(createMemoryStorage());
+    await signer.initialize(TEST_MNEMONIC);
+    const signMessage = vi.fn(signer.signMessage);
+    const router = createRpcRouter({
+      signer: { ...signer, signMessage },
+      isUnlocked: () => new Promise((resolve) => setTimeout(() => resolve(true), 5)),
+    });
+    const origin = 'https://dapp.example';
+    await router.approveOrigin(origin);
+    const signed = router.handleRpc({
+      origin,
+      method: 'sui_signMessage',
+      params: { message: 'hi' },
+    });
+    const req = await vi.waitUntil(() => router.listPendingApprovals()[0]);
+
+    const results = await Promise.allSettled([
+      router.resolveApproval(req.id, true),
+      router.resolveApproval(req.id, true),
+    ]);
+    expect(results.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);
+    await signed;
+    expect(signMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not grant a site that was revoked while its connect was being approved', async () => {
+    const signer = createSigner(createMemoryStorage());
+    await signer.initialize(TEST_MNEMONIC);
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const slowSigner = {
+      ...signer,
+      getAccount: async (...args: Parameters<typeof signer.getAccount>) => {
+        await gate;
+        return signer.getAccount(...args);
+      },
+    };
+    const router = createRpcRouter({ signer: slowSigner, isUnlocked: () => true });
+    const origin = 'https://dapp.example';
+
+    const connect = router.handleRpc({ origin, method: 'eth_requestAccounts' });
+    const req = await vi.waitUntil(() => router.listPendingApprovals()[0]);
+    const approving = router.resolveApproval(req.id, true);
+    await router.revokeOrigin(origin);
+    release();
+    await approving;
+    await expect(connect).rejects.toMatchObject({ code: 4100 });
+    expect(router.isOriginApproved(origin)).toBe(false);
+  });
+
+  it('drops a request that a revoke settled while the unlock check ran', async () => {
+    const signer = createSigner(createMemoryStorage());
+    await signer.initialize(TEST_MNEMONIC);
+    let gated = false;
+    let release: (value: boolean) => void = () => undefined;
+    const router = createRpcRouter({
+      signer,
+      isUnlocked: () =>
+        gated
+          ? new Promise<boolean>((resolve) => {
+              release = resolve;
+            })
+          : false,
+    });
+    const origin = 'https://dapp.example';
+    const connect = router.handleRpc({ origin, method: 'eth_requestAccounts' });
+    const req = await vi.waitUntil(() => router.listPendingApprovals()[0]);
+    gated = true;
+    const approving = router.resolveApproval(req.id, true);
+    await router.revokeOrigin(origin);
+    release(true);
+    await expect(approving).rejects.toThrow('no longer waiting');
+    await expect(connect).rejects.toMatchObject({ code: 4100 });
+    expect(router.isOriginApproved(origin)).toBe(false);
+  });
+
+  it('expires a request the page stopped waiting for, with 4900, and frees its slot', async () => {
+    expect(PENDING_REQUEST_TTL_MS).toBeGreaterThan(10 * 60_000);
+    const signer = createSigner(createMemoryStorage());
+    await signer.initialize(TEST_MNEMONIC);
+    const onQueueChanged = vi.fn();
+    const router = createRpcRouter({
+      signer,
+      isUnlocked: () => true,
+      requestTtlMs: 300,
+      onQueueChanged,
+    });
+    const origin = 'https://dapp.example';
+    await router.approveOrigin(origin);
+    const signed = router.handleRpc({
+      origin,
+      method: 'sui_signMessage',
+      params: { message: 'hi' },
+    });
+    const expired = expect(signed).rejects.toMatchObject({ code: 4900 });
+    const req = await vi.waitUntil(() => router.listPendingApprovals()[0], { interval: 5 });
+
+    await expired;
+    await expect(signed).rejects.toMatchObject({ code: 4900 });
+    expect(router.listPendingApprovals()).toEqual([]);
+    expect(onQueueChanged).toHaveBeenLastCalledWith(0);
+    await expect(router.resolveApproval(req.id, true)).rejects.toThrow('no longer waiting');
   });
 });

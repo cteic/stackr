@@ -59,6 +59,10 @@ export interface ChromeApi {
       ): void;
     };
   };
+  /** Present in extension contexts; sending to a tab needs no permission. */
+  tabs?: {
+    sendMessage(tabId: number, message: unknown): Promise<unknown>;
+  };
   windows?: {
     create(options: {
       url: string;
