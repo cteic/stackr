@@ -241,6 +241,7 @@ test('paper tables and the candle legend stay readable at 375px', async ({ page 
   const overflow = await fills.evaluate((node) => node.scrollWidth > node.clientWidth);
   expect(overflow).toBe(true);
   await expect(page.getByText('Scroll sideways for more columns').first()).toBeVisible();
+  await fills.scrollIntoViewIfNeeded();
   await fills.evaluate((node) => node.scrollTo({ left: node.scrollWidth }));
   await expect(fills.getByRole('columnheader', { name: 'Trade PnL' })).toBeInViewport();
   const pageOverflow = await page.evaluate(
