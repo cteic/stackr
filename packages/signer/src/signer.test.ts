@@ -14,6 +14,7 @@ import {
 import { verifyMessage } from 'viem';
 import { describe, expect, it, vi } from 'vitest';
 
+import { verifyBtcBip322Message } from './chains/btc.js';
 import { stxMessageHash } from './chains/stx.js';
 import { isSignerError } from './errors.js';
 import { createSigner, MNEMONIC_STORAGE_KEY, type SecureStorage } from './signer.js';
@@ -270,6 +271,65 @@ describe('signTransaction — per chain', () => {
       expect(result.encoding).toBe('hex');
       const finalized = btc.Transaction.fromRaw(hex.decode(result.signedTransaction));
       expect(finalized.isFinal).toBe(true);
+    }
+  });
+
+  it('btc: signs a verifiable BIP-322 simple message for P2TR when format is bip322', async () => {
+    const { signer } = await initializedSigner();
+    const account = await signer.getAccount('btc', 0);
+    const { signature, publicKey } = await signer.signMessage('btc', 0, 'Hello BIP-322', {
+      format: 'bip322',
+    });
+    expect(publicKey).toBe(account.publicKey);
+    expect(verifyBtcBip322Message(account.address, 'Hello BIP-322', signature)).toBe(true);
+    expect(verifyBtcBip322Message(account.address, 'Tampered message', signature)).toBe(false);
+    const other = await signer.getAccount('btc', 1);
+    expect(verifyBtcBip322Message(other.address, 'Hello BIP-322', signature)).toBe(false);
+  });
+
+  it('btc: signs only selected signAtIndex inputs and keeps PSBT unfinalized when finalize is false', async () => {
+    const { signer } = await initializedSigner();
+    const account = await signer.getAccount('btc', 0);
+    const payment = btc.p2tr(hexToBytes(account.publicKey));
+    const unsigned = new btc.Transaction();
+    unsigned.addInput({
+      txid: '75ddabb27b8845f5247975c8a5ba7c6f336c4570708ebe230caf6db5217ae858',
+      index: 0,
+      witnessUtxo: { script: payment.script, amount: 10_000n },
+      tapInternalKey: hexToBytes(account.publicKey),
+    });
+    unsigned.addInput({
+      txid: '85ddabb27b8845f5247975c8a5ba7c6f336c4570708ebe230caf6db5217ae859',
+      index: 1,
+      witnessUtxo: { script: payment.script, amount: 15_000n },
+      tapInternalKey: hexToBytes(account.publicKey),
+    });
+    unsigned.addOutputAddress(account.address, 24_000n);
+
+    const psbtBase64 = base64.encode(unsigned.toPSBT());
+    const selective = await signer.signTransaction('btc', 0, {
+      psbtBase64,
+      signAtIndex: [1],
+      finalize: false,
+    });
+    expect(selective.kind).toBe('transaction');
+    if (selective.kind === 'transaction') {
+      expect(selective.encoding).toBe('psbt-base64');
+      const parsed = btc.Transaction.fromPSBT(base64.decode(selective.signedTransaction));
+      expect(parsed.getInput(0).tapKeySig).toBeUndefined();
+      expect(parsed.getInput(1).tapKeySig).toBeDefined();
+    }
+
+    const unfinalizedAll = await signer.signTransaction('btc', 0, {
+      psbtBase64,
+      finalize: false,
+    });
+    expect(unfinalizedAll.kind).toBe('transaction');
+    if (unfinalizedAll.kind === 'transaction') {
+      expect(unfinalizedAll.encoding).toBe('psbt-base64');
+      const parsedAll = btc.Transaction.fromPSBT(base64.decode(unfinalizedAll.signedTransaction));
+      expect(parsedAll.getInput(0).tapKeySig).toBeDefined();
+      expect(parsedAll.getInput(1).tapKeySig).toBeDefined();
     }
   });
 

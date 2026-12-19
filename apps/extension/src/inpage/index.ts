@@ -3,6 +3,8 @@ import {
   createEthereumProvider,
   createLeatherProvider,
   createSolanaProvider,
+  createStackrRpcProvider,
+  createStackrSolanaProvider,
   createSuiProvider,
   installWindowProviders,
   type StackrNamespace,
@@ -15,10 +17,12 @@ import {
  * - EIP-1193 + EIP-6963 (`eip6963:announceProvider`) EVM provider
  *   (`window.stackr.ethereum` + non-destructive `window.ethereum`)
  * - Leather-compatible BTC + STX JSON-RPC 2.0 provider
- *   (`window.stackr.leather` + non-destructive `window.LeatherProvider`)
+ *   (`window.stackr.leather` + non-destructive `window.LeatherProvider`,
+ *   `window.btc`, and `window.StacksProvider`)
  * - Phantom-compatible Solana provider
- *   (`window.stackr.solana` + non-destructive `window.phantom.solana`)
- * - SUI helper namespace (`window.stackr.sui`)
+ *   (non-destructive `window.phantom.solana`)
+ * - Existing Stackr native namespaces (`window.stackr.btc`,
+ *   `window.stackr.stacks`, `window.stackr.solana`, `window.stackr.sui`)
  */
 declare global {
   interface Window {
@@ -75,13 +79,19 @@ function callBackground(method: string, params?: unknown): Promise<unknown> {
 
 const ethereumProvider = createEthereumProvider(callBackground);
 const leatherProvider = createLeatherProvider(callBackground);
-const solanaProvider = createSolanaProvider(callBackground);
+const btcProvider = createStackrRpcProvider(callBackground);
+const stacksProvider = createStackrRpcProvider(callBackground);
+const stackrSolanaProvider = createStackrSolanaProvider(callBackground);
+const phantomSolanaProvider = createSolanaProvider(callBackground);
 const suiProvider = createSuiProvider(callBackground);
 
 installWindowProviders(window, {
   ethereum: ethereumProvider,
   leather: leatherProvider,
-  solana: solanaProvider,
+  btc: btcProvider,
+  stacks: stacksProvider,
+  solana: stackrSolanaProvider,
+  phantomSolana: phantomSolanaProvider,
   sui: suiProvider,
 });
 

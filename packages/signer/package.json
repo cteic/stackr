@@ -33,6 +33,7 @@
     "zod": "^4.6.6"
   },
   "devDependencies": {
+    "@solana/web3.js": "^1.99.0",
     "@stackr/tsconfig-config": "workspace:*",
     "@stackr/eslint-config": "workspace:*",
     "@stacks/wallet-sdk": "^7.8.0",

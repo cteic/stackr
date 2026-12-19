@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { YStack } from 'tamagui';
 
 /**
- * "Connect to Stackr web" — scan the QR shown in the stackr.ie connect modal,
+ * "Connect to Stackr web": scan the QR shown in the stackr.ie connect modal,
  * pair over the encrypted link, and announce this wallet's addresses. While
  * paired, sign requests from the portfolio arrive on the sign sheet.
  */
@@ -45,25 +45,25 @@ export default function LinkScreen() {
   return (
     <YStack
       flex={1}
-      backgroundColor="$background"
-      padding="$4"
+      backgroundColor="background"
+      padding="4"
       paddingTop={insets.top + 16}
       paddingBottom={insets.bottom + 16}
-      gap="$4"
+      gap="4"
     >
       <Value emphasis>Connect to Stackr web</Value>
 
       {!isLinkAvailable() ? (
         <Card title="Pairing unavailable">
           <Badge tone="neutral">Not configured</Badge>
-          <Value tone="muted" fontSize="$3">
+          <Value tone="muted" fontSize="3">
             Pairing is not configured in this build.
           </Value>
         </Card>
       ) : link.status === 'paired' ? (
         <Card title="Active session">
           <Badge tone="success">Paired</Badge>
-          <Value fontSize="$3">
+          <Value fontSize="3">
             Paired with stackr.ie. Your addresses are shared and sign requests from the portfolio
             will appear here for approval.
           </Value>
@@ -72,7 +72,7 @@ export default function LinkScreen() {
           </Button>
         </Card>
       ) : scanning ? (
-        <Col flex={1} gap="$3">
+        <Col flex={1} gap="3">
           <CameraView
             style={{ flex: 1 }}
             barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
@@ -84,9 +84,9 @@ export default function LinkScreen() {
         </Col>
       ) : (
         <Card title="End-to-end encrypted link">
-          <Value tone="muted" fontSize="$3">
+          <Value tone="muted" fontSize="3">
             On stackr.ie, open Connect wallet and choose Stackr Wallet, then scan the QR code it
-            shows. The connection is end-to-end encrypted — the relay never sees your addresses.
+            shows. The connection is end-to-end encrypted: the relay never sees your addresses.
           </Value>
           {link.status === 'pairing' ? (
             <Badge tone="info">Pairing…</Badge>
@@ -96,7 +96,7 @@ export default function LinkScreen() {
             </Button>
           )}
           {link.status === 'error' ? (
-            <Value tone="negative" fontSize="$2">
+            <Value tone="negative" fontSize="2">
               {link.message}
             </Value>
           ) : null}

@@ -122,7 +122,7 @@ function HoldToSend({
   }, [disabled, hold]);
 
   return (
-    <Col gap="$2">
+    <Col gap="2">
       <ActionButton
         tone="primary"
         disabled={disabled}
@@ -322,197 +322,191 @@ export default function SendScreen() {
   }, [movingCoin, moveRecipient, busy, broadcastUncertain, feeTier, unprotectedAssetIds]);
 
   return (
-    <ScrollView
-      flex={1}
-      backgroundColor="$background"
-      keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{
-        padding: 16,
-        paddingTop: insets.top + 16,
-        paddingBottom: insets.bottom + 24,
-        gap: 16,
-      }}
-    >
-      <Row justifyContent="space-between" gap="$2">
-        <Value emphasis>Send</Value>
-        <ChainBadge chain={chain} />
-      </Row>
+    <ScrollView flex={1} backgroundColor="background" keyboardShouldPersistTaps="handled">
+      <Col padding="4" paddingTop={insets.top + 16} paddingBottom={insets.bottom + 24} gap="4">
+        <Row justifyContent="space-between" gap="2">
+          <Value emphasis>Send</Value>
+          <ChainBadge chain={chain} />
+        </Row>
 
-      <Row gap="$2" flexWrap="wrap">
-        {SEND_CHAINS.map((option) => (
-          <Button
-            key={option}
-            size="sm"
-            flexGrow={1}
-            variant={chain === option ? 'primary' : 'secondary'}
-            disabled={busy || broadcastUncertain}
-            onPress={() => {
-              setChain(option);
-              setError(null);
-              setOutcome(null);
-            }}
-          >
-            {chainMeta[option].symbol}
-          </Button>
-        ))}
-      </Row>
-
-      {outcome !== null ? (
-        <Card title="Transaction broadcast" borderColor="$success">
-          <Badge tone="success">Submitted to network</Badge>
-          <Col gap="$1">
-            <Label>Transaction ID</Label>
-            <MonoValue value={outcome.txid} head={12} tail={10} />
-          </Col>
-          <Col gap="$1">
-            <Label>Network fee</Label>
-            <Value fontSize="$3">{outcome.feeDisplay}</Value>
-          </Col>
-          <Row justifyContent="space-between" gap="$2">
-            <CopyButton value={outcome.txid} label="Copy txid" copy={copyTxid} />
-            <Button variant="primary" size="sm" onPress={() => router.back()}>
-              Done
+        <Row gap="2" flexWrap="wrap">
+          {SEND_CHAINS.map((option) => (
+            <Button
+              key={option}
+              size="sm"
+              flexGrow={1}
+              variant={chain === option ? 'primary' : 'secondary'}
+              disabled={busy || broadcastUncertain}
+              onPress={() => {
+                setChain(option);
+                setError(null);
+                setOutcome(null);
+              }}
+            >
+              {chainMeta[option].symbol}
             </Button>
-          </Row>
-        </Card>
-      ) : (
-        <>
-          {error === null ? null : (
-            <Card borderColor={broadcastUncertain ? '$warning' : '$destructive'} gap="$2">
-              <Badge tone={broadcastUncertain ? 'warning' : 'danger'}>
-                {broadcastUncertain ? 'Check activity before retrying' : 'Send failed'}
-              </Badge>
-              <Value tone={broadcastUncertain ? 'warning' : 'negative'} fontSize="$2">
-                {error}
-              </Value>
-              {broadcastUncertain ? (
-                <Row gap="$2">
-                  <Button variant="primary" size="sm" onPress={() => router.back()}>
-                    Check activity
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onPress={() => {
-                      setBroadcastUncertain(false);
-                      setError(null);
-                    }}
-                  >
-                    Unlock retry
-                  </Button>
-                </Row>
+          ))}
+        </Row>
+
+        {outcome !== null ? (
+          <Card title="Transaction broadcast" borderColor="success">
+            <Badge tone="success">Submitted to network</Badge>
+            <Col gap="1">
+              <Label>Transaction ID</Label>
+              <MonoValue value={outcome.txid} head={12} tail={10} />
+            </Col>
+            <Col gap="1">
+              <Label>Network fee</Label>
+              <Value fontSize="3">{outcome.feeDisplay}</Value>
+            </Col>
+            <Row justifyContent="space-between" gap="2">
+              <CopyButton value={outcome.txid} label="Copy txid" copy={copyTxid} />
+              <Button variant="primary" size="sm" onPress={() => router.back()}>
+                Done
+              </Button>
+            </Row>
+          </Card>
+        ) : (
+          <>
+            {error === null ? null : (
+              <Card borderColor={broadcastUncertain ? 'warning' : 'destructive'} gap="2">
+                <Badge tone={broadcastUncertain ? 'warning' : 'danger'}>
+                  {broadcastUncertain ? 'Check activity before retrying' : 'Send failed'}
+                </Badge>
+                <Value tone={broadcastUncertain ? 'warning' : 'negative'} fontSize="2">
+                  {error}
+                </Value>
+                {broadcastUncertain ? (
+                  <Row gap="2">
+                    <Button variant="primary" size="sm" onPress={() => router.back()}>
+                      Check activity
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onPress={() => {
+                        setBroadcastUncertain(false);
+                        setError(null);
+                      }}
+                    >
+                      Unlock retry
+                    </Button>
+                  </Row>
+                ) : null}
+              </Card>
+            )}
+
+            <Card title={`Send ${meta.name}`}>
+              <Field
+                label="Recipient address"
+                value={recipient}
+                onChangeText={(value: string) => setRecipient(value)}
+                placeholder={recipientPlaceholder(chain)}
+                autoCapitalize="none"
+                autoCorrect={false}
+                required
+                disabled={busy}
+              />
+
+              <Field
+                label={`Amount (${meta.symbol})`}
+                value={amountText}
+                onChangeText={(value: string) => setAmountText(value)}
+                placeholder={amountPlaceholder(chain)}
+                keyboardType="decimal-pad"
+                required
+                disabled={busy}
+              />
+
+              {chain === 'btc' ? (
+                <Col gap="1">
+                  <Label>Fee speed</Label>
+                  <Row gap="2">
+                    {FEE_TIERS.map((tier) => (
+                      <Button
+                        key={tier}
+                        size="sm"
+                        flexGrow={1}
+                        variant={feeTier === tier ? 'primary' : 'secondary'}
+                        onPress={() => setFeeTier(tier)}
+                      >
+                        {tier}
+                      </Button>
+                    ))}
+                  </Row>
+                </Col>
               ) : null}
+
+              {chain === 'stx' ? (
+                <Field
+                  label="Memo (optional)"
+                  value={memo}
+                  onChangeText={(value: string) => setMemo(value)}
+                  placeholder="Optional note (max 34 bytes)"
+                  maxLength={34}
+                  disabled={busy}
+                />
+              ) : null}
+
+              {chainFeeSummary(chain) !== null ? (
+                <Value tone="muted" fontSize="2">
+                  {chainFeeSummary(chain)}
+                </Value>
+              ) : null}
+
+              {!validation.ok && (recipient.length > 0 || amountText.length > 0) ? (
+                <Value tone="muted" fontSize="2">
+                  {validation.error}
+                </Value>
+              ) : null}
+
+              <HoldToSend
+                key={attempt}
+                disabled={
+                  !validation.ok ||
+                  busy ||
+                  broadcastUncertain ||
+                  (chain === 'btc' && btcCoins?.verificationStatus !== 'verified')
+                }
+                busy={busy}
+                symbol={meta.symbol}
+                onConfirm={() => void handleSend()}
+              />
             </Card>
-          )}
-
-          <Card title={`Send ${meta.name}`}>
-            <Field
-              label="Recipient address"
-              value={recipient}
-              onChangeText={(value: string) => setRecipient(value)}
-              placeholder={recipientPlaceholder(chain)}
-              autoCapitalize="none"
-              autoCorrect={false}
-              required
-              disabled={busy}
-            />
-
-            <Field
-              label={`Amount (${meta.symbol})`}
-              value={amountText}
-              onChangeText={(value: string) => setAmountText(value)}
-              placeholder={amountPlaceholder(chain)}
-              keyboardType="decimal-pad"
-              required
-              disabled={busy}
-            />
 
             {chain === 'btc' ? (
-              <Col gap="$1">
-                <Label>Fee speed</Label>
-                <Row gap="$2">
-                  {FEE_TIERS.map((tier) => (
-                    <Button
-                      key={tier}
-                      size="sm"
-                      flexGrow={1}
-                      variant={feeTier === tier ? 'primary' : 'secondary'}
-                      onPress={() => setFeeTier(tier)}
-                    >
-                      {tier}
-                    </Button>
-                  ))}
-                </Row>
-              </Col>
-            ) : null}
-
-            {chain === 'stx' ? (
-              <Field
-                label="Memo (optional)"
-                value={memo}
-                onChangeText={(value: string) => setMemo(value)}
-                placeholder="Optional note (max 34 bytes)"
-                maxLength={34}
-                disabled={busy}
+              <BtcProtectionPanel
+                loading={btcCoinsLoading}
+                coins={btcCoins}
+                movingCoin={movingCoin}
+                moveRecipient={moveRecipient}
+                busy={busy}
+                onStartMove={(coin) => {
+                  setMovingCoin(coin);
+                  setError(null);
+                }}
+                onUnprotectAsset={(assetId) => {
+                  void unprotectAssets([assetId]).catch((err) => {
+                    setError(
+                      err instanceof Error ? err.message : 'Could not save unprotect choice.'
+                    );
+                  });
+                }}
+                onChangeMoveRecipient={setMoveRecipient}
+                onSubmitMove={() => void handleMoveProtectedCoin()}
+                onCancelMove={() => {
+                  setMovingCoin(null);
+                  setMoveRecipient('');
+                }}
               />
             ) : null}
 
-            {chainFeeSummary(chain) !== null ? (
-              <Value tone="muted" fontSize="$2">
-                {chainFeeSummary(chain)}
-              </Value>
-            ) : null}
-
-            {!validation.ok && (recipient.length > 0 || amountText.length > 0) ? (
-              <Value tone="muted" fontSize="$2">
-                {validation.error}
-              </Value>
-            ) : null}
-
-            <HoldToSend
-              key={attempt}
-              disabled={
-                !validation.ok ||
-                busy ||
-                broadcastUncertain ||
-                (chain === 'btc' && btcCoins?.verificationStatus !== 'verified')
-              }
-              busy={busy}
-              symbol={meta.symbol}
-              onConfirm={() => void handleSend()}
-            />
-          </Card>
-
-          {chain === 'btc' ? (
-            <BtcProtectionPanel
-              loading={btcCoinsLoading}
-              coins={btcCoins}
-              movingCoin={movingCoin}
-              moveRecipient={moveRecipient}
-              busy={busy}
-              onStartMove={(coin) => {
-                setMovingCoin(coin);
-                setError(null);
-              }}
-              onUnprotectAsset={(assetId) => {
-                void unprotectAssets([assetId]).catch((err) => {
-                  setError(err instanceof Error ? err.message : 'Could not save unprotect choice.');
-                });
-              }}
-              onChangeMoveRecipient={setMoveRecipient}
-              onSubmitMove={() => void handleMoveProtectedCoin()}
-              onCancelMove={() => {
-                setMovingCoin(null);
-                setMoveRecipient('');
-              }}
-            />
-          ) : null}
-
-          <Button variant="ghost" disabled={busy} onPress={() => router.back()}>
-            Cancel
-          </Button>
-        </>
-      )}
+            <Button variant="ghost" disabled={busy} onPress={() => router.back()}>
+              Cancel
+            </Button>
+          </>
+        )}
+      </Col>
     </ScrollView>
   );
 }

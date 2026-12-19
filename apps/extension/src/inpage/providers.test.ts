@@ -1,11 +1,29 @@
-import { createSigner, type SecureStorage } from '@stackr/signer';
-import { describe, expect, it } from 'vitest';
+import { ed25519 } from '@noble/curves/ed25519';
+import { base64, hex } from '@scure/base';
+import * as btc from '@scure/btc-signer';
+import {
+  PublicKey,
+  SystemProgram,
+  Transaction,
+  TransactionMessage,
+  VersionedTransaction,
+} from '@solana/web3.js';
+import {
+  buildUnsignedBtcPsbt,
+  createSigner,
+  verifyBtcBip322Message,
+  type SecureStorage,
+} from '@stackr/signer';
+import { describe, expect, it, vi } from 'vitest';
 
+import { createRpcRouter } from '../background/rpc-router.js';
 import {
   announceEip6963Provider,
   createEthereumProvider,
   createLeatherProvider,
   createSolanaProvider,
+  createStackrRpcProvider,
+  createStackrSolanaProvider,
   createSuiProvider,
   decodeBase58,
   installWindowProviders,
@@ -13,13 +31,14 @@ import {
   STACKR_RDNS,
   STACKR_WALLET_NAME,
   type Eip6963ProviderDetail,
-  type SolanaPublicKey,
-  type SolanaTransactionLike,
+  type StackrNamespace,
   type WindowProviderHost,
 } from './providers.js';
 
 const TEST_MNEMONIC =
   'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
+const TEST_ORIGIN = 'https://dapp.example';
+const SAMPLE_BLOCKHASH = '11111111111111111111111111111111';
 
 function createMemoryStorage(): SecureStorage {
   const map = new Map<string, string>();
@@ -34,8 +53,61 @@ function createMemoryStorage(): SecureStorage {
   };
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 function isCustomEventWithDetail(event: Event): event is CustomEvent<Eip6963ProviderDetail> {
   return 'detail' in event;
+}
+
+class FakeBrowserWindow extends EventTarget implements WindowProviderHost {
+  readonly location = { origin: TEST_ORIGIN };
+  stackr?: StackrNamespace;
+  ethereum?: unknown;
+  LeatherProvider?: unknown;
+  phantom?: unknown;
+  btc?: unknown;
+  StacksProvider?: unknown;
+
+  constructor(
+    private readonly handleRequest: (method: string, params: unknown) => Promise<unknown>
+  ) {
+    super();
+  }
+
+  postMessage(payload: unknown, _targetOrigin: string): void {
+    if (
+      !isRecord(payload) ||
+      payload.source !== 'stackr-inpage' ||
+      typeof payload.id !== 'string' ||
+      typeof payload.method !== 'string'
+    ) {
+      return;
+    }
+    const id = payload.id;
+    const method = payload.method;
+    const params = payload.params;
+    void this.handleRequest(method, params)
+      .then((result) => {
+        this.dispatchContentResponse({ source: 'stackr-content', id, ok: true, result });
+      })
+      .catch((err: unknown) => {
+        this.dispatchContentResponse({
+          source: 'stackr-content',
+          id,
+          ok: false,
+          error: err instanceof Error ? err.message : 'Request failed',
+        });
+      });
+  }
+
+  private dispatchContentResponse(data: Record<string, unknown>): void {
+    const event = new Event('message');
+    Object.defineProperty(event, 'source', { value: this });
+    Object.defineProperty(event, 'data', { value: data });
+    this.dispatchEvent(event);
+  }
 }
 
 describe('EIP-6963 Ethereum provider discovery', () => {
@@ -75,159 +147,233 @@ describe('EIP-6963 Ethereum provider discovery', () => {
     expect(announcements).toHaveLength(2);
   });
 
-  it('emits accountsChanged once per distinct account list and isolates failing listeners', async () => {
+  it('installs window.stackr providers from the inpage entry point and deduplicates accountsChanged', async () => {
     let currentAccounts = ['0x0000000000000000000000000000000000000001'];
-    const provider = createEthereumProvider(async (method) => {
+    const signer = createSigner(createMemoryStorage());
+    await signer.initialize(TEST_MNEMONIC);
+    const router = createRpcRouter({
+      signer,
+      isUnlocked: () => true,
+      onApprovalQueued: () => {
+        for (const pending of router.listPendingApprovals()) {
+          void router.resolveApproval(pending.id, true);
+        }
+      },
+    });
+    router.approveOrigin(TEST_ORIGIN);
+
+    const fakeWindow = new FakeBrowserWindow(async (method, params) => {
       if (method === 'eth_requestAccounts' || method === 'eth_accounts') {
         return currentAccounts;
       }
-      return '0x1';
+      return router.handleRpc({ origin: TEST_ORIGIN, method, params });
     });
 
-    const seen: unknown[] = [];
-    const listener = (accounts: unknown): void => {
-      seen.push(accounts);
-    };
-    provider.on('accountsChanged', () => {
-      throw new Error('dApp listener exploded');
+    const announcements: Eip6963ProviderDetail[] = [];
+    fakeWindow.addEventListener('eip6963:announceProvider', (event) => {
+      if (isCustomEventWithDetail(event)) {
+        announcements.push(event.detail);
+      }
     });
-    provider.on('accountsChanged', listener);
 
-    await provider.request({ method: 'eth_requestAccounts' });
-    await provider.request({ method: 'eth_accounts' });
-    expect(seen).toHaveLength(1);
-    expect(seen[0]).toEqual(['0x0000000000000000000000000000000000000001']);
+    vi.resetModules();
+    vi.stubGlobal('window', fakeWindow);
+    try {
+      await import('./index.js');
 
-    currentAccounts = ['0x0000000000000000000000000000000000000002'];
-    await provider.request({ method: 'eth_accounts' });
-    expect(seen).toHaveLength(2);
+      const stackr = fakeWindow.stackr;
+      if (stackr === undefined) {
+        throw new Error('expected inpage entry point to install window.stackr');
+      }
 
-    provider.removeListener('accountsChanged', listener);
-    currentAccounts = [];
-    await provider.request({ method: 'eth_accounts' });
-    expect(seen).toHaveLength(2);
+      // EIP-6963 announcement references the installed window.stackr.ethereum provider.
+      expect(announcements).toHaveLength(1);
+      expect(announcements[0]?.provider).toBe(stackr.ethereum);
+      expect(fakeWindow.ethereum).toBe(stackr.ethereum);
+
+      // Exercise accountsChanged deduplication, throwing-listener isolation, and removal on installed provider.
+      const seen: unknown[] = [];
+      const listener = (accounts: unknown): void => {
+        seen.push(accounts);
+      };
+      stackr.ethereum.on('accountsChanged', () => {
+        throw new Error('dApp listener exploded');
+      });
+      stackr.ethereum.on('accountsChanged', listener);
+
+      await stackr.ethereum.request({ method: 'eth_requestAccounts' });
+      await stackr.ethereum.request({ method: 'eth_accounts' });
+      expect(seen).toHaveLength(1);
+      expect(seen[0]).toEqual(['0x0000000000000000000000000000000000000001']);
+
+      currentAccounts = ['0x0000000000000000000000000000000000000002'];
+      await stackr.ethereum.request({ method: 'eth_accounts' });
+      expect(seen).toHaveLength(2);
+
+      stackr.ethereum.removeListener('accountsChanged', listener);
+      currentAccounts = [];
+      await stackr.ethereum.request({ method: 'eth_accounts' });
+      expect(seen).toHaveLength(2);
+
+      // Verify existing window.stackr.{btc,stacks,solana} contracts remain intact.
+      const btcAddresses = await stackr.btc.request('btc_getAddresses');
+      if (!isRecord(btcAddresses) || !Array.isArray(btcAddresses.addresses)) {
+        throw new Error('expected unwrapped addresses from window.stackr.btc');
+      }
+      expect(btcAddresses.addresses).toHaveLength(1);
+
+      const stxAddresses = await stackr.stacks.request('stx_getAddresses');
+      if (!isRecord(stxAddresses) || !Array.isArray(stxAddresses.addresses)) {
+        throw new Error('expected unwrapped addresses from window.stackr.stacks');
+      }
+      expect(stxAddresses.addresses).toHaveLength(1);
+
+      const solAddr = await stackr.solana.getAddress();
+      const expectedSol = await signer.getAccount('sol', 0);
+      expect(solAddr).toEqual({ address: expectedSol.address, publicKey: expectedSol.publicKey });
+
+      const solMsg = await stackr.solana.signMessage('legacy-stackr-solana');
+      if (!isRecord(solMsg) || typeof solMsg.signature !== 'string') {
+        throw new Error('expected raw string signature from window.stackr.solana.signMessage');
+      }
+      expect(decodeBase58(solMsg.signature)).toHaveLength(64);
+
+      // Compatibility providers are installed separately at Leather and Phantom globals.
+      expect(fakeWindow.LeatherProvider).toBe(stackr.leather);
+      expect(fakeWindow.btc).toBe(stackr.leather);
+      expect(fakeWindow.StacksProvider).toBe(stackr.leather);
+      expect(isRecord(fakeWindow.phantom) && fakeWindow.phantom.solana !== stackr.solana).toBe(
+        true
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 
 describe('Leather-compatible BTC + STX provider', () => {
-  it('wraps Leather and @stacks/connect methods in a JSON-RPC 2.0 envelope', async () => {
-    const calls: Array<{ method: string; params: unknown }> = [];
-    const leather = createLeatherProvider(
-      async (method, params) => {
-        calls.push({ method, params });
-        if (method === 'leather_getAddresses') {
-          return {
-            addresses: [
-              { symbol: 'BTC', type: 'p2tr', address: 'bc1ptest' },
-              { symbol: 'STX', address: 'SPtest' },
-            ],
-          };
+  it('forwards request params through the RPC router and wraps results in JSON-RPC 2.0', async () => {
+    const signer = createSigner(createMemoryStorage());
+    await signer.initialize(TEST_MNEMONIC);
+    const router = createRpcRouter({
+      signer,
+      isUnlocked: () => true,
+      onApprovalQueued: () => {
+        for (const pending of router.listPendingApprovals()) {
+          void router.resolveApproval(pending.id, true);
         }
-        return { ok: true, method };
       },
+    });
+    router.approveOrigin(TEST_ORIGIN);
+
+    const leather = createLeatherProvider(
+      (method, params) => router.handleRpc({ origin: TEST_ORIGIN, method, params }),
       () => 'rpc-id-1'
     );
 
     const addrRes = await leather.request('getAddresses');
-    expect(addrRes).toEqual({
-      jsonrpc: '2.0',
-      id: 'rpc-id-1',
-      result: {
-        addresses: [
-          { symbol: 'BTC', type: 'p2tr', address: 'bc1ptest' },
-          { symbol: 'STX', address: 'SPtest' },
-        ],
-      },
+    expect(addrRes.jsonrpc).toBe('2.0');
+    expect(addrRes.id).toBe('rpc-id-1');
+    if (!isRecord(addrRes.result) || !Array.isArray(addrRes.result.addresses)) {
+      throw new Error('expected Leather getAddresses result');
+    }
+    expect(addrRes.result.addresses).toHaveLength(2);
+
+    // Different message params must produce different verifiable BIP-322 signatures.
+    const sigResA = await leather.request('signMessage', { message: 'alpha-message' });
+    const sigResB = await leather.request('signMessage', { message: 'beta-message' });
+    if (!isRecord(sigResA.result) || !isRecord(sigResB.result)) {
+      throw new Error('expected Leather signMessage results');
+    }
+    const btcAddr = String(sigResA.result.address);
+    const sigA = String(sigResA.result.signature);
+    const sigB = String(sigResB.result.signature);
+    expect(sigA).not.toBe(sigB);
+    expect(verifyBtcBip322Message(btcAddr, 'alpha-message', sigA)).toBe(true);
+    expect(verifyBtcBip322Message(btcAddr, 'beta-message', sigB)).toBe(true);
+    expect(verifyBtcBip322Message(btcAddr, 'beta-message', sigA)).toBe(false);
+
+    // PSBT hex param must produce a real signed PSBT parseable by btc.Transaction.fromPSBT.
+    const btcAccount = await signer.getAccount('btc', 0);
+    const { psbtBase64 } = buildUnsignedBtcPsbt({
+      inputs: [{ txid: '44'.repeat(32), vout: 0, valueSats: 250_000n }],
+      senderXOnlyPublicKeyHex: btcAccount.publicKey,
+      recipientAddress: 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4',
+      amountSats: 200_000n,
+      changeAddress: btcAccount.address,
+      changeSats: 40_000n,
     });
-
-    const signMsgRes = await leather.request('signMessage', { message: 'hello' });
-    expect(signMsgRes.jsonrpc).toBe('2.0');
-    expect(signMsgRes.result).toEqual({ ok: true, method: 'leather_signMessage' });
-
-    const signPsbtRes = await leather.request({ method: 'signPsbt', params: { hex: '70736274' } });
+    const signPsbtRes = await leather.request({
+      method: 'signPsbt',
+      params: { hex: hex.encode(base64.decode(psbtBase64)) },
+    });
     expect(signPsbtRes.jsonrpc).toBe('2.0');
-    expect(signPsbtRes.result).toEqual({ ok: true, method: 'leather_signPsbt' });
+    if (!isRecord(signPsbtRes.result)) throw new Error('expected signed PSBT result');
+    const parsedPsbt = btc.Transaction.fromPSBT(hex.decode(String(signPsbtRes.result.hex)));
+    expect(parsedPsbt.getInput(0).tapKeySig).toBeDefined();
 
-    const stxAddrRes = await leather.request('stx_getAddresses');
-    expect(stxAddrRes.result).toEqual({ ok: true, method: 'stx_getAddresses' });
-
-    const stxSignRes = await leather.request('stx_signMessage', { message: 'sip-018' });
-    expect(stxSignRes.result).toEqual({ ok: true, method: 'stx_signMessage' });
-
-    expect(calls.map((c) => c.method)).toEqual([
-      'leather_getAddresses',
-      'leather_signMessage',
-      'leather_signPsbt',
-      'stx_getAddresses',
-      'stx_signMessage',
-    ]);
+    // Stacks signMessage also forwards the message param through the router.
+    const stxSignRes = await leather.request('stx_signMessage', { message: 'sip-018-check' });
+    if (!isRecord(stxSignRes.result)) throw new Error('expected stx_signMessage result');
+    expect(String(stxSignRes.result.signature).length).toBeGreaterThan(64);
   });
 
-  it('rejects unsupported Leather methods without calling transport', async () => {
-    let called = false;
-    const leather = createLeatherProvider(async () => {
-      called = true;
-      return null;
-    });
-
-    await expect(leather.request('eth_requestAccounts')).rejects.toThrow(
-      'Unsupported Leather RPC method'
+  it('rejects unsupported and Object.prototype method names before queuing any approval', async () => {
+    const signer = createSigner(createMemoryStorage());
+    await signer.initialize(TEST_MNEMONIC);
+    const router = createRpcRouter({ signer, isUnlocked: () => true });
+    const leather = createLeatherProvider((method, params) =>
+      router.handleRpc({ origin: TEST_ORIGIN, method, params })
     );
-    expect(called).toBe(false);
+
+    for (const badMethod of [
+      'eth_requestAccounts',
+      'toString',
+      'constructor',
+      'valueOf',
+      'hasOwnProperty',
+    ]) {
+      await expect(leather.request(badMethod)).rejects.toThrow('Unsupported Leather RPC method');
+    }
+    expect(router.listPendingApprovals()).toEqual([]);
   });
 });
 
 describe('Phantom-compatible Solana provider', () => {
-  it('supports connect, disconnect, accountChanged events, signMessage, and signTransaction', async () => {
+  it('enforces onlyIfTrusted, signs BOM UTF-8 messages, signs real VersionedTransaction, and unsubscribes listeners', async () => {
     const signer = createSigner(createMemoryStorage());
     await signer.initialize(TEST_MNEMONIC);
     const sol0 = await signer.getAccount('sol', 0);
     const sol1 = await signer.getAccount('sol', 1);
 
-    let activeAccount = sol0;
-    const seenMethods: Array<{ method: string; params: unknown }> = [];
-
-    const solana = createSolanaProvider(async (method, params) => {
-      seenMethods.push({ method, params });
-      if (method === 'sol_connect') {
-        return { address: activeAccount.address, publicKey: activeAccount.publicKey };
-      }
-      if (method === 'sol_signMessage') {
-        const msg =
-          typeof params === 'object' && params !== null && 'message' in params
-            ? String(params.message)
-            : '';
-        const signed = await signer.signMessage('sol', 0, msg);
-        return {
-          signature: signed.signature,
-          publicKey: signed.publicKey,
-          address: activeAccount.address,
-        };
-      }
-      if (method === 'sol_signTransaction') {
-        const messageBase64 =
-          typeof params === 'object' && params !== null && 'messageBase64' in params
-            ? String(params.messageBase64)
-            : '';
-        const signed = await signer.signTransaction('sol', 0, { messageBase64 });
-        if (signed.kind !== 'signature') throw new Error('expected signature result');
-        return {
-          ...signed,
-          address: activeAccount.address,
-        };
-      }
-      throw new Error(`Unexpected method: ${method}`);
+    let autoApprove = false;
+    const router = createRpcRouter({
+      signer,
+      isUnlocked: () => true,
+      onApprovalQueued: () => {
+        if (!autoApprove) return;
+        for (const pending of router.listPendingApprovals()) {
+          void router.resolveApproval(pending.id, true);
+        }
+      },
     });
+
+    const solana = createSolanaProvider((method, params) =>
+      router.handleRpc({ origin: TEST_ORIGIN, method, params })
+    );
 
     expect(solana.isPhantom).toBe(false);
     expect(solana.isStackr).toBe(true);
     expect(solana.isConnected).toBe(false);
     expect(solana.publicKey).toBeNull();
 
+    // Silent connect on an untrusted origin rejects without queuing an approval.
+    await expect(solana.connect({ onlyIfTrusted: true })).rejects.toThrow('not trusted');
+    expect(solana.isConnected).toBe(false);
+    expect(router.listPendingApprovals()).toEqual([]);
+
     const connectEvents: unknown[] = [];
     const disconnectEvents: number[] = [];
-    const accountChangedEvents: unknown[] = [];
-
     const onConnect = (pk: unknown): void => {
       connectEvents.push(pk);
     };
@@ -235,11 +381,10 @@ describe('Phantom-compatible Solana provider', () => {
     solana.on('disconnect', () => {
       disconnectEvents.push(1);
     });
-    solana.on('accountChanged', (pk: unknown) => {
-      accountChangedEvents.push(pk);
-    });
 
-    const connected = await solana.connect({ onlyIfTrusted: true });
+    // Interactive connect succeeds after approval, and subsequent silent connect succeeds.
+    autoApprove = true;
+    const connected = await solana.connect();
     expect(solana.isConnected).toBe(true);
     expect(solana.publicKey?.toBase58()).toBe(sol0.address);
     expect(connected.publicKey.toString()).toBe(sol0.address);
@@ -249,77 +394,186 @@ describe('Phantom-compatible Solana provider', () => {
     expect(connected.publicKey.equals(connected.publicKey)).toBe(true);
     expect(connected.publicKey.equals(null)).toBe(false);
     expect(connectEvents).toHaveLength(1);
-    expect(seenMethods[0]).toEqual({ method: 'sol_connect', params: { onlyIfTrusted: true } });
 
-    // Sign UTF-8 Uint8Array message and verify real 64-byte ed25519 signature bytes.
-    const msgBytes = new TextEncoder().encode('Stackr Solana Auth');
-    const signedMsg = await solana.signMessage(msgBytes);
-    expect(signedMsg.signature).toBeInstanceOf(Uint8Array);
-    expect(signedMsg.signature).toHaveLength(64);
-    expect(signedMsg.publicKey.toBase58()).toBe(sol0.address);
+    // Silent reconnect now succeeds without creating a new approval prompt.
+    autoApprove = false;
+    const silentReconnect = await solana.connect({ onlyIfTrusted: true });
+    expect(silentReconnect.publicKey.toBase58()).toBe(sol0.address);
+    expect(router.listPendingApprovals()).toEqual([]);
+    expect(connectEvents).toHaveLength(2);
 
-    // Reject non-UTF8 bytes before contacting background.
+    // Sign UTF-8 message and a leading UTF-8 BOM message, verifying signatures against exact input bytes.
+    autoApprove = true;
+    const sol0PubBytes = decodeBase58(sol0.address);
+    const plainBytes = new TextEncoder().encode('Stackr Solana Auth');
+    const signedPlain = await solana.signMessage(plainBytes);
+    expect(signedPlain.signature).toBeInstanceOf(Uint8Array);
+    expect(signedPlain.signature).toHaveLength(64);
+    expect(ed25519.verify(signedPlain.signature, plainBytes, sol0PubBytes)).toBe(true);
+
+    const bomBytes = new Uint8Array([0xef, 0xbb, 0xbf, 0x78]);
+    const signedBom = await solana.signMessage(bomBytes);
+    expect(ed25519.verify(signedBom.signature, bomBytes, sol0PubBytes)).toBe(true);
+    expect(ed25519.verify(signedBom.signature, new Uint8Array([0x78]), sol0PubBytes)).toBe(false);
+
+    // Reject invalid UTF-8 bytes before contacting background.
+    autoApprove = false;
     await expect(solana.signMessage(new Uint8Array([0xff, 0xfe, 0xfd]))).rejects.toThrow(
       'readable UTF-8'
     );
+    expect(router.listPendingApprovals()).toEqual([]);
 
-    // Sign raw serialized transaction bytes.
-    const rawTx = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]);
-    const signedRaw = await solana.signTransaction(rawTx);
-    if (!('signature' in signedRaw)) throw new Error('expected signature response');
-    expect(signedRaw.signature).toHaveLength(64);
-    expect(decodeBase58(signedRaw.signatureBase58)).toEqual(signedRaw.signature);
+    // Sign a real @solana/web3.js VersionedTransaction and verify its required signer slot.
+    autoApprove = true;
+    const payerKey = new PublicKey(sol0.address);
+    const recipientKey = new PublicKey(sol1.address);
+    const v0Message = new TransactionMessage({
+      payerKey,
+      recentBlockhash: SAMPLE_BLOCKHASH,
+      instructions: [
+        SystemProgram.transfer({
+          fromPubkey: payerKey,
+          toPubkey: recipientKey,
+          lamports: 250_000_000,
+        }),
+      ],
+    }).compileToV0Message();
+    const versionedTx = new VersionedTransaction(v0Message);
+    const signedVersioned = await solana.signTransaction(versionedTx);
+    expect(signedVersioned).toBe(versionedTx);
+    const versionedSig = versionedTx.signatures[0];
+    if (versionedSig === undefined) throw new Error('expected signature in VersionedTransaction');
+    expect(versionedSig).toHaveLength(64);
+    expect(ed25519.verify(versionedSig, versionedTx.message.serialize(), sol0PubBytes)).toBe(true);
 
-    // Sign Transaction-like object supporting serializeMessage + addSignature.
-    let attachedKey: SolanaPublicKey | null = null;
-    let attachedSig: Uint8Array | null = null;
-    const txObject: SolanaTransactionLike = {
-      serializeMessage: () => new Uint8Array([9, 8, 7, 6]),
-      addSignature: (pk, sig) => {
-        attachedKey = pk;
-        attachedSig = sig;
-      },
-    };
-    const returnedTx = await solana.signTransaction(txObject);
-    expect(returnedTx).toBe(txObject);
-    expect(attachedKey).not.toBeNull();
-    expect(attachedSig).toHaveLength(64);
+    // Sign a real @solana/web3.js legacy Transaction and verify its attached signature.
+    const legacyTx = new Transaction({
+      feePayer: payerKey,
+      recentBlockhash: SAMPLE_BLOCKHASH,
+    }).add(
+      SystemProgram.transfer({
+        fromPubkey: payerKey,
+        toPubkey: recipientKey,
+        lamports: 100_000,
+      })
+    );
+    const signedLegacy = await solana.signTransaction(legacyTx);
+    expect(signedLegacy).toBe(legacyTx);
+    const legacySig = legacyTx.signatures[0]?.signature;
+    if (legacySig === null || legacySig === undefined) {
+      throw new Error('expected signature on legacy Transaction');
+    }
+    expect(ed25519.verify(legacySig, legacyTx.serializeMessage(), sol0PubBytes)).toBe(true);
 
-    // Account switch emits accountChanged.
-    activeAccount = sol1;
-    await solana.connect();
-    expect(accountChangedEvents).toHaveLength(1);
-    expect(solana.publicKey?.toBase58()).toBe(sol1.address);
+    // Sign raw serialized transaction message bytes.
+    const rawSigned = await solana.signTransaction(v0Message.serialize());
+    if (!('signature' in rawSigned)) throw new Error('expected detached signature result');
+    expect(rawSigned.signature).toHaveLength(64);
+    expect(decodeBase58(rawSigned.signatureBase58)).toEqual(rawSigned.signature);
+    expect(ed25519.verify(rawSigned.signature, v0Message.serialize(), sol0PubBytes)).toBe(true);
 
-    // Unsubscribe and disconnect.
+    // Unsubscribe onConnect, disconnect, then reconnect and verify removed listener receives no event.
     solana.off('connect', onConnect);
     await solana.disconnect();
     expect(solana.isConnected).toBe(false);
     expect(solana.publicKey).toBeNull();
     expect(disconnectEvents).toHaveLength(1);
+
+    await solana.connect();
+    expect(solana.isConnected).toBe(true);
     expect(connectEvents).toHaveLength(2);
+  });
+
+  it('invalidates a pending connect when disconnect runs while allowing a later connect to complete', async () => {
+    const signer = createSigner(createMemoryStorage());
+    await signer.initialize(TEST_MNEMONIC);
+    const sol0 = await signer.getAccount('sol', 0);
+    const router = createRpcRouter({ signer, isUnlocked: () => true });
+
+    const solana = createSolanaProvider((method, params) =>
+      router.handleRpc({ origin: TEST_ORIGIN, method, params })
+    );
+
+    const connectEvents: unknown[] = [];
+    solana.on('connect', (pk) => {
+      connectEvents.push(pk);
+    });
+
+    // Start interactive connect, then disconnect before the user approves.
+    const staleConnect = solana.connect();
+    const pending = router.listPendingApprovals()[0];
+    if (pending === undefined) throw new Error('expected pending sol_connect approval');
+
+    await solana.disconnect();
+    await router.resolveApproval(pending.id, true);
+
+    await expect(staleConnect).rejects.toThrow('cancelled by disconnect');
+    expect(solana.isConnected).toBe(false);
+    expect(solana.publicKey).toBeNull();
+    expect(connectEvents).toHaveLength(0);
+
+    // A fresh connect started after disconnect completes normally.
+    const freshConnect = await solana.connect();
+    expect(freshConnect.publicKey.toBase58()).toBe(sol0.address);
+    expect(solana.isConnected).toBe(true);
+    expect(solana.publicKey?.toBase58()).toBe(sol0.address);
+    expect(connectEvents).toHaveLength(1);
+  });
+
+  it('emits accountChanged when a subsequent connect returns a different Solana address', async () => {
+    const signer = createSigner(createMemoryStorage());
+    await signer.initialize(TEST_MNEMONIC);
+    const sol0 = await signer.getAccount('sol', 0);
+    const sol1 = await signer.getAccount('sol', 1);
+    let active = sol0;
+
+    const solana = createSolanaProvider(async (method) => {
+      if (method === 'sol_connect') {
+        return { address: active.address, publicKey: active.publicKey };
+      }
+      throw new Error(`Unexpected method: ${method}`);
+    });
+
+    const changed: unknown[] = [];
+    solana.on('accountChanged', (pk) => {
+      changed.push(pk);
+    });
+
+    await solana.connect();
+    active = sol1;
+    await solana.connect();
+    expect(changed).toHaveLength(1);
+    expect(solana.publicKey?.toBase58()).toBe(sol1.address);
   });
 });
 
 describe('non-destructive window provider installation', () => {
-  it('installs window.stackr and unclaimed standard globals without overwriting existing wallets', () => {
+  it('preserves window.stackr contracts and installs unclaimed standard globals without overwriting existing wallets', () => {
     const transport = async (): Promise<unknown> => null;
     const providers = {
       ethereum: createEthereumProvider(transport),
       leather: createLeatherProvider(transport),
-      solana: createSolanaProvider(transport),
+      btc: createStackrRpcProvider(transport),
+      stacks: createStackrRpcProvider(transport),
+      solana: createStackrSolanaProvider(transport),
+      phantomSolana: createSolanaProvider(transport),
       sui: createSuiProvider(transport),
     };
 
-    // Clean window: all globals are populated.
+    // Clean window: all globals are populated with distinct Stackr-native vs compatibility objects.
     const cleanWindow: WindowProviderHost = {};
     installWindowProviders(cleanWindow, providers);
     expect(cleanWindow.stackr?.ethereum).toBe(providers.ethereum);
     expect(cleanWindow.stackr?.leather).toBe(providers.leather);
+    expect(cleanWindow.stackr?.btc).toBe(providers.btc);
+    expect(cleanWindow.stackr?.stacks).toBe(providers.stacks);
     expect(cleanWindow.stackr?.solana).toBe(providers.solana);
+    expect(cleanWindow.stackr?.sui).toBe(providers.sui);
     expect(cleanWindow.ethereum).toBe(providers.ethereum);
     expect(cleanWindow.LeatherProvider).toBe(providers.leather);
-    expect(cleanWindow.phantom).toEqual({ solana: providers.solana });
+    expect(cleanWindow.btc).toBe(providers.leather);
+    expect(cleanWindow.StacksProvider).toBe(providers.leather);
+    expect(cleanWindow.phantom).toEqual({ solana: providers.phantomSolana });
 
     // Window with MetaMask, Leather, and Phantom already installed: preserve them all.
     const existingEth = { isMetaMask: true };
@@ -349,7 +603,7 @@ describe('non-destructive window provider installation', () => {
     installWindowProviders(partialPhantomWindow, providers);
     expect(partialPhantomWindow.phantom).toEqual({
       ethereum: existingEth,
-      solana: providers.solana,
+      solana: providers.phantomSolana,
     });
   });
 
@@ -358,7 +612,10 @@ describe('non-destructive window provider installation', () => {
     const providers = {
       ethereum: createEthereumProvider(transport),
       leather: createLeatherProvider(transport),
-      solana: createSolanaProvider(transport),
+      btc: createStackrRpcProvider(transport),
+      stacks: createStackrRpcProvider(transport),
+      solana: createStackrSolanaProvider(transport),
+      phantomSolana: createSolanaProvider(transport),
       sui: createSuiProvider(transport),
     };
 

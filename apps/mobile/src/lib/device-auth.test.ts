@@ -1,3 +1,4 @@
+import type { LocalAuthenticationError } from 'expo-local-authentication';
 import { describe, expect, it, vi } from 'vitest';
 
 import { authenticateForReveal, type LocalAuthModule } from './device-auth';
@@ -17,7 +18,7 @@ describe('authenticateForReveal', () => {
     }
   );
 
-  it.each([
+  it.each<[string, LocalAuthenticationError]>([
     ['ios', 'passcode_not_set'],
     ['android', 'not_enrolled'],
   ])('reports unavailable for an explicitly unsecured %s device', async (platform, error) => {
@@ -29,7 +30,7 @@ describe('authenticateForReveal', () => {
     expect(await authenticateForReveal({ authenticateAsync }, platform)).toBe('unavailable');
   });
 
-  it.each([
+  it.each<[string, LocalAuthenticationError]>([
     ['ios', 'not_enrolled'],
     ['ios', 'user_cancel'],
     ['ios', 'invalid_context'],

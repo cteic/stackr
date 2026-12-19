@@ -44,26 +44,21 @@ export function ReceiveView({
   onShareAddress,
   onBack,
 }: ReceiveViewProps) {
-  const containerStyle = {
-    padding: 16,
-    paddingTop: topInset + 16,
-    paddingBottom: bottomInset + 24,
-    gap: 16,
-  };
-
   if (!request.ok) {
     return (
-      <ScrollView flex={1} backgroundColor="$background" contentContainerStyle={containerStyle}>
-        <Value emphasis>Receive</Value>
-        <Card title="Invalid receive request" borderColor="$destructive">
-          <Badge tone="danger">Cannot display QR</Badge>
-          <Value tone="muted" fontSize="$3">
-            {request.error}
-          </Value>
-        </Card>
-        <Button variant="ghost" onPress={onBack}>
-          Back
-        </Button>
+      <ScrollView flex={1} backgroundColor="background">
+        <Col padding="4" paddingTop={topInset + 16} paddingBottom={bottomInset + 24} gap="4">
+          <Value emphasis>Receive</Value>
+          <Card title="Invalid receive request" borderColor="destructive">
+            <Badge tone="danger">Cannot display QR</Badge>
+            <Value tone="muted" fontSize="3">
+              {request.error}
+            </Value>
+          </Card>
+          <Button variant="ghost" onPress={onBack}>
+            Back
+          </Button>
+        </Col>
       </ScrollView>
     );
   }
@@ -72,45 +67,47 @@ export function ReceiveView({
   const meta = chainMeta[chain];
 
   return (
-    <ScrollView flex={1} backgroundColor="$background" contentContainerStyle={containerStyle}>
-      <Row justifyContent="space-between" gap="$2">
-        <Value emphasis>Receive</Value>
-        <ChainBadge chain={chain} />
-      </Row>
-
-      <Card borderColor="$warning" gap="$2">
-        <Badge tone="warning">Network check</Badge>
-        <Value fontSize="$3">{`Only send ${meta.name} (${meta.symbol}) to this address.`}</Value>
-      </Card>
-
-      <Card alignItems="center" gap="$4">
-        <View backgroundColor="#ffffff" padding={16}>
-          <QRCodeStyled data={address} pieceSize={6} color="#000000" />
-        </View>
-
-        <Col width="100%" gap="$1">
-          <Label>{`${meta.name} address`}</Label>
-          <Value selectable fontSize="$2">
-            {address}
-          </Value>
-        </Col>
-
-        <Row width="100%" justifyContent="space-between" gap="$2" flexWrap="wrap">
-          <CopyButton
-            value={address}
-            label="Copy"
-            context={`${meta.name} address`}
-            copy={onCopyAddress}
-          />
-          <Button variant="primary" size="sm" onPress={onShareAddress}>
-            Share address
-          </Button>
+    <ScrollView flex={1} backgroundColor="background">
+      <Col padding="4" paddingTop={topInset + 16} paddingBottom={bottomInset + 24} gap="4">
+        <Row justifyContent="space-between" gap="2">
+          <Value emphasis>Receive</Value>
+          <ChainBadge chain={chain} />
         </Row>
-      </Card>
 
-      <Button variant="ghost" onPress={onBack}>
-        Back
-      </Button>
+        <Card borderColor="warning" gap="2">
+          <Badge tone="warning">Network check</Badge>
+          <Value fontSize="3">{`Only send ${meta.name} (${meta.symbol}) to this address.`}</Value>
+        </Card>
+
+        <Card alignItems="center" gap="4">
+          <View backgroundColor="#ffffff" padding={16}>
+            <QRCodeStyled data={address} pieceSize={6} color="#000000" />
+          </View>
+
+          <Col width="100%" gap="1">
+            <Label>{`${meta.name} address`}</Label>
+            <Value userSelect="text" fontSize="2">
+              {address}
+            </Value>
+          </Col>
+
+          <Row width="100%" justifyContent="space-between" gap="2" flexWrap="wrap">
+            <CopyButton
+              value={address}
+              label="Copy"
+              context={`${meta.name} address`}
+              copy={onCopyAddress}
+            />
+            <Button variant="primary" size="sm" onPress={onShareAddress}>
+              Share address
+            </Button>
+          </Row>
+        </Card>
+
+        <Button variant="ghost" onPress={onBack}>
+          Back
+        </Button>
+      </Col>
     </ScrollView>
   );
 }

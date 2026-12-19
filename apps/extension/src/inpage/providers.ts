@@ -99,7 +99,12 @@ export interface SolanaTransactionLike {
   serializeMessage?(): Uint8Array;
   message?: {
     serialize(): Uint8Array;
+    staticAccountKeys?: ReadonlyArray<SolanaPublicKey>;
+    header?: {
+      numRequiredSignatures?: number;
+    };
   };
+  signatures?: ReadonlyArray<Uint8Array | { publicKey?: SolanaPublicKey }>;
   addSignature?(publicKey: SolanaPublicKey, signature: Uint8Array): void;
 }
 
@@ -132,6 +137,17 @@ export interface SolanaProvider {
   removeListener(event: SolanaProviderEvent, listener: EventListener): void;
 }
 
+export interface StackrRpcProvider {
+  readonly isStackr: true;
+  request(method: string, params?: unknown): Promise<unknown>;
+}
+
+export interface StackrSolanaProvider {
+  readonly isStackr: true;
+  getAddress(): Promise<unknown>;
+  signMessage(message: string): Promise<unknown>;
+}
+
 export interface SuiProvider {
   readonly isStackr: true;
   getAddress(): Promise<unknown>;
@@ -141,9 +157,9 @@ export interface SuiProvider {
 export interface StackrNamespace {
   ethereum: EthereumProvider;
   leather: LeatherProvider;
-  btc: LeatherProvider;
-  stacks: LeatherProvider;
-  solana: SolanaProvider;
+  btc: StackrRpcProvider;
+  stacks: StackrRpcProvider;
+  solana: StackrSolanaProvider;
   sui: SuiProvider;
 }
 
@@ -355,16 +371,16 @@ export function announceEip6963Provider(
   };
 }
 
-const LEATHER_RPC_METHOD_MAP: Readonly<Record<string, string>> = {
-  getAddresses: 'leather_getAddresses',
-  signMessage: 'leather_signMessage',
-  signPsbt: 'leather_signPsbt',
-  stx_getAddresses: 'stx_getAddresses',
-  stx_signMessage: 'stx_signMessage',
-  stx_signTransaction: 'stx_signTransaction',
-  btc_getAddresses: 'btc_getAddresses',
-  btc_signMessage: 'btc_signMessage',
-};
+const LEATHER_RPC_METHOD_MAP: ReadonlyMap<string, string> = new Map<string, string>([
+  ['getAddresses', 'leather_getAddresses'],
+  ['signMessage', 'leather_signMessage'],
+  ['signPsbt', 'leather_signPsbt'],
+  ['stx_getAddresses', 'stx_getAddresses'],
+  ['stx_signMessage', 'stx_signMessage'],
+  ['stx_signTransaction', 'stx_signTransaction'],
+  ['btc_getAddresses', 'btc_getAddresses'],
+  ['btc_signMessage', 'btc_signMessage'],
+]);
 
 export function createLeatherProvider(
   callBackground: RpcTransport,
@@ -386,7 +402,7 @@ export function createLeatherProvider(
     ): Promise<LeatherJsonRpcResponse> {
       const method = typeof methodOrPayload === 'string' ? methodOrPayload : methodOrPayload.method;
       const resolvedParams = typeof methodOrPayload === 'string' ? params : methodOrPayload.params;
-      const rpcMethod = LEATHER_RPC_METHOD_MAP[method];
+      const rpcMethod = LEATHER_RPC_METHOD_MAP.get(method);
       if (rpcMethod === undefined) {
         throw new Error(`Unsupported Leather RPC method: ${method}`);
       }
@@ -406,12 +422,61 @@ function decodeSolanaMessageInput(message: Uint8Array | string): string {
   }
   if (message instanceof Uint8Array) {
     try {
-      return new TextDecoder('utf-8', { fatal: true }).decode(message);
+      return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(message);
     } catch {
       throw new Error('Stackr Wallet can only sign readable UTF-8 text messages');
     }
   }
   throw new Error('signMessage expects a Uint8Array or string');
+}
+
+function isSolanaPublicKey(value: unknown): value is SolanaPublicKey {
+  return (
+    isRecord(value) &&
+    typeof value.toBase58 === 'function' &&
+    typeof value.toString === 'function' &&
+    typeof value.toBytes === 'function' &&
+    typeof value.toJSON === 'function' &&
+    typeof value.equals === 'function'
+  );
+}
+
+function resolveTransactionSignerKey(
+  txObject: SolanaTransactionLike,
+  fallbackKey: SolanaPublicKey
+): SolanaPublicKey {
+  const signerAddress = fallbackKey.toBase58();
+
+  const staticKeys = txObject.message?.staticAccountKeys;
+  if (Array.isArray(staticKeys)) {
+    const requiredCount = txObject.message?.header?.numRequiredSignatures;
+    const signerKeys =
+      typeof requiredCount === 'number' && requiredCount >= 0
+        ? staticKeys.slice(0, requiredCount)
+        : staticKeys;
+    const matched = signerKeys.find(
+      (candidate) => isSolanaPublicKey(candidate) && candidate.toBase58() === signerAddress
+    );
+    if (matched !== undefined) {
+      return matched;
+    }
+    throw new Error(`Signer ${signerAddress} is not required to sign this transaction`);
+  }
+
+  if (Array.isArray(txObject.signatures)) {
+    for (const entry of txObject.signatures) {
+      if (
+        !(entry instanceof Uint8Array) &&
+        isRecord(entry) &&
+        isSolanaPublicKey(entry.publicKey) &&
+        entry.publicKey.toBase58() === signerAddress
+      ) {
+        return entry.publicKey;
+      }
+    }
+  }
+
+  return fallbackKey;
 }
 
 function extractSolanaTransactionBase64(
@@ -450,6 +515,7 @@ export function createSolanaProvider(callBackground: RpcTransport): SolanaProvid
   const bus = createEventBus();
   let currentPublicKey: SolanaPublicKey | null = null;
   let connected = false;
+  let connectGeneration = 0;
 
   function resolveSignerPublicKey(response: Record<string, unknown>): SolanaPublicKey {
     const address = typeof response.address === 'string' ? response.address : '';
@@ -473,8 +539,12 @@ export function createSolanaProvider(callBackground: RpcTransport): SolanaProvid
       return connected;
     },
     async connect(opts?: SolanaConnectOptions): Promise<{ publicKey: SolanaPublicKey }> {
+      const generation = connectGeneration;
       const rpcParams = opts?.onlyIfTrusted === true ? { onlyIfTrusted: true } : undefined;
       const raw = await callBackground('sol_connect', rpcParams);
+      if (generation !== connectGeneration) {
+        throw new Error('Solana connection cancelled by disconnect');
+      }
       if (!isRecord(raw) || typeof raw.address !== 'string' || raw.address.length === 0) {
         throw new Error('Stackr Wallet did not return a valid Solana address');
       }
@@ -490,6 +560,7 @@ export function createSolanaProvider(callBackground: RpcTransport): SolanaProvid
       return { publicKey: nextKey };
     },
     async disconnect(): Promise<void> {
+      connectGeneration += 1;
       currentPublicKey = null;
       connected = false;
       bus.emit('disconnect');
@@ -515,7 +586,8 @@ export function createSolanaProvider(callBackground: RpcTransport): SolanaProvid
       const signature = decodeBase58(raw.signature);
       const publicKey = resolveSignerPublicKey(raw);
       if (txObject !== null && typeof txObject.addSignature === 'function') {
-        txObject.addSignature(publicKey, signature);
+        const signerKey = resolveTransactionSignerKey(txObject, publicKey);
+        txObject.addSignature(signerKey, signature);
         return txObject;
       }
       return {
@@ -532,6 +604,27 @@ export function createSolanaProvider(callBackground: RpcTransport): SolanaProvid
     },
     removeListener(event: SolanaProviderEvent, listener: EventListener): void {
       bus.off(event, listener);
+    },
+  };
+}
+
+export function createStackrRpcProvider(callBackground: RpcTransport): StackrRpcProvider {
+  return {
+    isStackr: true,
+    request(method: string, params?: unknown): Promise<unknown> {
+      return callBackground(method, params);
+    },
+  };
+}
+
+export function createStackrSolanaProvider(callBackground: RpcTransport): StackrSolanaProvider {
+  return {
+    isStackr: true,
+    getAddress(): Promise<unknown> {
+      return callBackground('sol_getAddress');
+    },
+    signMessage(message: string): Promise<unknown> {
+      return callBackground('sol_signMessage', { message });
     },
   };
 }
@@ -553,15 +646,18 @@ export function installWindowProviders(
   providers: {
     ethereum: EthereumProvider;
     leather: LeatherProvider;
-    solana: SolanaProvider;
+    btc: StackrRpcProvider;
+    stacks: StackrRpcProvider;
+    solana: StackrSolanaProvider;
+    phantomSolana: SolanaProvider;
     sui: SuiProvider;
   }
 ): void {
   target.stackr = {
     ethereum: providers.ethereum,
     leather: providers.leather,
-    btc: providers.leather,
-    stacks: providers.leather,
+    btc: providers.btc,
+    stacks: providers.stacks,
     solana: providers.solana,
     sui: providers.sui,
   };
@@ -585,9 +681,9 @@ export function installWindowProviders(
 
   try {
     if (target.phantom === undefined) {
-      target.phantom = { solana: providers.solana };
+      target.phantom = { solana: providers.phantomSolana };
     } else if (isRecord(target.phantom) && target.phantom.solana === undefined) {
-      target.phantom.solana = providers.solana;
+      target.phantom.solana = providers.phantomSolana;
     }
   } catch {
     // Another wallet locked window.phantom.
