@@ -150,8 +150,11 @@ importers:
         specifier: ^2.119.2
         version: 2.120.0(@opentelemetry/api@1.9.1)
       '@tamagui/animations-react-native':
-        specifier: 2.0.0-rc.42
-        version: 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
+        specifier: 3.3.3
+        version: 3.3.3(decd73b21ee827e763df14b3541e84c3)
+      '@tamagui/input':
+        specifier: 3.3.3
+        version: 3.3.3(decd73b21ee827e763df14b3541e84c3)
       '@tanstack/react-query':
         specifier: ^5.108.4
         version: 5.108.4(@types/react@19.3.3)(react@19.3.0)
@@ -234,8 +237,8 @@ importers:
         specifier: 14.0.1
         version: 14.0.1(react-native@0.88.2(@babel/core@7.29.19(supports-color@10.2.2))(@react-native/metro-config@0.89.0(@babel/core@7.29.19(supports-color@10.2.2))(bufferutil@4.1.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.0)
       tamagui:
-        specifier: 2.0.0-rc.42
-        version: 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.19(supports-color@10.2.2))(@react-native/metro-config@0.89.0(@babel/core@7.29.19(supports-color@10.2.2))(bufferutil@4.1.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.0)
+        specifier: 3.3.3
+        version: 3.3.3(5f861a64aaf94ffbcfd33eddc432c44e)
       viem:
         specifier: 2.58.8
         version: 2.58.8(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.6.7)
@@ -5131,28 +5134,13 @@ packages:
   '@tailwindcss/postcss@4.3.5':
     resolution: {integrity: sha512-FAV37Tlx9wBiT/hkfgVD0Q6CWsP2oUX3lf28nrfjW8+ksILjnpuFulUqWDfNR4/ZiEHHDRBX8DUTzD1Rys687A==}
 
-  '@tamagui/accordion@2.0.0-rc.42':
-    resolution: {integrity: sha512-HsqWz1uDqSM71lipmKR5edB6u6xrZFzotdSXd21N9NWkYn2hKe2l6fQLmbUODuL48xQf2R1o3rgnnu8Lr6r1jQ==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/accordion@3.3.3':
     resolution: {integrity: sha512-cI1XkwyFlKvlC8rrF6NjCHP5+p0f+v91KNWtZV3eECQL2e4oX+o43kBpRhkfnw3DjSMrFK3j+EPKwPuEw0L6sw==}
     peerDependencies:
       react: '>=19'
 
-  '@tamagui/adapt@2.0.0-rc.42':
-    resolution: {integrity: sha512-eBaxTlkw6Zl42qLT6b6v2fMbc6QOVFl67d9fr1J0h7+10OPXQCuUxgvosoK2yHo1CdMVOvT5pVIgcUY9Hd/Q9A==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/adapt@3.3.3':
     resolution: {integrity: sha512-2TZrPJyj+DKF8TAOtIaDk/aEX5sap7eEtXk8kPBoZrH/3u1gWM5rNOIn6PS0IA0mBgnJttKyUc4uXIKjqsiABg==}
-    peerDependencies:
-      react: '>=19'
-
-  '@tamagui/alert-dialog@2.0.0-rc.42':
-    resolution: {integrity: sha512-XnCO6hJUPY3O6V8rT07J6XUOluE1LnxdY6D8+qa0gZTLe9dd+bO2cmXyIfSU06dGJkaS4OveQDQ9KyYdG5/vMA==}
     peerDependencies:
       react: '>=19'
 
@@ -5162,18 +5150,8 @@ packages:
       react: '>=19'
       react-native-web: '*'
 
-  '@tamagui/animate-presence@2.0.0-rc.42':
-    resolution: {integrity: sha512-K3gHWHp/xG+/YAR37vNW4/k+FEy2T5HlXqFJyEzxJh5nZESIk6t4DKRG/YLlBOrfXvl6o/BMFZNUwqTnldS0WQ==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/animate-presence@3.3.3':
     resolution: {integrity: sha512-036thkPvLbABCx8b32G+PH02n9gMzZG+IhlrfcPFJI/N0hsuk0ZNuDe7x7SZ6nZP1XNxmNvrjhMXoz0HmFLfNQ==}
-    peerDependencies:
-      react: '>=19'
-
-  '@tamagui/animate@2.0.0-rc.42':
-    resolution: {integrity: sha512-3ziyNVySATvoPHNC4E8R1hadt2Et2hkpW+uiUIIM2F4ZhMUfrjToQHKOTiCQPL94sgnMIJ4FM7uzEMXVwDVYsw==}
     peerDependencies:
       react: '>=19'
 
@@ -5182,17 +5160,8 @@ packages:
     peerDependencies:
       react: '>=19'
 
-  '@tamagui/animation-helpers@2.0.0-rc.42':
-    resolution: {integrity: sha512-q4sqnhgs5RcL5vEHwcyZ8KE7Za9pp188rmtPPdvkVAUx6K0F66RmY7n+qO+zYN6eWimQOAX6K0ZY7Tdcr+dzzA==}
-
   '@tamagui/animation-helpers@3.3.3':
     resolution: {integrity: sha512-5FA3mfG/mDXXl2vbuvUVVretg6dHfEZ2oCxPyDTq5PWblt5ne9LAKwF23U2yf+en3eb1mvJ7j15wa3WVsqY5ZQ==}
-
-  '@tamagui/animations-css@2.0.0-rc.42':
-    resolution: {integrity: sha512-Q0lBNdevt6Z6p1vFia8rPTGXr04PqSDfEleh0g7dHQDnYGTybkVcj/ovmaIZIkbuPO7Rzd5oB4u9zVoA3uzT3g==}
-    peerDependencies:
-      react: '>=19'
-      react-dom: '*'
 
   '@tamagui/animations-css@3.3.3':
     resolution: {integrity: sha512-3ALUv/b/hXKx0VJDk4HwbTdP9wQh0JCM7HJnluWvNwCFkrVqbWQGwvSG71dhzObi+5MWHbW4Wv69dJFoevxHGA==}
@@ -5200,29 +5169,14 @@ packages:
       react: '>=19'
       react-dom: '*'
 
-  '@tamagui/animations-react-native@2.0.0-rc.42':
-    resolution: {integrity: sha512-+M0l6n5UU8dvLOCFZvfUqgTe3KrVDlkJsaWqec8N3qGCaANDz2eYeiLOY9KT0aYTWtWsRrMiedCY/SnEESNmnA==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/animations-react-native@3.3.3':
     resolution: {integrity: sha512-nw/IXE0BoJD9b8segyg7ux5HALECsj7iXewwsbtvnBvYE6Uo+C0Scq1fMyd0RLyyve87ZMcwRegiruIvkJXfaw==}
     peerDependencies:
       react: '>=19'
       react-native-web: '*'
 
-  '@tamagui/avatar@2.0.0-rc.42':
-    resolution: {integrity: sha512-X/lDgT8qfaFUPrERA403VNXu5/GUM9943y5mYirnuOnVMPTpp+CA5LLqZ8Aj2lOXHyBvhsvahxGX951Xc+uddA==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/avatar@3.3.3':
     resolution: {integrity: sha512-cybFMU0RxoENMMMqhohfBPCcOAtJ8CW5y8Czv7En0GS3GfkrKIJn/5eZegdHOcOdbhFPQcoJy6lTXGZJQ/b0rg==}
-    peerDependencies:
-      react: '>=19'
-
-  '@tamagui/button@2.0.0-rc.42':
-    resolution: {integrity: sha512-ccpPjIKqeVfOsQaoW/yFhA1Poz4e4wGeUaqEd3QLz5SmgC+YrrA+0PO1dWc1LyygSRAqJhq+hHhndnsCqUYZRw==}
     peerDependencies:
       react: '>=19'
 
@@ -5231,18 +5185,8 @@ packages:
     peerDependencies:
       react: '>=19'
 
-  '@tamagui/card@2.0.0-rc.42':
-    resolution: {integrity: sha512-mwtDRgySSdO0anFglWydCNhPZuP28FvVZLx/zInKkyxWIqQUqxW9CeV3qO6LRVTv7rj030x0w1LIb3YVq6BSeg==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/card@3.3.3':
     resolution: {integrity: sha512-XIpJKgFTlYPhPcHmDwZYhZYR5jcrvbvW7xVUkRFFQLkRXmtbHbkFkaZu2i/hOPeQo7dQNiet6UfXP6P9KKYwug==}
-    peerDependencies:
-      react: '>=19'
-
-  '@tamagui/checkbox-headless@2.0.0-rc.42':
-    resolution: {integrity: sha512-sT/f+EY6hf2HjG9KJm+7Bpjl7G8ECTjVQpsAD29TvYKD8SCaBvjZKwV9XYxZT8hij1f877x0vHFchtw8NZTk9w==}
     peerDependencies:
       react: '>=19'
 
@@ -5251,18 +5195,8 @@ packages:
     peerDependencies:
       react: '>=19'
 
-  '@tamagui/checkbox@2.0.0-rc.42':
-    resolution: {integrity: sha512-ds92nt4Adjb3Pbvnx/xWb5HZC1+0kfHUk2N6G6jYtXaVaUoHyg+F2I2vZITfaMueXgqWx/MKH9P9xuq/B6kLzQ==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/checkbox@3.3.3':
     resolution: {integrity: sha512-aBhn3sssYic2NcDzO+zxgHrUajJRvmhv6T926iUQ8KtJTHAoBzwEg3aL1Vh20vLWBiBn5Zb5L9BD0O2JnXcM9Q==}
-    peerDependencies:
-      react: '>=19'
-
-  '@tamagui/collapsible@2.0.0-rc.42':
-    resolution: {integrity: sha512-Ui2KTt9SKbGKMfvHzlkoKsUKyWfeUStl0tGp50pr7c1JbTxD4eOxDFFUGwqIBVI+ZDvXWQP+tIEX9OD3hRd4YA==}
     peerDependencies:
       react: '>=19'
 
@@ -5271,18 +5205,8 @@ packages:
     peerDependencies:
       react: '>=19'
 
-  '@tamagui/collection@2.0.0-rc.42':
-    resolution: {integrity: sha512-cU6/uHFUySLPGyH4HsV2WitZP29HRNNx0BCkpadremioq1kTBiSIrJ2KaVoZ7kunHJ73HpIOnMRkJnp1J9nthQ==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/collection@3.3.3':
     resolution: {integrity: sha512-m6hBDYTXanuegbduF+SbrlZ5KA1BM0au1/9KCvv9HW2mVAAtFw90LG5MzUTlrhI+9koKVKiCZByqGQsO6GbXQw==}
-    peerDependencies:
-      react: '>=19'
-
-  '@tamagui/compose-refs@2.0.0-rc.42':
-    resolution: {integrity: sha512-Am1DTNC8wYudBBNTwGauMDU/GgjYbT4lqEPnmEghUjTE5oxt1O5wXNO5qQYVQ2Ucorv9IbzNxYWt0NNWhRGZGw==}
     peerDependencies:
       react: '>=19'
 
@@ -5291,24 +5215,11 @@ packages:
     peerDependencies:
       react: '>=19'
 
-  '@tamagui/config-default@2.0.0-rc.42':
-    resolution: {integrity: sha512-9pT9+50nwhUv3wA2VKy3oOTqTObjCtM2lPotI9iFUM44lWFaTCvgHB/VNi5JiCqiImpDUmogrVBaSO+W3BupdA==}
-
   '@tamagui/config-default@3.3.3':
     resolution: {integrity: sha512-0jEyUJ85i9dKtNamEoBCtbj2thTvReiQkAWFSyhA9wQW1cwEMzgK1PkS4nae3PcCxVtfXKmk30axP9Kmv4Vx5w==}
 
-  '@tamagui/constants@2.0.0-rc.42':
-    resolution: {integrity: sha512-uf/B0D2u6AfyhnuhIVYzApL+r1vSWQwwz9B6bP7nMXpdG1wiqUay42EdoheNo3szhjbWsPZ2ZBwUBwgUrXtubg==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/constants@3.3.3':
     resolution: {integrity: sha512-tYNXg7dbt2hFUKPJe5YM2RfKURmlywmbZyGUT+UZq4yHVpl31Swf9GvPmpdNTwv5pk/dX9XIyl2zUD+BrhmeTg==}
-    peerDependencies:
-      react: '>=19'
-
-  '@tamagui/context-menu@2.0.0-rc.42':
-    resolution: {integrity: sha512-YtXuhZdoDIev6Nkg1d336z2mWwIIqtLXdgBVHqvi3myobGhrqt3ucDoBoNi79QXH5IpVcZAXzGD2ou2nXWO1fg==}
     peerDependencies:
       react: '>=19'
 
@@ -5316,15 +5227,6 @@ packages:
     resolution: {integrity: sha512-u2Vl4hDMsBVk1aBHAS78Ds9uMbNjI8i+2SB+LjkXckNuyvGbslzyDv/uO3C0eArMxApw2ygG3LLOrVVveSseyg==}
     peerDependencies:
       react: '>=19'
-
-  '@tamagui/core@2.0.0-rc.42':
-    resolution: {integrity: sha512-GDvdCNn7zUNtJHSkwFTFG56p3vNxmZyDuOAxP6LZKQXRZSAw8unLhDVpDUBl4ZqWCMP65HFVGmYuKG8LXaR35A==}
-    peerDependencies:
-      '@types/react': '*'
-      react: '>=19'
-    peerDependenciesMeta:
-      '@types/react':
-        optional: true
 
   '@tamagui/core@3.3.3':
     resolution: {integrity: sha512-aIyANAdZm7FyQDS4vaOxxZWnbXhVyXPZRvKPeqSb1Z9s2tOO6enI3xf7TJPyr3mgh6PMGNqFbRkY/tdGlzSd2A==}
@@ -5335,18 +5237,8 @@ packages:
       '@types/react':
         optional: true
 
-  '@tamagui/create-context@2.0.0-rc.42':
-    resolution: {integrity: sha512-e+TuukNsOYo+YKVXQEGLmQCTgQejjnBBPRmxMCi6uPSUzCH9aFZ7NXrhEptMx8cjVXOGnap4pMPPcZhfnEct/A==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/create-context@3.3.3':
     resolution: {integrity: sha512-tam4ThPRywsegyVVpdzhakKDRQAzmjqVrkYSSQ1loL5lOsltw5h6L2QGXokWHajo8UnRC7/kzDs0U/m/NNYg9g==}
-    peerDependencies:
-      react: '>=19'
-
-  '@tamagui/create-menu@2.0.0-rc.42':
-    resolution: {integrity: sha512-0ffsODIPOn7axyfFsLy6RG4ETm3cZ6O2572BK3OGHqlceLZVy4e5bmJicwmL1+FM14KZhCWnxFeZ5ly0PfHpdg==}
     peerDependencies:
       react: '>=19'
 
@@ -5355,27 +5247,13 @@ packages:
     peerDependencies:
       react: '>=19'
 
-  '@tamagui/cubic-bezier-animator@2.0.0-rc.42':
-    resolution: {integrity: sha512-Lnd90nXjB2/klSMDQFpQKKy3YFbObgGz23qKaX9eMvWvoXlOenk/pLzGx5GnucZymMaBcdSQs2MaQCb7eDkaSw==}
-
   '@tamagui/cubic-bezier-animator@3.3.3':
     resolution: {integrity: sha512-/E9xcVobnZSxwcvHeJAEDq6R9JKnHnVgMBr6QQMlNbAJ4NKjOVAaHYpw5bU37RAxf55DU0lcym969oefLcznrw==}
-
-  '@tamagui/dialog@2.0.0-rc.42':
-    resolution: {integrity: sha512-g3Jplj2vDaD/9W7XECVFslAVpFmjetZCVTyRDYwbaDTx43czpx+uXj6KH9/mZZPjfAF/SVbHxLs+ry552W6pzw==}
-    peerDependencies:
-      react: '>=19'
 
   '@tamagui/dialog@3.3.3':
     resolution: {integrity: sha512-96gH5ejjONd0rDtqxmC7VHxg6fy01nX2rg88poqef6qhwRvaxg2DTtZSZ6Ag8HKHkWAjm0mi3WOo1fuHtg/EqQ==}
     peerDependencies:
       react: '>=19'
-
-  '@tamagui/dismissable@2.0.0-rc.42':
-    resolution: {integrity: sha512-oKJrmJd8cR8U6XNFD0jSmNj6mmIeqhvouI5xA37f+fPYbZ6hrMCgB9Deq6r63ltb4VzO0ShuSh2MUlDyLBV1tw==}
-    peerDependencies:
-      react: '>=19'
-      react-dom: '*'
 
   '@tamagui/dismissable@3.3.3':
     resolution: {integrity: sha512-A3S9Jo4eKnSxQUmNpovL9qoOrDdby2qEBYLtSgmO+XfWcBSUp30Q+EQZIvDQfl0nHjyFwzLRzggm/lIs8KZUmw==}
@@ -5388,23 +5266,10 @@ packages:
     peerDependencies:
       react: '>=19'
 
-  '@tamagui/element@2.0.0-rc.42':
-    resolution: {integrity: sha512-lelPf7TSrMg5gJDl612J3sPVmzuMUnyDFdkwDAiGA25IFwht5PXFPX32LfNAHNQRvMA0IQcJaS2h9JJDXjIuqA==}
-    peerDependencies:
-      react: '*'
-
   '@tamagui/element@3.3.3':
     resolution: {integrity: sha512-VxWCbwuUjN3DmWqOYdimUb9uEKH529MWMAa0UjPBNR1ouLEXLi31JcY76KzYnIdw35Vj9D+zoc6XMzvyYQMuLw==}
     peerDependencies:
       react: '*'
-
-  '@tamagui/elements@2.0.0-rc.42':
-    resolution: {integrity: sha512-IBVqlOpDTQVCmFnvbFwzg++qHDjSByuBMWz7FOqTVcXFDOYvDcVvw8hgAsl0ZgpL0lPY17IGRYsd67D0eQXUEw==}
-    peerDependencies:
-      react: '>=19'
-
-  '@tamagui/fake-react-native@2.0.0-rc.42':
-    resolution: {integrity: sha512-uFvvD1303BkugCQ2yQJa4xKjSk2sz517XwCZK0IgGEUBQ8Q6mf8WCh2DM+nx/IibwYc7ViXxJLJWPYeHABRgfQ==}
 
   '@tamagui/fake-react-native@3.3.3':
     resolution: {integrity: sha512-lkvf14RzSBepUTuvcgFQLgvVE0fCgfijBuqtE4xoCAK9QT2VQtDyT/8BtZJ6+FHWFut+4NuczHPPKtIDOibYVg==}
@@ -5425,29 +5290,14 @@ packages:
     peerDependencies:
       react: '>=19'
 
-  '@tamagui/floating@2.0.0-rc.42':
-    resolution: {integrity: sha512-1eIKJqv0w/K0+sQJFCV4w5E9S7oJVtqTFgIv/9EccFBlXZh+Zm/p1cT7zysCwdgfpQaF55ljs9xrTOX61DRMXw==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/floating@3.3.3':
     resolution: {integrity: sha512-n4HuYRFSaGKy6RSHTDR5yc2FZY1JXgXaHvBL7iw89sXCYn6AiLjTBgznHlWx2eH+nmGz2wfZa/ZZtHiYs/y8vg==}
     peerDependencies:
       react: '>=19'
       react-dom: '*'
 
-  '@tamagui/focus-guard@2.0.0-rc.42':
-    resolution: {integrity: sha512-KFVRladNYZyzyTl3jXJiGwDKwvB16m+A8SiHK04fQHZ89fV6K96yOgQdyn3aAy03WTdIhoPpv4nD22zSz8712Q==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/focus-guard@3.3.3':
     resolution: {integrity: sha512-sLLIwVIMgyyH8KX84Lh5DBw4JWVBEIWzKKC+OZnkeXr1O7NsICltG4JGVUXWl0/YlrLCpWRsVXGgrEy4lOuHRQ==}
-    peerDependencies:
-      react: '>=19'
-
-  '@tamagui/focus-scope@2.0.0-rc.42':
-    resolution: {integrity: sha512-WkQxxC+1yim6oaKLwBy/oiDgvClSm2ZVu+bdkSXCNaZOHbWk6OHvTcw8ye3mYxKymRqhEris+7h5CFVTzOzCPw==}
     peerDependencies:
       react: '>=19'
 
@@ -5456,18 +5306,8 @@ packages:
     peerDependencies:
       react: '>=19'
 
-  '@tamagui/focusable@2.0.0-rc.42':
-    resolution: {integrity: sha512-JmPn/kjGriexikkgWKTYSz1dGuyHtFtldkrzmLs06/lsQhX6KLPPVVEeFLQF8E0uAEqyoixdGKKTg3vJpaZ7Zw==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/focusable@3.3.3':
     resolution: {integrity: sha512-LcWIqYw1oM6F2X+IVauEcFfZxKIcKPX0zVHdwwGIfmpogEQjSo9b57uxaCkPDLLHkaPjWxyF2K1wP4j73phAzQ==}
-    peerDependencies:
-      react: '>=19'
-
-  '@tamagui/font-size@2.0.0-rc.42':
-    resolution: {integrity: sha512-A8sOlO5HG9xGEPp3YvET5uOUfx4xnZfrVFHSEJP17dZ/BXpDP/Uygb+aXKq/e4BZ0Dkw1j1H1tZHi8Srs96tlw==}
     peerDependencies:
       react: '>=19'
 
@@ -5476,23 +5316,8 @@ packages:
     peerDependencies:
       react: '>=19'
 
-  '@tamagui/form@2.0.0-rc.42':
-    resolution: {integrity: sha512-CSr/wKFI4+he5Hda2ixslRQkwvnQzfPeQnflMnXK2sj0dEG7/Ekf4ONzcOzkjp4dzGuO+0HovWxXsZCCPkK3Ww==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/form@3.3.3':
     resolution: {integrity: sha512-qrKBtdKl4ggfOlcAS/eRrV3Hfot3dgLknDkuciCL1lhodjKFexWQDvdPC4SAwwQucZf627Je5rrJDcfI0lD0Og==}
-    peerDependencies:
-      react: '>=19'
-
-  '@tamagui/get-button-sized@2.0.0-rc.42':
-    resolution: {integrity: sha512-xBdGlsMw6zBMFYUwR6JMrDdUwjkRpUX5L7rfp/LaVRwMuiuG3VYl6ZbNJbbzpYW3Qu7eAlnRWpuIK7y+3lDmCQ==}
-    peerDependencies:
-      react: '>=19'
-
-  '@tamagui/get-font-sized@2.0.0-rc.42':
-    resolution: {integrity: sha512-VcpUp0IfNyElDCWSiZCibV7MtHlo9HIf3RX0wpfZZLpne8PXpeLU5xJhSuVTEnezdog0C3qfwDqhymxqOoImDA==}
     peerDependencies:
       react: '>=19'
 
@@ -5501,18 +5326,8 @@ packages:
     peerDependencies:
       react: '>=19'
 
-  '@tamagui/get-token@2.0.0-rc.42':
-    resolution: {integrity: sha512-9ZP9VhGx9ECXP4B8qCQtF3BYv9WmmsEJCMAtgBb40J5TtHHeI8kBVrpdg3eIC7SdeuV5EGkczcZDMpFavCJJLA==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/get-token@3.3.3':
     resolution: {integrity: sha512-HSMGNIcfpfbIniwcFuKtYdvBfDN7oxYHOiMAHuUX3Z2StHZCmkotPda0oQi/sVWGZAJqbjZ/6mXD7Q19BjwZyQ==}
-    peerDependencies:
-      react: '>=19'
-
-  '@tamagui/group@2.0.0-rc.42':
-    resolution: {integrity: sha512-BcA4E8wOacFTGB+ooE/diYeuCm/o2eVT2zwZOZAHYCPc9TSOQ5dFQ/+7tS11XRTRm/Xyp5XpoSwFeQiZZLIvlw==}
     peerDependencies:
       react: '>=19'
 
@@ -5521,28 +5336,13 @@ packages:
     peerDependencies:
       react: '>=19'
 
-  '@tamagui/helpers-tamagui@2.0.0-rc.42':
-    resolution: {integrity: sha512-YO29xWMB21AGXmQ/rHY4AjabnJQVuWuMPGcMu/H4yzLQhEH4ay4dzSF4/Woy2RfDMZ8iN1IMVvnEJoJz4i5qfw==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/helpers-tamagui@3.3.3':
     resolution: {integrity: sha512-RoPetrzxqrRHHG/W+PyAijI3ZTOE/RpIPHKeq/7/6dkr4juC1WlYYxwPN9cpf2tNvo36TE3ZyrNtV4G+lM8U5g==}
     peerDependencies:
       react: '>=19'
 
-  '@tamagui/helpers@2.0.0-rc.42':
-    resolution: {integrity: sha512-BPIoHoVYg53YAiprvaTjheUw9nFaODxSwbqToFqDqdv73Sw6bzzqSU2D2EbRNUl5BfoJnvOffT6SiFOwM1oi9g==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/helpers@3.3.3':
     resolution: {integrity: sha512-fZ/uRugt4NToiB7cDLeQ4Mxp7OE7zf+szlw0s6Ven2UCBoNBLaVMAm36KlK0s+LbzZQGacmA1EncpefMqoM2Vw==}
-    peerDependencies:
-      react: '>=19'
-
-  '@tamagui/image@2.0.0-rc.42':
-    resolution: {integrity: sha512-fgNoj1qxtZoaMcYmknrjYwaaBTkHbBDeoB1USUX/kVJcPoJWzJqrtGKHesN5l71jNx5qUZL4Evf6MvBwj7XKsg==}
     peerDependencies:
       react: '>=19'
 
@@ -5552,18 +5352,8 @@ packages:
       react: '>=19'
       react-native-web: '*'
 
-  '@tamagui/input@2.0.0-rc.42':
-    resolution: {integrity: sha512-u/TUwA1qpulpEqzkjSf31jSZnBjyZL77sTsEL/M4Lk5/hESQ0J9mL1EphEeekdMfbTav9UvJwMLReIg5Az7UHg==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/input@3.3.3':
     resolution: {integrity: sha512-JbOfZLrnRrJCq6yWxq7tjDylQuSYmMbVctBOupYF4+yZlFY+Pk8btMMG1A4FssKIfb7MC2KMtnKkM5l2ia1tSA==}
-    peerDependencies:
-      react: '>=19'
-
-  '@tamagui/is-equal-shallow@2.0.0-rc.42':
-    resolution: {integrity: sha512-q86Uefr30+EGWqwfEoOLkai4s/x1m3sY3O6Af3ptaJ6VWErIis4JyUkJQ+V7cRQyt0iPqfm65zVPD27JWQAcxw==}
     peerDependencies:
       react: '>=19'
 
@@ -5572,18 +5362,8 @@ packages:
     peerDependencies:
       react: '>=19'
 
-  '@tamagui/label@2.0.0-rc.42':
-    resolution: {integrity: sha512-sPkNaXq0XFd/izJVJbWfreAg+4FVatrq4na0Y6ur14NqdpMsCC19lrY3NhqDOiJk/xa19Vmuq1yPYV1zqEEjxg==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/label@3.3.3':
     resolution: {integrity: sha512-+cVIGjW+AJD2MWKIsUgE7Q3vPHI7pFWoJT+Lkt7CppCL3Z+C1w0fK8B4xjg2CEVmjiITLRFS2mpTJNPSoa2yIQ==}
-    peerDependencies:
-      react: '>=19'
-
-  '@tamagui/linear-gradient@2.0.0-rc.42':
-    resolution: {integrity: sha512-OV1MUbXdS1curpuFRpabWfGtw45kNVTHvo5XYQg32WceePO22grdz4Ge9vW8N4F+1jICtcHmuD6rHMunvanBeA==}
     peerDependencies:
       react: '>=19'
 
@@ -5593,18 +5373,8 @@ packages:
       react: '>=19'
       react-native-web: '*'
 
-  '@tamagui/list-item@2.0.0-rc.42':
-    resolution: {integrity: sha512-41Wa+FCwKZPwIvkzWhM2+tuZr5SIcCXRPipWoYI4kBUvw8MzaFD3Pqxd1Po5astouh15JlAfT2f2i2OHWbPcLg==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/list-item@3.3.3':
     resolution: {integrity: sha512-Paouj0GyBEtjoGpFRF1VV62TfZMYeQFC2xnts2sAhH/tw6ZX1STb1Q30cTfBc5/Zq3dsOH9NdA2VhwZDaiOKAA==}
-    peerDependencies:
-      react: '>=19'
-
-  '@tamagui/menu@2.0.0-rc.42':
-    resolution: {integrity: sha512-kr5UXErj4XrEFjojwDr2F45JG2dMkT8gYqk60tu75OGcZ4vwTiIQk3Mw+9ncdv1xHQojIrODVl8rx8GSfArA6w==}
     peerDependencies:
       react: '>=19'
 
@@ -5612,11 +5382,6 @@ packages:
     resolution: {integrity: sha512-ilX/hI8YRO/j01j/oa8fDofDzsSqTk/MhCcYUeu1S/P0zQAUqbypTlOQagepmtCNmxpSOg+jdvhgBtAUeE9RHg==}
     peerDependencies:
       react: '>=19'
-
-  '@tamagui/native@2.0.0-rc.42':
-    resolution: {integrity: sha512-xipG4yy7Q0SYzaC7Fxm5MqttpsNhYlco+lBO6Ro/xLoWbCof3DWshhgFP/2e8MpMl8DJ82YrUHXeat4evqX7vw==}
-    peerDependencies:
-      react: '*'
 
   '@tamagui/native@3.3.3':
     resolution: {integrity: sha512-tO8b+XnDApGfPf69sfCyYVViIeJDjT1HAl9St4mPgD7GjwGFdPopd4mxDwQTBbuDjwLBFa0VOsuM0xTrsIYMyg==}
@@ -5657,30 +5422,14 @@ packages:
       zeego:
         optional: true
 
-  '@tamagui/normalize-css-color@2.0.0-rc.42':
-    resolution: {integrity: sha512-U6diKFcu4rJWjb/r+MNKS69EnVNkIWDnDyKNhmdOxgRAzrMdELLs0RNF9ORm1GoKxS/vsB0Qw10/SmVSS5ZEGQ==}
-
   '@tamagui/normalize-css-color@3.3.3':
     resolution: {integrity: sha512-DGqzXEl/FrudWDFNmGtZFxAs06FXIRM4Y1N949TNgtzHNe2DvzQlrfknYuNnrjksVkWxWCNP2IfoE7jqnTi65Q==}
-
-  '@tamagui/polyfill-dev@2.0.0-rc.42':
-    resolution: {integrity: sha512-IoexeYhTJ1rxIVgEgKY0yHsAU++Ys9OClIxW9cDaUdnkVN6EmOWXl6vegusFcOhv4JNwHtiK74N4UNjZ0yWS9w==}
 
   '@tamagui/polyfill-dev@3.3.3':
     resolution: {integrity: sha512-26uiLorm2kQApPbXBTYgUoGTrYJBm9Jjk5qnWf86PDp4OIWf66vewy0IYWP5DPk8l5L5bwaaGi9CJicgyRBNFA==}
 
-  '@tamagui/popover@2.0.0-rc.42':
-    resolution: {integrity: sha512-YTLw5tTxImlnd/2VZLbeECy8VSWR+KOTlK4nB8WiBWHfrY1+dpph37K7mf/Ij6gnl9fKJ1sn60WRcNKmXj+5yw==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/popover@3.3.3':
     resolution: {integrity: sha512-AYe4SkazLV/9+uz4cfCNwY4bn2o1QejdJ7feVNRmzgpj84GnYOg5EdXayu+M/YY9ncrMHIA12VOt6ufw4C4F2Q==}
-    peerDependencies:
-      react: '>=19'
-
-  '@tamagui/popper@2.0.0-rc.42':
-    resolution: {integrity: sha512-vi77evhbNyEBYSpd98sLHhG7aD6+LrCyyJDaaAjqxnZPrw8gXr0S+t4WgviZRrYoGoy1UjL1N2It26gE+Vv0gg==}
     peerDependencies:
       react: '>=19'
 
@@ -5691,30 +5440,14 @@ packages:
       react-dom: '*'
       react-native-web: '*'
 
-  '@tamagui/portal@2.0.0-rc.42':
-    resolution: {integrity: sha512-qNatPCS84Wjlz/8hVDVH4gzRkRYD0q9xIl/jheSEeKUyuK+QHi7FAZ6GICyu9veZoUJfkfiwWVHY12BErNZMng==}
-    peerDependencies:
-      react: '>=19'
-      react-dom: '*'
-
   '@tamagui/portal@3.3.3':
     resolution: {integrity: sha512-0LgpS0YGvQHXAShIAtBA5Dim91/kb9UOkjfGBmV+WwXRjU9cVfAo8YkiPqr6cUx6EalU6xUke9ya/pgbGi0MIQ==}
     peerDependencies:
       react: '>=19'
       react-dom: '*'
 
-  '@tamagui/progress@2.0.0-rc.42':
-    resolution: {integrity: sha512-kV6RPtC3La3bOjsl05t3NWD+MlK0QE55EDMHcIfezro9/4AR9GmJb/H6idQGg46dBRd34OHxKlR1rAU0K5prRg==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/progress@3.3.3':
     resolution: {integrity: sha512-RW3LG8TSPgQqQNYvPSB4rq6vXlUJol+xDO09tgXay/nriQe2vpDvzKEtYjSSoFGi4RPbF1KOVCWSIjqYTntFPQ==}
-    peerDependencies:
-      react: '>=19'
-
-  '@tamagui/radio-group@2.0.0-rc.42':
-    resolution: {integrity: sha512-A8kU45x6opeJwSVu2B7qSokQk0yrS40nzmo69lRUybU8WOEdRASUdAon/95v+kP8KSVrQuVO78M334jgVF/P1A==}
     peerDependencies:
       react: '>=19'
 
@@ -5723,18 +5456,10 @@ packages:
     peerDependencies:
       react: '>=19'
 
-  '@tamagui/radio-headless@2.0.0-rc.42':
-    resolution: {integrity: sha512-tbxXYdOToWqgpshZzerr2Qd+mPolAqGzHGxHmueeuqY+TEAzJu5Wu9xUSoqCieww1hVk0qXQO4VoCHNdAcVgFw==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/radio-headless@3.3.3':
     resolution: {integrity: sha512-PwmsAB2ami8tme0ko+jyMCrLSfQMsD8uqp6bJfDX3CuULckhJDSroWY+v3+9SSnPjtw0OxA8XjpkCCaeSkjLXw==}
     peerDependencies:
       react: '>=19'
-
-  '@tamagui/react-native-media-driver@2.0.0-rc.42':
-    resolution: {integrity: sha512-oVOpPrxuFXWAaW9f0j+cv2CK7CvSEvqIaAd/GVN8idauLFjIWdDzE0YiFEGVhar9FOBvutuQ1lAMZeV5F8SbLg==}
 
   '@tamagui/react-native-media-driver@3.3.3':
     resolution: {integrity: sha512-09rjPftg1dUSEAby9m/ib0VuO6lsl6SVV6B1GE+sj4cOscrIfX7qBKoVTBYNyDbatjzNm+hVsVyKbGermH3Fig==}
@@ -5751,11 +5476,6 @@ packages:
     peerDependencies:
       react: '>=19'
 
-  '@tamagui/react-native-use-pressable@2.0.0-rc.42':
-    resolution: {integrity: sha512-rs+1wtJ9lfCCN1kz0CMjK6oiounrqFs25oBqUOARvEIXe0RlVtHQRJtnOwt9bhYM15lysroPIgxqWFuhlLifPg==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/react-native-use-pressable@3.3.3':
     resolution: {integrity: sha512-6rNxg5QBKadpg7xP1rBvkmWkLN/PqRhTn+aOXEOmnUIeEJBFJk1kSLw/OP6fZ9l8fK9bAYAlviOasNiCe2TKXA==}
     peerDependencies:
@@ -5766,18 +5486,8 @@ packages:
     peerDependencies:
       react: '>=19'
 
-  '@tamagui/remove-scroll@2.0.0-rc.42':
-    resolution: {integrity: sha512-baQCGIYRynOrQoOZz7bKRbP3m7xr5V+qUh1csprwjyrtHvZ2GJsi596QWva58Qb+rIj7P0vM1gXcLh39dQLdoA==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/remove-scroll@3.3.3':
     resolution: {integrity: sha512-8xbYS9LujEKw5JuyBUg1wFoKK6cpJO5mZqU7deHhuhkP0ZwQLPbTFgRdCoT6PLVlacYb1DC5GMeMpK4p1Ig9Hg==}
-    peerDependencies:
-      react: '>=19'
-
-  '@tamagui/roving-focus@2.0.0-rc.42':
-    resolution: {integrity: sha512-iIV98+8ey1lLmow50Jo6gN0s/VTPHBNHIpWVlTNOxIE0qCErg77EV023s4zP0pw/ajKdDT7FmKnG1ppTsoN4/A==}
     peerDependencies:
       react: '>=19'
 
@@ -5786,21 +5496,10 @@ packages:
     peerDependencies:
       react: '>=19'
 
-  '@tamagui/scroll-view@2.0.0-rc.42':
-    resolution: {integrity: sha512-4LSsHHrlEDohYn97Pd2iRD3xGp57t1RrfoAjYjRaMvuyCvECEFoMzD4tE24MtDmEGiY5dsZHveeYmexqPnLvNg==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/scroll-view@3.3.3':
     resolution: {integrity: sha512-isf4PiOpywXIbLxq9PTpDvn6PKULxkBLJiEfxNkCrJieX2Y0W0Mv9rXtxeKJhc3q6s1ukiqyA98923vCHR1viA==}
     peerDependencies:
       react: '>=19'
-
-  '@tamagui/select@2.0.0-rc.42':
-    resolution: {integrity: sha512-+ekzOKV2lEOa84LoHHKB5j4/KvKgVT9ZO3gm0mNcmWEGLc7eND81gq6IXMSz7oxZAYxGuvaJBt+qbQEFySFsMg==}
-    peerDependencies:
-      react: '>=19'
-      react-dom: '*'
 
   '@tamagui/select@3.3.3':
     resolution: {integrity: sha512-Cpq1v9Xk7EExfWI2HMOAQ9As1SSK0Z+kVaBLMJD3YldGVE1vf1dNb4iNuvYq1yaS2FElda/bJf7k930nfI1TyA==}
@@ -5808,28 +5507,13 @@ packages:
       react: '>=19'
       react-dom: '*'
 
-  '@tamagui/separator@2.0.0-rc.42':
-    resolution: {integrity: sha512-zjMdcf7yZoEe70Sob3aJg8/btOC+BLC7E591WE1f/wnI/2W/l3OUhYvikV/FoP+uc1X0Wt2WxVoPRmRxM4bEBA==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/separator@3.3.3':
     resolution: {integrity: sha512-iqw+xPsI5ypyxGUcPjfCwRUxjoss8rZOfyH6+E3pBYDXc2kGJuMJzIiapsbhnhhRHWkcjx65c+2UKiwDVolkew==}
     peerDependencies:
       react: '>=19'
 
-  '@tamagui/shapes@2.0.0-rc.42':
-    resolution: {integrity: sha512-O9o0hPHd+7DO1md9NDJDAsjnJj2hWiT1wyBvupDJp7cSytF3tAQNVrVNEFBe95VPgqYjQwen3xriHYV7nEneAA==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/shapes@3.3.3':
     resolution: {integrity: sha512-sZDEtjn5FxGCz4yFcnCPqdfa76WKk0q7VH2S2G41nzW7g08GTtDMoeIXy1RuTiWqaJInBX5UNQMnmv3lP9NzpA==}
-    peerDependencies:
-      react: '>=19'
-
-  '@tamagui/sheet@2.0.0-rc.42':
-    resolution: {integrity: sha512-OkNcexsUTV0jU+QllxRdw95De+0rL1GEIF6FvBUPSxmNnI7Y6frEwhEZEySxZWhPhntBv3TPSkam47Hpw6A6TA==}
     peerDependencies:
       react: '>=19'
 
@@ -5843,27 +5527,11 @@ packages:
       react-native-safe-area-context:
         optional: true
 
-  '@tamagui/shorthands@2.0.0-rc.42':
-    resolution: {integrity: sha512-Q+TqrHOjUfHKaEFV569+3E3QT9fLUnB6aG9nXbDdHnVgiMNOTUfqgOPXj32UxfAiKaQmlX3bIM59WQUIK2S3Vw==}
-
   '@tamagui/shorthands@3.3.3':
     resolution: {integrity: sha512-Ey7goarXplCfufAR6UB78dE9gZ8QNqN78SULDL0ocWXC+3A0pmw7eEd5f1EvTt4kMTVR2qz+zR9fNX4zjw/udg==}
 
-  '@tamagui/simple-hash@2.0.0-rc.42':
-    resolution: {integrity: sha512-57UiTJWMkrK20urlTYGM1x+SvJU9VGbnmi/pzDRZcraKod8icMBWjl76Yz/87bLqWBOZRPdGbY516mO1z92SoQ==}
-
   '@tamagui/simple-hash@3.3.3':
     resolution: {integrity: sha512-D5BRqwRf6m1leTBsIetYSJZjHvNty/w9DHe+LvidFYGtsfdecTss9Wo/J9+28rl9MZ3jz7MXzOLXTaPkZcz3fQ==}
-
-  '@tamagui/sizable-context@2.0.0-rc.42':
-    resolution: {integrity: sha512-cC3d0k6P8wJs9mI+H7Q+vfQzNgAgz9uw4aAmU6vflovC9f5+ewEdFiB4wkM2yNJ4zcYTrFEHtouu2vFPF6Ik9g==}
-    peerDependencies:
-      react: '>=19'
-
-  '@tamagui/slider@2.0.0-rc.42':
-    resolution: {integrity: sha512-je25M7gN33OwsPC2Oaer/P/OLG/c77VJhY2UVdB98t3QSfd7Bwe4G+0o1KpOTQZq0l6xk8y6dQyKdwvX94QJHw==}
-    peerDependencies:
-      react: '>=19'
 
   '@tamagui/slider@3.3.3':
     resolution: {integrity: sha512-Vc6TgnpQSNM/LnggT6Mq08uuZne+kN4+ssU4oJUmkaZ6zy1rWCECV2fm1bKhfhCcv7ZvIdkz6KJ3GslK0u6M0w==}
@@ -5871,18 +5539,8 @@ packages:
       react: '>=19'
       react-native-web: '*'
 
-  '@tamagui/spacer@2.0.0-rc.42':
-    resolution: {integrity: sha512-eKHw0hS+30ywsOGvRhRPxievYMUsRt1rJiEA5svG9+l83meMwnIPhCubLRDjtOLjAs5spPFofddatYe+rmfFZg==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/spacer@3.3.3':
     resolution: {integrity: sha512-akJkNlP1UfZIQZIZ0H/yplC3Ji81ruBcv+ILSjAoILkwcjDF76JFWS6YykdP2g6zMSC2xjQZNPQo0eTb7WTqOw==}
-    peerDependencies:
-      react: '>=19'
-
-  '@tamagui/spinner@2.0.0-rc.42':
-    resolution: {integrity: sha512-Focj2Qjz6qRMspMreWAQSCWtM85nml6DSuMYcK83J3tYAoMC47a2sFw3DgeYazo9YWG2nVw1B7kZAgmh3+gWZA==}
     peerDependencies:
       react: '>=19'
 
@@ -5892,18 +5550,8 @@ packages:
       react: '>=19'
       react-native-web: '*'
 
-  '@tamagui/stacks@2.0.0-rc.42':
-    resolution: {integrity: sha512-q38kv8WV3hlR/HtlUyfsd5aKLRVcOpq9nqev/J28D8qwpcYkAhgLU5yV2h3lJXWuNpOFNL031H9zNKPx21O5Lw==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/stacks@3.3.3':
     resolution: {integrity: sha512-jOqsGBZV6V5QQ43rcdL1GIju8QbO+GfabTjJ6lu96oNEvKtRms9lmcWyUMfOKY97pFpDvQVPXJKKM2NAU0QfVQ==}
-    peerDependencies:
-      react: '>=19'
-
-  '@tamagui/start-transition@2.0.0-rc.42':
-    resolution: {integrity: sha512-35VuHqqKFvWIt0dQzyYSRv5NQCeyXOzfsI+rmcIrGh/wm2tcglYd2SpMsYK3gb9XWrkjs32LKgg/YGZpoxWsXQ==}
     peerDependencies:
       react: '>=19'
 
@@ -5915,18 +5563,8 @@ packages:
   '@tamagui/style-grammar@3.3.3':
     resolution: {integrity: sha512-Cksu1Kz0EPQLZ3CxKsD+mD/Yy7ClqV4xSca/R1m/wqHMLlg8JPDob6v474UYJDX/KijY2Eqy9XA33mG6gsdegA==}
 
-  '@tamagui/switch-headless@2.0.0-rc.42':
-    resolution: {integrity: sha512-4kA7AgTQFWF9IGXksHgKiFl4sQEzrn8ZEcFhM23y9/pOnXBCyTRvBGYCaZ/W6fRylTbYS0ujECoEPlrUNIGeOQ==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/switch-headless@3.3.3':
     resolution: {integrity: sha512-jjT74JB3/Wjgck+MxM9D9Q7ymyiIVXhZntogN1aqV+gkNJ25kP07Pbq7r33dvHp/R3XFkA5j7YYl5xSiU2W05A==}
-    peerDependencies:
-      react: '>=19'
-
-  '@tamagui/switch@2.0.0-rc.42':
-    resolution: {integrity: sha512-akz78MKzGkyzH/ZmF7l65cEl1vopGKJ5GrbYqqmqXjVZEtZWO9wmbhwg6/WxgJyo73hvRwap2WDI6EatNfnYKA==}
     peerDependencies:
       react: '>=19'
 
@@ -5940,18 +5578,8 @@ packages:
     peerDependencies:
       react: '>=19'
 
-  '@tamagui/tabs@2.0.0-rc.42':
-    resolution: {integrity: sha512-U0nilpbdFcuY7Q51pMAPqRRr/y2nGXB8dh167uUKs40Qs0DB9jg2pycRka+o/RTtkg64dwzLSm5PD5g8M7gd4w==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/tabs@3.3.3':
     resolution: {integrity: sha512-DX3MofTNEy/dszhLQjPSP21NTKRuYuUQsnaeJRlV5JM9kbrNFO8uPLiqRxOyiQFbNnw6ydn0xZF98NY2Ild14A==}
-    peerDependencies:
-      react: '>=19'
-
-  '@tamagui/text@2.0.0-rc.42':
-    resolution: {integrity: sha512-1nDG5tAHQfdxYcfN4delS6DHMEV2XkG2ijf9N/FzPnehRPBrQiemCk9nfr/hseee5i/YnnNHtABKzMfNZL2Dhw==}
     peerDependencies:
       react: '>=19'
 
@@ -5960,21 +5588,8 @@ packages:
     peerDependencies:
       react: '>=19'
 
-  '@tamagui/theme@2.0.0-rc.42':
-    resolution: {integrity: sha512-X3oOSuL9RfOOQKeURjz7zh/VycbDyldYZc1lVUoJ7Hsqn0twzaK/s9oAremSPw+M5U3JF4XbWxjcmcYnoK/lhw==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/theme@3.3.3':
     resolution: {integrity: sha512-JqjmuimiiZlU1r8Koy5oaD8cVYH7bvkwQq9QdLtc7HdUNsbsOIh8bvK5SA9poXpCXU+6E1LLtE250wh7b9Ed2g==}
-    peerDependencies:
-      react: '>=19'
-
-  '@tamagui/timer@2.0.0-rc.42':
-    resolution: {integrity: sha512-sQvjnW4OUzG8/VQZ34gzy/ZQtD4/1Jo580kVkbFDKQyajENY1UhAc9EvyCcJSWkU5qQBZOtn6E+sDvUtAEzdIA==}
-
-  '@tamagui/toast@2.0.0-rc.42':
-    resolution: {integrity: sha512-F5Udk7L8MdoQcpu14hODkRmcscsruRbCa9hm1/zyjN5oBZ/LhqX7+MVrdMs49m/eJ7LDiqxmdykxSEbQ+Glf3g==}
     peerDependencies:
       react: '>=19'
 
@@ -5983,18 +5598,8 @@ packages:
     peerDependencies:
       react: '>=19'
 
-  '@tamagui/toggle-group@2.0.0-rc.42':
-    resolution: {integrity: sha512-tQJDfGkzbVGJAI/PZc/ABWcyebKrRWQgcRoOzhyRncETyuwcTeAfkmrs5VHukEvJwhEDsoGpKH6V0jbaFlB0ZQ==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/toggle-group@3.3.3':
     resolution: {integrity: sha512-oio3yhrAc+jDe7Fq7QxQXTWWXslXcSuuI38cRExFWbOFOZU0AYbYt+7jNe0DuTe3U51jL6KSVM3tjiFiVQkqPQ==}
-    peerDependencies:
-      react: '>=19'
-
-  '@tamagui/tooltip@2.0.0-rc.42':
-    resolution: {integrity: sha512-chj/4j1Abk3HCAHDyAM0N8x8mnIC4p53hSZ5GlP17uWUu9s7sbyeTa9OHZS51rqNg56vv7GKSGMXqHKqrQY5Sg==}
     peerDependencies:
       react: '>=19'
 
@@ -6002,9 +5607,6 @@ packages:
     resolution: {integrity: sha512-cNvQHfVebgvS2CuN+9gFeGVCl/UrT/nfJyCUsSP3hHe1u7+pqQTJTjzVy8pWaz7fMv1ow8lia6hMaOhgNbk7jQ==}
     peerDependencies:
       react: '>=19'
-
-  '@tamagui/types@2.0.0-rc.42':
-    resolution: {integrity: sha512-Eo8c+eZAwoie95QX9oUMrmzlSa6TCHEMxro4RZVDdl1CBrntmpKh9j++4hFb0vvMvjl+2GIiLu1s/o2JmyAYrw==}
 
   '@tamagui/types@3.3.3':
     resolution: {integrity: sha512-hYhbMlAjrBFPJyr7vjvYUvdEPtl+yPHGpokpwFHKOlRG9v/45fI57VYGuWNj/kEUf4UZv/EKZjJXfM5P9ji1Eg==}
@@ -6018,18 +5620,8 @@ packages:
       react-native-safe-area-context:
         optional: true
 
-  '@tamagui/use-async@2.0.0-rc.42':
-    resolution: {integrity: sha512-h4KbkpcKyuP/FQageBFNqyOrgj7Dn2MKMJ/FSOczxD8i2W+hPMzP1N6o/JguR8OzpWlDb4ebQYpAE7IQ3rCS+g==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/use-async@3.3.3':
     resolution: {integrity: sha512-qRXkekai2pD7suXt6LjI6/S7iqO6bdmw7e5wAJhGb5z08Z22Kj4VWiZWTqxc3rJ4hlJyVxvEHpNqT7Ccvmfm4g==}
-    peerDependencies:
-      react: '>=19'
-
-  '@tamagui/use-callback-ref@2.0.0-rc.42':
-    resolution: {integrity: sha512-KUn9FswE08uEYhCRJZQ7keeUhBG6GfTEEhyuhuGA6/tsPL3J08bBUlERL9EjWklie6PSmGhno1l17WdVB+D7hA==}
     peerDependencies:
       react: '>=19'
 
@@ -6038,18 +5630,8 @@ packages:
     peerDependencies:
       react: '>=19'
 
-  '@tamagui/use-constant@2.0.0-rc.42':
-    resolution: {integrity: sha512-pQbNnHOQoyTNXor10miOnlZtzVncOIpqaG+XKZkdqv0mUAOf23kynBW0sT+dgcnPfsWJsSSB2ZYspIf76GyDPg==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/use-constant@3.3.3':
     resolution: {integrity: sha512-E0zWbgiFdkVfcom79MmcT8eF9gD6LWgKnujOTsPCsvrrvYIy1axppvS2PGPR385YGHSoiWMW+R13K2j8JHvoiQ==}
-    peerDependencies:
-      react: '>=19'
-
-  '@tamagui/use-controllable-state@2.0.0-rc.42':
-    resolution: {integrity: sha512-l9rm/SwPv0OrOylwW/q6yCQHTIEnP/C7A/Ab4vaxIUq9gostMuL7mj0188lPiwnle0Tqktst8dsz9IZj83IxDA==}
     peerDependencies:
       react: '>=19'
 
@@ -6058,18 +5640,8 @@ packages:
     peerDependencies:
       react: '>=19'
 
-  '@tamagui/use-debounce@2.0.0-rc.42':
-    resolution: {integrity: sha512-VZX2PI1hncXg595Q6w8Ey4QRzySnviw/9Fs+Hk0k0hupdA9A+6Rxm+yVwFwVN1jBaRsQAKnBm+6a9i+8PGbHkQ==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/use-debounce@3.3.3':
     resolution: {integrity: sha512-su7TErWBsR7IO19d5FgMCxZ32+b1GuzgEow8qkNk6eL0VVDhq/zF/XYsgJO5q88wlpe7Xfle+DqB+vMkIyJ3Lw==}
-    peerDependencies:
-      react: '>=19'
-
-  '@tamagui/use-did-finish-ssr@2.0.0-rc.42':
-    resolution: {integrity: sha512-P63JLznkfRTDqRt5V83tWUsyAYj2xp/Oej+cBQrCNt4iSERQCxFwnG9ShHXNPahcVdZHy6rtFn4lyvlW4gIVZw==}
     peerDependencies:
       react: '>=19'
 
@@ -6078,18 +5650,8 @@ packages:
     peerDependencies:
       react: '>=19'
 
-  '@tamagui/use-direction@2.0.0-rc.42':
-    resolution: {integrity: sha512-ccQxXvE5gFAB6yyCWi8nZr+GLYWYwxj0kSPeXNPUdKb1ckXg0AeC2IdrCymojivfkUMT6lgsKymD/w+4MjLQ+A==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/use-direction@3.3.3':
     resolution: {integrity: sha512-ZGUWdPfXLOJmArmXKSx1FpRewtGBjKWfSaNVk4/ko1fmtFGL6bwq88aGs9W9k43g4hnMMSWclaclNKCk9hxNrg==}
-    peerDependencies:
-      react: '>=19'
-
-  '@tamagui/use-element-layout@2.0.0-rc.42':
-    resolution: {integrity: sha512-gGDskq8bnK1Fa4w5oae1NR/eT41PVVlTeefAJAkQNWdFTnKxeiCJxUcZbk7mv1msuJJ+TXOWAXAks5RX6+dsRQ==}
     peerDependencies:
       react: '>=19'
 
@@ -6098,18 +5660,8 @@ packages:
     peerDependencies:
       react: '>=19'
 
-  '@tamagui/use-escape-keydown@2.0.0-rc.42':
-    resolution: {integrity: sha512-z8I0C76g3x1KbGhdeRKcS4OQSJaxWPFD1qUz0PwBR7xXsLBWUMYqs5706iqN+kF3vyYcjcWayghCLBngbtsP3w==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/use-escape-keydown@3.3.3':
     resolution: {integrity: sha512-otr8+s+QMLL5N1xhgQikJkiDe0ygCkUX/19GpgSASByc/YAZc0fPNzYYP47zNGPnBQypsQZIE60kj5rZl9NIMQ==}
-    peerDependencies:
-      react: '>=19'
-
-  '@tamagui/use-event@2.0.0-rc.42':
-    resolution: {integrity: sha512-Lv93AH4xE2HctvdSNnNseKoSVYgC6ulWy/z+XzMXISeBAl6sy9NSv4dI66gacXP0+4+0d1TfJuG+8/q7Fc0Hfw==}
     peerDependencies:
       react: '>=19'
 
@@ -6118,23 +5670,8 @@ packages:
     peerDependencies:
       react: '>=19'
 
-  '@tamagui/use-force-update@2.0.0-rc.42':
-    resolution: {integrity: sha512-eUso1SzFs6fVYA8LS21q9ejEPwVuvHqSJkEKhFwY3YSC5q2dGjv2B0UCgXkgklgHMvaMU5iX96Be3GvlUE4oHQ==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/use-force-update@3.3.3':
     resolution: {integrity: sha512-5b/dRy3uv2P2YzU0dnhWVXy9JlhW/9nlrcPSBQqIORqzFBDuMXIDprYo4Wk4qT0aSp9F8jTR+4vP1mengkybZQ==}
-    peerDependencies:
-      react: '>=19'
-
-  '@tamagui/use-keyboard-visible@2.0.0-rc.42':
-    resolution: {integrity: sha512-AR/9NpFpwaeCg4MkfBiA3Q9liQl9KNIotoSZFsiVI6Q5S1E8q1A7D6OTmx1uiQFuKzrIPQRzATdsTrLpLeIk3Q==}
-    peerDependencies:
-      react: '>=19'
-
-  '@tamagui/use-presence@2.0.0-rc.42':
-    resolution: {integrity: sha512-8DJnyaAOxN9yhuGmOws267yteIEd5OgphsBbbzlpXo6gteF0hozjDmhp1naBy3vDjgfVmi1ksgua+5wO84FE4A==}
     peerDependencies:
       react: '>=19'
 
@@ -6143,18 +5680,8 @@ packages:
     peerDependencies:
       react: '>=19'
 
-  '@tamagui/use-previous@2.0.0-rc.42':
-    resolution: {integrity: sha512-/dE6CfSbc8VD+LTtn8BgIvalVENYL0sAYq06aCNpwsSzxvNVY4tOZFcTyUAlgpfQn2DOEUV8C5nwm+APT5+iYA==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/use-previous@3.3.3':
     resolution: {integrity: sha512-uMTunCiPM/efOsh5QKbeoIQMu03TZwja8Ch7d38LkSBvxbswA9BP6sXz5Q+N8sT0Wvb1+sJGEkLtd2vovy65aQ==}
-    peerDependencies:
-      react: '>=19'
-
-  '@tamagui/use-window-dimensions@2.0.0-rc.42':
-    resolution: {integrity: sha512-p950/WfjsqOP8ECA3u6Sc2s+RPBpOEJ6Sx3gyT18jfkSnJh6GqJxEjscPbAnrYorC/R1B5SruFGcR356o8GiKg==}
     peerDependencies:
       react: '>=19'
 
@@ -6163,25 +5690,10 @@ packages:
     peerDependencies:
       react: '>=19'
 
-  '@tamagui/visually-hidden@2.0.0-rc.42':
-    resolution: {integrity: sha512-z987KQlL7+vThneiwmuGfptdZgOIHyj3H5pcw0CSnrNRhpBZbHfUpGphvce4mQGHoCpFhFEsck4jNj9ZARM/Iw==}
-    peerDependencies:
-      react: '>=19'
-
   '@tamagui/visually-hidden@3.3.3':
     resolution: {integrity: sha512-+/v8F+JnXwVKSOpOPAQu+G4j0372DJXsJlmtMI3sil03KrHe1OePxv8hJZoJrwx0oeSyVr5lTRnvWZlzQNCZPA==}
     peerDependencies:
       react: '>=19'
-
-  '@tamagui/web@2.0.0-rc.42':
-    resolution: {integrity: sha512-n1JQaVZ7tpMhrkLoI1z8CpLpTh65fMw5ZhbGMF1Si6hl/SHiVPPtOv7jLmRR59QMEltJu/uDJzGpClKJKu5B5Q==}
-    peerDependencies:
-      '@types/react': '*'
-      react: '>=19'
-      react-dom: '*'
-    peerDependenciesMeta:
-      '@types/react':
-        optional: true
 
   '@tamagui/web@3.3.3':
     resolution: {integrity: sha512-ajUCISdGcVRHtc9zGDpbHHPWMclGSwcSGHU5zn0vbBZdHNRIFwaoKKMsVg+tyEMwXjS9UnepPOJFeq29x+1ZFw==}
@@ -6192,11 +5704,6 @@ packages:
     peerDependenciesMeta:
       '@types/react':
         optional: true
-
-  '@tamagui/z-index-stack@2.0.0-rc.42':
-    resolution: {integrity: sha512-dtJwzG1d3Efe2FXz3vTAeewlhSOMCH8J/Ahep4iwi5WIGV2r8rfM+nC7v/gIjKqDJCR8EabM+Xfc1UOB2tlBPg==}
-    peerDependencies:
-      react: '>=19'
 
   '@tamagui/z-index-stack@3.3.3':
     resolution: {integrity: sha512-uJhrdvEe+d/aoB+vRYwTBZjDWT2+Wlx/d68fhL3a9ZrK4S8stUWpII3h8lZvFP7VeRKx/UvBbpsShUWWFLp8Pg==}
@@ -10845,15 +10352,6 @@ packages:
 
   tailwindcss@4.3.5:
     resolution: {integrity: sha512-FcQk9BuffmEHJP2G0XmB2SplU1aLTI7j07Kunk+U74Ny+XiWOtzXz9aujFZ/avntw1e2cOv/3PkgzflQ7gX2vQ==}
-
-  tamagui@2.0.0-rc.42:
-    resolution: {integrity: sha512-sfhQfdxQ6VFYyE+fFTq2ItOlUhUB/oFn4EuZQDFh/tYkJhwsu6X6JYbKuyBrq9UReEc9xx+iJVRFT+47KatImA==}
-    peerDependencies:
-      '@types/react': '*'
-      react: '>=19'
-    peerDependenciesMeta:
-      '@types/react':
-        optional: true
 
   tamagui@3.3.3:
     resolution: {integrity: sha512-eDd9Yg3qcv1EkTFzXVrmrIbv+5trMoow9ovFM+xZ5oTe/lbJhoyOt/n9wUy3SQvd8Xn3XkG+QTUPR2qibaig+Q==}
@@ -18076,25 +17574,6 @@ snapshots:
       postcss: 8.5.25
       tailwindcss: 4.3.5
 
-  '@tamagui/accordion@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/collapsible': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/collection': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/compose-refs': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/constants': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/core': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/create-context': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/helpers': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/polyfill-dev': 2.0.0-rc.42
-      '@tamagui/stacks': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/text': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/use-controllable-state': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/use-direction': 2.0.0-rc.42(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
-
   '@tamagui/accordion@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
       '@tamagui/collapsible': 3.3.3(decd73b21ee827e763df14b3541e84c3)
@@ -18127,18 +17606,6 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/adapt@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/constants': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/core': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/helpers': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/portal': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/z-index-stack': 2.0.0-rc.42(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
-
   '@tamagui/adapt@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
       '@tamagui/constants': 3.3.3(react@19.3.0)
@@ -18161,28 +17628,6 @@ snapshots:
       - react-native-web
       - react-native-worklets-core
       - zeego
-
-  '@tamagui/alert-dialog@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/animate-presence': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/compose-refs': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/constants': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/core': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/create-context': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/dialog': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/dismissable': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/focus-scope': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/helpers': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/polyfill-dev': 2.0.0-rc.42
-      '@tamagui/portal': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/remove-scroll': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/stacks': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/text': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/use-controllable-state': 2.0.0-rc.42(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
 
   '@tamagui/alert-dialog@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
@@ -18217,19 +17662,6 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/animate-presence@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/constants': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/helpers': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/use-constant': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/use-force-update': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/use-presence': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/web': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
-
   '@tamagui/animate-presence@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
       '@tamagui/constants': 3.3.3(react@19.3.0)
@@ -18254,14 +17686,6 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/animate@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/animate-presence': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
-
   '@tamagui/animate@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
       '@tamagui/animate-presence': 3.3.3(decd73b21ee827e763df14b3541e84c3)
@@ -18281,23 +17705,9 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/animation-helpers@2.0.0-rc.42': {}
-
   '@tamagui/animation-helpers@3.3.3':
     dependencies:
       '@tamagui/style-grammar': 3.3.3
-
-  '@tamagui/animations-css@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/animation-helpers': 2.0.0-rc.42
-      '@tamagui/constants': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/cubic-bezier-animator': 2.0.0-rc.42
-      '@tamagui/use-presence': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/web': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      react: 19.3.0
-      react-dom: 19.3.1(react@19.3.0)
-    transitivePeerDependencies:
-      - '@types/react'
 
   '@tamagui/animations-css@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
@@ -18322,17 +17732,6 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/animations-react-native@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/animation-helpers': 2.0.0-rc.42
-      '@tamagui/constants': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/use-presence': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/web': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
-
   '@tamagui/animations-react-native@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
       '@tamagui/animation-helpers': 3.3.3
@@ -18354,20 +17753,6 @@ snapshots:
       - react-native-teleport
       - react-native-worklets-core
       - zeego
-
-  '@tamagui/avatar@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/core': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/create-context': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/helpers': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/image': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/shapes': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/stacks': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/text': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
 
   '@tamagui/avatar@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
@@ -18393,23 +17778,6 @@ snapshots:
       - react-native-web
       - react-native-worklets-core
       - zeego
-
-  '@tamagui/button@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/config-default': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/core': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/font-size': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/get-button-sized': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/helpers': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/helpers-tamagui': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/spacer': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/stacks': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/text': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/web': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
 
   '@tamagui/button@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
@@ -18437,17 +17805,6 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/card@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/create-context': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/helpers': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/stacks': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/web': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
-
   '@tamagui/card@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
       '@tamagui/core': 3.3.3(decd73b21ee827e763df14b3541e84c3)
@@ -18470,22 +17827,6 @@ snapshots:
       - react-native-web
       - react-native-worklets-core
       - zeego
-
-  '@tamagui/checkbox-headless@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/compose-refs': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/constants': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/create-context': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/focusable': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/helpers': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/label': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/use-controllable-state': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/use-previous': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/web': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
 
   '@tamagui/checkbox-headless@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
@@ -18515,27 +17856,6 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/checkbox@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/checkbox-headless': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/compose-refs': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/constants': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/core': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/create-context': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/focusable': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/font-size': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/get-token': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/helpers': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/helpers-tamagui': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/label': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/stacks': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/use-controllable-state': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/use-previous': 2.0.0-rc.42(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
-
   '@tamagui/checkbox@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
       '@tamagui/checkbox-headless': 3.3.3(decd73b21ee827e763df14b3541e84c3)
@@ -18557,22 +17877,6 @@ snapshots:
       - react-native-web
       - react-native-worklets-core
       - zeego
-
-  '@tamagui/collapsible@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/animate-presence': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/compose-refs': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/core': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/create-context': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/helpers': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/polyfill-dev': 2.0.0-rc.42
-      '@tamagui/stacks': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/use-controllable-state': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/web': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
 
   '@tamagui/collapsible@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
@@ -18601,20 +17905,6 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/collection@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/compose-refs': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/constants': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/core': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/create-context': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/polyfill-dev': 2.0.0-rc.42
-      '@tamagui/stacks': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/use-controllable-state': 2.0.0-rc.42(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
-
   '@tamagui/collection@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
       '@tamagui/compose-refs': 3.3.3(react@19.3.0)
@@ -18640,25 +17930,9 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/compose-refs@2.0.0-rc.42(react@19.3.0)':
-    dependencies:
-      react: 19.3.0
-
   '@tamagui/compose-refs@3.3.3(react@19.3.0)':
     dependencies:
       react: 19.3.0
-
-  '@tamagui/config-default@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/animations-css': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/animations-react-native': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/core': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/shorthands': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/web': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-    transitivePeerDependencies:
-      - '@types/react'
-      - react
-      - react-dom
 
   '@tamagui/config-default@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
@@ -18684,26 +17958,9 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/constants@2.0.0-rc.42(react@19.3.0)':
-    dependencies:
-      react: 19.3.0
-
   '@tamagui/constants@3.3.3(react@19.3.0)':
     dependencies:
       react: 19.3.0
-
-  '@tamagui/context-menu@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.19(supports-color@10.2.2))(@react-native/metro-config@0.89.0(@babel/core@7.29.19(supports-color@10.2.2))(bufferutil@4.1.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.0)':
-    dependencies:
-      '@tamagui/create-menu': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.19(supports-color@10.2.2))(@react-native/metro-config@0.89.0(@babel/core@7.29.19(supports-color@10.2.2))(bufferutil@4.1.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.0)
-      '@tamagui/popover': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.19(supports-color@10.2.2))(@react-native/metro-config@0.89.0(@babel/core@7.29.19(supports-color@10.2.2))(bufferutil@4.1.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.0)
-      '@tamagui/use-callback-ref': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/use-controllable-state': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/web': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
-      - react-native
 
   '@tamagui/context-menu@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
@@ -18735,20 +17992,6 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/core@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/helpers': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/react-native-media-driver': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/react-native-use-pressable': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/use-element-layout': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/use-event': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/web': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      react: 19.3.0
-    optionalDependencies:
-      '@types/react': 19.3.3
-    transitivePeerDependencies:
-      - react-dom
-
   '@tamagui/core@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
       '@tamagui/compose-refs': 3.3.3(react@19.3.0)
@@ -18776,40 +18019,9 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/create-context@2.0.0-rc.42(react@19.3.0)':
-    dependencies:
-      react: 19.3.0
-
   '@tamagui/create-context@3.3.3(react@19.3.0)':
     dependencies:
       react: 19.3.0
-
-  '@tamagui/create-menu@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.19(supports-color@10.2.2))(@react-native/metro-config@0.89.0(@babel/core@7.29.19(supports-color@10.2.2))(bufferutil@4.1.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.0)':
-    dependencies:
-      '@tamagui/animate': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/animate-presence': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/collection': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/core': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/dismissable': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/focus-guard': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/focus-scope': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/get-token': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/image': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/native': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/popover': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.19(supports-color@10.2.2))(@react-native/metro-config@0.89.0(@babel/core@7.29.19(supports-color@10.2.2))(bufferutil@4.1.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.0)
-      '@tamagui/popper': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.19(supports-color@10.2.2))(@react-native/metro-config@0.89.0(@babel/core@7.29.19(supports-color@10.2.2))(bufferutil@4.1.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.0)
-      '@tamagui/portal': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/remove-scroll': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/roving-focus': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/text': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/use-callback-ref': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/use-direction': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/web': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
-      - react-native
 
   '@tamagui/create-menu@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
@@ -18850,34 +18062,7 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/cubic-bezier-animator@2.0.0-rc.42': {}
-
   '@tamagui/cubic-bezier-animator@3.3.3': {}
-
-  '@tamagui/dialog@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/adapt': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/animate': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/animate-presence': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/compose-refs': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/constants': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/core': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/create-context': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/dismissable': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/focus-scope': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/helpers': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/polyfill-dev': 2.0.0-rc.42
-      '@tamagui/portal': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/remove-scroll': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/sheet': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/stacks': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/text': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/use-controllable-state': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/z-index-stack': 2.0.0-rc.42(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
 
   '@tamagui/dialog@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
@@ -18916,18 +18101,6 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/dismissable@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/compose-refs': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/core': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/helpers': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/use-escape-keydown': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/use-event': 2.0.0-rc.42(react@19.3.0)
-      react: 19.3.0
-      react-dom: 19.3.1(react@19.3.0)
-    transitivePeerDependencies:
-      - '@types/react'
-
   '@tamagui/dismissable@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
       '@tamagui/compose-refs': 3.3.3(react@19.3.0)
@@ -18955,26 +18128,11 @@ snapshots:
     dependencies:
       react: 19.3.0
 
-  '@tamagui/element@2.0.0-rc.42(react@19.3.0)':
-    dependencies:
-      '@tamagui/compose-refs': 2.0.0-rc.42(react@19.3.0)
-      react: 19.3.0
-
   '@tamagui/element@3.3.3(react@19.3.0)':
     dependencies:
       '@tamagui/compose-refs': 3.3.3(react@19.3.0)
       '@tamagui/react-native-types': 3.3.3(react@19.3.0)
       react: 19.3.0
-
-  '@tamagui/elements@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/core': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
-
-  '@tamagui/fake-react-native@2.0.0-rc.42': {}
 
   '@tamagui/fake-react-native@3.3.3(@babel/core@7.29.19(supports-color@10.2.2))(@react-native/babel-preset@0.89.0(@babel/core@7.29.19(supports-color@10.2.2))(supports-color@10.2.2))(react-native@0.88.2(@babel/core@7.29.19(supports-color@10.2.2))(@react-native/metro-config@0.89.0(@babel/core@7.29.19(supports-color@10.2.2))(bufferutil@4.1.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))':
     optionalDependencies:
@@ -19003,16 +18161,6 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/floating@2.0.0-rc.42(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.19(supports-color@10.2.2))(@react-native/metro-config@0.89.0(@babel/core@7.29.19(supports-color@10.2.2))(bufferutil@4.1.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.0)':
-    dependencies:
-      '@floating-ui/react-dom': 2.1.8(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@floating-ui/react-native': 0.10.9(react-native@0.88.2(@babel/core@7.29.19(supports-color@10.2.2))(@react-native/metro-config@0.89.0(@babel/core@7.29.19(supports-color@10.2.2))(bufferutil@4.1.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.0)
-      '@tamagui/use-event': 2.0.0-rc.42(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - react-dom
-      - react-native
-
   '@tamagui/floating@3.3.3(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.19(supports-color@10.2.2))(@react-native/metro-config@0.89.0(@babel/core@7.29.19(supports-color@10.2.2))(bufferutil@4.1.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.0)':
     dependencies:
       '@floating-ui/react-dom': 2.1.8(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
@@ -19023,26 +18171,10 @@ snapshots:
     transitivePeerDependencies:
       - react-native
 
-  '@tamagui/focus-guard@2.0.0-rc.42(react@19.3.0)':
-    dependencies:
-      '@tamagui/compose-refs': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/use-event': 2.0.0-rc.42(react@19.3.0)
-      react: 19.3.0
-
   '@tamagui/focus-guard@3.3.3(react@19.3.0)':
     dependencies:
       '@tamagui/compose-refs': 3.3.3(react@19.3.0)
       '@tamagui/use-event': 3.3.3(react@19.3.0)
-      react: 19.3.0
-
-  '@tamagui/focus-scope@2.0.0-rc.42(react@19.3.0)':
-    dependencies:
-      '@tamagui/compose-refs': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/constants': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/create-context': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/start-transition': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/use-async': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/use-event': 2.0.0-rc.42(react@19.3.0)
       react: 19.3.0
 
   '@tamagui/focus-scope@3.3.3(decd73b21ee827e763df14b3541e84c3)':
@@ -19070,15 +18202,6 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/focusable@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/compose-refs': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/web': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
-
   '@tamagui/focusable@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
       '@tamagui/compose-refs': 3.3.3(react@19.3.0)
@@ -19099,14 +18222,6 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/font-size@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/core': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
-
   '@tamagui/font-size@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
       '@tamagui/core': 3.3.3(decd73b21ee827e763df14b3541e84c3)
@@ -19125,15 +18240,6 @@ snapshots:
       - react-native-web
       - react-native-worklets-core
       - zeego
-
-  '@tamagui/form@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/core': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/helpers': 2.0.0-rc.42(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
 
   '@tamagui/form@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
@@ -19156,24 +18262,6 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/get-button-sized@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/get-token': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/web': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
-
-  '@tamagui/get-font-sized@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/constants': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/web': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
-
   '@tamagui/get-font-sized@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
       '@tamagui/web': 3.3.3(decd73b21ee827e763df14b3541e84c3)
@@ -19193,14 +18281,6 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/get-token@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/web': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
-
   '@tamagui/get-token@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
       '@tamagui/web': 3.3.3(decd73b21ee827e763df14b3541e84c3)
@@ -19219,19 +18299,6 @@ snapshots:
       - react-native-web
       - react-native-worklets-core
       - zeego
-
-  '@tamagui/group@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/core': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/create-context': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/helpers': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/spacer': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/stacks': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/use-controllable-state': 2.0.0-rc.42(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
 
   '@tamagui/group@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
@@ -19256,15 +18323,6 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/helpers-tamagui@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/helpers': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/web': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
-
   '@tamagui/helpers-tamagui@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
       '@tamagui/font-size': 3.3.3(decd73b21ee827e763df14b3541e84c3)
@@ -19287,28 +18345,12 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/helpers@2.0.0-rc.42(react@19.3.0)':
-    dependencies:
-      '@tamagui/constants': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/simple-hash': 2.0.0-rc.42
-      react: 19.3.0
-
   '@tamagui/helpers@3.3.3(react@19.3.0)':
     dependencies:
       '@tamagui/constants': 3.3.3(react@19.3.0)
       '@tamagui/simple-hash': 3.3.3
       '@tamagui/style-grammar': 3.3.3
       react: 19.3.0
-
-  '@tamagui/image@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/constants': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/core': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/web': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
 
   '@tamagui/image@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
@@ -19331,25 +18373,6 @@ snapshots:
       - react-native-teleport
       - react-native-worklets-core
       - zeego
-
-  '@tamagui/input@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/core': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/element': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/focusable': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/font-size': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/get-button-sized': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/get-font-sized': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/get-token': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/helpers': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/helpers-tamagui': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/stacks': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/text': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/web': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
 
   '@tamagui/input@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
@@ -19380,28 +18403,9 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/is-equal-shallow@2.0.0-rc.42(react@19.3.0)':
-    dependencies:
-      react: 19.3.0
-
   '@tamagui/is-equal-shallow@3.3.3(react@19.3.0)':
     dependencies:
       react: 19.3.0
-
-  '@tamagui/label@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/compose-refs': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/constants': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/create-context': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/focusable': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/get-button-sized': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/get-font-sized': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/text': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/web': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
 
   '@tamagui/label@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
@@ -19428,16 +18432,6 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/linear-gradient@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/core': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/native': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/stacks': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
-
   '@tamagui/linear-gradient@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
       '@tamagui/core': 3.3.3(decd73b21ee827e763df14b3541e84c3)
@@ -19458,21 +18452,6 @@ snapshots:
       - react-native-teleport
       - react-native-worklets-core
       - zeego
-
-  '@tamagui/list-item@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/font-size': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/get-font-sized': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/get-token': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/helpers': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/helpers-tamagui': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/stacks': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/text': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/web': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
 
   '@tamagui/list-item@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
@@ -19499,21 +18478,6 @@ snapshots:
       - react-native-web
       - react-native-worklets-core
       - zeego
-
-  '@tamagui/menu@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.19(supports-color@10.2.2))(@react-native/metro-config@0.89.0(@babel/core@7.29.19(supports-color@10.2.2))(bufferutil@4.1.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.0)':
-    dependencies:
-      '@tamagui/core': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/create-menu': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.19(supports-color@10.2.2))(@react-native/metro-config@0.89.0(@babel/core@7.29.19(supports-color@10.2.2))(bufferutil@4.1.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.0)
-      '@tamagui/helpers': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/popover': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.19(supports-color@10.2.2))(@react-native/metro-config@0.89.0(@babel/core@7.29.19(supports-color@10.2.2))(bufferutil@4.1.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.0)
-      '@tamagui/popper': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.19(supports-color@10.2.2))(@react-native/metro-config@0.89.0(@babel/core@7.29.19(supports-color@10.2.2))(bufferutil@4.1.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.0)
-      '@tamagui/use-controllable-state': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/web': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
-      - react-native
 
   '@tamagui/menu@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
@@ -19545,10 +18509,6 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/native@2.0.0-rc.42(react@19.3.0)':
-    dependencies:
-      react: 19.3.0
-
   '@tamagui/native@3.3.3(bef30b72b677cf7ed8fbb25f3d499768)':
     dependencies:
       '@tamagui/compose-refs': 3.3.3(react@19.3.0)
@@ -19560,45 +18520,11 @@ snapshots:
       react-native-safe-area-context: 5.11.1(react-native@0.88.2(@babel/core@7.29.19(supports-color@10.2.2))(@react-native/metro-config@0.89.0(@babel/core@7.29.19(supports-color@10.2.2))(bufferutil@4.1.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.0)
       react-native-web: 0.22.0(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.19(supports-color@10.2.2))(@react-native/metro-config@0.89.0(@babel/core@7.29.19(supports-color@10.2.2))(bufferutil@4.1.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.0)
 
-  '@tamagui/normalize-css-color@2.0.0-rc.42':
-    dependencies:
-      '@react-native/normalize-color': 2.1.0
-
   '@tamagui/normalize-css-color@3.3.3':
     dependencies:
       '@react-native/normalize-color': 2.1.0
 
-  '@tamagui/polyfill-dev@2.0.0-rc.42': {}
-
   '@tamagui/polyfill-dev@3.3.3': {}
-
-  '@tamagui/popover@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.19(supports-color@10.2.2))(@react-native/metro-config@0.89.0(@babel/core@7.29.19(supports-color@10.2.2))(bufferutil@4.1.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.0)':
-    dependencies:
-      '@tamagui/adapt': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/animate': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/animate-presence': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/compose-refs': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/constants': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/core': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/dismissable': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/floating': 2.0.0-rc.42(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.19(supports-color@10.2.2))(@react-native/metro-config@0.89.0(@babel/core@7.29.19(supports-color@10.2.2))(bufferutil@4.1.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.0)
-      '@tamagui/focus-scope': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/helpers': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/polyfill-dev': 2.0.0-rc.42
-      '@tamagui/popper': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.19(supports-color@10.2.2))(@react-native/metro-config@0.89.0(@babel/core@7.29.19(supports-color@10.2.2))(bufferutil@4.1.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.0)
-      '@tamagui/portal': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/remove-scroll': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/scroll-view': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/sheet': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/stacks': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/use-controllable-state': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/z-index-stack': 2.0.0-rc.42(react@19.3.0)
-      react: 19.3.0
-      react-freeze: 1.0.4(react@19.3.0)
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
-      - react-native
 
   '@tamagui/popover@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
@@ -19638,22 +18564,6 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/popper@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.19(supports-color@10.2.2))(@react-native/metro-config@0.89.0(@babel/core@7.29.19(supports-color@10.2.2))(bufferutil@4.1.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.0)':
-    dependencies:
-      '@tamagui/compose-refs': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/constants': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/core': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/floating': 2.0.0-rc.42(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.19(supports-color@10.2.2))(@react-native/metro-config@0.89.0(@babel/core@7.29.19(supports-color@10.2.2))(bufferutil@4.1.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.0)
-      '@tamagui/get-token': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/stacks': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/start-transition': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/use-controllable-state': 2.0.0-rc.42(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
-      - react-native
-
   '@tamagui/popper@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
       '@tamagui/compose-refs': 3.3.3(react@19.3.0)
@@ -19677,20 +18587,6 @@ snapshots:
       - react-native-teleport
       - react-native-worklets-core
       - zeego
-
-  '@tamagui/portal@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/constants': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/core': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/native': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/start-transition': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/use-event': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/web': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/z-index-stack': 2.0.0-rc.42(react@19.3.0)
-      react: 19.3.0
-      react-dom: 19.3.1(react@19.3.0)
-    transitivePeerDependencies:
-      - '@types/react'
 
   '@tamagui/portal@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
@@ -19718,19 +18614,6 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/progress@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/compose-refs': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/core': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/create-context': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/get-token': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/helpers': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/stacks': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
-
   '@tamagui/progress@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
       '@tamagui/compose-refs': 3.3.3(react@19.3.0)
@@ -19755,26 +18638,6 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/radio-group@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/compose-refs': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/constants': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/core': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/create-context': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/focusable': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/get-token': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/helpers': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/label': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/radio-headless': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/roving-focus': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/stacks': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/use-controllable-state': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/use-previous': 2.0.0-rc.42(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
-
   '@tamagui/radio-group@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
       '@tamagui/core': 3.3.3(decd73b21ee827e763df14b3541e84c3)
@@ -19795,22 +18658,6 @@ snapshots:
       - react-native-web
       - react-native-worklets-core
       - zeego
-
-  '@tamagui/radio-headless@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/compose-refs': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/constants': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/create-context': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/focusable': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/helpers': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/label': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/use-controllable-state': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/use-previous': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/web': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
 
   '@tamagui/radio-headless@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
@@ -19839,14 +18686,6 @@ snapshots:
       - react-native-web
       - react-native-worklets-core
       - zeego
-
-  '@tamagui/react-native-media-driver@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/web': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-    transitivePeerDependencies:
-      - '@types/react'
-      - react
-      - react-dom
 
   '@tamagui/react-native-media-driver@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
@@ -19877,10 +18716,6 @@ snapshots:
     dependencies:
       react: 19.3.0
 
-  '@tamagui/react-native-use-pressable@2.0.0-rc.42(react@19.3.0)':
-    dependencies:
-      react: 19.3.0
-
   '@tamagui/react-native-use-pressable@3.3.3(react@19.3.0)':
     dependencies:
       react: 19.3.0
@@ -19889,29 +18724,9 @@ snapshots:
     dependencies:
       react: 19.3.0
 
-  '@tamagui/remove-scroll@2.0.0-rc.42(react@19.3.0)':
-    dependencies:
-      react: 19.3.0
-
   '@tamagui/remove-scroll@3.3.3(react@19.3.0)':
     dependencies:
       react: 19.3.0
-
-  '@tamagui/roving-focus@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/collection': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/compose-refs': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/constants': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/core': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/create-context': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/helpers': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/use-controllable-state': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/use-direction': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/use-event': 2.0.0-rc.42(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
 
   '@tamagui/roving-focus@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
@@ -19940,15 +18755,6 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/scroll-view@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/stacks': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/web': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
-
   '@tamagui/scroll-view@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
       '@tamagui/react-native-types': 3.3.3(react@19.3.0)
@@ -19968,39 +18774,6 @@ snapshots:
       - react-native-web
       - react-native-worklets-core
       - zeego
-
-  '@tamagui/select@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.19(supports-color@10.2.2))(@react-native/metro-config@0.89.0(@babel/core@7.29.19(supports-color@10.2.2))(bufferutil@4.1.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.0)':
-    dependencies:
-      '@tamagui/adapt': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/animate-presence': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/compose-refs': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/constants': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/core': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/create-context': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/dismissable': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/floating': 2.0.0-rc.42(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.19(supports-color@10.2.2))(@react-native/metro-config@0.89.0(@babel/core@7.29.19(supports-color@10.2.2))(bufferutil@4.1.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.0)
-      '@tamagui/focus-scope': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/focusable': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/get-token': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/helpers': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/list-item': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/native': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/portal': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/remove-scroll': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/separator': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/sheet': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/stacks': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/text': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/use-controllable-state': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/use-debounce': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/use-event': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/use-previous': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/z-index-stack': 2.0.0-rc.42(react@19.3.0)
-      react: 19.3.0
-      react-dom: 19.3.1(react@19.3.0)
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-native
 
   '@tamagui/select@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
@@ -20044,15 +18817,6 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/separator@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/constants': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/core': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
-
   '@tamagui/separator@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
       '@tamagui/constants': 3.3.3(react@19.3.0)
@@ -20072,15 +18836,6 @@ snapshots:
       - react-native-web
       - react-native-worklets-core
       - zeego
-
-  '@tamagui/shapes@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/stacks': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/web': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
 
   '@tamagui/shapes@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
@@ -20102,31 +18857,6 @@ snapshots:
       - react-native-web
       - react-native-worklets-core
       - zeego
-
-  '@tamagui/sheet@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/adapt': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/animate-presence': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/animations-react-native': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/compose-refs': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/constants': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/core': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/create-context': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/helpers': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/native': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/portal': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/remove-scroll': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/scroll-view': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/stacks': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/use-constant': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/use-controllable-state': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/use-did-finish-ssr': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/use-keyboard-visible': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/z-index-stack': 2.0.0-rc.42(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
 
   '@tamagui/sheet@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
@@ -20169,14 +18899,6 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/shorthands@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/web': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-    transitivePeerDependencies:
-      - '@types/react'
-      - react
-      - react-dom
-
   '@tamagui/shorthands@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
       '@tamagui/web': 3.3.3(decd73b21ee827e763df14b3541e84c3)
@@ -20196,34 +18918,7 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/simple-hash@2.0.0-rc.42': {}
-
   '@tamagui/simple-hash@3.3.3': {}
-
-  '@tamagui/sizable-context@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/core': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
-
-  '@tamagui/slider@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/compose-refs': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/constants': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/core': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/create-context': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/get-token': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/helpers': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/stacks': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/use-controllable-state': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/use-debounce': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/use-direction': 2.0.0-rc.42(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
 
   '@tamagui/slider@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
@@ -20255,14 +18950,6 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/spacer@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/web': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
-
   '@tamagui/spacer@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
       '@tamagui/web': 3.3.3(decd73b21ee827e763df14b3541e84c3)
@@ -20281,15 +18968,6 @@ snapshots:
       - react-native-web
       - react-native-worklets-core
       - zeego
-
-  '@tamagui/spinner@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/core': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/stacks': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
 
   '@tamagui/spinner@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
@@ -20311,16 +18989,6 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/stacks@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/core': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/get-button-sized': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/web': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
-
   '@tamagui/stacks@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
       '@tamagui/core': 3.3.3(decd73b21ee827e763df14b3541e84c3)
@@ -20341,27 +19009,11 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/start-transition@2.0.0-rc.42(react@19.3.0)':
-    dependencies:
-      react: 19.3.0
-
   '@tamagui/start-transition@3.3.3(react@19.3.0)':
     dependencies:
       react: 19.3.0
 
   '@tamagui/style-grammar@3.3.3': {}
-
-  '@tamagui/switch-headless@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/compose-refs': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/constants': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/helpers': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/label': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/use-previous': 2.0.0-rc.42(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
 
   '@tamagui/switch-headless@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
@@ -20386,24 +19038,6 @@ snapshots:
       - react-native-web
       - react-native-worklets-core
       - zeego
-
-  '@tamagui/switch@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/compose-refs': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/constants': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/core': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/focusable': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/get-token': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/helpers': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/label': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/stacks': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/switch-headless': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/use-controllable-state': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/use-previous': 2.0.0-rc.42(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
 
   '@tamagui/switch@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
@@ -20450,27 +19084,6 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/tabs@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/compose-refs': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/constants': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/core': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/create-context': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/element': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/get-button-sized': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/group': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/helpers': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/roving-focus': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/sizable-context': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/stacks': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/use-controllable-state': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/use-direction': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/web': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
-
   '@tamagui/tabs@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
       '@tamagui/compose-refs': 3.3.3(react@19.3.0)
@@ -20499,16 +19112,6 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/text@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/get-font-sized': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/helpers-tamagui': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/web': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
-
   '@tamagui/text@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
       '@tamagui/get-font-sized': 3.3.3(decd73b21ee827e763df14b3541e84c3)
@@ -20530,16 +19133,6 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/theme@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/constants': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/start-transition': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/web': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
-
   '@tamagui/theme@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
       '@tamagui/constants': 3.3.3(react@19.3.0)
@@ -20560,31 +19153,6 @@ snapshots:
       - react-native-web
       - react-native-worklets-core
       - zeego
-
-  '@tamagui/timer@2.0.0-rc.42': {}
-
-  '@tamagui/toast@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/animate-presence': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/collection': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/compose-refs': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/constants': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/core': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/create-context': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/dismissable': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/helpers': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/native': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/polyfill-dev': 2.0.0-rc.42
-      '@tamagui/portal': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/stacks': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/start-transition': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/text': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/use-controllable-state': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/visually-hidden': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
 
   '@tamagui/toast@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
@@ -20621,26 +19189,6 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/toggle-group@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/constants': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/create-context': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/focusable': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/font-size': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/get-token': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/helpers': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/helpers-tamagui': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/roving-focus': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/sizable-context': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/stacks': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/use-controllable-state': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/use-direction': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/web': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
-
   '@tamagui/toggle-group@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
       '@tamagui/compose-refs': 3.3.3(react@19.3.0)
@@ -20672,26 +19220,6 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/tooltip@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.19(supports-color@10.2.2))(@react-native/metro-config@0.89.0(@babel/core@7.29.19(supports-color@10.2.2))(bufferutil@4.1.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.0)':
-    dependencies:
-      '@tamagui/compose-refs': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/core': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/create-context': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/floating': 2.0.0-rc.42(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.19(supports-color@10.2.2))(@react-native/metro-config@0.89.0(@babel/core@7.29.19(supports-color@10.2.2))(bufferutil@4.1.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.0)
-      '@tamagui/get-token': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/helpers': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/polyfill-dev': 2.0.0-rc.42
-      '@tamagui/popover': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.19(supports-color@10.2.2))(@react-native/metro-config@0.89.0(@babel/core@7.29.19(supports-color@10.2.2))(bufferutil@4.1.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.0)
-      '@tamagui/popper': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.19(supports-color@10.2.2))(@react-native/metro-config@0.89.0(@babel/core@7.29.19(supports-color@10.2.2))(bufferutil@4.1.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.0)
-      '@tamagui/stacks': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/text': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/use-controllable-state': 2.0.0-rc.42(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
-      - react-native
-
   '@tamagui/tooltip@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
       '@tamagui/compose-refs': 3.3.3(react@19.3.0)
@@ -20720,8 +19248,6 @@ snapshots:
       - react-native-web
       - react-native-worklets-core
       - zeego
-
-  '@tamagui/types@2.0.0-rc.42': {}
 
   '@tamagui/types@3.3.3': {}
 
@@ -20803,15 +19329,7 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/use-async@2.0.0-rc.42(react@19.3.0)':
-    dependencies:
-      react: 19.3.0
-
   '@tamagui/use-async@3.3.3(react@19.3.0)':
-    dependencies:
-      react: 19.3.0
-
-  '@tamagui/use-callback-ref@2.0.0-rc.42(react@19.3.0)':
     dependencies:
       react: 19.3.0
 
@@ -20819,18 +19337,8 @@ snapshots:
     dependencies:
       react: 19.3.0
 
-  '@tamagui/use-constant@2.0.0-rc.42(react@19.3.0)':
-    dependencies:
-      react: 19.3.0
-
   '@tamagui/use-constant@3.3.3(react@19.3.0)':
     dependencies:
-      react: 19.3.0
-
-  '@tamagui/use-controllable-state@2.0.0-rc.42(react@19.3.0)':
-    dependencies:
-      '@tamagui/start-transition': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/use-event': 2.0.0-rc.42(react@19.3.0)
       react: 19.3.0
 
   '@tamagui/use-controllable-state@3.3.3(decd73b21ee827e763df14b3541e84c3)':
@@ -20854,15 +19362,7 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/use-debounce@2.0.0-rc.42(react@19.3.0)':
-    dependencies:
-      react: 19.3.0
-
   '@tamagui/use-debounce@3.3.3(react@19.3.0)':
-    dependencies:
-      react: 19.3.0
-
-  '@tamagui/use-did-finish-ssr@2.0.0-rc.42(react@19.3.0)':
     dependencies:
       react: 19.3.0
 
@@ -20870,18 +19370,8 @@ snapshots:
     dependencies:
       react: 19.3.0
 
-  '@tamagui/use-direction@2.0.0-rc.42(react@19.3.0)':
-    dependencies:
-      react: 19.3.0
-
   '@tamagui/use-direction@3.3.3(react@19.3.0)':
     dependencies:
-      react: 19.3.0
-
-  '@tamagui/use-element-layout@2.0.0-rc.42(react@19.3.0)':
-    dependencies:
-      '@tamagui/constants': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/is-equal-shallow': 2.0.0-rc.42(react@19.3.0)
       react: 19.3.0
 
   '@tamagui/use-element-layout@3.3.3(react@19.3.0)':
@@ -20890,43 +19380,18 @@ snapshots:
       '@tamagui/is-equal-shallow': 3.3.3(react@19.3.0)
       react: 19.3.0
 
-  '@tamagui/use-escape-keydown@2.0.0-rc.42(react@19.3.0)':
-    dependencies:
-      '@tamagui/use-callback-ref': 2.0.0-rc.42(react@19.3.0)
-      react: 19.3.0
-
   '@tamagui/use-escape-keydown@3.3.3(react@19.3.0)':
     dependencies:
       '@tamagui/use-callback-ref': 3.3.3(react@19.3.0)
-      react: 19.3.0
-
-  '@tamagui/use-event@2.0.0-rc.42(react@19.3.0)':
-    dependencies:
       react: 19.3.0
 
   '@tamagui/use-event@3.3.3(react@19.3.0)':
     dependencies:
       react: 19.3.0
 
-  '@tamagui/use-force-update@2.0.0-rc.42(react@19.3.0)':
-    dependencies:
-      react: 19.3.0
-
   '@tamagui/use-force-update@3.3.3(react@19.3.0)':
     dependencies:
       react: 19.3.0
-
-  '@tamagui/use-keyboard-visible@2.0.0-rc.42(react@19.3.0)':
-    dependencies:
-      react: 19.3.0
-
-  '@tamagui/use-presence@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/web': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
 
   '@tamagui/use-presence@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
@@ -20947,17 +19412,8 @@ snapshots:
       - react-native-worklets-core
       - zeego
 
-  '@tamagui/use-previous@2.0.0-rc.42(react@19.3.0)':
-    dependencies:
-      react: 19.3.0
-
   '@tamagui/use-previous@3.3.3(react@19.3.0)':
     dependencies:
-      react: 19.3.0
-
-  '@tamagui/use-window-dimensions@2.0.0-rc.42(react@19.3.0)':
-    dependencies:
-      '@tamagui/constants': 2.0.0-rc.42(react@19.3.0)
       react: 19.3.0
 
   '@tamagui/use-window-dimensions@3.3.3(react@19.3.0)':
@@ -20965,14 +19421,6 @@ snapshots:
       '@tamagui/constants': 3.3.3(react@19.3.0)
       '@tamagui/react-native-types': 3.3.3(react@19.3.0)
       react: 19.3.0
-
-  '@tamagui/visually-hidden@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/web': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      react: 19.3.0
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
 
   '@tamagui/visually-hidden@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
@@ -20993,24 +19441,6 @@ snapshots:
       - react-native-web
       - react-native-worklets-core
       - zeego
-
-  '@tamagui/web@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)':
-    dependencies:
-      '@tamagui/compose-refs': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/constants': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/helpers': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/is-equal-shallow': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/native': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/normalize-css-color': 2.0.0-rc.42
-      '@tamagui/timer': 2.0.0-rc.42
-      '@tamagui/types': 2.0.0-rc.42
-      '@tamagui/use-did-finish-ssr': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/use-event': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/use-force-update': 2.0.0-rc.42(react@19.3.0)
-      react: 19.3.0
-      react-dom: 19.3.1(react@19.3.0)
-    optionalDependencies:
-      '@types/react': 19.3.3
 
   '@tamagui/web@3.3.3(decd73b21ee827e763df14b3541e84c3)':
     dependencies:
@@ -21045,10 +19475,6 @@ snapshots:
       - react-native-web
       - react-native-worklets-core
       - zeego
-
-  '@tamagui/z-index-stack@2.0.0-rc.42(react@19.3.0)':
-    dependencies:
-      react: 19.3.0
 
   '@tamagui/z-index-stack@3.3.3(react@19.3.0)':
     dependencies:
@@ -27872,78 +26298,6 @@ snapshots:
   tailwind-merge@2.6.1: {}
 
   tailwindcss@4.3.5: {}
-
-  tamagui@2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.19(supports-color@10.2.2))(@react-native/metro-config@0.89.0(@babel/core@7.29.19(supports-color@10.2.2))(bufferutil@4.1.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.0):
-    dependencies:
-      '@tamagui/accordion': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/adapt': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/alert-dialog': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/animate': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/animate-presence': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/avatar': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/button': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/card': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/checkbox': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/collapsible': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/compose-refs': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/constants': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/context-menu': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.19(supports-color@10.2.2))(@react-native/metro-config@0.89.0(@babel/core@7.29.19(supports-color@10.2.2))(bufferutil@4.1.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.0)
-      '@tamagui/core': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/create-context': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/create-menu': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.19(supports-color@10.2.2))(@react-native/metro-config@0.89.0(@babel/core@7.29.19(supports-color@10.2.2))(bufferutil@4.1.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.0)
-      '@tamagui/dialog': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/element': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/elements': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/fake-react-native': 2.0.0-rc.42
-      '@tamagui/focusable': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/font-size': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/form': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/get-button-sized': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/get-font-sized': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/get-token': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/group': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/helpers-tamagui': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/image': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/input': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/label': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/linear-gradient': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/list-item': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/menu': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.19(supports-color@10.2.2))(@react-native/metro-config@0.89.0(@babel/core@7.29.19(supports-color@10.2.2))(bufferutil@4.1.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.0)
-      '@tamagui/polyfill-dev': 2.0.0-rc.42
-      '@tamagui/popover': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.19(supports-color@10.2.2))(@react-native/metro-config@0.89.0(@babel/core@7.29.19(supports-color@10.2.2))(bufferutil@4.1.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.0)
-      '@tamagui/popper': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.19(supports-color@10.2.2))(@react-native/metro-config@0.89.0(@babel/core@7.29.19(supports-color@10.2.2))(bufferutil@4.1.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.0)
-      '@tamagui/portal': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/progress': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/radio-group': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/react-native-media-driver': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/scroll-view': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/select': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.19(supports-color@10.2.2))(@react-native/metro-config@0.89.0(@babel/core@7.29.19(supports-color@10.2.2))(bufferutil@4.1.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.0)
-      '@tamagui/separator': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/shapes': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/sheet': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/slider': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/spacer': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/spinner': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/stacks': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/switch': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/tabs': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/text': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/theme': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/toast': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/toggle-group': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/tooltip': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.19(supports-color@10.2.2))(@react-native/metro-config@0.89.0(@babel/core@7.29.19(supports-color@10.2.2))(bufferutil@4.1.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(@types/react@19.3.3)(bufferutil@4.1.0)(react@19.3.0)(supports-color@10.2.2)(utf-8-validate@5.0.10))(react@19.3.0)
-      '@tamagui/use-controllable-state': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/use-debounce': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/use-force-update': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/use-window-dimensions': 2.0.0-rc.42(react@19.3.0)
-      '@tamagui/visually-hidden': 2.0.0-rc.42(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.0))(react@19.3.0)
-      '@tamagui/z-index-stack': 2.0.0-rc.42(react@19.3.0)
-      react: 19.3.0
-    optionalDependencies:
-      '@types/react': 19.3.3
-    transitivePeerDependencies:
-      - react-dom
-      - react-native
 
   tamagui@3.3.3(5f861a64aaf94ffbcfd33eddc432c44e):
     dependencies:

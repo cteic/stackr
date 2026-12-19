@@ -22,10 +22,10 @@ export default function SignScreen() {
   }
 
   return (
-    <YStack flex={1} backgroundColor="$background" justifyContent="flex-end" padding="$5" gap="$4">
+    <YStack flex={1} backgroundColor="background" justifyContent="flex-end" padding="5" gap="4">
       {head === undefined ? (
-        <YStack flex={1} justifyContent="center" alignItems="center" gap="$4">
-          <Text color="$textMuted" fontSize="$3">
+        <YStack flex={1} justifyContent="center" alignItems="center" gap="4">
+          <Text color="textMuted" fontSize="3">
             Nothing waiting for your signature.
           </Text>
           {__DEV__ ? (
@@ -44,13 +44,13 @@ export default function SignScreen() {
                 })
               }
             >
-              <Text color="$accent" fontSize="$3">
+              <Text color="accent" fontSize="3">
                 Enqueue a sample request (dev)
               </Text>
             </Button>
           ) : null}
           <Button chromeless onPress={() => router.back()}>
-            <Text color="$textMuted" fontSize="$3">
+            <Text color="textMuted" fontSize="3">
               Back
             </Text>
           </Button>

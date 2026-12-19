@@ -1,14 +1,14 @@
-import { Button } from '@/components/controls';
+import { Button, Input } from '@/components/controls';
 import { readPrivyConfig } from '@/lib/privy-config';
 import { useWalletState } from '@/lib/use-wallet-state';
 import { useLoginWithEmail } from '@privy-io/expo';
 import { Redirect } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Input, Spinner, Text, YStack } from 'tamagui';
+import { Spinner, Text, YStack } from 'tamagui';
 
 function CenteredScreen({ children }: { children: React.ReactNode }) {
   return (
-    <YStack flex={1} backgroundColor="$background" justifyContent="center" padding="$6" gap="$4">
+    <YStack flex={1} backgroundColor="background" justifyContent="center" padding="6" gap="4">
       {children}
     </YStack>
   );
@@ -17,10 +17,10 @@ function CenteredScreen({ children }: { children: React.ReactNode }) {
 function UnconfiguredNotice() {
   return (
     <CenteredScreen>
-      <Text color="$text" fontSize="$6" fontWeight="700">
+      <Text color="text" fontSize="6" fontWeight="700">
         Stackr Wallet
       </Text>
-      <Text color="$textMuted" fontSize="$3">
+      <Text color="textMuted" fontSize="3">
         Privy is not configured for this build. Create an app in the Privy dashboard, then set
         EXPO_PUBLIC_PRIVY_APP_ID and EXPO_PUBLIC_PRIVY_CLIENT_ID and rebuild.
       </Text>
@@ -56,17 +56,17 @@ function EmailLogin() {
 
   return (
     <CenteredScreen>
-      <YStack gap="$1">
-        <Text color="$text" fontSize="$7" fontWeight="700">
+      <YStack gap="1">
+        <Text color="text" fontSize="7" fontWeight="700">
           Stackr Wallet
         </Text>
-        <Text color="$textMuted" fontSize="$3">
+        <Text color="textMuted" fontSize="3">
           One signer for BTC, ETH, SOL, STX and SUI. Sign in to create your wallet.
         </Text>
       </YStack>
 
       {stage === 'email' ? (
-        <YStack gap="$3">
+        <YStack gap="3">
           <Input
             testID="login-email"
             value={email}
@@ -75,24 +75,24 @@ function EmailLogin() {
             autoCapitalize="none"
             autoComplete="email"
             keyboardType="email-address"
-            backgroundColor="$surface"
-            borderColor="$border"
-            color="$text"
+            backgroundColor="surface"
+            borderColor="border"
+            color="text"
           />
           <Button
             testID="login-continue"
-            backgroundColor="$accent"
+            backgroundColor="accent"
             disabled={email.length === 0}
             onPress={submitEmail}
           >
-            <Text color="$accentText" fontSize="$4" fontWeight="700">
+            <Text color="accentText" fontSize="4" fontWeight="700">
               Continue with email
             </Text>
           </Button>
         </YStack>
       ) : (
-        <YStack gap="$3">
-          <Text color="$textMuted" fontSize="$2">
+        <YStack gap="3">
+          <Text color="textMuted" fontSize="2">
             Enter the 6-digit code sent to {email}
           </Text>
           <Input
@@ -102,23 +102,23 @@ function EmailLogin() {
             placeholder="123456"
             keyboardType="number-pad"
             maxLength={6}
-            backgroundColor="$surface"
-            borderColor="$border"
-            color="$text"
-            fontFamily="$mono"
+            backgroundColor="surface"
+            borderColor="border"
+            color="text"
+            fontFamily="mono"
           />
           <Button
             testID="login-submit"
-            backgroundColor="$accent"
+            backgroundColor="accent"
             disabled={code.length !== 6}
             onPress={submitCode}
           >
-            <Text color="$accentText" fontSize="$4" fontWeight="700">
+            <Text color="accentText" fontSize="4" fontWeight="700">
               Sign in
             </Text>
           </Button>
           <Button chromeless onPress={() => setStage('email')}>
-            <Text color="$textMuted" fontSize="$3">
+            <Text color="textMuted" fontSize="3">
               Use a different email
             </Text>
           </Button>
@@ -126,7 +126,7 @@ function EmailLogin() {
       )}
 
       {error === null ? null : (
-        <Text color="$negative" fontSize="$2">
+        <Text color="negative" fontSize="2">
           {error}
         </Text>
       )}
@@ -156,8 +156,8 @@ function PreparingWallets() {
 
   return (
     <CenteredScreen>
-      <Spinner size="large" color="$accent" />
-      <Text color="$textMuted" fontSize="$3" textAlign="center">
+      <Spinner size="large" color="accent" />
+      <Text color="textMuted" fontSize="3" textAlign="center">
         {failed
           ? 'Wallet setup hit a snag — it will retry automatically.'
           : 'Creating your wallet…'}
@@ -173,7 +173,7 @@ function Gate() {
     case 'booting':
       return (
         <CenteredScreen>
-          <Spinner size="large" color="$accent" />
+          <Spinner size="large" color="accent" />
         </CenteredScreen>
       );
     case 'signed-out':

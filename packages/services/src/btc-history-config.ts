@@ -4,6 +4,8 @@
  * place.
  */
 
+import { isBrowserWithOrigin } from './runtime.js';
+
 /** Same-origin route that serves the validated, thinned BTC history. */
 export const BTC_HISTORY_PROXY_PATH = '/api/btc-history';
 
@@ -27,6 +29,6 @@ export const btcHistoryPublicUrl =
  * `inBrowser` is a parameter (not read inline) so the resolution is pure and
  * unit-testable for both cases.
  */
-export function resolveBtcHistoryUrl(inBrowser: boolean = typeof window !== 'undefined'): string {
+export function resolveBtcHistoryUrl(inBrowser: boolean = isBrowserWithOrigin()): string {
   return inBrowser ? BTC_HISTORY_PROXY_PATH : btcHistoryPublicUrl;
 }
