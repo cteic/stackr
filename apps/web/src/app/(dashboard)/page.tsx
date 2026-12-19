@@ -6,7 +6,11 @@ import { Header } from '@/components/header';
 import { PortfolioSummary } from '@/components/portfolio-summary';
 import { WalletCard } from '@/components/wallet-card';
 import { WidgetErrorBoundary } from '@/components/widget-error-boundary';
-import { buildCollectibleAddresses, hasCollectibleAddresses } from '@/lib/collectible-addresses';
+import {
+  buildCollectibleAddresses,
+  hasCollectibleAddresses,
+  NFT_SUPPORTED_CHAINS,
+} from '@/lib/collectible-addresses';
 import {
   buildConnectedWallets,
   connectedAddressKeys,
@@ -99,6 +103,9 @@ export default function DashboardPage() {
 
   // Watched + connected Stacks and Bitcoin addresses feed the Collectibles section.
   const collectibleAddresses = buildCollectibleAddresses(liveWallets);
+  const hasDemoCollectibleWallets = allWallets.some(
+    (w) => isDemoWallet(w) && NFT_SUPPORTED_CHAINS.includes(w.chain)
+  );
 
   const liveBalanceQueries = useBalances(liveWallets);
 
@@ -413,9 +420,13 @@ export default function DashboardPage() {
               </WidgetErrorBoundary>
             )}
 
-            {hasCollectibleAddresses(collectibleAddresses) && (
+            {(hasCollectibleAddresses(collectibleAddresses) || hasDemoCollectibleWallets) && (
               <WidgetErrorBoundary label="Collectibles">
-                <Collectibles addressesByChain={collectibleAddresses} hideBalance={hideBalance} />
+                <Collectibles
+                  addressesByChain={collectibleAddresses}
+                  demoWallets={allWallets}
+                  hideBalance={hideBalance}
+                />
               </WidgetErrorBoundary>
             )}
 

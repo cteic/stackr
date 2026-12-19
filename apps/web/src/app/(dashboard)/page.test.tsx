@@ -313,3 +313,13 @@ it('keeps the dashboard silent with no error warning when a BTC wallet has uncon
     screen.getByText('Bitcoin Ordinals are not shown: no indexer is configured.')
   ).toBeTruthy();
 });
+
+it('shows the Collectibles section with labelled demo collectibles for the demo portfolio', async () => {
+  store.set(loadDemoWalletsAtom, DEMO_WALLETS);
+
+  renderDashboard();
+
+  expect(await screen.findByText('Demo · Explorer #7')).toBeTruthy();
+  expect(feeds.nfts).toHaveBeenCalledWith({});
+  expect(screen.getByText('Demo collectibles are samples. They are not on chain.')).toBeTruthy();
+});
