@@ -1,6 +1,7 @@
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkSolanaRpcUrl } from '@stackr/services';
 import { build } from 'esbuild';
 
 import { buildManifest } from './manifest.mjs';
@@ -11,6 +12,14 @@ import { buildManifest } from './manifest.mjs';
  * dapps and the extension E2E check. Never load `dist-dev/` as a release.
  */
 const dev = process.argv.includes('--dev');
+
+// The Solana RPC URL is inlined into a public bundle, so only a keyless, bare
+// https origin may be set. Anything else stops the build before it ships a key.
+const solanaRpc = checkSolanaRpcUrl(process.env.STACKR_SOLANA_RPC_URL);
+if (!solanaRpc.ok) {
+  console.error(`STACKR_SOLANA_RPC_URL refused: ${solanaRpc.error}`);
+  process.exit(1);
+}
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = resolve(root, dev ? 'dist-dev' : 'dist');
 rmSync(dist, { recursive: true, force: true });
@@ -25,9 +34,8 @@ const common = {
   platform: 'browser',
   define: {
     'process.env.NODE_ENV': '"production"',
-    // Optional Solana RPC endpoint. It is inlined into the bundle, so it must
-    // never carry a key; the app ignores a URL with a query or credentials.
-    __STACKR_SOLANA_RPC_URL__: JSON.stringify(process.env.STACKR_SOLANA_RPC_URL ?? ''),
+    // Optional keyless Solana RPC origin, checked above.
+    __STACKR_SOLANA_RPC_URL__: JSON.stringify(solanaRpc.url ?? ''),
   },
 };
 

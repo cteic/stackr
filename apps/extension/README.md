@@ -37,7 +37,7 @@ Solana balances and sends use the public mainnet RPC, which rate-limits. A refus
 STACKR_SOLANA_RPC_URL=https://rpc.example.org pnpm --filter @stackr/extension build
 ```
 
-The URL is inlined into the bundle, so it must not carry an API key. Only a plain `https` URL is used; one with a query string or credentials is ignored and the public endpoint stays.
+This setting is for keyless endpoints only. The URL is inlined into the public bundle, so it must be a bare `https` origin with no path, query, fragment or credentials: providers put keys in any of those. Any other value fails the build with the reason. A keyed endpoint needs a server-side proxy.
 
 ## Browser check (manual)
 

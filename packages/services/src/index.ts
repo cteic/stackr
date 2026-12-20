@@ -250,8 +250,9 @@ export { ETH_PROXY_PATH, ethPublicRpcUrl, resolveEthRpcUrl } from './eth-rpc.js'
 export {
   SOLANA_PROXY_PATH,
   SOL_NETWORK_BUSY_MESSAGE,
+  checkSolanaRpcUrl,
   configureSolanaRpcUrl,
-  parseSolanaRpcUrl,
+  type SolanaRpcUrlCheck,
   solanaPublicRpcUrl,
   resolveSolanaRpcUrl,
 } from './sol-rpc.js';

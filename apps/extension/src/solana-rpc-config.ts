@@ -10,9 +10,10 @@ export function buildTimeSolanaRpcUrl(): string | undefined {
 
 /**
  * Point Solana reads and broadcasts at the build's `STACKR_SOLANA_RPC_URL`.
- * Unset, empty or unacceptable (not https, or carrying a key in the URL)
- * keeps the public mainnet endpoint. The value ships in the bundle, so it
- * must never hold a secret. Returns the URL in effect.
+ * Unset or empty keeps the public mainnet endpoint. The value ships in the
+ * bundle, so it is for keyless endpoints only: a bare https origin. The build
+ * already refuses anything else; this throws too, as a second guard. Returns
+ * the URL in effect.
  */
 export function applySolanaRpcConfig(raw: string | undefined = buildTimeSolanaRpcUrl()): string {
   return configureSolanaRpcUrl(raw);

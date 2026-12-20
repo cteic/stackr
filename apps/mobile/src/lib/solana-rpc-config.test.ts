@@ -15,14 +15,21 @@ describe('applySolanaRpcConfig', () => {
 
   it('uses a configured https endpoint for every Solana call', () => {
     expect(applySolanaRpcConfig({ EXPO_PUBLIC_SOLANA_RPC_URL: 'https://rpc.example.org' })).toBe(
-      'https://rpc.example.org/'
+      'https://rpc.example.org'
     );
-    expect(resolveSolanaRpcUrl()).toBe('https://rpc.example.org/');
+    expect(resolveSolanaRpcUrl()).toBe('https://rpc.example.org');
   });
 
-  it('ignores a URL that would put a key in the app bundle', () => {
-    expect(
-      applySolanaRpcConfig({ EXPO_PUBLIC_SOLANA_RPC_URL: 'https://rpc.example.org/?api-key=x' })
-    ).toBe(solanaPublicRpcUrl);
+  it('refuses at startup a URL that could put a key in the app bundle', () => {
+    for (const raw of [
+      'https://rpc.example.org/?api-key=x',
+      'https://x.solana-mainnet.quiknode.pro/token/',
+      'http://rpc.example.org',
+    ]) {
+      expect(() => applySolanaRpcConfig({ EXPO_PUBLIC_SOLANA_RPC_URL: raw })).toThrow(
+        /keyless endpoints only/
+      );
+    }
+    expect(resolveSolanaRpcUrl()).toBe(solanaPublicRpcUrl);
   });
 });

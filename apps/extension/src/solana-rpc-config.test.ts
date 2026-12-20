@@ -13,11 +13,11 @@ describe('applySolanaRpcConfig', () => {
     expect(applySolanaRpcConfig()).toBe(solanaPublicRpcUrl);
   });
 
-  it('uses a configured https endpoint and ignores one that could carry a key', () => {
-    expect(applySolanaRpcConfig('https://rpc.example.org/solana')).toBe(
-      'https://rpc.example.org/solana'
+  it('uses a keyless https origin and refuses one that could carry a key', () => {
+    expect(applySolanaRpcConfig('https://rpc.example.org')).toBe('https://rpc.example.org');
+    expect(resolveSolanaRpcUrl(false)).toBe('https://rpc.example.org');
+    expect(() => applySolanaRpcConfig('https://rpc.example.org/v2/key')).toThrow(
+      /keyless endpoints only/
     );
-    expect(resolveSolanaRpcUrl(false)).toBe('https://rpc.example.org/solana');
-    expect(applySolanaRpcConfig('https://rpc.example.org/?api-key=x')).toBe(solanaPublicRpcUrl);
   });
 });
