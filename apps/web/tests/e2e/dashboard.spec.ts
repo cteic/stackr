@@ -28,7 +28,8 @@ test('marks the current page in the header nav', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Markets' })).not.toHaveAttribute('aria-current');
 
   await page.getByRole('link', { name: 'Markets' }).click();
-  await expect(page).toHaveURL(/\/market/);
+  // The first visit to /market can wait on the dev server compiling it.
+  await expect(page).toHaveURL(/\/market/, { timeout: 15_000 });
   await expect(page.getByRole('link', { name: 'Markets' })).toHaveAttribute('aria-current', 'page');
   await expect(holdingsLink).not.toHaveAttribute('aria-current');
 });
