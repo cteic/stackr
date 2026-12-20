@@ -4,6 +4,7 @@ import { planBtcSendFromQuote, quoteBtcMaxSend } from './btc-send-quote.js';
 import type { BtcUtxo } from './btc-send.js';
 import { formatOutpoint, type BtcCoinAsset, type UtxoIndexResult } from './btc-utxo-protection.js';
 import {
+  ETH_MAX_GAS_UNSETTLED_MESSAGE,
   ETH_MAX_PENDING_MESSAGE,
   fetchEthBalanceWei,
   hasPendingEthTransaction,
@@ -205,7 +206,22 @@ describe('ETH max send', () => {
   const TO = '0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed';
   const GWEI = 1_000_000_000n;
 
-  function stubRpc(balanceWei: bigint, code = '0x', nonces = { pending: 3, latest: 3 }) {
+  /** What the recipient's code needs for a value: gas units, or a revert reason. */
+  type GasForValue = (valueWei: bigint) => bigint | { revert: string };
+
+  function estimateValue(params: unknown): bigint {
+    const [call] = Array.isArray(params) ? params : [];
+    const value =
+      typeof call === 'object' && call !== null && 'value' in call ? String(call.value) : '0x0';
+    return BigInt(value);
+  }
+
+  function stubRpc(
+    balanceWei: bigint,
+    code = '0x',
+    nonces = { pending: 3, latest: 3 },
+    gasFor: GasForValue = () => 50_000n
+  ) {
     const estimates: unknown[] = [];
     vi.stubGlobal(
       'fetch',
@@ -214,7 +230,12 @@ describe('ETH max send', () => {
         const method =
           typeof body === 'object' && body !== null && 'method' in body ? String(body.method) : '';
         if (method === 'eth_estimateGas' && typeof body === 'object' && body !== null) {
-          estimates.push('params' in body ? body.params : null);
+          const params = 'params' in body ? body.params : null;
+          estimates.push(params);
+          const gas = gasFor(estimateValue(params));
+          return typeof gas === 'bigint'
+            ? Response.json({ jsonrpc: '2.0', id: 1, result: `0x${gas.toString(16)}` })
+            : Response.json({ jsonrpc: '2.0', id: 1, error: { code: 3, message: gas.revert } });
         }
         if (method === 'eth_getTransactionCount' && typeof body === 'object' && body !== null) {
           const tag = 'params' in body && Array.isArray(body.params) ? body.params[1] : '';
@@ -225,7 +246,6 @@ describe('ETH max send', () => {
           eth_chainId: '0x1',
           eth_getBalance: `0x${balanceWei.toString(16)}`,
           eth_getCode: code,
-          eth_estimateGas: `0x${(50_000).toString(16)}`,
           eth_getBlockByNumber: { baseFeePerGas: `0x${(10n * GWEI).toString(16)}` },
           eth_maxPriorityFeePerGas: `0x${(2n * GWEI).toString(16)}`,
         };
@@ -241,7 +261,7 @@ describe('ETH max send', () => {
   });
 
   it('sends the balance minus the most the fee can be', async () => {
-    stubRpc(10n ** 18n);
+    const estimates = stubRpc(10n ** 18n);
     const quote = await quoteEthMaxSend({ from: FROM, to: TO });
     const maxFeeWei = 21_000n * 22n * GWEI;
     expect(quote).toMatchObject({
@@ -250,14 +270,61 @@ describe('ETH max send', () => {
       totalMaxDebitWei: 10n ** 18n,
       gasLimit: 21_000n,
     });
+    // An ordinary account needs exactly 21,000 gas, so nothing is estimated.
+    expect(estimates).toEqual([]);
   });
 
-  it('estimates a contract recipient with a 1 wei value and keeps the margin', async () => {
+  it('estimates a contract recipient with the amount Max sends and keeps the margin', async () => {
     const estimates = stubRpc(10n ** 18n, '0x6080');
     const quote = await quoteEthMaxSend({ from: FROM, to: TO });
     expect(quote.gasLimit).toBe(60_000n);
     expect(quote.totalMaxDebitWei).toBe(10n ** 18n);
-    expect(estimates).toEqual([[{ from: FROM, to: TO, value: '0x1' }]]);
+    // The final amount is the one last estimated, and its gas fits the limit.
+    expect(estimates.at(-1)).toEqual([
+      { from: FROM, to: TO, value: `0x${quote.amountWei.toString(16)}` },
+    ]);
+  });
+
+  it('sizes Max for a recipient that needs a minimum value and more gas for more value', async () => {
+    const balance = 10n ** 18n;
+    const minimumValue = 10n ** 16n;
+    // A payable contract that refuses under 0.01 ETH and spends gas in line with the value.
+    const gasFor: GasForValue = (value) =>
+      value < minimumValue
+        ? { revert: 'execution reverted: below minimum' }
+        : 30_000n + value / 10n ** 13n;
+    const estimates = stubRpc(balance, '0x6080', undefined, gasFor);
+    const quote = await quoteEthMaxSend({ from: FROM, to: TO });
+
+    // A 1 wei probe would have been refused; every probe sent a real amount.
+    for (const params of estimates)
+      expect(estimateValue(params)).toBeGreaterThanOrEqual(minimumValue);
+    const maxFeePerGas = 22n * GWEI;
+    expect(quote.maxFeePerGasWei).toBe(maxFeePerGas);
+    expect(quote.maxFeeWei).toBe(quote.gasLimit * maxFeePerGas);
+    expect(quote.amountWei + quote.maxFeeWei).toBe(balance);
+    expect(quote.totalMaxDebitWei).toBe(balance);
+    // The returned amount can be sent within the quoted gas limit, margin included.
+    const needed = gasFor(quote.amountWei);
+    if (typeof needed !== 'bigint') throw new Error('the quoted amount was refused');
+    expect((needed * 12_000n + 9_999n) / 10_000n).toBeLessThanOrEqual(quote.gasLimit);
+    expect(quote.gasLimit).toBeGreaterThan(21_000n);
+  });
+
+  it('refuses Max when the recipient refuses even the whole balance', async () => {
+    stubRpc(10n ** 18n, '0x6080', undefined, () => ({ revert: 'execution reverted' }));
+    await expect(quoteEthMaxSend({ from: FROM, to: TO })).rejects.toThrow(/execution reverted/);
+  });
+
+  it('refuses Max when the gas keeps rising with each recalculated amount', async () => {
+    let calls = 0n;
+    stubRpc(10n ** 18n, '0x6080', undefined, () => {
+      calls += 1n;
+      return 50_000n * calls;
+    });
+    await expect(quoteEthMaxSend({ from: FROM, to: TO })).rejects.toThrow(
+      ETH_MAX_GAS_UNSETTLED_MESSAGE
+    );
   });
 
   it('refuses Max while the sender has a pending transaction', async () => {

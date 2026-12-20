@@ -210,6 +210,8 @@ export {
   fetchEthBalanceWei,
   hasPendingEthTransaction,
   quoteEthMaxSend,
+  ETH_MAX_GAS_ROUNDS,
+  ETH_MAX_GAS_UNSETTLED_MESSAGE,
   ETH_MAX_PENDING_MESSAGE,
   type EthSendQuote,
   type EthSignableFeeParams,

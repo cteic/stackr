@@ -257,10 +257,23 @@ export async function estimateEthTransferGas(params: {
 }): Promise<bigint> {
   assertValidAddress('eth', params.from);
   assertValidAddress('eth', params.to);
-  const rawCode = await callEthRpc('eth_getCode', [params.to, 'latest']);
-  const code = parseOrThrow(EthCodeSchema, rawCode, 'eth.getCode(ingress)');
-  if (code === '0x') return ETH_TRANSFER_GAS_LIMIT;
+  if (!(await ethRecipientHasCode(params.to))) return ETH_TRANSFER_GAS_LIMIT;
+  return estimateEthContractTransferGas(params);
+}
 
+/** Whether the address holds contract code, so a transfer to it runs code. */
+async function ethRecipientHasCode(to: string): Promise<boolean> {
+  const rawCode = await callEthRpc('eth_getCode', [to, 'latest']);
+  const code = parseOrThrow(EthCodeSchema, rawCode, 'eth.getCode(ingress)');
+  return code !== '0x';
+}
+
+/** The RPC estimate for a transfer to a contract, plus the margin, within the cap. */
+async function estimateEthContractTransferGas(params: {
+  from: string;
+  to: string;
+  amountWei: bigint;
+}): Promise<bigint> {
   const rawGas = await callEthRpc('eth_estimateGas', [
     { from: params.from, to: params.to, value: toHexQuantity(params.amountWei) },
   ]);
@@ -322,12 +335,27 @@ export async function hasPendingEthTransaction(address: string): Promise<boolean
 }
 
 /**
+ * How many times Max re-estimates a contract recipient's gas with the amount
+ * that gas leaves. Each round lowers the amount, so gas that grows with the
+ * value settles quickly; one that has not settled by then is refused.
+ */
+export const ETH_MAX_GAS_ROUNDS = 4;
+
+/** Why Max is refused when a contract recipient's gas keeps rising with the amount. */
+export const ETH_MAX_GAS_UNSETTLED_MESSAGE =
+  'This recipient needs more gas each time the amount is recalculated, so Max cannot settle on an amount. Enter an amount instead.';
+
+/**
  * Quote for sending the whole balance: the amount is the balance minus the
  * most the fee can be (gas limit x max fee per gas), so the quote's most
  * total debit equals the balance and any fee below the cap stays in the
- * account. A contract recipient's gas is estimated with a 1 wei value.
- * Refused while the sender has a pending transaction, whose amount and fee
- * the latest balance does not yet count.
+ * account. An ordinary account recipient needs exactly 21,000 gas. A contract
+ * recipient's gas is estimated with the amount Max would send, because the
+ * contract may refuse a small value and its gas may depend on the value: the
+ * gas sets the fee reserve, the reserve sets the amount, and the amount is
+ * estimated again until the gas limit covers it. Refused while the sender has
+ * a pending transaction, whose amount and fee the latest balance does not yet
+ * count.
  */
 export async function quoteEthMaxSend(params: {
   from: string;
@@ -338,31 +366,56 @@ export async function quoteEthMaxSend(params: {
   assertValidAddress('eth', params.to);
   const chainId = await assertEthChainId(params.expectedChainId ?? ETH_MAINNET_CHAIN_ID);
   if (await hasPendingEthTransaction(params.from)) throw new Error(ETH_MAX_PENDING_MESSAGE);
-  const balanceWei = await fetchEthBalanceWei(params.from);
-  const gasLimit = await estimateEthTransferGas({
-    from: params.from,
-    to: params.to,
-    amountWei: 1n,
-  });
-  const fee = await fetchEthFeeData(gasLimit);
-  const max = maxEthSend({ balanceWei, maxFeeWei: fee.maxFeeWei });
-  if (max.status !== 'ok') {
-    throw new Error(
-      'Not enough ETH to cover the most the network fee can be, so there is nothing to send.'
-    );
+  const [balanceWei, isContract, fee] = await Promise.all([
+    fetchEthBalanceWei(params.from),
+    ethRecipientHasCode(params.to),
+    fetchEthFeeData(ETH_TRANSFER_GAS_LIMIT),
+  ]);
+
+  const amountFor = (gasLimit: bigint): bigint => {
+    const max = maxEthSend({ balanceWei, maxFeeWei: fee.maxFeePerGasWei * gasLimit });
+    if (max.status !== 'ok') {
+      throw new Error(
+        'Not enough ETH to cover the most the network fee can be, so there is nothing to send.'
+      );
+    }
+    return max.amount;
+  };
+
+  // Start from the least gas any transfer needs; a contract only adds to it.
+  let gasLimit = ETH_TRANSFER_GAS_LIMIT;
+  let amountWei = amountFor(gasLimit);
+  if (isContract) {
+    let settled = false;
+    for (let round = 0; round < ETH_MAX_GAS_ROUNDS && !settled; round += 1) {
+      const needed = await estimateEthContractTransferGas({
+        from: params.from,
+        to: params.to,
+        amountWei,
+      });
+      if (needed <= gasLimit) {
+        settled = true;
+      } else {
+        gasLimit = needed;
+        amountWei = amountFor(gasLimit);
+      }
+    }
+    if (!settled) throw new Error(ETH_MAX_GAS_UNSETTLED_MESSAGE);
   }
+
+  const maxFeeWei = fee.maxFeePerGasWei * gasLimit;
   return {
     chainId,
     from: params.from,
     to: params.to,
-    amountWei: max.amount,
+    amountWei,
     gasLimit,
     baseFeePerGasWei: fee.baseFeePerGasWei,
     maxFeePerGasWei: fee.maxFeePerGasWei,
     maxPriorityFeePerGasWei: fee.maxPriorityFeePerGasWei,
-    estimatedFeeWei: fee.estimatedFeeWei,
-    maxFeeWei: fee.maxFeeWei,
-    totalMaxDebitWei: max.amount + fee.maxFeeWei,
+    estimatedFeeWei: (fee.baseFeePerGasWei + fee.maxPriorityFeePerGasWei) * gasLimit,
+    maxFeeWei,
+    totalMaxDebitWei: amountWei + maxFeeWei,
   };
 }
 
