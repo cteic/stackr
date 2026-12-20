@@ -1,12 +1,16 @@
 import {
   BTC_HEURISTIC_PROTECTION_NOTICE,
+  ETH_MAX_SEND_NOTE,
   EthFeeAboveQuoteError,
   formatOutpoint,
+  SOL_MAX_SEND_NOTE,
+  SUI_MAX_SEND_NOTE,
   type BroadcastOutcome,
   type BtcUtxo,
   type BtcUtxoAssetIndexer,
   type EthSendQuote,
   type RebroadcastOutcome,
+  type SuiTransferQuote,
 } from '@stackr/services';
 import { createSigner, type SecureStorage } from '@stackr/signer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -403,11 +407,17 @@ describe('extension send helpers', () => {
           blockhash: '4vJ9JU1bJJE96FWSJKvHsmmFADCg4gpZQff4P3bkLKi',
           lastValidBlockHeight: 999,
         }),
+        fetchSolLamports: async () => 3_000_000_000n,
+        fetchSolRentMinimum: async () => 890_880n,
         broadcastSol: async () => ({ status: 'accepted', txid: 'solsig' }),
-        estimateSuiFee: async () => ({
-          referenceGasPriceMist: 750n,
-          estimatedFeeMist: 2_000_000n,
-          gasBudgetMist: 4_000_000n,
+        quoteSuiFee: async () => ({
+          fee: {
+            referenceGasPriceMist: 750n,
+            estimatedFeeMist: 2_000_000n,
+            gasBudgetMist: 4_000_000n,
+          },
+          totalMist: 10_000_000_000n,
+          feeSource: 'dry-run',
         }),
         buildSuiTransfer,
         broadcastSui: async () => ({ status: 'accepted', txid: 'suidigest' }),
@@ -491,5 +501,182 @@ describe('extension send helpers', () => {
       },
     });
     expect(moved.txid).toBe(TXID);
+  });
+});
+
+describe('extension max send', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('BTC: spends every clean coin with no change, and confirm signs the quoted amount', async () => {
+    const signer = await unlockedSigner();
+    const broadcastBtc = vi.fn(async (_hex: string): Promise<BroadcastOutcome<string>> => ({
+      status: 'accepted',
+      txid: TXID,
+    }));
+    const sends = createSendService({
+      signer,
+      network: btcNetwork({ btcIndexer: verifiedIndexer, broadcastBtc }),
+    });
+    const quote = await sends.quote({
+      chain: 'btc',
+      recipient: 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4',
+      amountText: 'ignored',
+      max: true,
+    });
+    // 1 input, 1 output: 111 vB at 6 sat/vB = 666 sats.
+    expect(quote).toMatchObject({
+      amountText: '0.00199334',
+      feeLabel: '0.00000666 BTC (666 sats)',
+      totalLabel: '0.002 BTC (200000 sats)',
+    });
+    expect(quote.details).toContainEqual({ label: 'Change', value: '0 BTC (0 sats)' });
+    await expect(
+      sends.confirm(quote.quoteId, { acknowledgeHeuristic: false })
+    ).resolves.toMatchObject({ status: 'accepted', txid: TXID });
+    expect(broadcastBtc).toHaveBeenCalledTimes(1);
+  });
+
+  it('STX: unlocked balance minus the quoted fee', async () => {
+    const signer = await unlockedSigner();
+    const recipient = (await signer.getAccount('stx', 1)).address;
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('250'));
+    const sends = createSendService({
+      signer,
+      network: {
+        fetchStxSpendable: async () => 2_000_000n,
+        fetchStxNonce: async () => 7n,
+        broadcastStx: async () => ({ status: 'accepted', txid: `0x${'b'.repeat(64)}` }),
+      },
+    });
+    const quote = await sends.quote({ chain: 'stx', recipient, amountText: '', max: true });
+    expect(quote).toMatchObject({
+      amountText: '1.955',
+      feeLabel: '0.045 STX',
+      totalLabel: '2 STX',
+    });
+    await expect(
+      sends.confirm(quote.quoteId, { acknowledgeHeuristic: false })
+    ).resolves.toMatchObject({ status: 'accepted', feeLabel: '0.045 STX' });
+  });
+
+  it('ETH: balance minus the most the fee can be, with the note', async () => {
+    const signer = await unlockedSigner();
+    const recipient = (await signer.getAccount('eth', 1)).address;
+    const quoteEthMax = vi.fn(async ({ from, to }: { from: string; to: string }) => {
+      const gwei = 1_000_000_000n;
+      const maxFeeWei = 21_000n * 22n * gwei;
+      const balance = 10n ** 18n;
+      const ethQuote: EthSendQuote = {
+        chainId: 1,
+        from,
+        to,
+        amountWei: balance - maxFeeWei,
+        gasLimit: 21_000n,
+        baseFeePerGasWei: 10n * gwei,
+        maxFeePerGasWei: 22n * gwei,
+        maxPriorityFeePerGasWei: 2n * gwei,
+        estimatedFeeWei: 21_000n * 12n * gwei,
+        maxFeeWei,
+        totalMaxDebitWei: balance,
+      };
+      return ethQuote;
+    });
+    const sends = createSendService({ signer, network: { quoteEthMax } });
+    const quote = await sends.quote({ chain: 'eth', recipient, amountText: '', max: true });
+    expect(quote).toMatchObject({
+      amountText: '0.999538',
+      amountLabel: '0.999538 ETH',
+      totalLabel: 'at most 1 ETH',
+      maxNote: ETH_MAX_SEND_NOTE,
+    });
+  });
+
+  it('SOL: empties the account and reads rent from the network for every check', async () => {
+    const signer = await unlockedSigner();
+    const sender = (await signer.getAccount('sol', 0)).address;
+    const recipient = (await signer.getAccount('sol', 1)).address;
+    function solNetwork(senderLamports: bigint, recipientLamports: bigint): Partial<SendNetwork> {
+      return {
+        fetchSolLamports: async (address) =>
+          address === sender ? senderLamports : recipientLamports,
+        fetchSolRentMinimum: async () => 1_000_000n,
+        fetchSolBlockhash: async () => ({
+          blockhash: '4vJ9JU1bJJE96FWSJKvHsmmFADCg4gpZQff4P3bkLKi',
+          lastValidBlockHeight: 999,
+        }),
+        broadcastSol: async () => ({ status: 'accepted', txid: 'solsig' }),
+      };
+    }
+
+    const sends = createSendService({ signer, network: solNetwork(2_000_000_000n, 1n) });
+    const quote = await sends.quote({ chain: 'sol', recipient, amountText: '', max: true });
+    expect(quote).toMatchObject({
+      amountText: '1.999995',
+      feeLabel: '0.000005 SOL',
+      totalLabel: '2 SOL',
+      maxNote: SOL_MAX_SEND_NOTE,
+    });
+    await expect(
+      sends.confirm(quote.quoteId, { acknowledgeHeuristic: false })
+    ).resolves.toMatchObject({ status: 'accepted', txid: 'solsig' });
+
+    const empty = createSendService({ signer, network: solNetwork(10_000_000n, 0n) });
+    await expect(empty.quote({ chain: 'sol', recipient, amountText: '0.00095' })).rejects.toThrow(
+      'must receive at least 0.001 SOL'
+    );
+    await expect(empty.quote({ chain: 'sol', recipient, amountText: '0.009' })).rejects.toThrow(
+      'leave 0.000995 SOL, below the 0.001 SOL'
+    );
+    await expect(empty.quote({ chain: 'sol', recipient, amountText: '0.01' })).rejects.toThrow(
+      'Not enough SOL'
+    );
+    await expect(
+      createSendService({ signer, network: solNetwork(900_000n, 0n) }).quote({
+        chain: 'sol',
+        recipient,
+        amountText: '',
+        max: true,
+      })
+    ).rejects.toThrow('After the fee only 0.000895 SOL is left to send');
+  });
+
+  it('SUI: coin total minus the dry-run budget, and confirm signs that budget', async () => {
+    const signer = await unlockedSigner();
+    const recipient = (await signer.getAccount('sui', 1)).address;
+    const buildSuiTransfer = vi.fn(async () => ({
+      txBytesBase64: 'AQIDBA==',
+      gasBudgetMist: 3_114_000n,
+    }));
+    const suiQuote: SuiTransferQuote = {
+      fee: { referenceGasPriceMist: 100n, estimatedFeeMist: 1_088_099n, gasBudgetMist: 3_114_000n },
+      totalMist: 5_000_000_000n,
+      feeSource: 'dry-run',
+    };
+    const quoteSuiFee = vi.fn(async () => suiQuote);
+    const sends = createSendService({
+      signer,
+      network: {
+        quoteSuiFee,
+        buildSuiTransfer,
+        broadcastSui: async () => ({ status: 'accepted', txid: 'suidigest' }),
+      },
+    });
+    const quote = await sends.quote({ chain: 'sui', recipient, amountText: '', max: true });
+    expect(quoteSuiFee).toHaveBeenCalledWith(expect.objectContaining({ amountMist: 'max' }));
+    expect(quote).toMatchObject({
+      amountText: '4.996886',
+      totalLabel: 'at most 5 SUI',
+      maxNote: SUI_MAX_SEND_NOTE,
+    });
+    await sends.confirm(quote.quoteId, { acknowledgeHeuristic: false });
+    expect(buildSuiTransfer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        amountMist: 4_996_886_000n,
+        gasBudgetMist: 3_114_000n,
+        gasPriceMist: 100n,
+      })
+    );
   });
 });

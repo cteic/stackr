@@ -312,6 +312,7 @@ export function createBackground(deps: BackgroundDeps): Background {
           amountText: command.amountText,
           feeTier: command.feeTier,
           memo: command.memo,
+          max: command.max,
         });
       case 'confirmSend':
         await requireUnlocked();

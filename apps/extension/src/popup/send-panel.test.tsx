@@ -137,4 +137,47 @@ describe('SendPanel', () => {
     expect(screen.queryByRole('button', { name: 'Review Transfer' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Check again' })).toBeTruthy();
   });
+  it('Max asks the background for a max quote, fills the amount, and explains it', async () => {
+    const maxQuote: SendQuoteView = {
+      quoteId: 'send-max',
+      chain: 'sol',
+      recipient: 'So1Recipient',
+      amountText: '1.999995',
+      amountLabel: '1.999995 SOL',
+      feeLabel: '0.000005 SOL',
+      details: [],
+      totalLabel: '2 SOL',
+      protectionNotice: null,
+      requiresAcknowledgement: false,
+      maxNote: 'Max sends everything except the fee, so this account is left with 0 SOL.',
+    };
+    const cmds = commands([]);
+    cmds.quote = vi.fn(() => Promise.resolve(maxQuote));
+    render(<SendPanel fromAddresses={ADDRESSES} balances={{}} commands={cmds} onSent={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'SOL' }));
+
+    const max = screen.getByRole('button', { name: 'Max' });
+    expect(max.hasAttribute('disabled')).toBe(true);
+    fireEvent.change(screen.getByLabelText(/Recipient Address/), {
+      target: { value: '7EcDhSYGxXyscszYEp35KHN8vvw3svAuLKTzXwCFLtV' },
+    });
+    expect(max.hasAttribute('disabled')).toBe(false);
+    fireEvent.click(max);
+
+    await screen.findByText('Confirm Transfer');
+    expect(cmds.quote).toHaveBeenCalledWith({
+      type: 'quoteSend',
+      chain: 'sol',
+      recipient: '7EcDhSYGxXyscszYEp35KHN8vvw3svAuLKTzXwCFLtV',
+      amountText: '',
+      feeTier: undefined,
+      memo: undefined,
+      max: true,
+    });
+    expect(screen.getByText(maxQuote.maxNote ?? '')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await waitFor(() => {
+      expect(screen.getByLabelText<HTMLInputElement>(/Amount/).value).toBe('1.999995');
+    });
+  });
 });
