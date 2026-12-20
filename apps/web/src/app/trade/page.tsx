@@ -354,32 +354,6 @@ export default function TradePage() {
     [leverage, activeMarket?.maxLeverage]
   );
 
-  const ticketMetrics = useMemo(
-    () =>
-      computeOrderTicketMetrics({
-        price: isPaperMode && orderType === 'market' ? (activeMarket?.markPx ?? 0) : resolvedPrice,
-        size: resolvedSize,
-        leverage: effectiveLeverage,
-        side,
-        maxLeverage: activeMarket?.maxLeverage,
-      }),
-    [
-      isPaperMode,
-      orderType,
-      activeMarket?.markPx,
-      activeMarket?.maxLeverage,
-      resolvedPrice,
-      resolvedSize,
-      effectiveLeverage,
-      side,
-    ]
-  );
-
-  const notionalUsd =
-    isLiveMode && roundedOrder !== null
-      ? Number(roundedOrder.p) * Number(roundedOrder.s)
-      : ticketMetrics.notionalUsd;
-
   // Paper rounds typed input exactly as the live order builder does before it signs.
   const paperRounding = useMemo((): PaperOrderRounding | null => {
     if (activeMarket === null || resolvedSize <= 0) return null;
@@ -390,6 +364,38 @@ export default function TradePage() {
       szDecimals: activeMarket.szDecimals,
     });
   }, [activeMarket, resolvedSize, orderType, limitPriceState.valid, resolvedPrice]);
+
+  // Paper estimates use the rounded order, so the ticket matches what fills.
+  const paperOrder =
+    isPaperMode && paperRounding !== null && paperRounding.ok ? paperRounding : null;
+  const ticketSize = paperOrder === null ? resolvedSize : paperOrder.size;
+  const ticketLimitPx = paperOrder?.limitPx ?? resolvedPrice;
+
+  const ticketMetrics = useMemo(
+    () =>
+      computeOrderTicketMetrics({
+        price: isPaperMode && orderType === 'market' ? (activeMarket?.markPx ?? 0) : ticketLimitPx,
+        size: ticketSize,
+        leverage: effectiveLeverage,
+        side,
+        maxLeverage: activeMarket?.maxLeverage,
+      }),
+    [
+      isPaperMode,
+      orderType,
+      activeMarket?.markPx,
+      activeMarket?.maxLeverage,
+      ticketLimitPx,
+      ticketSize,
+      effectiveLeverage,
+      side,
+    ]
+  );
+
+  const notionalUsd =
+    isLiveMode && roundedOrder !== null
+      ? Number(roundedOrder.p) * Number(roundedOrder.s)
+      : ticketMetrics.notionalUsd;
 
   const paperRoundingChanged =
     paperRounding !== null &&

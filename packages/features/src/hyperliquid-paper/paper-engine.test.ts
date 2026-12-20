@@ -651,6 +651,37 @@ describe('headless Hyperliquid paper trading engine', () => {
       expect(close.state.positions).toEqual([]);
     });
 
+    it('treats a position built from several fills as closed by its on-step size', () => {
+      const buy = (state: typeof start, size: number) =>
+        placePaperOrder(
+          state,
+          { coin: 'SOL', szDecimals: 2, side: 'buy', orderType: 'market', size, leverage: 5 },
+          150,
+          T0
+        );
+      const first = buy(start, 0.1);
+      if (!first.ok) throw new Error(first.error);
+      const second = buy(first.state, 0.2);
+      if (!second.ok) throw new Error(second.error);
+
+      // 0.1 + 0.2 is stored as 0.30000000000000004; at $30 the whole position is worth $9.
+      const close = placePaperOrder(
+        second.state,
+        {
+          coin: 'SOL',
+          szDecimals: 2,
+          side: 'sell',
+          orderType: 'market',
+          size: 0.3,
+          leverage: 5,
+          reduceOnly: true,
+        },
+        30,
+        T0
+      );
+      expect(close).toMatchObject({ ok: true, status: 'filled' });
+    });
+
     it('rounds ticket input the way the live order builder does', () => {
       expect(roundPaperOrderInput({ size: 0.12345, limitPx: 2_999.55, szDecimals: 4 })).toEqual({
         ok: true,

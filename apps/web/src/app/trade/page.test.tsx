@@ -168,6 +168,8 @@ describe('TradePage paper mode', () => {
     expect((await screen.findByTestId('paper-rounded-order')).textContent).toBe(
       "Submits 0.12345 BTC at $90000, rounded to Hyperliquid's size and price rules."
     );
+    // The estimate uses the rounded order: 0.12345 x $90,000, not the typed values.
+    expect(screen.getByText('$11,110.50')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Submit Paper Long (limit)' }));
     expect(
       await screen.findByText('Buy limit order resting: 0.12345 BTC at $90,000.00 (paper)')

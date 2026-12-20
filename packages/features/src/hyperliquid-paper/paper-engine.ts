@@ -629,6 +629,11 @@ function sizeStep(szDecimals: number): string {
   return szDecimals === 0 ? '1' : `0.${'0'.repeat(szDecimals - 1)}1`;
 }
 
+/** A size as a whole number of market steps, so float drift in stored sizes cannot skew a compare. */
+function sizeInSteps(size: number, szDecimals: number): number {
+  return Math.round(size * 10 ** szDecimals);
+}
+
 /** The size must already sit on the market's size step: at most `szDecimals` decimals. */
 function checkSizeRule(coin: string, size: number, szDecimals: number): PaperOrderRejection | null {
   let rounded: string;
@@ -690,7 +695,7 @@ function checkMinimumNotional(
     reduceOnly &&
     existing !== undefined &&
     existing.side !== incomingDirection &&
-    req.size >= existing.size;
+    sizeInSteps(req.size, req.szDecimals) >= sizeInSteps(existing.size, req.szDecimals);
   if (closesWholePosition) return null;
   return reject(
     'min-notional',
