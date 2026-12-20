@@ -121,7 +121,10 @@ export function describeStxTransaction(transactionHex: string): string {
   try {
     const transaction = deserializeTransaction(transactionHex);
     const { payload } = transaction;
-    const lines: string[] = [describeStxNetwork(transaction.transactionVersion)];
+    const lines: string[] = [
+      describeStxNetwork(transaction.transactionVersion),
+      `Nonce: ${BigInt(transaction.auth.spendingCondition.nonce).toString()}`,
+    ];
 
     switch (payload.payloadType) {
       case PayloadType.TokenTransfer:
