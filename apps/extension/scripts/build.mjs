@@ -3,7 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 
-import { buildManifest } from './manifest.mjs';
+import { buildManifest, esbuildTarget } from './manifest.mjs';
 
 /**
  * Production build into `dist/`. `--dev` builds into `dist-dev/` with a
@@ -17,11 +17,13 @@ rmSync(dist, { recursive: true, force: true });
 const iconsDir = resolve(dist, 'icons');
 mkdirSync(iconsDir, { recursive: true });
 
+const manifest = JSON.parse(readFileSync(resolve(root, 'manifest.json'), 'utf8'));
+
 const common = {
   bundle: true,
   sourcemap: false,
   minify: true,
-  target: 'chrome120',
+  target: esbuildTarget(manifest),
   platform: 'browser',
   define: {
     'process.env.NODE_ENV': '"production"',
@@ -55,7 +57,6 @@ await Promise.all([
   }),
 ]);
 
-const manifest = JSON.parse(readFileSync(resolve(root, 'manifest.json'), 'utf8'));
 writeFileSync(
   resolve(dist, 'manifest.json'),
   `${JSON.stringify(buildManifest(manifest, { dev }), null, 2)}\n`

@@ -10,22 +10,11 @@ import { RPC_ERROR_CODES } from '../rpc-errors.js';
 
 /**
  * Isolated-world MV3 content script.
- * Injects `inpage.js` into the page's MAIN world at `document_start` and
- * bridges framed `window.postMessage` RPC requests to the background worker.
+ * Bridges framed `window.postMessage` RPC requests to the background worker.
+ * The manifest runs `inpage.js` in the page's MAIN world at `document_start`,
+ * so no extension file is web-accessible to sites.
  */
 const chromeApi = getChromeApi();
-
-function injectInpageProvider(): void {
-  const container = document.head ?? document.documentElement;
-  if (container === null) return;
-  const script = document.createElement('script');
-  script.src = chromeApi.runtime.getURL('inpage.js');
-  script.async = false;
-  script.onload = () => script.remove();
-  container.insertBefore(script, container.firstChild);
-}
-
-injectInpageProvider();
 
 function reply(message: Record<string, unknown>): void {
   window.postMessage({ source: CONTENT_SOURCE, ...message }, window.location.origin);

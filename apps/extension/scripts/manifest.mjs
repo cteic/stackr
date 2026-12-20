@@ -13,9 +13,10 @@ export function buildManifest(manifest, { dev }) {
       ...entry,
       matches: withDev(entry.matches),
     })),
-    web_accessible_resources: manifest.web_accessible_resources.map((entry) => ({
-      ...entry,
-      matches: withDev(entry.matches),
-    })),
   };
+}
+
+/** Bundles must parse on the oldest Chrome the manifest lets install the extension. */
+export function esbuildTarget(manifest) {
+  return `chrome${manifest.minimum_chrome_version}`;
 }
