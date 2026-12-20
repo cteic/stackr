@@ -379,6 +379,7 @@ function solAmountFor(params: {
   feeLamports: bigint;
   recipientLamports: bigint;
   rentMinimum: bigint;
+  selfTransfer: boolean;
 }): bigint {
   const minimum = solLabel(params.rentMinimum);
   let amountLamports = params.requested;
@@ -405,10 +406,16 @@ function solAmountFor(params: {
     feeLamports: params.feeLamports,
     recipientLamports: params.recipientLamports,
     rentExemptMinimumLamports: params.rentMinimum,
+    selfTransfer: params.selfTransfer,
   });
   if (problem?.kind === 'insufficient') {
     throw new Error(
       `Not enough SOL. This send needs ${solLabel(problem.totalLamports)} including the fee.`
+    );
+  }
+  if (problem?.kind === 'sender-below-rent' && params.selfTransfer) {
+    throw new Error(
+      `A send to your own address still pays the fee, which would leave ${solLabel(problem.remainingLamports)}, below the ${minimum} Solana keeps in every account.`
     );
   }
   if (problem?.kind === 'sender-below-rent') {
@@ -645,6 +652,8 @@ export function createSendService(deps: {
           net.fetchSolLamports(recipient),
           net.fetchSolRentMinimum(),
         ]);
+        // A send to the sender's own address only spends the fee.
+        const selfTransfer = recipient === sender.address;
         const amountLamports = solAmountFor({
           max: input.max === true,
           requested,
@@ -652,6 +661,7 @@ export function createSendService(deps: {
           feeLamports,
           recipientLamports,
           rentMinimum,
+          selfTransfer,
         });
         return {
           stored: { chain: 'sol', recipient, amountLamports, feeLamports },
@@ -659,9 +669,14 @@ export function createSendService(deps: {
             chain: 'sol',
             recipient,
             amountText: formatBaseUnitsExact(amountLamports, SOL_DECIMALS),
-            ...(input.max === true ? { maxNote: SOL_MAX_SEND_NOTE } : {}),
+            ...(input.max === true && !selfTransfer ? { maxNote: SOL_MAX_SEND_NOTE } : {}),
             ...noticeField(
-              solEmptiesAccountNotice({ balanceLamports, amountLamports, feeLamports })
+              solEmptiesAccountNotice({
+                balanceLamports,
+                amountLamports,
+                feeLamports,
+                selfTransfer,
+              })
             ),
             amountLabel: `${formatBaseUnitsExact(amountLamports, SOL_DECIMALS)} SOL`,
             feeLabel: `${formatBaseUnitsExact(feeLamports, SOL_DECIMALS)} SOL`,

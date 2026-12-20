@@ -384,6 +384,8 @@ async function quoteSol(params: QuoteSendParams): Promise<SendQuote> {
   const balance = BigInt(sender.rawBalance);
   const recipientLamports = BigInt(recipient.rawBalance);
   const minimum = sol(rentMinimum);
+  // A send to the sender's own address only spends the fee.
+  const selfTransfer = params.recipient === account.address;
 
   let amountLamports = params.baseUnits;
   if (params.max === true) {
@@ -410,10 +412,16 @@ async function quoteSol(params: QuoteSendParams): Promise<SendQuote> {
     feeLamports: SOL_BASE_FEE_LAMPORTS,
     recipientLamports,
     rentExemptMinimumLamports: rentMinimum,
+    selfTransfer,
   });
   if (problem?.kind === 'insufficient') {
     throw new Error(
       `Not enough SOL. This send needs ${sol(problem.totalLamports)} including the fee.`
+    );
+  }
+  if (problem?.kind === 'sender-below-rent' && selfTransfer) {
+    throw new Error(
+      `A send to your own address still pays the fee, which would leave ${sol(problem.remainingLamports)}, below the ${minimum} Solana keeps in every account.`
     );
   }
   if (problem?.kind === 'sender-below-rent') {
@@ -432,12 +440,13 @@ async function quoteSol(params: QuoteSendParams): Promise<SendQuote> {
     amountLamports,
     feeLamports: SOL_BASE_FEE_LAMPORTS,
     totalDebitLamports: amountLamports + SOL_BASE_FEE_LAMPORTS,
-    ...(params.max === true ? { maxNote: SOL_MAX_SEND_NOTE } : {}),
+    ...(params.max === true && !selfTransfer ? { maxNote: SOL_MAX_SEND_NOTE } : {}),
     ...noticeField(
       solEmptiesAccountNotice({
         balanceLamports: balance,
         amountLamports,
         feeLamports: SOL_BASE_FEE_LAMPORTS,
+        selfTransfer,
       })
     ),
   };

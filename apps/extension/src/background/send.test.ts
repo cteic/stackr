@@ -658,6 +658,21 @@ describe('extension max send', () => {
     await expect(empty.quote({ chain: 'sol', recipient, amountText: '0.01' })).rejects.toThrow(
       'Not enough SOL'
     );
+    // To itself only the fee leaves, so neither the rent check nor the notes apply.
+    const self = createSendService({ signer, network: solNetwork(10_000_000n, 0n) });
+    const selfTyped = await self.quote({ chain: 'sol', recipient: sender, amountText: '0.0095' });
+    expect(selfTyped.amountText).toBe('0.0095');
+    expect(selfTyped.notice).toBeUndefined();
+    const selfMax = await self.quote({
+      chain: 'sol',
+      recipient: sender,
+      amountText: '',
+      max: true,
+    });
+    expect(selfMax.amountText).toBe('0.009995');
+    expect(selfMax.notice).toBeUndefined();
+    expect(selfMax.maxNote).toBeUndefined();
+
     await expect(
       createSendService({ signer, network: solNetwork(900_000n, 0n) }).quote({
         chain: 'sol',

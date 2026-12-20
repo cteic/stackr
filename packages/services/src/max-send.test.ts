@@ -238,6 +238,26 @@ describe('solRentProblem', () => {
     });
     expect(solRentProblem({ ...empty, amountLamports: 890_880n })).toBe(null);
   });
+
+  it('counts only the fee as leaving the account on a send to itself', () => {
+    // 1 SOL to itself from 1.000005 SOL: the account ends at 1 SOL, not 0.
+    const self = { ...base, recipientLamports: 1_000_005_000n, selfTransfer: true };
+    expect(
+      solRentProblem({ ...self, balanceLamports: 1_000_005_000n, amountLamports: 999_000_000n })
+    ).toBe(null);
+    expect(
+      solRentProblem({ ...self, balanceLamports: 1_000_005_000n, amountLamports: 1_000_000_000n })
+    ).toBe(null);
+    // The account must still hold the amount and the fee while it sends.
+    expect(
+      solRentProblem({ ...self, balanceLamports: 1_000_005_000n, amountLamports: 1_000_000_001n })
+    ).toEqual({ kind: 'insufficient', totalLamports: 1_000_005_001n });
+    // Below rent after the fee is still refused, whatever the amount.
+    expect(solRentProblem({ ...self, balanceLamports: 805_000n, amountLamports: 1n })).toEqual({
+      kind: 'sender-below-rent',
+      remainingLamports: 800_000n,
+    });
+  });
 });
 
 describe('solEmptiesAccountNotice', () => {
@@ -264,6 +284,17 @@ describe('solEmptiesAccountNotice', () => {
         balanceLamports: 10_000_000n,
         amountLamports: 1_000_000n,
         feeLamports: 5_000n,
+      })
+    ).toBeNull();
+  });
+
+  it('gives no notice on a send to itself, which keeps the amount', () => {
+    expect(
+      solEmptiesAccountNotice({
+        balanceLamports: 2_000_000_000n,
+        amountLamports: 1_999_995_000n,
+        feeLamports: 5_000n,
+        selfTransfer: true,
       })
     ).toBeNull();
   });

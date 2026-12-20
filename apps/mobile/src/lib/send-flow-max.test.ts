@@ -411,6 +411,35 @@ describe('SOL max and rent', () => {
     ).resolves.toMatchObject({ notice: SOL_EMPTIES_ACCOUNT_NOTICE });
   });
 
+  it('a send to its own address only spends the fee, so rent and empties notes do not apply', async () => {
+    const signer = await makeInitializedSigner();
+    const sender = (await signer.getAccount('sol', 0)).address;
+    stubSol({ sender, senderLamports: 10_000_000, recipientLamports: 0, rent: networkRent });
+    // To another address this would leave 0.000495 SOL, below rent; to itself it leaves 0.009995.
+    const typed = await quoteSend({
+      signer,
+      chain: 'sol',
+      recipient: sender,
+      baseUnits: 9_500_000n,
+      feeTier: 'medium',
+    });
+    expect(typed).toMatchObject({ amountLamports: 9_500_000n });
+    expect(typed.notice).toBeUndefined();
+
+    const max = await quoteSend({
+      signer,
+      chain: 'sol',
+      recipient: sender,
+      baseUnits: 0n,
+      feeTier: 'medium',
+      max: true,
+    });
+    expect(max).toMatchObject({ amountLamports: 9_995_000n, totalDebitLamports: 10_000_000n });
+    expect(max.notice).toBeUndefined();
+    expect(max.maxNote).toBeUndefined();
+    expect(describeSendQuote(max).map((row) => row.label)).not.toContain('Max send');
+  });
+
   it('max explains when an empty recipient needs more than the account holds', async () => {
     const signer = await makeInitializedSigner();
     const sender = (await signer.getAccount('sol', 0)).address;

@@ -19,21 +19,38 @@ export const SOL_EMPTIES_ACCOUNT_NOTICE =
   'This empties your Solana account. It reopens when it next receives SOL.';
 
 /**
+ * What the sender holds after a SOL send. A send to its own address moves the
+ * amount out and straight back, so only the fee leaves the account.
+ */
+function solSenderRemaining(params: {
+  balanceLamports: bigint;
+  amountLamports: bigint;
+  feeLamports: bigint;
+  selfTransfer?: boolean;
+}): bigint {
+  const spent =
+    params.selfTransfer === true ? params.feeLamports : params.amountLamports + params.feeLamports;
+  return params.balanceLamports - spent;
+}
+
+/**
  * The review notice for a SOL send, from the quote alone: the notice when the
  * balance minus the amount and the fee is exactly 0 lamports, otherwise null.
  * A send that would leave a balance above 0 but below rent is refused before
  * review, so 0 is the only way a reviewed send drops the sender below rent.
+ * A send to the sender's own address keeps the amount, so only the fee counts.
  */
 export function solEmptiesAccountNotice(params: {
   balanceLamports: bigint;
   amountLamports: bigint;
   feeLamports: bigint;
+  selfTransfer?: boolean;
 }): string | null {
   const { balanceLamports, amountLamports, feeLamports } = params;
   if (balanceLamports < 0n || amountLamports < 0n || feeLamports < 0n) {
     throw new RangeError('SOL amounts must not be negative');
   }
-  return balanceLamports - amountLamports - feeLamports === 0n ? SOL_EMPTIES_ACCOUNT_NOTICE : null;
+  return solSenderRemaining(params) === 0n ? SOL_EMPTIES_ACCOUNT_NOTICE : null;
 }
 
 /** Shown on the review of an ETH max send, where the fee is a cap. */
@@ -158,7 +175,9 @@ export type SolRentProblem =
  * The Solana rent rules for one send, checked before anything is signed. An
  * account must end at 0 lamports or at least the rent-exempt minimum, and a
  * recipient with no SOL is a new account, so it must receive the minimum.
- * Returns `null` when the send is allowed.
+ * `selfTransfer` marks a send to the sender's own address: the account must
+ * still hold the amount and the fee, but it ends with the balance minus the
+ * fee, and it is never a new recipient. Returns `null` when the send is allowed.
  */
 export function solRentProblem(params: {
   balanceLamports: bigint;
@@ -166,14 +185,19 @@ export function solRentProblem(params: {
   feeLamports: bigint;
   recipientLamports: bigint;
   rentExemptMinimumLamports: bigint;
+  selfTransfer?: boolean;
 }): SolRentProblem | null {
   const total = params.amountLamports + params.feeLamports;
   if (total > params.balanceLamports) return { kind: 'insufficient', totalLamports: total };
-  const remaining = params.balanceLamports - total;
+  const remaining = solSenderRemaining(params);
   if (remaining > 0n && remaining < params.rentExemptMinimumLamports) {
     return { kind: 'sender-below-rent', remainingLamports: remaining };
   }
-  if (params.recipientLamports === 0n && params.amountLamports < params.rentExemptMinimumLamports) {
+  if (
+    params.selfTransfer !== true &&
+    params.recipientLamports === 0n &&
+    params.amountLamports < params.rentExemptMinimumLamports
+  ) {
     return { kind: 'recipient-below-rent' };
   }
   return null;
