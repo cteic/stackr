@@ -30,7 +30,6 @@ import {
   fetchSolLatestBlockhash,
   fetchSolRentExemptMinimum,
   fetchStxAccountNonce,
-  fetchStxSpendableMicroStx,
   formatOutpoint,
   maxSolSend,
   maxSuiSend,
@@ -518,11 +517,7 @@ export async function quoteSend(params: QuoteSendParams): Promise<SendQuote> {
     case 'stx': {
       const quote =
         params.max === true
-          ? await quoteStxMaxSend({
-              spendableMicroStx: await fetchStxSpendableMicroStx(
-                (await params.signer.getAccount('stx', 0)).address
-              ),
-            })
+          ? await quoteStxMaxSend({ address: (await params.signer.getAccount('stx', 0)).address })
           : await quoteStxSend({ amountMicroStx: params.baseUnits });
       const memo = params.memo?.trim() ?? '';
       return {

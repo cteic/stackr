@@ -17,7 +17,6 @@ import {
   fetchSolLatestBlockhash,
   fetchSolRentExemptMinimum,
   fetchStxAccountNonce,
-  fetchStxSpendableMicroStx,
   maxSolSend,
   maxSuiSend,
   planBtcSendFromQuote,
@@ -279,7 +278,6 @@ export interface SendNetwork {
   broadcastBtc: typeof broadcastBtcTxOutcome;
   quoteStx: typeof quoteStxSend;
   quoteStxMax: typeof quoteStxMaxSend;
-  fetchStxSpendable: typeof fetchStxSpendableMicroStx;
   fetchStxNonce: typeof fetchStxAccountNonce;
   broadcastStx: typeof broadcastStxTxOutcome;
   quoteEth: typeof quoteEthSend;
@@ -311,7 +309,6 @@ export const defaultSendNetwork: SendNetwork = {
   broadcastBtc: broadcastBtcTxOutcome,
   quoteStx: quoteStxSend,
   quoteStxMax: quoteStxMaxSend,
-  fetchStxSpendable: fetchStxSpendableMicroStx,
   fetchStxNonce: fetchStxAccountNonce,
   broadcastStx: broadcastStxTxOutcome,
   quoteEth: quoteEthSend,
@@ -580,11 +577,7 @@ export function createSendService(deps: {
         }
         const quote =
           input.max === true
-            ? await net.quoteStxMax({
-                spendableMicroStx: await net.fetchStxSpendable(
-                  (await deps.signer.getAccount('stx', 0)).address
-                ),
-              })
+            ? await net.quoteStxMax({ address: (await deps.signer.getAccount('stx', 0)).address })
             : await net.quoteStx({
                 amountMicroStx: requireAmount(input.amountText, STX_DECIMALS, 'STX'),
               });

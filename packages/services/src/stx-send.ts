@@ -151,16 +151,48 @@ export async function fetchStxSpendableMicroStx(address: string): Promise<bigint
   return spendable > 0n ? spendable : 0n;
 }
 
+const HiroPendingNoncesSchema = z.object({
+  last_mempool_tx_nonce: z.number().int().nonnegative().nullable(),
+  last_executed_tx_nonce: z.number().int().nonnegative().nullable(),
+});
+
+/**
+ * Whether the address has its own transaction waiting in the mempool: its
+ * latest mempool nonce is past its latest executed one.
+ */
+export async function fetchStxHasPendingOutgoing(address: string): Promise<boolean> {
+  assertValidAddress('stx', address);
+  const res = await fetch(
+    `${resolveHiroBase()}/extended/v1/address/${encodeURIComponent(address)}/nonces`
+  );
+  if (!res.ok) {
+    throw new Error(`Failed to fetch STX account nonces: ${res.status} ${res.statusText}`);
+  }
+  const data = parseOrThrow(HiroPendingNoncesSchema, await res.json(), 'stx.fetchPending(ingress)');
+  const mempool = data.last_mempool_tx_nonce;
+  const executed = data.last_executed_tx_nonce;
+  return mempool !== null && (executed === null || mempool > executed);
+}
+
+/** Why Max is refused while an earlier STX send is unconfirmed. */
+export const STX_MAX_PENDING_MESSAGE =
+  'An earlier STX send from this wallet is still pending, so its amount and fee are not yet out of the balance. Wait for it to confirm, then use Max.';
+
 /**
  * Quote for sending the whole spendable balance: the fee is read first, then
  * the amount is the balance minus that fee, so the quote's total debit equals
- * the balance. Throws a plain message when nothing can be sent.
+ * the balance. Refused while the sender has a transaction in the mempool:
+ * the confirmed balance does not yet count it, and a Max mined after it would
+ * abort and still pay its fee. Throws a plain message when nothing can be sent.
  */
-export async function quoteStxMaxSend(params: {
-  spendableMicroStx: bigint;
-}): Promise<StxSendQuote> {
-  const feeMicroStx = await fetchStxTransferFeeRate();
-  const max = maxStxSend({ spendableMicroStx: params.spendableMicroStx, feeMicroStx });
+export async function quoteStxMaxSend(params: { address: string }): Promise<StxSendQuote> {
+  const [spendableMicroStx, pending, feeMicroStx] = await Promise.all([
+    fetchStxSpendableMicroStx(params.address),
+    fetchStxHasPendingOutgoing(params.address),
+    fetchStxTransferFeeRate(),
+  ]);
+  if (pending) throw new Error(STX_MAX_PENDING_MESSAGE);
+  const max = maxStxSend({ spendableMicroStx, feeMicroStx });
   if (max.status !== 'ok') {
     throw new Error('Not enough STX to cover the network fee, so there is nothing to send.');
   }

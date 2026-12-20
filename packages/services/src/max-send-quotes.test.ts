@@ -3,8 +3,18 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { planBtcSendFromQuote, quoteBtcMaxSend } from './btc-send-quote.js';
 import type { BtcUtxo } from './btc-send.js';
 import { formatOutpoint, type BtcCoinAsset, type UtxoIndexResult } from './btc-utxo-protection.js';
-import { fetchEthBalanceWei, quoteEthMaxSend } from './eth-send.js';
-import { fetchStxSpendableMicroStx, quoteStxMaxSend } from './stx-send.js';
+import {
+  ETH_MAX_PENDING_MESSAGE,
+  fetchEthBalanceWei,
+  hasPendingEthTransaction,
+  quoteEthMaxSend,
+} from './eth-send.js';
+import {
+  fetchStxHasPendingOutgoing,
+  fetchStxSpendableMicroStx,
+  quoteStxMaxSend,
+  STX_MAX_PENDING_MESSAGE,
+} from './stx-send.js';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -118,14 +128,23 @@ describe('quoteBtcMaxSend', () => {
 
 describe('STX max send', () => {
   const STX_ADDRESS = 'SP2J6ZY48GV1EZ5V2V5RB9MP66SW86PYKKNRV9EJ7';
+  const SETTLED = { last_mempool_tx_nonce: null, last_executed_tx_nonce: 4 };
 
-  function stubHiro(balance: { balance: string; locked: string }, feePerByte = '1') {
+  function stubHiro(
+    balance: { balance: string; locked: string },
+    feePerByte = '1',
+    nonces: {
+      last_mempool_tx_nonce: number | null;
+      last_executed_tx_nonce: number | null;
+    } = SETTLED
+  ) {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: string | URL | Request) => {
         const url = urlOf(input);
         if (url.endsWith('/v2/fees/transfer')) return new Response(feePerByte);
         if (url.endsWith('/stx')) return Response.json({ ...balance, total_sent: '0' });
+        if (url.endsWith('/nonces')) return Response.json({ ...nonces, possible_next_nonce: 5 });
         throw new Error(`unexpected URL ${url}`);
       })
     );
@@ -144,8 +163,8 @@ describe('STX max send', () => {
   });
 
   it('quotes the balance minus the fee, so the total debit is the balance', async () => {
-    stubHiro({ balance: '0', locked: '0' }, '2');
-    await expect(quoteStxMaxSend({ spendableMicroStx: 2_500_000n })).resolves.toEqual({
+    stubHiro({ balance: '2500000', locked: '0' }, '2');
+    await expect(quoteStxMaxSend({ address: STX_ADDRESS })).resolves.toEqual({
       amountMicroStx: 2_499_640n,
       feeMicroStx: 360n,
       totalDebitMicroStx: 2_500_000n,
@@ -153,9 +172,31 @@ describe('STX max send', () => {
   });
 
   it('refuses a balance that only covers the fee, and a fee over half the amount', async () => {
-    stubHiro({ balance: '0', locked: '0' });
-    await expect(quoteStxMaxSend({ spendableMicroStx: 180n })).rejects.toThrow(/Not enough STX/);
-    await expect(quoteStxMaxSend({ spendableMicroStx: 300n })).rejects.toThrow(/more than half/);
+    stubHiro({ balance: '180', locked: '0' });
+    await expect(quoteStxMaxSend({ address: STX_ADDRESS })).rejects.toThrow(/Not enough STX/);
+    stubHiro({ balance: '300', locked: '0' });
+    await expect(quoteStxMaxSend({ address: STX_ADDRESS })).rejects.toThrow(/more than half/);
+  });
+
+  it('refuses Max while the sender has a send in the mempool', async () => {
+    stubHiro({ balance: '2500000', locked: '0' }, '1', {
+      last_mempool_tx_nonce: 5,
+      last_executed_tx_nonce: 4,
+    });
+    await expect(fetchStxHasPendingOutgoing(STX_ADDRESS)).resolves.toBe(true);
+    await expect(quoteStxMaxSend({ address: STX_ADDRESS })).rejects.toThrow(
+      STX_MAX_PENDING_MESSAGE
+    );
+    stubHiro({ balance: '2500000', locked: '0' }, '1', {
+      last_mempool_tx_nonce: 0,
+      last_executed_tx_nonce: null,
+    });
+    await expect(fetchStxHasPendingOutgoing(STX_ADDRESS)).resolves.toBe(true);
+    stubHiro({ balance: '2500000', locked: '0' }, '1', {
+      last_mempool_tx_nonce: 4,
+      last_executed_tx_nonce: 4,
+    });
+    await expect(fetchStxHasPendingOutgoing(STX_ADDRESS)).resolves.toBe(false);
   });
 });
 
@@ -164,7 +205,7 @@ describe('ETH max send', () => {
   const TO = '0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed';
   const GWEI = 1_000_000_000n;
 
-  function stubRpc(balanceWei: bigint, code = '0x') {
+  function stubRpc(balanceWei: bigint, code = '0x', nonces = { pending: 3, latest: 3 }) {
     const estimates: unknown[] = [];
     vi.stubGlobal(
       'fetch',
@@ -174,6 +215,11 @@ describe('ETH max send', () => {
           typeof body === 'object' && body !== null && 'method' in body ? String(body.method) : '';
         if (method === 'eth_estimateGas' && typeof body === 'object' && body !== null) {
           estimates.push('params' in body ? body.params : null);
+        }
+        if (method === 'eth_getTransactionCount' && typeof body === 'object' && body !== null) {
+          const tag = 'params' in body && Array.isArray(body.params) ? body.params[1] : '';
+          const nonce = tag === 'pending' ? nonces.pending : nonces.latest;
+          return Response.json({ jsonrpc: '2.0', id: 1, result: `0x${nonce.toString(16)}` });
         }
         const results: Record<string, unknown> = {
           eth_chainId: '0x1',
@@ -212,6 +258,14 @@ describe('ETH max send', () => {
     expect(quote.gasLimit).toBe(60_000n);
     expect(quote.totalMaxDebitWei).toBe(10n ** 18n);
     expect(estimates).toEqual([[{ from: FROM, to: TO, value: '0x1' }]]);
+  });
+
+  it('refuses Max while the sender has a pending transaction', async () => {
+    stubRpc(10n ** 18n, '0x', { pending: 4, latest: 3 });
+    await expect(hasPendingEthTransaction(FROM)).resolves.toBe(true);
+    await expect(quoteEthMaxSend({ from: FROM, to: TO })).rejects.toThrow(ETH_MAX_PENDING_MESSAGE);
+    stubRpc(10n ** 18n, '0x', { pending: 3, latest: 3 });
+    await expect(hasPendingEthTransaction(FROM)).resolves.toBe(false);
   });
 
   it('refuses a balance at or below the most the fee can be', async () => {

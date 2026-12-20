@@ -139,7 +139,13 @@ describe('STX max', () => {
       const url = urlOf(input);
       if (url.endsWith('/v2/fees/transfer')) return new Response('2');
       if (url.endsWith('/stx')) return Response.json({ balance: '3000000', locked: '1000000' });
-      if (url.endsWith('/nonces')) return Response.json({ possible_next_nonce: 0 });
+      if (url.endsWith('/nonces')) {
+        return Response.json({
+          possible_next_nonce: 0,
+          last_mempool_tx_nonce: null,
+          last_executed_tx_nonce: null,
+        });
+      }
       if (url.endsWith('/v2/transactions')) return new Response(`"${'f'.repeat(64)}"`);
       throw new Error(`unexpected url ${url}`);
     });

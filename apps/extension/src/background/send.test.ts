@@ -541,11 +541,18 @@ describe('extension max send', () => {
   it('STX: unlocked balance minus the quoted fee', async () => {
     const signer = await unlockedSigner();
     const recipient = (await signer.getAccount('stx', 1)).address;
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('250'));
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (url.endsWith('/v2/fees/transfer')) return new Response('250');
+      if (url.endsWith('/stx')) return Response.json({ balance: '2000000', locked: '0' });
+      if (url.endsWith('/nonces')) {
+        return Response.json({ last_mempool_tx_nonce: null, last_executed_tx_nonce: 6 });
+      }
+      throw new Error(`unexpected url ${url}`);
+    });
     const sends = createSendService({
       signer,
       network: {
-        fetchStxSpendable: async () => 2_000_000n,
         fetchStxNonce: async () => 7n,
         broadcastStx: async () => ({ status: 'accepted', txid: `0x${'b'.repeat(64)}` }),
       },

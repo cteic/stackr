@@ -305,11 +305,29 @@ export async function fetchEthBalanceWei(address: string): Promise<bigint> {
   return BigInt(parseOrThrow(HexQuantitySchema, raw, 'eth.getBalance(ingress)'));
 }
 
+/** Why Max is refused while an earlier ETH send is unconfirmed. */
+export const ETH_MAX_PENDING_MESSAGE =
+  'An earlier ETH send from this wallet is still pending, so its amount and fee are not yet out of the balance. Wait for it to confirm, then use Max.';
+
+/** Whether the address has a transaction in the mempool: its pending nonce is past its latest. */
+export async function hasPendingEthTransaction(address: string): Promise<boolean> {
+  assertValidAddress('eth', address);
+  const [rawPending, rawLatest] = await Promise.all([
+    callEthRpc('eth_getTransactionCount', [address, 'pending']),
+    callEthRpc('eth_getTransactionCount', [address, 'latest']),
+  ]);
+  const pending = BigInt(parseOrThrow(HexQuantitySchema, rawPending, 'eth.pendingNonce(ingress)'));
+  const latest = BigInt(parseOrThrow(HexQuantitySchema, rawLatest, 'eth.latestNonce(ingress)'));
+  return pending > latest;
+}
+
 /**
  * Quote for sending the whole balance: the amount is the balance minus the
  * most the fee can be (gas limit x max fee per gas), so the quote's most
  * total debit equals the balance and any fee below the cap stays in the
  * account. A contract recipient's gas is estimated with a 1 wei value.
+ * Refused while the sender has a pending transaction, whose amount and fee
+ * the latest balance does not yet count.
  */
 export async function quoteEthMaxSend(params: {
   from: string;
@@ -319,6 +337,7 @@ export async function quoteEthMaxSend(params: {
   assertValidAddress('eth', params.from);
   assertValidAddress('eth', params.to);
   const chainId = await assertEthChainId(params.expectedChainId ?? ETH_MAINNET_CHAIN_ID);
+  if (await hasPendingEthTransaction(params.from)) throw new Error(ETH_MAX_PENDING_MESSAGE);
   const balanceWei = await fetchEthBalanceWei(params.from);
   const gasLimit = await estimateEthTransferGas({
     from: params.from,
