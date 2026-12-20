@@ -516,8 +516,17 @@ export function formatHyperliquidDecimal(value: number, maxDecimals = 8): string
 
 export type HyperliquidMarketKind = 'perp' | 'spot';
 
+/** Smallest order value, in USD, that Hyperliquid accepts on a perp market. */
+export const HYPERLIQUID_MIN_ORDER_NOTIONAL_USD = 10;
+
+/** Most decimals a perp price may carry before `szDecimals` is subtracted. */
+export const HYPERLIQUID_PERP_MAX_PRICE_DECIMALS = 6;
+
 const HYPERLIQUID_PRICE_SIG_FIGS = 5;
-const HYPERLIQUID_MAX_DECIMALS: Record<HyperliquidMarketKind, number> = { perp: 6, spot: 8 };
+const HYPERLIQUID_MAX_DECIMALS: Record<HyperliquidMarketKind, number> = {
+  perp: HYPERLIQUID_PERP_MAX_PRICE_DECIMALS,
+  spot: 8,
+};
 
 interface ScaledDecimal {
   digits: bigint;

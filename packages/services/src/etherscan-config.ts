@@ -9,6 +9,9 @@ import { isBrowserWithOrigin } from './runtime.js';
 /** Same-origin route that proxies Etherscan REST with a server-only key. */
 export const ETHERSCAN_PROXY_PATH = '/api/etherscan';
 
+/** Response header in which the proxy says whether it holds a key: `keyed` or `public`. */
+export const ETHERSCAN_UPSTREAM_HEADER = 'x-stackr-etherscan-upstream';
+
 /**
  * Public Etherscan REST base. Preserved as the fallback for non-browser
  * contexts (SSR/prerender/tests — no origin to resolve the proxy path against)

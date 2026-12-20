@@ -72,7 +72,7 @@ describe('shared headless trade-ticket helpers', () => {
       });
       const outcome = placePaperOrder(
         createInitialPaperAccount(),
-        { coin: 'BTC', side, orderType: 'market', size, leverage, maxLeverage },
+        { coin: 'BTC', szDecimals: 5, side, orderType: 'market', size, leverage, maxLeverage },
         markPx,
         '2026-12-15T08:00:00.000Z'
       );
