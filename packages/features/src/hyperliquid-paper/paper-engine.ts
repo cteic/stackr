@@ -6,6 +6,13 @@
  * serializable so Web, Mobile, and Extension can all run identical paper demos.
  */
 
+import {
+  formatHyperliquidPrice,
+  formatHyperliquidSize,
+  HYPERLIQUID_MIN_ORDER_NOTIONAL_USD,
+  HYPERLIQUID_PERP_MAX_PRICE_DECIMALS,
+} from '@stackr/services';
+
 export const PAPER_DEFAULT_STARTING_EQUITY_USD = 100_000;
 export const PAPER_TAKER_FEE_RATE = 0.00035; // 3.5 bps
 export const PAPER_MAKER_FEE_RATE = 0.0001; // 1.0 bp
@@ -200,6 +207,8 @@ export interface PaperOrderRequest {
   side: 'buy' | 'sell';
   orderType: 'market' | 'limit';
   size: number;
+  /** The market's size decimals; sets the size step and the price tick. */
+  szDecimals: number;
   limitPx?: number;
   leverage: number;
   maxLeverage?: number;
@@ -240,10 +249,30 @@ export interface PaperAccountSummary {
   markUnavailableCoins: string[];
 }
 
+/** Why the paper engine refused an order; `error` carries the sentence to show. */
+export type PaperOrderRejectReason =
+  | 'invalid-order'
+  | 'size-decimals'
+  | 'price-tick'
+  | 'min-notional'
+  | 'insufficient-margin'
+  | 'reduce-only'
+  | 'time-in-force';
+
+export interface PaperOrderRejection {
+  ok: false;
+  reason: PaperOrderRejectReason;
+  error: string;
+}
+
 export type PaperOrderOutcome =
   | { ok: true; status: 'filled'; state: PaperAccountState; fill: PaperFill }
   | { ok: true; status: 'resting'; state: PaperAccountState; order: PaperOpenOrder }
-  | { ok: false; error: string };
+  | PaperOrderRejection;
+
+function reject(reason: PaperOrderRejectReason, error: string): PaperOrderRejection {
+  return { ok: false, reason, error };
+}
 
 export function createInitialPaperAccount(
   startingEquityUsd: number = PAPER_DEFAULT_STARTING_EQUITY_USD
@@ -433,7 +462,7 @@ function executeFill(params: {
   nowIso: string;
 }):
   | { ok: true; state: PaperAccountState; fill: PaperFill }
-  | { ok: false; error: string; reason: 'insufficient-margin' | 'reduce-only' } {
+  | (PaperOrderRejection & { reason: 'insufficient-margin' | 'reduce-only' }) {
   const { state, coin, side, size, fillPx, leverage, kind, feeRate, reduceOnly, nowIso } = params;
   const maxLeverageField =
     params.maxLeverage !== undefined ? { maxLeverage: params.maxLeverage } : {};
@@ -588,6 +617,114 @@ function executeFill(params: {
   return { ok: true, state: nextState, fill };
 }
 
+function isValidSzDecimals(szDecimals: number): boolean {
+  return (
+    Number.isInteger(szDecimals) &&
+    szDecimals >= 0 &&
+    szDecimals <= HYPERLIQUID_PERP_MAX_PRICE_DECIMALS
+  );
+}
+
+function sizeStep(szDecimals: number): string {
+  return szDecimals === 0 ? '1' : `0.${'0'.repeat(szDecimals - 1)}1`;
+}
+
+/** The size must already sit on the market's size step: at most `szDecimals` decimals. */
+function checkSizeRule(coin: string, size: number, szDecimals: number): PaperOrderRejection | null {
+  let rounded: string;
+  try {
+    rounded = formatHyperliquidSize(size, szDecimals);
+  } catch {
+    return reject(
+      'size-decimals',
+      `Size ${size} is below the smallest ${coin} step of ${sizeStep(szDecimals)}.`
+    );
+  }
+  if (Number(rounded) === size) return null;
+  const allowed = szDecimals === 0 ? 'whole numbers only' : `at most ${szDecimals} decimals`;
+  return reject(
+    'size-decimals',
+    `Size ${size} has too many decimals: ${coin} allows ${allowed}. Try ${rounded}.`
+  );
+}
+
+/**
+ * A perp limit price may carry at most 5 significant figures and at most
+ * `6 - szDecimals` decimals. Integer prices are always allowed.
+ */
+function checkPriceRule(
+  coin: string,
+  limitPx: number,
+  szDecimals: number
+): PaperOrderRejection | null {
+  let rounded: string;
+  try {
+    rounded = formatHyperliquidPrice(limitPx, szDecimals, 'perp');
+  } catch {
+    return reject('price-tick', `Limit price ${limitPx} rounds to zero at the ${coin} tick size.`);
+  }
+  if (Number(rounded) === limitPx) return null;
+  const maxDecimals = HYPERLIQUID_PERP_MAX_PRICE_DECIMALS - szDecimals;
+  return reject(
+    'price-tick',
+    `Limit price ${limitPx} is off the ${coin} tick: prices allow 5 significant figures ` +
+      `and at most ${maxDecimals} decimals. Try ${rounded}.`
+  );
+}
+
+/**
+ * Orders under the exchange minimum are refused, except a reduce-only order
+ * that closes the whole position, which the exchange lets through.
+ */
+function checkMinimumNotional(
+  state: PaperAccountState,
+  req: PaperOrderRequest,
+  pricePx: number,
+  reduceOnly: boolean
+): PaperOrderRejection | null {
+  const notionalUsd = req.size * pricePx;
+  if (notionalUsd + 1e-9 >= HYPERLIQUID_MIN_ORDER_NOTIONAL_USD) return null;
+  const incomingDirection: 'long' | 'short' = req.side === 'buy' ? 'long' : 'short';
+  const existing = state.positions.find((p) => p.coin === req.coin);
+  const closesWholePosition =
+    reduceOnly &&
+    existing !== undefined &&
+    existing.side !== incomingDirection &&
+    req.size >= existing.size;
+  if (closesWholePosition) return null;
+  return reject(
+    'min-notional',
+    `Order value $${notionalUsd.toFixed(2)} is below the $${HYPERLIQUID_MIN_ORDER_NOTIONAL_USD} ` +
+      'minimum. Increase the size.'
+  );
+}
+
+export type PaperOrderRounding =
+  { ok: true; size: number; limitPx?: number } | { ok: false; error: string };
+
+/**
+ * Round ticket input the way the live ticket does before it signs: size down to
+ * `szDecimals`, price half-up to the tick. Paper and live then send the same
+ * numbers, and a typed size or price never trips the paper rules on its own.
+ */
+export function roundPaperOrderInput(input: {
+  size: number;
+  limitPx?: number;
+  szDecimals: number;
+}): PaperOrderRounding {
+  try {
+    const size = Number(formatHyperliquidSize(input.size, input.szDecimals));
+    if (input.limitPx === undefined) return { ok: true, size };
+    const limitPx = Number(formatHyperliquidPrice(input.limitPx, input.szDecimals, 'perp'));
+    return { ok: true, size, limitPx };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'This order does not fit the market rules.',
+    };
+  }
+}
+
 export function placePaperOrder(
   state: PaperAccountState,
   req: PaperOrderRequest,
@@ -595,17 +732,39 @@ export function placePaperOrder(
   nowIso: string = new Date().toISOString()
 ): PaperOrderOutcome {
   if (!Number.isFinite(markPx) || markPx <= 0) {
-    return { ok: false, error: 'Live mark price is unavailable for this market.' };
+    return reject('invalid-order', 'Live mark price is unavailable for this market.');
   }
   if (!Number.isFinite(req.size) || req.size <= 0) {
-    return { ok: false, error: 'Order size must be a positive number.' };
+    return reject('invalid-order', 'Order size must be a positive number.');
   }
   const maxLev = req.maxLeverage ?? 50;
   if (!Number.isFinite(req.leverage) || req.leverage < 1 || req.leverage > maxLev) {
-    return { ok: false, error: `Leverage must be between 1x and ${maxLev}x.` };
+    return reject('invalid-order', `Leverage must be between 1x and ${maxLev}x.`);
   }
+  if (!isValidSzDecimals(req.szDecimals)) {
+    return reject('invalid-order', `Size rules for ${req.coin} are unavailable.`);
+  }
+  const sizeRule = checkSizeRule(req.coin, req.size, req.szDecimals);
+  if (sizeRule !== null) return sizeRule;
 
   const reduceOnly = req.reduceOnly === true;
+
+  if (req.orderType === 'limit') {
+    const px = req.limitPx;
+    if (px === undefined || !Number.isFinite(px) || px <= 0) {
+      return reject('invalid-order', 'Limit orders require a valid positive limit price.');
+    }
+    const priceRule = checkPriceRule(req.coin, px, req.szDecimals);
+    if (priceRule !== null) return priceRule;
+  }
+
+  const minimum = checkMinimumNotional(
+    state,
+    req,
+    req.orderType === 'limit' && req.limitPx !== undefined ? req.limitPx : markPx,
+    reduceOnly
+  );
+  if (minimum !== null) return minimum;
 
   if (req.orderType === 'market') {
     const filled = executeFill({
@@ -626,8 +785,8 @@ export function placePaperOrder(
   }
 
   const limitPx = req.limitPx;
-  if (limitPx === undefined || !Number.isFinite(limitPx) || limitPx <= 0) {
-    return { ok: false, error: 'Limit orders require a valid positive limit price.' };
+  if (limitPx === undefined) {
+    return reject('invalid-order', 'Limit orders require a valid positive limit price.');
   }
 
   const tif = req.tif ?? 'Gtc';
@@ -636,10 +795,10 @@ export function placePaperOrder(
   const isMarketable = req.side === 'buy' ? limitPx >= markPx : limitPx <= markPx;
   if (isMarketable) {
     if (tif === 'Alo') {
-      return {
-        ok: false,
-        error: 'Post-only (ALO) limit order rejected because it would cross the mark price.',
-      };
+      return reject(
+        'time-in-force',
+        'Post-only (ALO) limit order rejected because it would cross the mark price.'
+      );
     }
     const filled = executeFill({
       state,
@@ -659,11 +818,10 @@ export function placePaperOrder(
   }
 
   if (tif === 'Ioc') {
-    return {
-      ok: false,
-      error:
-        'Immediate-or-Cancel (IOC) limit order did not cross the mark price and was cancelled.',
-    };
+    return reject(
+      'time-in-force',
+      'Immediate-or-Cancel (IOC) limit order did not cross the mark price and was cancelled.'
+    );
   }
 
   // Validate margin + maker fee headroom before resting a non-reduce-only limit order.
@@ -671,10 +829,10 @@ export function placePaperOrder(
     const notional = req.size * limitPx;
     const requiredHeadroom = notional / req.leverage + notional * PAPER_MAKER_FEE_RATE;
     if (requiredHeadroom > state.cashBalanceUsd) {
-      return {
-        ok: false,
-        error: `Insufficient paper margin for resting order (need $${requiredHeadroom.toFixed(2)}, available $${state.cashBalanceUsd.toFixed(2)}).`,
-      };
+      return reject(
+        'insufficient-margin',
+        `Insufficient paper margin for resting order (need $${requiredHeadroom.toFixed(2)}, available $${state.cashBalanceUsd.toFixed(2)}).`
+      );
     }
   }
 
@@ -714,13 +872,13 @@ export function closePaperPosition(
   coin: string,
   markPx: number,
   nowIso: string = new Date().toISOString()
-): { ok: true; state: PaperAccountState; fill: PaperFill } | { ok: false; error: string } {
+): { ok: true; state: PaperAccountState; fill: PaperFill } | PaperOrderRejection {
   if (!Number.isFinite(markPx) || markPx <= 0) {
-    return { ok: false, error: 'Live mark price is unavailable for this market.' };
+    return reject('invalid-order', 'Live mark price is unavailable for this market.');
   }
   const existing = state.positions.find((p) => p.coin === coin);
   if (existing === undefined) {
-    return { ok: false, error: `No open paper position for ${coin}.` };
+    return reject('reduce-only', `No open paper position for ${coin}.`);
   }
   return executeFill({
     state,

@@ -8,6 +8,7 @@ import {
   parsePaperAccountState,
   parsePaperAccountStateResult,
   placePaperOrder,
+  roundPaperOrderInput,
   tickPaperAccount,
 } from './paper-engine.js';
 
@@ -16,7 +17,7 @@ describe('headless Hyperliquid paper trading engine', () => {
     const start = createInitialPaperAccount(100_000);
     const placed = placePaperOrder(
       start,
-      { coin: 'BTC', side: 'buy', orderType: 'market', size: 0.5, leverage: 5 },
+      { coin: 'BTC', szDecimals: 5, side: 'buy', orderType: 'market', size: 0.5, leverage: 5 },
       100_000,
       '2026-12-16T12:00:00.000Z'
     );
@@ -47,7 +48,15 @@ describe('headless Hyperliquid paper trading engine', () => {
     const start = createInitialPaperAccount(50_000);
     const placed = placePaperOrder(
       start,
-      { coin: 'ETH', side: 'buy', orderType: 'limit', size: 2, limitPx: 3_000, leverage: 2 },
+      {
+        coin: 'ETH',
+        szDecimals: 4,
+        side: 'buy',
+        orderType: 'limit',
+        size: 2,
+        limitPx: 3_000,
+        leverage: 2,
+      },
       3_200,
       '2026-12-16T12:00:00.000Z'
     );
@@ -75,7 +84,7 @@ describe('headless Hyperliquid paper trading engine', () => {
     const start = createInitialPaperAccount(10_000);
     const placed = placePaperOrder(
       start,
-      { coin: 'SOL', side: 'buy', orderType: 'market', size: 100, leverage: 10 },
+      { coin: 'SOL', szDecimals: 2, side: 'buy', orderType: 'market', size: 100, leverage: 10 },
       200,
       '2026-12-16T12:00:00.000Z'
     );
@@ -95,7 +104,7 @@ describe('headless Hyperliquid paper trading engine', () => {
     expect(
       placePaperOrder(
         start,
-        { coin: 'BTC', side: 'buy', orderType: 'market', size: 1, leverage: 5 },
+        { coin: 'BTC', szDecimals: 5, side: 'buy', orderType: 'market', size: 1, leverage: 5 },
         100_000
       ).ok
     ).toBe(false);
@@ -104,6 +113,7 @@ describe('headless Hyperliquid paper trading engine', () => {
         start,
         {
           coin: 'BTC',
+          szDecimals: 5,
           side: 'sell',
           orderType: 'market',
           size: 0.01,
@@ -124,7 +134,7 @@ describe('headless Hyperliquid paper trading engine', () => {
     const start = createInitialPaperAccount(100_000);
     const open = placePaperOrder(
       start,
-      { coin: 'BTC', side: 'buy', orderType: 'market', size: 1, leverage: 5 },
+      { coin: 'BTC', szDecimals: 5, side: 'buy', orderType: 'market', size: 1, leverage: 5 },
       100_000
     );
     if (!open.ok || open.status !== 'filled') throw new Error('expected fill');
@@ -140,13 +150,13 @@ describe('headless Hyperliquid paper trading engine', () => {
     // 2. Adding to a position at different leverage computes effective combined leverage.
     const leg1 = placePaperOrder(
       start,
-      { coin: 'SOL', side: 'buy', orderType: 'market', size: 1, leverage: 5 },
+      { coin: 'SOL', szDecimals: 2, side: 'buy', orderType: 'market', size: 1, leverage: 5 },
       100
     );
     if (!leg1.ok || leg1.status !== 'filled') throw new Error('expected leg1');
     const leg2 = placePaperOrder(
       leg1.state,
-      { coin: 'SOL', side: 'buy', orderType: 'market', size: 1, leverage: 20 },
+      { coin: 'SOL', szDecimals: 2, side: 'buy', orderType: 'market', size: 1, leverage: 20 },
       100
     );
     if (!leg2.ok || leg2.status !== 'filled') throw new Error('expected leg2');
@@ -159,6 +169,7 @@ describe('headless Hyperliquid paper trading engine', () => {
         start,
         {
           coin: 'BTC',
+          szDecimals: 5,
           side: 'buy',
           orderType: 'limit',
           size: 0.1,
@@ -174,6 +185,7 @@ describe('headless Hyperliquid paper trading engine', () => {
         start,
         {
           coin: 'BTC',
+          szDecimals: 5,
           side: 'buy',
           orderType: 'limit',
           size: 0.1,
@@ -192,7 +204,15 @@ describe('headless Hyperliquid paper trading engine', () => {
     expect(
       placePaperOrder(
         createInitialPaperAccount(100_000),
-        { coin: 'BTC', side: 'buy', orderType: 'limit', size: 1, limitPx: 100_000, leverage: 1 },
+        {
+          coin: 'BTC',
+          szDecimals: 5,
+          side: 'buy',
+          orderType: 'limit',
+          size: 1,
+          limitPx: 100_000,
+          leverage: 1,
+        },
         105_000
       ).ok
     ).toBe(false);
@@ -200,7 +220,7 @@ describe('headless Hyperliquid paper trading engine', () => {
     // 6. Liquidation loss policy matches cash delta exactly.
     const liqOpen = placePaperOrder(
       createInitialPaperAccount(10_000),
-      { coin: 'SOL', side: 'buy', orderType: 'market', size: 100, leverage: 10 },
+      { coin: 'SOL', szDecimals: 2, side: 'buy', orderType: 'market', size: 100, leverage: 10 },
       200
     );
     if (!liqOpen.ok || liqOpen.status !== 'filled') throw new Error('expected liqOpen');
@@ -210,7 +230,15 @@ describe('headless Hyperliquid paper trading engine', () => {
     // 7. Resting order that fills and is already past liquidation on the same tick liquidates immediately.
     const rested = placePaperOrder(
       createInitialPaperAccount(10_000),
-      { coin: 'SOL', side: 'buy', orderType: 'limit', size: 100, limitPx: 200, leverage: 10 },
+      {
+        coin: 'SOL',
+        szDecimals: 2,
+        side: 'buy',
+        orderType: 'limit',
+        size: 100,
+        limitPx: 200,
+        leverage: 10,
+      },
       210
     );
     if (!rested.ok || rested.status !== 'resting') throw new Error('expected resting');
@@ -225,7 +253,15 @@ describe('headless Hyperliquid paper trading engine', () => {
     function openLong(size: number, leverage: number, markPx: number) {
       const placed = placePaperOrder(
         createInitialPaperAccount(100_000),
-        { coin: 'ETH', side: 'buy', orderType: 'market', size, leverage, maxLeverage: 25 },
+        {
+          coin: 'ETH',
+          szDecimals: 4,
+          side: 'buy',
+          orderType: 'market',
+          size,
+          leverage,
+          maxLeverage: 25,
+        },
         markPx,
         T0
       );
@@ -237,7 +273,15 @@ describe('headless Hyperliquid paper trading engine', () => {
       const long = openLong(1, 5, 2_000);
       const flipped = placePaperOrder(
         long,
-        { coin: 'ETH', side: 'sell', orderType: 'market', size: 3, leverage: 5, maxLeverage: 25 },
+        {
+          coin: 'ETH',
+          szDecimals: 4,
+          side: 'sell',
+          orderType: 'market',
+          size: 3,
+          leverage: 5,
+          maxLeverage: 25,
+        },
         2_000,
         T0
       );
@@ -252,7 +296,7 @@ describe('headless Hyperliquid paper trading engine', () => {
       const long = openLong(2, 4, 2_000);
       const reduced = placePaperOrder(
         long,
-        { coin: 'ETH', side: 'sell', orderType: 'market', size: 0.5, leverage: 4 },
+        { coin: 'ETH', szDecimals: 4, side: 'sell', orderType: 'market', size: 0.5, leverage: 4 },
         2_200,
         T0
       );
@@ -267,7 +311,15 @@ describe('headless Hyperliquid paper trading engine', () => {
       const long = openLong(1, 5, 2_000);
       const capped = placePaperOrder(
         long,
-        { coin: 'ETH', side: 'sell', orderType: 'market', size: 5, leverage: 5, reduceOnly: true },
+        {
+          coin: 'ETH',
+          szDecimals: 4,
+          side: 'sell',
+          orderType: 'market',
+          size: 5,
+          leverage: 5,
+          reduceOnly: true,
+        },
         2_000,
         T0
       );
@@ -280,7 +332,15 @@ describe('headless Hyperliquid paper trading engine', () => {
       const start = createInitialPaperAccount(1_000);
       const rested = placePaperOrder(
         start,
-        { coin: 'ETH', side: 'buy', orderType: 'limit', size: 1, limitPx: 1_900, leverage: 2 },
+        {
+          coin: 'ETH',
+          szDecimals: 4,
+          side: 'buy',
+          orderType: 'limit',
+          size: 1,
+          limitPx: 1_900,
+          leverage: 2,
+        },
         2_000,
         T0
       );
@@ -339,7 +399,7 @@ describe('headless Hyperliquid paper trading engine', () => {
       const long = openLong(1, 5, 2_000);
       const added = placePaperOrder(
         long,
-        { coin: 'ETH', side: 'buy', orderType: 'market', size: 1, leverage: 5 },
+        { coin: 'ETH', szDecimals: 4, side: 'buy', orderType: 'market', size: 1, leverage: 5 },
         2_100,
         T0
       );
@@ -352,7 +412,7 @@ describe('headless Hyperliquid paper trading engine', () => {
       const long = { ...openLong(1, 5, 2_000), cashBalanceUsd: 0 };
       const closed = placePaperOrder(
         long,
-        { coin: 'ETH', side: 'sell', orderType: 'market', size: 1, leverage: 5 },
+        { coin: 'ETH', szDecimals: 4, side: 'sell', orderType: 'market', size: 1, leverage: 5 },
         1_500,
         T0
       );
@@ -370,6 +430,253 @@ describe('headless Hyperliquid paper trading engine', () => {
       expect(parsePaperAccountStateResult(null).reset).toBe(false);
       expect(parsePaperAccountStateResult('{"version":2}')).toMatchObject({ reset: true });
       expect(parsePaperAccountState('not json').cashBalanceUsd).toBe(100_000);
+    });
+  });
+
+  describe('exchange order rules', () => {
+    const T0 = '2026-12-20T09:00:00.000Z';
+    const start = createInitialPaperAccount(100_000);
+
+    it('rejects a size with more decimals than szDecimals and names the rounded size', () => {
+      const outcome = placePaperOrder(
+        start,
+        {
+          coin: 'ETH',
+          szDecimals: 4,
+          side: 'buy',
+          orderType: 'market',
+          size: 0.12345,
+          leverage: 5,
+        },
+        3_000,
+        T0
+      );
+      expect(outcome).toMatchObject({ ok: false, reason: 'size-decimals' });
+      if (outcome.ok) throw new Error('expected rejection');
+      expect(outcome.error).toBe(
+        'Size 0.12345 has too many decimals: ETH allows at most 4 decimals. Try 0.1234.'
+      );
+    });
+
+    it('rejects a fractional size on a whole-unit market and a size below one step', () => {
+      const whole = placePaperOrder(
+        start,
+        { coin: 'DOGE', szDecimals: 0, side: 'buy', orderType: 'market', size: 100.5, leverage: 5 },
+        0.2,
+        T0
+      );
+      expect(whole).toMatchObject({ ok: false, reason: 'size-decimals' });
+      if (whole.ok) throw new Error('expected rejection');
+      expect(whole.error).toContain('whole numbers only');
+
+      const tiny = placePaperOrder(
+        start,
+        {
+          coin: 'BTC',
+          szDecimals: 5,
+          side: 'buy',
+          orderType: 'market',
+          size: 0.000001,
+          leverage: 5,
+        },
+        100_000,
+        T0
+      );
+      expect(tiny).toMatchObject({ ok: false, reason: 'size-decimals' });
+    });
+
+    it('rejects a limit price with more than 5 significant figures', () => {
+      const outcome = placePaperOrder(
+        start,
+        {
+          coin: 'ETH',
+          szDecimals: 4,
+          side: 'buy',
+          orderType: 'limit',
+          size: 1,
+          limitPx: 2_999.55,
+          leverage: 5,
+        },
+        3_000,
+        T0
+      );
+      expect(outcome).toMatchObject({ ok: false, reason: 'price-tick' });
+      if (outcome.ok) throw new Error('expected rejection');
+      expect(outcome.error).toContain('Try 2999.6');
+    });
+
+    it('rejects a limit price with more than 6 - szDecimals decimals', () => {
+      // 2 size decimals leave 4 price decimals: 0.012345 has 5 significant
+      // figures but 6 decimals.
+      const outcome = placePaperOrder(
+        start,
+        {
+          coin: 'XYZ',
+          szDecimals: 2,
+          side: 'buy',
+          orderType: 'limit',
+          size: 1_000,
+          limitPx: 0.012345,
+          leverage: 5,
+        },
+        0.02,
+        T0
+      );
+      expect(outcome).toMatchObject({ ok: false, reason: 'price-tick' });
+      if (outcome.ok) throw new Error('expected rejection');
+      expect(outcome.error).toContain('at most 4 decimals');
+    });
+
+    it('accepts an integer limit price of any length and a price on the tick', () => {
+      const integer = placePaperOrder(
+        start,
+        {
+          coin: 'BTC',
+          szDecimals: 5,
+          side: 'buy',
+          orderType: 'limit',
+          size: 0.001,
+          limitPx: 123_456,
+          leverage: 5,
+        },
+        130_000,
+        T0
+      );
+      expect(integer).toMatchObject({ ok: true, status: 'resting' });
+
+      const onTick = placePaperOrder(
+        start,
+        {
+          coin: 'ETH',
+          szDecimals: 4,
+          side: 'buy',
+          orderType: 'limit',
+          size: 1,
+          limitPx: 2_999.5,
+          leverage: 5,
+        },
+        3_000,
+        T0
+      );
+      expect(onTick).toMatchObject({ ok: true, status: 'resting' });
+    });
+
+    it('rejects an order under the $10 minimum value', () => {
+      const market = placePaperOrder(
+        start,
+        { coin: 'ETH', szDecimals: 4, side: 'buy', orderType: 'market', size: 0.003, leverage: 5 },
+        3_000,
+        T0
+      );
+      expect(market).toMatchObject({ ok: false, reason: 'min-notional' });
+      if (market.ok) throw new Error('expected rejection');
+      expect(market.error).toBe('Order value $9.00 is below the $10 minimum. Increase the size.');
+
+      // A limit order is valued at its limit price, not the mark.
+      const limit = placePaperOrder(
+        start,
+        {
+          coin: 'ETH',
+          szDecimals: 4,
+          side: 'buy',
+          orderType: 'limit',
+          size: 0.004,
+          limitPx: 2_000,
+          leverage: 5,
+        },
+        3_000,
+        T0
+      );
+      expect(limit).toMatchObject({ ok: false, reason: 'min-notional' });
+
+      const atMinimum = placePaperOrder(
+        start,
+        { coin: 'BTC', szDecimals: 5, side: 'buy', orderType: 'market', size: 0.0001, leverage: 5 },
+        100_000,
+        T0
+      );
+      expect(atMinimum).toMatchObject({ ok: true, status: 'filled' });
+    });
+
+    it('lets a reduce-only order that closes the whole position under $10 through', () => {
+      const open = placePaperOrder(
+        start,
+        { coin: 'ETH', szDecimals: 4, side: 'buy', orderType: 'market', size: 0.005, leverage: 5 },
+        3_000,
+        T0
+      );
+      if (!open.ok) throw new Error(open.error);
+
+      // The mark falls, so the whole position is now worth $7.50.
+      const partial = placePaperOrder(
+        open.state,
+        {
+          coin: 'ETH',
+          szDecimals: 4,
+          side: 'sell',
+          orderType: 'market',
+          size: 0.002,
+          leverage: 5,
+          reduceOnly: true,
+        },
+        1_500,
+        T0
+      );
+      expect(partial).toMatchObject({ ok: false, reason: 'min-notional' });
+
+      const notReduceOnly = placePaperOrder(
+        open.state,
+        { coin: 'ETH', szDecimals: 4, side: 'sell', orderType: 'market', size: 0.005, leverage: 5 },
+        1_500,
+        T0
+      );
+      expect(notReduceOnly).toMatchObject({ ok: false, reason: 'min-notional' });
+
+      const close = placePaperOrder(
+        open.state,
+        {
+          coin: 'ETH',
+          szDecimals: 4,
+          side: 'sell',
+          orderType: 'market',
+          size: 0.005,
+          leverage: 5,
+          reduceOnly: true,
+        },
+        1_500,
+        T0
+      );
+      expect(close).toMatchObject({ ok: true, status: 'filled' });
+      if (!close.ok) throw new Error('expected fill');
+      expect(close.state.positions).toEqual([]);
+    });
+
+    it('rounds ticket input the way the live order builder does', () => {
+      expect(roundPaperOrderInput({ size: 0.12345, limitPx: 2_999.55, szDecimals: 4 })).toEqual({
+        ok: true,
+        size: 0.1234,
+        limitPx: 2_999.6,
+      });
+      expect(roundPaperOrderInput({ size: 100.9, szDecimals: 0 })).toEqual({ ok: true, size: 100 });
+      expect(roundPaperOrderInput({ size: 0.000001, szDecimals: 5 })).toMatchObject({ ok: false });
+
+      const rounded = roundPaperOrderInput({ size: 0.12345, limitPx: 2_999.55, szDecimals: 4 });
+      if (!rounded.ok) throw new Error(rounded.error);
+      const outcome = placePaperOrder(
+        start,
+        {
+          coin: 'ETH',
+          szDecimals: 4,
+          side: 'buy',
+          orderType: 'limit',
+          size: rounded.size,
+          limitPx: rounded.limitPx,
+          leverage: 5,
+        },
+        3_000,
+        T0
+      );
+      expect(outcome).toMatchObject({ ok: true, status: 'resting' });
     });
   });
 });

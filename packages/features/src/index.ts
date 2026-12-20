@@ -60,6 +60,7 @@ export {
   parsePaperAccountState,
   parsePaperAccountStateResult,
   placePaperOrder,
+  roundPaperOrderInput,
   tickPaperAccount,
   type PaperAccountParseResult,
   type PaperAccountState,
@@ -67,7 +68,10 @@ export {
   type PaperFill,
   type PaperOpenOrder,
   type PaperOrderOutcome,
+  type PaperOrderRejectReason,
+  type PaperOrderRejection,
   type PaperOrderRequest,
+  type PaperOrderRounding,
   type PaperPosition,
   type PaperPositionView,
 } from './hyperliquid-paper/paper-engine.js';
