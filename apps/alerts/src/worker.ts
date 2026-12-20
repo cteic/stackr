@@ -41,7 +41,7 @@ const worker = {
     if (!parsed.success) {
       // Name only the missing variables — never a value.
       const missing = parsed.error.issues.map((issue) => issue.path.join('.')).join(', ');
-      console.error(`alerts: refusing to run — env invalid (${missing})`);
+      console.error(`alerts: refusing to run: env invalid (${missing})`);
       return;
     }
 

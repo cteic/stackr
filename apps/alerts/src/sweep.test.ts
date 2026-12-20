@@ -383,7 +383,7 @@ describe('buildPayload', () => {
   it('labels the notification with band, reason, wallet, and risk percent', () => {
     const payload = buildPayload(subscription(), 0.87, 'warn', 'escalated');
     expect(payload.title).toBe('⚠️ Liquidation risk increased');
-    expect(payload.body).toBe('Main stack · zest on stx — at 87% of the liquidation threshold.');
+    expect(payload.body).toBe('Main stack · zest on stx: at 87% of the liquidation threshold.');
     expect(payload.tag).toBe(`liquidation-${SUB}`);
   });
 
