@@ -8,10 +8,18 @@ function mockFetchOnce(body: unknown, ok = true) {
     ok,
     status: ok ? 200 : 500,
     statusText: ok ? 'OK' : 'Error',
+    headers: new Headers(),
     json: async () => body,
   }));
   vi.stubGlobal('fetch', fn);
   return fn;
+}
+
+/** ETH reads go to Etherscan only from a browser page, through the keyed proxy. */
+function stubBrowserOrigin() {
+  vi.stubGlobal('window', {});
+  vi.stubGlobal('document', {});
+  vi.stubGlobal('location', { protocol: 'https:' });
 }
 
 afterEach(() => {
@@ -38,6 +46,7 @@ describe('balance adapters — normalization', () => {
   });
 
   it('normalizes an Etherscan ETH payload (18 decimals)', async () => {
+    stubBrowserOrigin();
     mockFetchOnce({ status: '1', message: 'OK', result: '1000000000000000000' });
 
     const balance = await fetchBalance('eth', '0x00000000219ab540356cBB839Cbe05303d7705Fa');
@@ -92,6 +101,7 @@ describe('balance adapters — boundary enforcement', () => {
   });
 
   it('surfaces Etherscan in-band errors (status !== "1")', async () => {
+    stubBrowserOrigin();
     mockFetchOnce({ status: '0', message: 'NOTOK', result: 'rate limited' });
 
     await expect(fetchBalance('eth', '0x00000000219ab540356cBB839Cbe05303d7705Fa')).rejects.toThrow(
@@ -100,12 +110,13 @@ describe('balance adapters — boundary enforcement', () => {
   });
 
   it('never carries an api key in the ETH request — the proxy applies it server-side', async () => {
+    stubBrowserOrigin();
     const fn = mockFetchOnce({ status: '1', message: 'OK', result: '0' });
 
     await fetchBalance('eth', '0x00000000219ab540356cBB839Cbe05303d7705Fa');
 
-    // Non-browser context (no window) → public base, and crucially no `apikey`
-    // is ever interpolated client-side. In the browser it targets the proxy.
+    // Browser context → the proxy path, and crucially no `apikey` is ever
+    // interpolated client-side.
     const calledUrl = String(fn.mock.calls[0]?.[0]);
     expect(calledUrl).not.toContain('apikey=');
   });
