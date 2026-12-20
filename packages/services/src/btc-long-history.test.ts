@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { BTC_HISTORY_PROXY_PATH, btcHistoryPublicUrl } from './btc-history-config';
 import {
+  appendDailyCloses,
   BTC_HISTORY_DAILY_WINDOW_MS,
   buildBtcLongHistory,
   fetchBtcLongHistory,
@@ -139,6 +140,40 @@ describe('buildBtcLongHistory', () => {
   });
 });
 
+describe('appendDailyCloses', () => {
+  const NOW = Date.UTC(2026, 11, 20, 15);
+  const TODAY = Date.UTC(2026, 11, 20);
+
+  function candle(time: number, close: number) {
+    return { time, open: close, high: close, low: close, close, volume: 1 };
+  }
+
+  it('adds the closed days after the last history point', () => {
+    const history = [{ timestamp: TODAY - 11 * DAY_MS, price: 47_253 }];
+    const candles = [12, 11, 10, 2, 1].map((back) => candle(TODAY - back * DAY_MS, 40_000 + back));
+
+    expect(appendDailyCloses(history, candles, NOW)).toEqual([
+      { timestamp: TODAY - 11 * DAY_MS, price: 47_253 },
+      { timestamp: TODAY - 10 * DAY_MS, price: 40_010 },
+      { timestamp: TODAY - 2 * DAY_MS, price: 40_002 },
+      { timestamp: TODAY - DAY_MS, price: 40_001 },
+    ]);
+  });
+
+  it('leaves out the candle for today, which is still forming', () => {
+    const history = [{ timestamp: TODAY - 2 * DAY_MS, price: 1 }];
+    const candles = [candle(TODAY - DAY_MS, 2), candle(TODAY, 3)];
+
+    expect(appendDailyCloses(history, candles, NOW).map((point) => point.price)).toEqual([1, 2]);
+  });
+
+  it('keeps the history as it is when it already reaches yesterday', () => {
+    const history = [{ timestamp: TODAY - DAY_MS, price: 1 }];
+
+    expect(appendDailyCloses(history, [candle(TODAY - DAY_MS, 2)], NOW)).toEqual(history);
+  });
+});
+
 describe('fetchBtcLongHistory', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -181,6 +216,32 @@ describe('fetchBtcLongHistory', () => {
 
     expect(fetchMock.mock.calls[0]?.[0]).toBe(btcHistoryPublicUrl);
     expect(points.map((point) => point.price)).toEqual([50_000, 51_000]);
+  });
+
+  it('tops up the public upstream with Kraken daily closes outside the browser', async () => {
+    const today = Math.floor(Date.now() / DAY_MS) * DAY_MS;
+    const fetchMock = vi.fn(async (url: string) =>
+      url.startsWith('https://api.kraken.com/')
+        ? Response.json({
+            error: [],
+            result: {
+              XXBTZUSD: [
+                [(today - DAY_MS) / 1000, '1', '1', '1', '52000', '1', '1', 1],
+                [today / 1000, '1', '1', '1', '53000', '1', '1', 1],
+              ],
+              last: today / 1000,
+            },
+          })
+        : Response.json({ values: [{ x: (today - 3 * DAY_MS) / 1000, y: 50_000 }] })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const points = await fetchBtcLongHistory(false);
+
+    expect(points).toEqual([
+      { timestamp: today - 3 * DAY_MS, price: 50_000 },
+      { timestamp: today - DAY_MS, price: 52_000 },
+    ]);
   });
 
   it.each([
