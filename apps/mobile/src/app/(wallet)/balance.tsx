@@ -5,6 +5,7 @@ import { useLinkSession } from '@/lib/link-singleton';
 import { bootstrapLocalWallet } from '@/lib/local-wallet-singleton';
 import { usePrivacySettings } from '@/lib/privacy-store';
 import { useAccountBalances, usePrices } from '@/lib/queries';
+import { canSendFromRow } from '@/lib/send-flow';
 import { useSignQueue } from '@/lib/sign-queue-singleton';
 import { useBackupStatus } from '@/lib/use-backup-status';
 import { useWalletState } from '@/lib/use-wallet-state';
@@ -245,7 +246,7 @@ export default function BalanceScreen() {
               address={row.address}
               onCopyAddress={copyAddress}
               onSend={
-                row.chain === 'btc' || row.chain === 'stx'
+                canSendFromRow(row.chain)
                   ? () =>
                       router.push({
                         pathname: '/send',
