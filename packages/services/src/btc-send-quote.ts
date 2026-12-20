@@ -15,6 +15,7 @@ import {
   type ClassifiedBtcUtxos,
   type UtxoIndexResult,
 } from './btc-utxo-protection.js';
+import { maxBtcSend } from './max-send.js';
 
 /**
  * How coins are kept safe from accidental Ordinal or Rune spends:
@@ -217,6 +218,91 @@ export function quoteBtcSend(params: {
     inputCount: selection.inputs.length,
     changeSats: selection.changeSats,
     totalDebitSats: params.amountSats + selection.feeSats,
+    protectionMode: mode,
+    protectionIsHeuristic: mode === 'heuristic',
+    protectionNotice: mode === 'heuristic' ? BTC_HEURISTIC_PROTECTION_NOTICE : null,
+  };
+}
+
+/**
+ * Coins a max send spends: every coin the protection mode in force lets a
+ * send use. Protected and held-back coins are left out.
+ */
+export function btcMaxSpendableCoins(params: {
+  utxos: readonly BtcUtxo[];
+  indexResult: UtxoIndexResult;
+  unprotectedAssetIds?: ReadonlySet<string>;
+}): { spendable: BtcUtxo[]; mode: Exclude<BtcProtectionMode, 'unavailable'> } {
+  const mode = resolveBtcProtectionMode(params.indexResult);
+  if (mode === 'verified') {
+    return { spendable: classifyBtcUtxos(params).spendable, mode };
+  }
+  if (mode === 'heuristic') {
+    return { spendable: params.utxos.filter(isSizeRuleSpendable), mode };
+  }
+  throw new BtcAssetVerificationError(
+    'failed',
+    params.indexResult.status === 'failed'
+      ? params.indexResult.reason
+      : 'Asset verification is unavailable'
+  );
+}
+
+/**
+ * Quote for sending every spendable coin to one output with no change: the
+ * amount is the spendable total minus the fee for that transaction. The
+ * result is an ordinary quote, so the review and `planBtcSendFromQuote` sign
+ * exactly these inputs and this amount. Applies the same dust, fee-rate and
+ * fee-share guards as `quoteBtcSend`.
+ */
+export function quoteBtcMaxSend(params: {
+  utxos: readonly BtcUtxo[];
+  indexResult: UtxoIndexResult;
+  recipient: string;
+  feeRateSatPerVbyte: number;
+  unprotectedAssetIds?: ReadonlySet<string>;
+  maxFeeShareBps?: bigint;
+}): BtcSendQuote {
+  const recipient = params.recipient.trim();
+  const check = validateAddress('btc', recipient);
+  if (!check.valid) throw new Error(check.error ?? 'Invalid BTC recipient address');
+  assertFeeRate(params.feeRateSatPerVbyte);
+  const dustLimit = btcRecipientDustLimitSats(recipient);
+
+  const { spendable, mode } = btcMaxSpendableCoins(params);
+  const max = maxBtcSend({
+    spendable,
+    feeRateSatPerVbyte: params.feeRateSatPerVbyte,
+    dustLimitSats: dustLimit,
+  });
+  if (max.status === 'insufficient') {
+    throw new Error(
+      spendable.length === 0
+        ? 'No spendable BTC: every coin is protected or held back.'
+        : 'Not enough spendable BTC to cover the network fee.'
+    );
+  }
+  if (max.status === 'below-minimum') {
+    throw new Error(
+      `After the fee only ${max.amount} sats are left, below the ${dustLimit} sats this address type accepts.`
+    );
+  }
+  const maxShare = params.maxFeeShareBps ?? BTC_MAX_FEE_SHARE_BPS;
+  if (max.fee * BPS > max.amount * maxShare) {
+    throw new BtcFeeGuardError(
+      `The network fee of ${max.fee} sats is more than ${Number(maxShare) / 100}% of the amount`
+    );
+  }
+
+  return {
+    recipient,
+    amountSats: max.amount,
+    feeRateSatPerVbyte: params.feeRateSatPerVbyte,
+    feeSats: max.fee,
+    inputs: spendable,
+    inputCount: spendable.length,
+    changeSats: 0n,
+    totalDebitSats: max.amount + max.fee,
     protectionMode: mode,
     protectionIsHeuristic: mode === 'heuristic',
     protectionNotice: mode === 'heuristic' ? BTC_HEURISTIC_PROTECTION_NOTICE : null,

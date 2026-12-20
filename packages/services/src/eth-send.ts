@@ -13,6 +13,7 @@ import {
   type RebroadcastOutcome,
 } from './broadcast-outcome.js';
 import { resolveEthRpcUrl } from './eth-rpc.js';
+import { maxEthSend } from './max-send.js';
 import { parseOrThrow } from './validate.js';
 
 const HEX_QUANTITY_REGEX = /^0x[0-9a-fA-F]+$/;
@@ -294,6 +295,55 @@ export async function quoteEthSend(params: {
     estimatedFeeWei: fee.estimatedFeeWei,
     maxFeeWei: fee.maxFeeWei,
     totalMaxDebitWei: params.amountWei + fee.maxFeeWei,
+  };
+}
+
+/** Balance in wei at the latest block, from the same RPC the fee and the broadcast use. */
+export async function fetchEthBalanceWei(address: string): Promise<bigint> {
+  assertValidAddress('eth', address);
+  const raw = await callEthRpc('eth_getBalance', [address, 'latest']);
+  return BigInt(parseOrThrow(HexQuantitySchema, raw, 'eth.getBalance(ingress)'));
+}
+
+/**
+ * Quote for sending the whole balance: the amount is the balance minus the
+ * most the fee can be (gas limit x max fee per gas), so the quote's most
+ * total debit equals the balance and any fee below the cap stays in the
+ * account. A contract recipient's gas is estimated with a 1 wei value.
+ */
+export async function quoteEthMaxSend(params: {
+  from: string;
+  to: string;
+  expectedChainId?: number;
+}): Promise<EthSendQuote> {
+  assertValidAddress('eth', params.from);
+  assertValidAddress('eth', params.to);
+  const chainId = await assertEthChainId(params.expectedChainId ?? ETH_MAINNET_CHAIN_ID);
+  const balanceWei = await fetchEthBalanceWei(params.from);
+  const gasLimit = await estimateEthTransferGas({
+    from: params.from,
+    to: params.to,
+    amountWei: 1n,
+  });
+  const fee = await fetchEthFeeData(gasLimit);
+  const max = maxEthSend({ balanceWei, maxFeeWei: fee.maxFeeWei });
+  if (max.status !== 'ok') {
+    throw new Error(
+      'Not enough ETH to cover the most the network fee can be, so there is nothing to send.'
+    );
+  }
+  return {
+    chainId,
+    from: params.from,
+    to: params.to,
+    amountWei: max.amount,
+    gasLimit,
+    baseFeePerGasWei: fee.baseFeePerGasWei,
+    maxFeePerGasWei: fee.maxFeePerGasWei,
+    maxPriorityFeePerGasWei: fee.maxPriorityFeePerGasWei,
+    estimatedFeeWei: fee.estimatedFeeWei,
+    maxFeeWei: fee.maxFeeWei,
+    totalMaxDebitWei: max.amount + fee.maxFeeWei,
   };
 }
 
