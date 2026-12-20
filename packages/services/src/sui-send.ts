@@ -205,7 +205,10 @@ export async function fetchSuiReferenceGasPrice(): Promise<bigint> {
 }
 
 export async function estimateSuiTransferFee(): Promise<SuiFeeEstimate> {
-  const referenceGasPriceMist = await fetchSuiReferenceGasPrice();
+  return feeFromGasPrice(await fetchSuiReferenceGasPrice());
+}
+
+function feeFromGasPrice(referenceGasPriceMist: bigint): SuiFeeEstimate {
   const computed = referenceGasPriceMist * SUI_TRANSFER_GAS_UNITS;
   const estimatedFeeMist =
     computed > SUI_MIN_TRANSFER_FEE_MIST ? computed : SUI_MIN_TRANSFER_FEE_MIST;
@@ -218,6 +221,134 @@ export async function estimateSuiTransferFee(): Promise<SuiFeeEstimate> {
     estimatedFeeMist,
     gasBudgetMist,
   };
+}
+
+/** Margin on a dry run's computation plus storage cost: 50%. */
+export const SUI_DRY_RUN_GAS_MARGIN_BPS = 5_000n;
+
+const BPS = 10_000n;
+
+const SuiGasSummarySchema = z.object({
+  computationCost: z.union([z.number().int().nonnegative(), z.string().regex(DECIMAL_UINT_REGEX)]),
+  storageCost: z.union([z.number().int().nonnegative(), z.string().regex(DECIMAL_UINT_REGEX)]),
+  storageRebate: z.union([z.number().int().nonnegative(), z.string().regex(DECIMAL_UINT_REGEX)]),
+});
+
+const SuiSimulateResultSchema = z.object({
+  simulateTransaction: z.object({
+    effects: z.object({
+      status: z.string(),
+      gasEffects: z.object({ gasSummary: SuiGasSummarySchema }),
+    }),
+  }),
+});
+
+const SIMULATE_QUERY = `query ($tx: JSON!) {
+  simulateTransaction(transaction: $tx) {
+    effects { status gasEffects { gasSummary { computationCost storageCost storageRebate } } }
+  }
+}`;
+
+export interface SuiGasSummary {
+  computationCostMist: bigint;
+  storageCostMist: bigint;
+  storageRebateMist: bigint;
+}
+
+/**
+ * Gas budget and likely fee from a dry run's gas summary. Sui charges
+ * computation plus storage against the budget before the storage rebate is
+ * paid back, so the budget is that sum plus the margin, rounded up, and never
+ * under the reference gas price times the transfer's gas units. The likely
+ * fee is the net charge, and at least the computation cost.
+ */
+export function suiFeeFromGasSummary(
+  summary: SuiGasSummary,
+  referenceGasPriceMist: bigint,
+  marginBps: bigint = SUI_DRY_RUN_GAS_MARGIN_BPS
+): SuiFeeEstimate {
+  const charged = summary.computationCostMist + summary.storageCostMist;
+  const withMargin = (charged * (BPS + marginBps) + BPS - 1n) / BPS;
+  const floor = referenceGasPriceMist * SUI_TRANSFER_GAS_UNITS;
+  const gasBudgetMist = withMargin > floor ? withMargin : floor;
+  const net = charged - summary.storageRebateMist;
+  const estimatedFeeMist = net > summary.computationCostMist ? net : summary.computationCostMist;
+  return { referenceGasPriceMist, estimatedFeeMist, gasBudgetMist };
+}
+
+async function simulateSuiGas(txBytesBase64: string): Promise<SuiGasSummary> {
+  const raw = await callSuiGraphQl(
+    SIMULATE_QUERY,
+    { tx: { bcs: { value: txBytesBase64 } } },
+    'simulateTransaction'
+  );
+  const data = parseOrThrow(SuiSimulateResultSchema, raw, 'sui.simulateTransaction(ingress)');
+  const { status, gasEffects } = data.simulateTransaction.effects;
+  if (status !== 'SUCCESS') throw new Error(`SUI dry run did not succeed: ${status}`);
+  return {
+    computationCostMist: BigInt(gasEffects.gasSummary.computationCost),
+    storageCostMist: BigInt(gasEffects.gasSummary.storageCost),
+    storageRebateMist: BigInt(gasEffects.gasSummary.storageRebate),
+  };
+}
+
+export interface SuiTransferQuote {
+  fee: SuiFeeEstimate;
+  /** Sum of the sender's SUI coins that can pay gas (up to 250 coins). */
+  totalMist: bigint;
+  /** `dry-run` when the budget came from the network; `fallback` for the fixed estimate. */
+  feeSource: 'dry-run' | 'fallback';
+}
+
+/**
+ * Fee for one transfer, sized from a dry run of the transfer itself: the
+ * sender's real coins, the reference gas price and a provisional budget. With
+ * `amountMist: 'max'` the dry run spends every coin, as the max send will.
+ * When the dry run cannot run or fails, falls back to `estimateSuiTransferFee`,
+ * whose budget is at least 0.01 SUI. The returned budget is the one to sign.
+ */
+export async function quoteSuiTransferFee(params: {
+  sender: string;
+  recipient: string;
+  amountMist: bigint | 'max';
+}): Promise<SuiTransferQuote> {
+  assertValidAddress('sui', params.sender);
+  assertValidAddress('sui', params.recipient);
+  const [coins, referenceGasPriceMist] = await Promise.all([
+    fetchSuiGasCoins(params.sender),
+    fetchSuiReferenceGasPrice(),
+  ]);
+  const totalMist = coins.reduce((sum, coin) => sum + coin.balanceMist, 0n);
+  const floor = referenceGasPriceMist * SUI_TRANSFER_GAS_UNITS;
+  const provisional =
+    params.amountMist === 'max'
+      ? minBigint(SUI_DEFAULT_GAS_BUDGET_MIST, totalMist / 2n)
+      : minBigint(SUI_DEFAULT_GAS_BUDGET_MIST, totalMist - params.amountMist);
+  const dryRunAmount = params.amountMist === 'max' ? totalMist - provisional : params.amountMist;
+
+  if (referenceGasPriceMist > 0n && provisional >= floor && dryRunAmount > 0n) {
+    try {
+      const built = encodeSuiTransfer(
+        { sender: params.sender, recipient: params.recipient, amountMist: dryRunAmount },
+        coins,
+        referenceGasPriceMist,
+        provisional
+      );
+      const summary = await simulateSuiGas(built.txBytesBase64);
+      return {
+        fee: suiFeeFromGasSummary(summary, referenceGasPriceMist),
+        totalMist,
+        feeSource: 'dry-run',
+      };
+    } catch {
+      // Fall through to the fixed estimate below.
+    }
+  }
+  return { fee: feeFromGasPrice(referenceGasPriceMist), totalMist, feeSource: 'fallback' };
+}
+
+function minBigint(a: bigint, b: bigint): bigint {
+  return a < b ? a : b;
 }
 
 function selectSuiCoins(coins: readonly SuiCoinObject[], requiredMist: bigint): SuiCoinObject[] {
@@ -266,6 +397,16 @@ export async function buildSuiTransferTxBytes(
       ? Promise.resolve(params.gasPriceMist)
       : fetchSuiReferenceGasPrice(),
   ]);
+  return encodeSuiTransfer(params, coins, gasPriceMist, gasBudgetMist);
+}
+
+/** Encode and verify a transfer from coins already read; shared by the build and the dry run. */
+function encodeSuiTransfer(
+  params: BuildSuiTransferParams,
+  coins: readonly SuiCoinObject[],
+  gasPriceMist: bigint,
+  gasBudgetMist: bigint
+): BuiltSuiTransfer {
   if (gasPriceMist <= 0n || gasPriceMist * SUI_TRANSFER_GAS_UNITS > gasBudgetMist) {
     throw new Error('SUI gas price is outside the gas budget for a transfer');
   }

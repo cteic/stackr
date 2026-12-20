@@ -7,9 +7,11 @@ import {
   buildSuiTransferTxBytes,
   estimateSuiTransferFee,
   fetchSuiGasCoins,
+  quoteSuiTransferFee,
   SUI_DEFAULT_GAS_BUDGET_MIST,
   SUI_GRAPHQL_URL,
   SUI_MIN_TRANSFER_FEE_MIST,
+  suiFeeFromGasSummary,
 } from './sui-send.js';
 import { decodeSuiTransactionData } from './sui-transaction-data.js';
 
@@ -232,5 +234,195 @@ describe('broadcastSuiTx', () => {
       status: 'uncertain',
       signed: { txBytesBase64: SAMPLE_TX_BYTES, signatureBase64: SAMPLE_SIG },
     });
+  });
+});
+
+describe('suiFeeFromGasSummary', () => {
+  it('budgets computation plus storage with a 50% margin, rounded up', () => {
+    expect(
+      suiFeeFromGasSummary(
+        { computationCostMist: 100_000n, storageCostMist: 1_976_000n, storageRebateMist: 987_901n },
+        100n
+      )
+    ).toEqual({
+      referenceGasPriceMist: 100n,
+      // Net charge: 100,000 + 1,976,000 - 987,901.
+      estimatedFeeMist: 1_088_099n,
+      gasBudgetMist: 3_114_000n,
+    });
+    expect(
+      suiFeeFromGasSummary(
+        { computationCostMist: 1n, storageCostMist: 0n, storageRebateMist: 0n },
+        0n,
+        5_000n
+      ).gasBudgetMist
+    ).toBe(2n);
+  });
+
+  it('never budgets under the reference gas price times the transfer gas units', () => {
+    expect(
+      suiFeeFromGasSummary(
+        { computationCostMist: 75_000n, storageCostMist: 0n, storageRebateMist: 0n },
+        750n
+      )
+    ).toEqual({
+      referenceGasPriceMist: 750n,
+      estimatedFeeMist: 75_000n,
+      gasBudgetMist: 1_500_000n,
+    });
+  });
+
+  it('reports at least the computation cost when the rebate exceeds storage', () => {
+    expect(
+      suiFeeFromGasSummary(
+        { computationCostMist: 100_000n, storageCostMist: 1_000n, storageRebateMist: 900_000n },
+        100n
+      ).estimatedFeeMist
+    ).toBe(100_000n);
+  });
+});
+
+describe('quoteSuiTransferFee', () => {
+  const GAS_SUMMARY = { computationCost: 100000, storageCost: 1976000, storageRebate: 987901 };
+
+  function stubSuiNetwork(
+    coins: unknown[],
+    simulate: (tx: string) => Response = () =>
+      Response.json({
+        data: {
+          simulateTransaction: {
+            effects: { status: 'SUCCESS', gasEffects: { gasSummary: GAS_SUMMARY } },
+          },
+        },
+      })
+  ) {
+    const simulated: string[] = [];
+    const fn = stubGraphQl((body) => {
+      if (body.query.includes('referenceGasPrice')) return gasPrice('100');
+      if (body.query.includes('simulateTransaction')) {
+        const tx = body.variables.tx;
+        const value =
+          typeof tx === 'object' && tx !== null && 'bcs' in tx && typeof tx.bcs === 'object'
+            ? tx.bcs
+            : null;
+        const bytes =
+          value !== null && 'value' in value && typeof value.value === 'string' ? value.value : '';
+        simulated.push(bytes);
+        return simulate(bytes);
+      }
+      return coinsPage(coins);
+    });
+    return { fn, simulated };
+  }
+
+  it('sizes the budget from a dry run of the real transfer', async () => {
+    const { simulated } = stubSuiNetwork([
+      coinNode(COIN_1, '3000000000'),
+      coinNode(COIN_2, '2000000000'),
+    ]);
+    await expect(
+      quoteSuiTransferFee({
+        sender: SUI_SENDER,
+        recipient: SUI_RECIPIENT,
+        amountMist: 1_000_000_000n,
+      })
+    ).resolves.toEqual({
+      fee: { referenceGasPriceMist: 100n, estimatedFeeMist: 1_088_099n, gasBudgetMist: 3_114_000n },
+      totalMist: 5_000_000_000n,
+      feeSource: 'dry-run',
+    });
+    const [bytes = ''] = simulated;
+    const decoded = decodeSuiTransactionData(base64.decode(bytes));
+    expect(decoded.sender).toBe(SUI_SENDER);
+    expect(decoded.gasBudgetMist).toBe(SUI_DEFAULT_GAS_BUDGET_MIST);
+    expect(decoded.gasPriceMist).toBe(100n);
+  });
+
+  it('dry-runs a max send with every coin, and the near-max transfer then builds', async () => {
+    const { simulated } = stubSuiNetwork([
+      coinNode(COIN_1, '3000000000'),
+      coinNode(COIN_2, '2000000000'),
+      coinNode(COIN_3, '5000000'),
+    ]);
+    const quote = await quoteSuiTransferFee({
+      sender: SUI_SENDER,
+      recipient: SUI_RECIPIENT,
+      amountMist: 'max',
+    });
+    const [bytes = ''] = simulated;
+    expect(decodeSuiTransactionData(base64.decode(bytes)).gasPayment).toHaveLength(3);
+    expect(quote.fee.gasBudgetMist).toBe(3_114_000n);
+
+    // The old 0.01 SUI floor would refuse this amount; the dry-run budget fits.
+    const amountMist = quote.totalMist - quote.fee.gasBudgetMist;
+    expect(amountMist).toBe(5_001_886_000n);
+    await expect(
+      buildSuiTransferTxBytes({
+        sender: SUI_SENDER,
+        recipient: SUI_RECIPIENT,
+        amountMist,
+        gasBudgetMist: SUI_DEFAULT_GAS_BUDGET_MIST,
+        gasPriceMist: 100n,
+      })
+    ).rejects.toThrow(/Insufficient SUI balance/);
+    const built = await buildSuiTransferTxBytes({
+      sender: SUI_SENDER,
+      recipient: SUI_RECIPIENT,
+      amountMist,
+      gasBudgetMist: quote.fee.gasBudgetMist,
+      gasPriceMist: quote.fee.referenceGasPriceMist,
+    });
+    const decoded = decodeSuiTransactionData(base64.decode(built.txBytesBase64));
+    expect(decoded.gasBudgetMist).toBe(3_114_000n);
+    expect(decoded.gasPayment).toHaveLength(3);
+  });
+
+  it('falls back to the fixed estimate when the dry run fails', async () => {
+    const failures = [
+      () => new Response('down', { status: 500 }),
+      () => Response.json({ errors: [{ message: 'simulation failed' }] }),
+      () =>
+        Response.json({
+          data: {
+            simulateTransaction: {
+              effects: { status: 'FAILURE', gasEffects: { gasSummary: GAS_SUMMARY } },
+            },
+          },
+        }),
+      () =>
+        Response.json({
+          data: {
+            simulateTransaction: {
+              effects: { status: 'SUCCESS', gasEffects: { gasSummary: { computationCost: -1 } } },
+            },
+          },
+        }),
+    ];
+    for (const failure of failures) {
+      stubSuiNetwork([coinNode(COIN_1, '3000000000')], failure);
+      await expect(
+        quoteSuiTransferFee({ sender: SUI_SENDER, recipient: SUI_RECIPIENT, amountMist: 1n })
+      ).resolves.toEqual({
+        fee: {
+          referenceGasPriceMist: 100n,
+          estimatedFeeMist: SUI_MIN_TRANSFER_FEE_MIST,
+          gasBudgetMist: SUI_DEFAULT_GAS_BUDGET_MIST,
+        },
+        totalMist: 3_000_000_000n,
+        feeSource: 'fallback',
+      });
+    }
+  });
+
+  it('skips the dry run when the coins cannot cover a budget', async () => {
+    const { simulated } = stubSuiNetwork([coinNode(COIN_1, '300000')]);
+    const quote = await quoteSuiTransferFee({
+      sender: SUI_SENDER,
+      recipient: SUI_RECIPIENT,
+      amountMist: 'max',
+    });
+    expect(simulated).toHaveLength(0);
+    expect(quote.feeSource).toBe('fallback');
+    expect(quote.totalMist).toBe(300_000n);
   });
 });
