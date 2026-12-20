@@ -58,6 +58,10 @@ function isolatedRisk(position: HyperliquidPosition): number {
  *
  * `liquidationRisk` is the worst margin pool in the account: the shared cross
  * pool or any single isolated position (0 = safe, >= 1 = liquidatable).
+ *
+ * A perp account has no loan, so the shared fields carry perp meanings:
+ * `collateralValueUsd` is account value, `debtValueUsd` is position notional
+ * and `native.leverage` is their ratio. They are not collateral, debt or LTV.
  */
 export function normalizeHyperliquidAccount(
   address: string,
@@ -80,7 +84,7 @@ export function normalizeHyperliquidAccount(
     native.healthFactor = 1 / liquidationRisk;
   }
   if (accountValueUsd > 0) {
-    native.ltv = account.totalMarginUsedUsd / accountValueUsd;
+    native.leverage = Math.max(0, account.totalNtlPosUsd) / accountValueUsd;
   }
 
   return parseOrThrow(

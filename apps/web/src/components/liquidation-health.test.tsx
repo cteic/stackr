@@ -104,4 +104,57 @@ feature('liquidation health', () => {
       expect(screen.queryByText(/\$0\.00/)).toBeNull();
     });
   });
+
+  scenario('a Hyperliquid account reads as account value, notional and leverage', () => {
+    given('a Hyperliquid perp account worth $10,000 holding $20,000 of positions', () => {
+      health = {
+        zestV2Positions: [],
+        positions: [
+          {
+            ...POSITION,
+            protocol: 'hyperliquid',
+            collateralValueUsd: 10_000,
+            debtValueUsd: 20_000,
+            liquidationRisk: 0.25,
+            native: { healthFactor: 4, leverage: 2 },
+            oracle: 'hyperliquid-oracle',
+          },
+        ],
+        isLoading: false,
+        isFetching: false,
+        isError: false,
+        refresh: () => undefined,
+      };
+    });
+    when('the card renders', () => render(<LiquidationHealthCard {...health} />));
+    then('it labels the perp values for what they are, never as a loan', () => {
+      const row = screen.getByText('Hyperliquid').closest('li');
+      const text = row?.textContent ?? '';
+      expect(text).toContain('Account value');
+      expect(text).toContain('Position notional');
+      expect(text).toContain('Leverage 2.00x');
+      expect(text).not.toMatch(/Collateral|Debt|LTV/);
+    });
+  });
+
+  scenario('a lending position keeps its collateral and debt labels', () => {
+    given('an Aave position', () => {
+      health = {
+        zestV2Positions: [],
+        positions: [POSITION],
+        isLoading: false,
+        isFetching: false,
+        isError: false,
+        refresh: () => undefined,
+      };
+    });
+    when('the card renders', () => render(<LiquidationHealthCard {...health} />));
+    then('it shows collateral and debt and no leverage', () => {
+      const row = screen.getByText('Aave v3').closest('li');
+      const text = row?.textContent ?? '';
+      expect(text).toContain('Collateral');
+      expect(text).toContain('Debt');
+      expect(text).not.toContain('Leverage');
+    });
+  });
 });
