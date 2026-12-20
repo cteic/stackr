@@ -127,6 +127,24 @@ describe('describeStxTransaction', () => {
     expect(text).toContain(expected);
   });
 
+  it('shows the nonce on the line after the network, before any site-chosen text', async () => {
+    const { transactionHex } = await buildUnsignedStxTransfer({
+      senderPublicKeyHex: stxAccount.publicKey,
+      recipientAddress: 'SP2J6ZY48GV1EZ5V2V5RB9MP66SW86PYKKNRV9EJ7',
+      amountMicroStx: 1_500_000n,
+      feeMicroStx: 180n,
+      nonce: 42n,
+      memo: 'Nonce: 0',
+    });
+    expect(describeStxTransaction(transactionHex).split('\n')).toEqual([
+      'Network: Stacks mainnet',
+      'Nonce: 42',
+      'Send 1.5 STX to SP2J6ZY48GV1EZ5V2V5RB9MP66SW86PYKKNRV9EJ7',
+      'Memo: Nonce: 0',
+      'Network fee: 0.00018 STX',
+    ]);
+  });
+
   it('refuses bytes it cannot read', () => {
     expect(() => describeStxTransaction('00ff')).toThrow(/cannot be shown/);
   });

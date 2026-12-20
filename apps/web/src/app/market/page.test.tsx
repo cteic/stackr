@@ -1,5 +1,6 @@
 import type * as ChartAssetsModule from '@/lib/chart-assets';
 import { holdingsAtom } from '@/lib/holdings-store';
+import { currencyAtom } from '@/lib/settings-store';
 import { FIXED_SYNTHETIC_PRICES } from '@/lib/synthetic-prices';
 import {
   syntheticPriceSeedsAtom,
@@ -29,18 +30,24 @@ vi.mock('@/components/market-chart-grid', () => ({
   MarketChartGrid: ({
     last,
     isCrypto,
+    quoteCurrency,
+    chart,
     syntheticChart,
     syntheticBook,
     noLiveFeed,
   }: {
     last?: number;
     isCrypto: boolean;
+    quoteCurrency: string;
+    chart: { currency: string };
     syntheticChart?: boolean;
     syntheticBook?: boolean;
     noLiveFeed?: boolean;
   }) => (
     <>
       <output aria-label="Last price">{last}</output>
+      <output aria-label="Quote currency">{quoteCurrency}</output>
+      <output aria-label="Chart currency">{chart.currency}</output>
       <output aria-label="Flags">
         {JSON.stringify({ isCrypto, syntheticChart, syntheticBook, noLiveFeed })}
       </output>
@@ -87,6 +94,7 @@ afterEach(() => {
   orderbookRequests.length = 0;
   livePrices.data = undefined;
   getDefaultStore().set(holdingsAtom, []);
+  getDefaultStore().set(currencyAtom, 'usd');
   getDefaultStore().set(syntheticPriceSeedsAtom, {});
   getDefaultStore().set(syntheticSeedsRestoredAtom, false);
   window.sessionStorage.clear();
@@ -195,4 +203,18 @@ it('seeds the synthetic chart and the mock book from the live price once it load
   fireEvent.click(screen.getByRole('button', { name: 'Live' }));
   expect(screen.getByLabelText('Last price').textContent).toBe('46612.5');
   expect(orderbookRequests.at(-1)?.midPrice).toBe(46_612.5);
+});
+
+it('draws the synthetic chart in USD, the unit of the mock book and depth chart', () => {
+  assetOverride.options = [{ kind: 'crypto', chain: 'btc', label: 'Bitcoin (BTC)' }];
+  getDefaultStore().set(currencyAtom, 'eur');
+  render(<MarketsPage />);
+  expect(screen.getByLabelText('Quote currency').textContent).toBe('eur');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Live' }));
+  const fixed = FIXED_SYNTHETIC_PRICES.btc.usdPrice;
+  expect(screen.getByLabelText('Quote currency').textContent).toBe('usd');
+  expect(screen.getByLabelText('Chart currency').textContent).toBe('usd');
+  expect(screen.getByLabelText('Last price').textContent).toBe(String(fixed));
+  expect(orderbookRequests.at(-1)?.midPrice).toBe(fixed);
 });

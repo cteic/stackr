@@ -76,6 +76,8 @@ export {
   HYPERLIQUID_INFO_URL,
   HYPERLIQUID_EXCHANGE_URL,
   HYPERLIQUID_WS_URL,
+  HYPERLIQUID_MIN_ORDER_NOTIONAL_USD,
+  HYPERLIQUID_PERP_MAX_PRICE_DECIMALS,
   fetchHyperliquidMarkets,
   fetchHyperliquidCandles,
   fetchHyperliquidOrderBook,

@@ -5,8 +5,9 @@ import { z } from 'zod';
 import { assertValidAddress } from './address-guard.js';
 import { formatBaseUnits } from './base-units.js';
 import { resolveEthRpcUrl } from './eth-rpc.js';
-import { resolveEtherscanBase } from './etherscan-config.js';
+import { ETHERSCAN_UPSTREAM_HEADER, resolveEtherscanBase } from './etherscan-config.js';
 import type { BalanceAdapter } from './ports.js';
+import { isBrowserWithOrigin } from './runtime.js';
 import { parseOrThrow } from './validate.js';
 
 /**
@@ -45,6 +46,19 @@ async function fetchEthBalanceViaRpc(address: string): Promise<string> {
   return BigInt(data.result).toString();
 }
 
+/**
+ * Whether Etherscan can be reached with a key. Outside a browser there is no
+ * proxy, so requests go to the public base with no key and Etherscan V2 refuses
+ * them. In the browser only the proxy knows; it says so in the
+ * `x-stackr-etherscan-upstream` header, and a `public` answer is remembered for
+ * the session so later reads go straight to JSON-RPC.
+ */
+let etherscanKeyless = false;
+
+function etherscanHasKey(inBrowser: boolean): boolean {
+  return inBrowser && !etherscanKeyless;
+}
+
 async function fetchEthBalanceViaEtherscan(address: string): Promise<string> {
   const params = new URLSearchParams({
     module: 'account',
@@ -53,7 +67,11 @@ async function fetchEthBalanceViaEtherscan(address: string): Promise<string> {
     tag: 'latest',
   });
 
-  const res = await fetch(`${resolveEtherscanBase()}?${params}`);
+  const res = await fetch(`${resolveEtherscanBase(true)}?${params}`);
+
+  if (res.headers.get(ETHERSCAN_UPSTREAM_HEADER) === 'public') {
+    etherscanKeyless = true;
+  }
 
   if (!res.ok) {
     throw new Error(`Failed to fetch ETH balance: ${res.status} ${res.statusText}`);
@@ -72,6 +90,10 @@ async function fetchEthBalanceViaEtherscan(address: string): Promise<string> {
 export async function fetchEthBalance(address: string): Promise<Balance> {
   assertValidAddress('eth', address);
 
+  if (!etherscanHasKey(isBrowserWithOrigin())) {
+    return toEthBalance(address, await fetchEthBalanceViaRpc(address));
+  }
+
   let rawBalance: string;
   try {
     rawBalance = await fetchEthBalanceViaEtherscan(address);
@@ -88,6 +110,10 @@ export async function fetchEthBalance(address: string): Promise<Balance> {
     }
   }
 
+  return toEthBalance(address, rawBalance);
+}
+
+function toEthBalance(address: string, rawBalance: string): Balance {
   const { decimals } = chainMeta.eth;
   const balance = formatBaseUnits(rawBalance, decimals);
 
