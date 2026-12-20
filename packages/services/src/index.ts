@@ -210,6 +210,10 @@ export {
   rebroadcastSolTxOutcome,
   solSignatureOf,
   fetchSolLatestBlockhash,
+  fetchSolRentExemptMinimum,
+  cachedSolRentExemptMinimum,
+  resetSolRentExemptMinimumCache,
+  SOL_RENT_EXEMPT_FALLBACK_LAMPORTS,
   type SolBlockhashInfo,
 } from './sol-send.js';
 export {
@@ -232,7 +236,14 @@ export {
 } from './sui-send.js';
 export { fetchGoldPrice, normalizeGoldPrice, type GoldPrice } from './gold.js';
 export { ETH_PROXY_PATH, ethPublicRpcUrl, resolveEthRpcUrl } from './eth-rpc.js';
-export { SOLANA_PROXY_PATH, solanaPublicRpcUrl, resolveSolanaRpcUrl } from './sol-rpc.js';
+export {
+  SOLANA_PROXY_PATH,
+  SOL_NETWORK_BUSY_MESSAGE,
+  configureSolanaRpcUrl,
+  parseSolanaRpcUrl,
+  solanaPublicRpcUrl,
+  resolveSolanaRpcUrl,
+} from './sol-rpc.js';
 export {
   BTC_HISTORY_PROXY_PATH,
   btcHistoryPublicUrl,

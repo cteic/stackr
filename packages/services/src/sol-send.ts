@@ -11,7 +11,7 @@ import {
   type BroadcastOutcome,
   type RebroadcastOutcome,
 } from './broadcast-outcome.js';
-import { resolveSolanaRpcUrl } from './sol-rpc.js';
+import { resolveSolanaRpcUrl, SOL_NETWORK_BUSY_MESSAGE, solNetworkBusyError } from './sol-rpc.js';
 import { parseOrThrow } from './validate.js';
 
 const BASE58_BLOCKHASH_REGEX = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
@@ -59,6 +59,7 @@ async function callSolRpc(method: string, params: readonly unknown[]): Promise<u
     }),
   });
 
+  if (res.status === 429) throw solNetworkBusyError();
   if (!res.ok) {
     throw new Error(`SOL RPC ${method} failed: ${res.status} ${res.statusText}`);
   }
@@ -77,6 +78,56 @@ async function callSolRpc(method: string, params: readonly unknown[]): Promise<u
   }
 
   return envelope.result;
+}
+
+/**
+ * Rent-exempt minimum for a plain Solana account (0 data bytes) at the
+ * default rent. Used only when the network cannot be asked.
+ */
+export const SOL_RENT_EXEMPT_FALLBACK_LAMPORTS = 890_880n;
+
+/** Above 1 SOL for an empty account means a broken or hostile RPC. */
+const SOL_RENT_EXEMPT_SANITY_MAX_LAMPORTS = 1_000_000_000n;
+
+const SolRentExemptMinimumSchema = z.union([
+  z.number().int().nonnegative(),
+  z.string().regex(/^\d+$/, 'expected a non-negative integer string'),
+]);
+
+let rentExemptMinimum: bigint | null = null;
+
+/** The rent-exempt minimum this session already read, or the fallback. */
+export function cachedSolRentExemptMinimum(): bigint {
+  return rentExemptMinimum ?? SOL_RENT_EXEMPT_FALLBACK_LAMPORTS;
+}
+
+/** Forget the session's rent minimum. For tests and wallet resets. */
+export function resetSolRentExemptMinimumCache(): void {
+  rentExemptMinimum = null;
+}
+
+/**
+ * The rent-exempt minimum for a 0-byte account, from
+ * `getMinimumBalanceForRentExemption(0)`. Read once per session and cached.
+ * On any failure (network, 429, a value that fails the schema or the sanity
+ * range) it returns `SOL_RENT_EXEMPT_FALLBACK_LAMPORTS` and tries again next
+ * time.
+ */
+export async function fetchSolRentExemptMinimum(): Promise<bigint> {
+  if (rentExemptMinimum !== null) return rentExemptMinimum;
+  try {
+    const raw = await callSolRpc('getMinimumBalanceForRentExemption', [0]);
+    const parsed = SolRentExemptMinimumSchema.safeParse(raw);
+    if (!parsed.success) return SOL_RENT_EXEMPT_FALLBACK_LAMPORTS;
+    const lamports = BigInt(parsed.data);
+    if (lamports < 1n || lamports > SOL_RENT_EXEMPT_SANITY_MAX_LAMPORTS) {
+      return SOL_RENT_EXEMPT_FALLBACK_LAMPORTS;
+    }
+    rentExemptMinimum = lamports;
+    return lamports;
+  } catch {
+    return SOL_RENT_EXEMPT_FALLBACK_LAMPORTS;
+  }
 }
 
 export async function fetchSolLatestBlockhash(): Promise<SolBlockhashInfo> {
@@ -112,6 +163,10 @@ export async function broadcastSolTxOutcome(
   });
   if (res.kind === 'network') {
     return { status: 'uncertain', reason: `SOL broadcast: ${res.reason}`, signed: normalized };
+  }
+  if (res.status === 429) {
+    // Refused before it reached a validator; "Check again" sends the same bytes.
+    return { status: 'uncertain', reason: SOL_NETWORK_BUSY_MESSAGE, signed: normalized };
   }
   if (!res.ok) {
     const reason = `SOL RPC sendTransaction failed: ${res.status} ${res.statusText}`;

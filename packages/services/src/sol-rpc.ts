@@ -8,6 +8,7 @@
  */
 
 import { isBrowserWithOrigin } from './runtime.js';
+import { ServiceException } from './service-error.js';
 
 /** Same-origin route that proxies Solana JSON-RPC with a server-only key. */
 export const SOLANA_PROXY_PATH = '/api/rpc/solana';
@@ -20,6 +21,9 @@ export const SOLANA_PROXY_PATH = '/api/rpc/solana';
  * traffic goes through the keyed proxy instead.
  */
 export const solanaPublicRpcUrl = 'https://api.mainnet-beta.solana.com';
+
+/** Set once at startup by `configureSolanaRpcUrl`; `null` means the public endpoint. */
+let configuredSolanaRpcUrl: string | null = null;
 
 /**
  * Resolve the URL a Solana JSON-RPC read should target.
@@ -36,5 +40,46 @@ export const solanaPublicRpcUrl = 'https://api.mainnet-beta.solana.com';
  * unit-testable for both cases.
  */
 export function resolveSolanaRpcUrl(inBrowser: boolean = isBrowserWithOrigin()): string {
-  return inBrowser ? SOLANA_PROXY_PATH : solanaPublicRpcUrl;
+  if (inBrowser) return SOLANA_PROXY_PATH;
+  return configuredSolanaRpcUrl ?? solanaPublicRpcUrl;
+}
+
+/**
+ * Check a Solana RPC URL from build-time config. The value is inlined into
+ * the app bundle, so it must not carry a key: only a plain `https:` URL with
+ * no credentials, query or fragment is accepted. Returns `null` otherwise.
+ */
+export function parseSolanaRpcUrl(raw: string | undefined): string | null {
+  const trimmed = raw?.trim() ?? '';
+  if (trimmed === '') return null;
+  let url: URL;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:') return null;
+  if (url.username !== '' || url.password !== '' || url.search !== '' || url.hash !== '') {
+    return null;
+  }
+  return url.toString();
+}
+
+/**
+ * Point the apps that call Solana directly (mobile and the extension) at
+ * another RPC endpoint. An empty or unacceptable value keeps the public
+ * endpoint. Returns the URL now in effect outside the browser.
+ */
+export function configureSolanaRpcUrl(raw: string | undefined): string {
+  configuredSolanaRpcUrl = parseSolanaRpcUrl(raw);
+  return configuredSolanaRpcUrl ?? solanaPublicRpcUrl;
+}
+
+/** Shown when a Solana RPC answers 429: the request was refused, not failed. */
+export const SOL_NETWORK_BUSY_MESSAGE =
+  'The Solana network is busy right now. Wait a moment and try again.';
+
+/** The error a Solana read throws on HTTP 429, so callers can say "try again". */
+export function solNetworkBusyError(): ServiceException {
+  return new ServiceException({ kind: 'rate-limited', message: SOL_NETWORK_BUSY_MESSAGE });
 }
