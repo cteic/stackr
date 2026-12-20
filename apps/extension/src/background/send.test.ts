@@ -1,10 +1,14 @@
+import { base64, hex } from '@scure/base';
+import { Transaction } from '@scure/btc-signer';
 import {
   BTC_HEURISTIC_PROTECTION_NOTICE,
+  decodeSuiTransactionData,
   ETH_MAX_SEND_NOTE,
   EthFeeAboveQuoteError,
   formatOutpoint,
   SOL_EMPTIES_ACCOUNT_NOTICE,
   SOL_MAX_SEND_NOTE,
+  SUI_GRAPHQL_URL,
   SUI_MAX_SEND_NOTE,
   type BroadcastOutcome,
   type BtcUtxo,
@@ -537,6 +541,12 @@ describe('extension max send', () => {
       sends.confirm(quote.quoteId, { acknowledgeHeuristic: false })
     ).resolves.toMatchObject({ status: 'accepted', txid: TXID });
     expect(broadcastBtc).toHaveBeenCalledTimes(1);
+    const signedHex = broadcastBtc.mock.calls[0]?.[0] ?? '';
+    const tx = Transaction.fromRaw(hex.decode(signedHex));
+    expect(tx.inputsLength).toBe(1);
+    // One output and no change: the recipient gets exactly the quoted amount.
+    expect(tx.outputsLength).toBe(1);
+    expect(tx.getOutput(0).amount).toBe(199_334n);
   });
 
   it('STX: unlocked balance minus the quoted fee', async () => {
@@ -660,25 +670,52 @@ describe('extension max send', () => {
 
   it('SUI: coin total minus the dry-run budget, and confirm signs that budget', async () => {
     const signer = await unlockedSigner();
+    const sender = (await signer.getAccount('sui', 0)).address;
     const recipient = (await signer.getAccount('sui', 1)).address;
-    const buildSuiTransfer = vi.fn(async () => ({
-      txBytesBase64: 'AQIDBA==',
-      gasBudgetMist: 3_114_000n,
-    }));
+    const coinId = `0x${'c'.repeat(64)}`;
+    // The real builder reads the sender's coins over GraphQL; nothing else may be fetched.
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      const body: unknown = JSON.parse(String(init?.body ?? '{}'));
+      const query =
+        typeof body === 'object' && body !== null && 'query' in body ? String(body.query) : '';
+      if (url !== SUI_GRAPHQL_URL || !query.includes('objects(')) {
+        throw new Error(`unexpected fetch ${url}`);
+      }
+      return Response.json({
+        data: {
+          address: {
+            objects: {
+              pageInfo: { hasNextPage: false, endCursor: null },
+              nodes: [
+                {
+                  address: coinId,
+                  version: 7,
+                  digest: '9ZHNdhbqspzkYcHKxBT7QH1dBBjhugnJ5kT9UFys4QXM',
+                  contents: { json: { balance: '5000000000' } },
+                },
+              ],
+            },
+          },
+        },
+      });
+    });
     const suiQuote: SuiTransferQuote = {
       fee: { referenceGasPriceMist: 100n, estimatedFeeMist: 1_088_099n, gasBudgetMist: 3_114_000n },
       totalMist: 5_000_000_000n,
       feeSource: 'dry-run',
     };
     const quoteSuiFee = vi.fn(async () => suiQuote);
-    const sends = createSendService({
-      signer,
-      network: {
-        quoteSuiFee,
-        buildSuiTransfer,
-        broadcastSui: async () => ({ status: 'accepted', txid: 'suidigest' }),
-      },
-    });
+    const broadcastSui = vi.fn(
+      async (_signed: {
+        txBytesBase64: string;
+        signatureBase64: string;
+      }): Promise<BroadcastOutcome<{ txBytesBase64: string; signatureBase64: string }>> => ({
+        status: 'accepted',
+        txid: 'suidigest',
+      })
+    );
+    const sends = createSendService({ signer, network: { quoteSuiFee, broadcastSui } });
     const quote = await sends.quote({ chain: 'sui', recipient, amountText: '', max: true });
     expect(quoteSuiFee).toHaveBeenCalledWith(expect.objectContaining({ amountMist: 'max' }));
     expect(quote).toMatchObject({
@@ -686,13 +723,25 @@ describe('extension max send', () => {
       totalLabel: 'at most 5 SUI',
       maxNote: SUI_MAX_SEND_NOTE,
     });
-    await sends.confirm(quote.quoteId, { acknowledgeHeuristic: false });
-    expect(buildSuiTransfer).toHaveBeenCalledWith(
-      expect.objectContaining({
-        amountMist: 4_996_886_000n,
-        gasBudgetMist: 3_114_000n,
-        gasPriceMist: 100n,
-      })
+    await expect(
+      sends.confirm(quote.quoteId, { acknowledgeHeuristic: false })
+    ).resolves.toMatchObject({ status: 'accepted', txid: 'suidigest' });
+
+    expect(broadcastSui).toHaveBeenCalledTimes(1);
+    const signed = broadcastSui.mock.calls[0]?.[0];
+    expect(signed?.signatureBase64.length).toBeGreaterThan(0);
+    const tx = decodeSuiTransactionData(base64.decode(signed?.txBytesBase64 ?? ''));
+    expect(tx.sender).toBe(sender.toLowerCase());
+    expect(tx.gasBudgetMist).toBe(3_114_000n);
+    expect(tx.gasPriceMist).toBe(100n);
+    expect(tx.gasPayment.map((coin) => coin.objectId)).toEqual([coinId]);
+    // Inputs are [recipient, amount]; the amount is a little-endian u64.
+    expect(`0x${hex.encode(tx.pureInputs[0] ?? new Uint8Array())}`).toBe(recipient.toLowerCase());
+    const amountBytes = tx.pureInputs[1] ?? new Uint8Array();
+    expect(new DataView(amountBytes.buffer, amountBytes.byteOffset, 8).getBigUint64(0, true)).toBe(
+      4_996_886_000n
     );
+    // The budget plus the amount is the whole coin: nothing is left over.
+    expect(4_996_886_000n + tx.gasBudgetMist).toBe(5_000_000_000n);
   });
 });
