@@ -1,7 +1,8 @@
 'use client';
 
 import { NarrowPage } from '@/components/narrow-page';
-import { getSupabaseBrowserClient } from '@/lib/supabase/client';
+import { loadSupabaseBrowserClient } from '@/lib/supabase/client';
+import { supabaseConfig } from '@/lib/supabase/config';
 import { Callout, Spinner } from '@stackr/ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -16,8 +17,7 @@ export default function AuthCallbackPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const supabase = getSupabaseBrowserClient();
-    if (supabase === null) {
+    if (supabaseConfig() === null) {
       setError('Accounts are not configured in this environment.');
       return;
     }
@@ -29,8 +29,13 @@ export default function AuthCallbackPage() {
     }
 
     let cancelled = false;
-    supabase.auth
-      .exchangeCodeForSession(code)
+    loadSupabaseBrowserClient()
+      .then((supabase) => {
+        if (supabase === null) {
+          throw new Error('Supabase client unavailable');
+        }
+        return supabase.auth.exchangeCodeForSession(code);
+      })
       .then(({ error: exchangeError }) => {
         if (cancelled) {
           return;

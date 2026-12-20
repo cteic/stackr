@@ -3,6 +3,7 @@
 import { useStackrLinkPairing } from '@/lib/stackr-link';
 import { Button } from '@stackr/ui';
 import type { AnnouncedAddress } from '@stackr/wallet-link/messages';
+import Image from 'next/image';
 import { useEffect, useState } from 'react';
 
 interface StackrLinkPaneProps {
@@ -66,9 +67,12 @@ export function StackrLinkPane({ onAddresses, onBack }: StackrLinkPaneProps) {
         <>
           <p className="text-sm font-semibold text-foreground">Scan with Stackr Wallet</p>
           {status === 'waiting' && qrSvg !== null ? (
-            <img
+            <Image
               src={`data:image/svg+xml;utf8,${encodeURIComponent(qrSvg)}`}
               alt="Stackr Link pairing QR code"
+              width={192}
+              height={192}
+              unoptimized
               className="h-48 w-48 rounded-lg bg-white p-2"
             />
           ) : (

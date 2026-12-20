@@ -225,7 +225,7 @@ describe('extension RPC router', () => {
       recipientAddress: stxRecipient,
       amountMicroStx: 2_000_000n,
       feeMicroStx: 180n,
-      nonce: 0n,
+      nonce: 7n,
     });
     const transfer = router.handleRpc({
       origin: 'https://stackr.ie',
@@ -234,6 +234,8 @@ describe('extension RPC router', () => {
     });
     const stxRequest = await vi.waitUntil(() => router.listPendingApprovals()[0]);
     expect(stxRequest.payloadDisplay).toContain(`Send 2 STX to ${stxRecipient}`);
+    expect(stxRequest.payloadDisplay).toContain('Nonce: 7');
+    expect(stxRequest.payloadDisplay).toContain('Network fee: 0.00018 STX');
     await router.resolveApproval(stxRequest.id, false);
     await expect(transfer).rejects.toThrow('User rejected');
   });

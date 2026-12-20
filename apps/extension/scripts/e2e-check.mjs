@@ -46,6 +46,18 @@ function startTestDappServer() {
     <meta charset="utf-8" />
     <title>Stackr Extension Provider E2E</title>
     <script>
+      window.__atDocumentStart = {
+        ethereum: Boolean(window.ethereum) && window.ethereum.isStackr === true,
+        btc: Boolean(window.btc) && window.btc.isStackr === true,
+        solana:
+          Boolean(window.phantom) &&
+          Boolean(window.phantom.solana) &&
+          window.phantom.solana.isStackr === true &&
+          Boolean(window.stackr) &&
+          Boolean(window.stackr.solana),
+      };
+    </script>
+    <script>
       window.__eip6963Announcements = [];
       window.addEventListener('eip6963:announceProvider', function (event) {
         if (event && event.detail && event.detail.info) {
@@ -188,6 +200,29 @@ async function run() {
 
     await dappPage.goto(dappServer.url, { waitUntil: 'load' });
     await dappPage.waitForFunction(() => Boolean(window.stackr), { timeout: 10_000 });
+
+    // The first inline script in <head> already sees the providers: they are
+    // installed at document_start, before any page script runs.
+    const atDocumentStart = await dappPage.evaluate(() => window.__atDocumentStart);
+    assert(
+      atDocumentStart.ethereum && atDocumentStart.btc && atDocumentStart.solana,
+      `Expected window.ethereum, window.btc and the Solana providers before page scripts, got ${JSON.stringify(atDocumentStart)}`
+    );
+
+    // No extension file is web-accessible, so a site cannot fetch one to
+    // detect that Stackr is installed.
+    const inpageFetch = await dappPage.evaluate(async (url) => {
+      try {
+        const response = await fetch(url);
+        return `loaded ${response.status}`;
+      } catch {
+        return 'blocked';
+      }
+    }, `chrome-extension://${extensionId}/inpage.js`);
+    assert(
+      inpageFetch === 'blocked',
+      `Expected fetching inpage.js from a page to fail, got ${inpageFetch}`
+    );
 
     const providerCheck = await dappPage.evaluate(async () => {
       window.dispatchEvent(new Event('eip6963:requestProvider'));

@@ -1,9 +1,10 @@
 'use client';
 
 import { NarrowPage } from '@/components/narrow-page';
-import { getSupabaseBrowserClient } from '@/lib/supabase/client';
+import { loadSupabaseBrowserClient } from '@/lib/supabase/client';
+import { supabaseConfig } from '@/lib/supabase/config';
 import { Button, Callout, Card, Input } from '@stackr/ui';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 type LoginState =
   | { phase: 'idle' }
@@ -18,14 +19,26 @@ type LoginState =
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [state, setState] = useState<LoginState>({ phase: 'idle' });
-  const supabase = getSupabaseBrowserClient();
+  const configured = supabaseConfig() !== null;
+
+  // Fetch the auth SDK after first paint so it is usually ready by submit.
+  useEffect(() => {
+    if (configured) {
+      loadSupabaseBrowserClient().catch(() => undefined);
+    }
+  }, [configured]);
 
   async function sendMagicLink(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setState({ phase: 'sending' });
+    const supabase = await loadSupabaseBrowserClient().catch(() => null);
     if (supabase === null) {
+      setState({
+        phase: 'error',
+        message: 'Sign-in could not load. Check your connection and try again.',
+      });
       return;
     }
-    setState({ phase: 'sending' });
     const { error } = await supabase.auth.signInWithOtp({
       email,
       options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
@@ -41,7 +54,7 @@ export default function LoginPage() {
         account needed.
       </p>
 
-      {supabase === null ? (
+      {!configured ? (
         <Callout variant="info">
           Sign-in isn&apos;t set up for this deployment yet — it only unlocks liquidation alerts.
           Your portfolio itself never needed an account.

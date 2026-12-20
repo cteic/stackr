@@ -1,7 +1,7 @@
 'use client';
 
-import { createBrowserClient } from '@supabase/ssr';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { useEffect, useState } from 'react';
 
 import { supabaseConfig } from './config';
 
@@ -12,14 +12,58 @@ import { supabaseConfig } from './config';
  * export, which rules out middleware and dynamic route handlers, so auth runs
  * entirely client-side (PKCE magic-link, exchanged on /auth/callback). Server
  * components never read the session — the account surface is a client island.
+ *
+ * The SDK loads with `import()` on first use, so it stays out of the first-load
+ * JS of /account, /login and /auth/callback. Pages decide whether accounts are
+ * configured synchronously with `supabaseConfig()` and await the client after
+ * first paint.
  */
-let cached: SupabaseClient | null | undefined;
+let pending: Promise<SupabaseClient | null> | undefined;
 
-export function getSupabaseBrowserClient(): SupabaseClient | null {
-  if (cached !== undefined) {
-    return cached;
+export function loadSupabaseBrowserClient(): Promise<SupabaseClient | null> {
+  if (pending !== undefined) {
+    return pending;
   }
   const config = supabaseConfig();
-  cached = config === null ? null : createBrowserClient(config.url, config.anonKey);
-  return cached;
+  if (config === null) {
+    pending = Promise.resolve(null);
+    return pending;
+  }
+  pending = import('@supabase/ssr').then(
+    ({ createBrowserClient }) => createBrowserClient(config.url, config.anonKey),
+    (cause: unknown) => {
+      // Forget a failed chunk load so the next call can retry it.
+      pending = undefined;
+      throw cause;
+    }
+  );
+  return pending;
+}
+
+export type SupabaseClientState =
+  { phase: 'loading' } | { phase: 'ready'; client: SupabaseClient } | { phase: 'unavailable' };
+
+/** The browser client as React state: `loading` until the SDK chunk arrives. */
+export function useSupabaseBrowserClient(): SupabaseClientState {
+  const [state, setState] = useState<SupabaseClientState>({ phase: 'loading' });
+
+  useEffect(() => {
+    let cancelled = false;
+    loadSupabaseBrowserClient()
+      .then((client) => {
+        if (!cancelled) {
+          setState(client === null ? { phase: 'unavailable' } : { phase: 'ready', client });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setState({ phase: 'unavailable' });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return state;
 }
