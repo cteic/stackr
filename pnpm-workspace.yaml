@@ -108,6 +108,12 @@ overrides:
 # silence a fixable advisory.
 auditConfig:
   ignoreGhsas:
+    # zod memory exhaustion on unbounded arrays, fixed only in zod 4.6.6. Checked
+    # 2026-12-20: our own zod is 4.6.7. The flagged copies are zod 3.22.4, pinned
+    # exactly by @reown/appkit-wallet (1.7.8 via wagmi, 1.7.17 via @stacks/connect),
+    # and its latest release 2.0.0 still pins 3.22.4. No 3.x release has the fix,
+    # and overriding to zod 4 would hand v4 to code written for the v3 API.
+    # Remove once @reown/appkit-wallet moves to a patched zod.
     - GHSA-mrhx-c7xc-m3w5
 
 packageExtensions:
