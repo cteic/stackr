@@ -29,6 +29,7 @@ export const PopupCommandSchema = z.discriminatedUnion('type', [
     amountText: z.string(),
     feeTier: z.optional(BtcFeeTierSchema),
     memo: z.optional(z.string()),
+    max: z.optional(z.boolean()),
   }),
   z.object({
     type: z.literal('confirmSend'),
@@ -103,6 +104,8 @@ export const SendQuoteViewSchema = z.object({
   quoteId: z.string(),
   chain: WalletChainSchema,
   recipient: z.string(),
+  /** The quoted amount as exact decimal text, so the form can show what Max chose. */
+  amountText: z.optional(z.string()),
   amountLabel: z.string(),
   feeLabel: z.string(),
   details: z.array(z.object({ label: z.string(), value: z.string() })),
@@ -111,6 +114,10 @@ export const SendQuoteViewSchema = z.object({
   protectionNotice: z.nullable(z.string()),
   /** Confirm stays disabled until the user ticks the notice. */
   requiresAcknowledgement: z.boolean(),
+  /** Set on a max send: what the review explains about the amount. */
+  maxNote: z.optional(z.string()),
+  /** A plain one-line notice the review shows, such as a SOL send that empties the account. */
+  notice: z.optional(z.string()),
 });
 
 export type SendQuoteView = z.infer<typeof SendQuoteViewSchema>;

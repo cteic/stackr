@@ -5,6 +5,7 @@ import '@ethersproject/shims';
 
 import { Buffer } from 'buffer';
 import { readPrivyConfig } from '@/lib/privy-config';
+import { applySolanaRpcConfig } from '@/lib/solana-rpc-config';
 import { LocalWalletStateProvider, PrivyWalletStateProvider } from '@/lib/wallet-state-context';
 import { PrivyProvider } from '@privy-io/expo';
 import { terminalDark, WalletUiProvider } from '@stackr/wallet-ui';
@@ -15,6 +16,7 @@ import { useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 Object.assign(globalThis, { Buffer });
+applySolanaRpcConfig();
 
 function AppShell() {
   return (
