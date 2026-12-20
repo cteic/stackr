@@ -150,6 +150,7 @@ describe('SendPanel', () => {
       protectionNotice: null,
       requiresAcknowledgement: false,
       maxNote: 'Max sends everything except the fee, so this account is left with 0 SOL.',
+      notice: 'This empties your Solana account. It reopens when it next receives SOL.',
     };
     const cmds = commands([]);
     cmds.quote = vi.fn(() => Promise.resolve(maxQuote));
@@ -175,6 +176,7 @@ describe('SendPanel', () => {
       max: true,
     });
     expect(screen.getByText(maxQuote.maxNote ?? '')).toBeTruthy();
+    expect(screen.getByTestId('send-review-notice').textContent).toBe(maxQuote.notice);
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     await waitFor(() => {
       expect(screen.getByLabelText<HTMLInputElement>(/Amount/).value).toBe('1.999995');

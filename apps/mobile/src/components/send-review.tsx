@@ -111,6 +111,8 @@ export interface SendReviewCardProps {
   busy: boolean;
   /** Set when BTC coin protection is the size rule only; the send needs an acknowledgement. */
   protectionNotice: string | null;
+  /** A plain one-line notice under the rows; it needs no acknowledgement. */
+  notice?: string;
   heuristicAcknowledged: boolean;
   onToggleHeuristicAck: () => void;
   unprotectedSpends: readonly UnprotectedSpend[];
@@ -138,6 +140,7 @@ export function SendReviewCard({
   symbol,
   busy,
   protectionNotice,
+  notice,
   heuristicAcknowledged,
   onToggleHeuristicAck,
   unprotectedSpends,
@@ -166,6 +169,12 @@ export function SendReviewCard({
           </Row>
         ))}
       </Col>
+
+      {notice === undefined ? null : (
+        <Value testID="send-review-notice" fontSize="2">
+          {notice}
+        </Value>
+      )}
 
       {protectionNotice === null ? null : (
         <Col gap="2">

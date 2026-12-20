@@ -3,6 +3,7 @@ import {
   decodeSuiTransactionData,
   formatOutpoint,
   resetSolRentExemptMinimumCache,
+  SOL_EMPTIES_ACCOUNT_NOTICE,
   SOL_NETWORK_BUSY_MESSAGE,
   SUI_GRAPHQL_URL,
   type BtcUtxoAssetIndexer,
@@ -360,9 +361,15 @@ describe('SOL max and rent', () => {
     await expect(
       quoteSend({ signer, chain: 'sol', recipient, baseUnits: 890_879n, feeTier: 'medium' })
     ).rejects.toThrow(/at least 0.00089088 SOL/);
-    await expect(
-      quoteSend({ signer, chain: 'sol', recipient, baseUnits: 890_880n, feeTier: 'medium' })
-    ).resolves.toMatchObject({ amountLamports: 890_880n });
+    const partial = await quoteSend({
+      signer,
+      chain: 'sol',
+      recipient,
+      baseUnits: 890_880n,
+      feeTier: 'medium',
+    });
+    expect(partial).toMatchObject({ amountLamports: 890_880n });
+    expect(partial.notice).toBeUndefined();
   });
 
   it('max empties the account, never leaving a balance below rent, and says so', async () => {
@@ -382,6 +389,7 @@ describe('SOL max and rent', () => {
       amountLamports: 1_999_995_000n,
       feeLamports: 5_000n,
       totalDebitLamports: 2_000_000_000n,
+      notice: SOL_EMPTIES_ACCOUNT_NOTICE,
     });
     expect(describeSendQuote(quote).at(-1)).toEqual({
       label: 'Max send',
@@ -391,6 +399,16 @@ describe('SOL max and rent', () => {
       status: 'accepted',
       txid: signature,
     });
+  });
+
+  it('a typed amount that leaves exactly 0 SOL gets the same notice', async () => {
+    const signer = await makeInitializedSigner();
+    const sender = (await signer.getAccount('sol', 0)).address;
+    const recipient = (await signer.getAccount('sol', 1)).address;
+    stubSol({ sender, senderLamports: 10_000_000, recipientLamports: 1, rent: networkRent });
+    await expect(
+      quoteSend({ signer, chain: 'sol', recipient, baseUnits: 9_995_000n, feeTier: 'medium' })
+    ).resolves.toMatchObject({ notice: SOL_EMPTIES_ACCOUNT_NOTICE });
   });
 
   it('max explains when an empty recipient needs more than the account holds', async () => {

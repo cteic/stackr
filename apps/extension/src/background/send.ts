@@ -36,6 +36,7 @@ import {
   selectProtectedCoinTransferUtxos,
   SOL_BASE_FEE_LAMPORTS,
   SOL_MAX_SEND_NOTE,
+  solEmptiesAccountNotice,
   solRentProblem,
   SUI_MAX_SEND_NOTE,
   unconfiguredUtxoAssetIndexer,
@@ -359,6 +360,10 @@ function btcLabel(sats: bigint): string {
   return `${formatBaseUnitsExact(sats, BTC_DECIMALS)} BTC (${sats.toString()} sats)`;
 }
 
+function noticeField(notice: string | null): { notice?: string } {
+  return notice === null ? {} : { notice };
+}
+
 function solLabel(lamports: bigint): string {
   return `${formatBaseUnitsExact(lamports, SOL_DECIMALS)} SOL`;
 }
@@ -655,6 +660,9 @@ export function createSendService(deps: {
             recipient,
             amountText: formatBaseUnitsExact(amountLamports, SOL_DECIMALS),
             ...(input.max === true ? { maxNote: SOL_MAX_SEND_NOTE } : {}),
+            ...noticeField(
+              solEmptiesAccountNotice({ balanceLamports, amountLamports, feeLamports })
+            ),
             amountLabel: `${formatBaseUnitsExact(amountLamports, SOL_DECIMALS)} SOL`,
             feeLabel: `${formatBaseUnitsExact(feeLamports, SOL_DECIMALS)} SOL`,
             details: [],

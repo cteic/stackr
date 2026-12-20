@@ -265,6 +265,8 @@ export {
 } from './sol-rpc.js';
 export {
   ETH_MAX_SEND_NOTE,
+  SOL_EMPTIES_ACCOUNT_NOTICE,
+  solEmptiesAccountNotice,
   SOL_MAX_SEND_NOTE,
   SUI_MAX_SEND_NOTE,
   btcNoChangeFeeSats,

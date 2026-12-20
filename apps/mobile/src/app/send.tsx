@@ -627,6 +627,7 @@ export default function SendScreen() {
                 symbol={meta.symbol}
                 busy={busy}
                 protectionNotice={protectionNoticeFor(quoteState.quote)}
+                notice={quoteState.quote.notice}
                 heuristicAcknowledged={heuristicAck}
                 onToggleHeuristicAck={() => setHeuristicAck((current) => !current)}
                 unprotectedSpends={

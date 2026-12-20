@@ -52,6 +52,7 @@ import {
   SOL_BASE_FEE_LAMPORTS,
   SOL_MAX_SEND_NOTE,
   SOL_RENT_EXEMPT_FALLBACK_LAMPORTS,
+  solEmptiesAccountNotice,
   solRentProblem,
   SUI_MAX_SEND_NOTE,
   unconfiguredUtxoAssetIndexer,
@@ -204,6 +205,8 @@ export interface UnprotectedSpend {
 export type SendQuote = SendQuoteByChain & {
   /** Set on a max send: what the review explains about the amount. */
   maxNote?: string;
+  /** A one-line notice the review shows on its own, such as a SOL send that empties the account. */
+  notice?: string;
 };
 
 type SendQuoteByChain =
@@ -430,7 +433,18 @@ async function quoteSol(params: QuoteSendParams): Promise<SendQuote> {
     feeLamports: SOL_BASE_FEE_LAMPORTS,
     totalDebitLamports: amountLamports + SOL_BASE_FEE_LAMPORTS,
     ...(params.max === true ? { maxNote: SOL_MAX_SEND_NOTE } : {}),
+    ...noticeField(
+      solEmptiesAccountNotice({
+        balanceLamports: balance,
+        amountLamports,
+        feeLamports: SOL_BASE_FEE_LAMPORTS,
+      })
+    ),
   };
+}
+
+function noticeField(notice: string | null): { notice?: string } {
+  return notice === null ? {} : { notice };
 }
 
 async function quoteSui(params: QuoteSendParams): Promise<SendQuote> {

@@ -14,6 +14,28 @@ import { estimateTaprootVbytes, type BtcUtxo } from './btc-send.js';
 export const SOL_MAX_SEND_NOTE =
   'Max sends everything except the fee, so this account is left with 0 SOL. Solana closes an empty account; it can still receive SOL later.';
 
+/** Shown on the review of any SOL send that leaves the sender's account at 0 SOL. */
+export const SOL_EMPTIES_ACCOUNT_NOTICE =
+  'This empties your Solana account. It reopens when it next receives SOL.';
+
+/**
+ * The review notice for a SOL send, from the quote alone: the notice when the
+ * balance minus the amount and the fee is exactly 0 lamports, otherwise null.
+ * A send that would leave a balance above 0 but below rent is refused before
+ * review, so 0 is the only way a reviewed send drops the sender below rent.
+ */
+export function solEmptiesAccountNotice(params: {
+  balanceLamports: bigint;
+  amountLamports: bigint;
+  feeLamports: bigint;
+}): string | null {
+  const { balanceLamports, amountLamports, feeLamports } = params;
+  if (balanceLamports < 0n || amountLamports < 0n || feeLamports < 0n) {
+    throw new RangeError('SOL amounts must not be negative');
+  }
+  return balanceLamports - amountLamports - feeLamports === 0n ? SOL_EMPTIES_ACCOUNT_NOTICE : null;
+}
+
 /** Shown on the review of an ETH max send, where the fee is a cap. */
 export const ETH_MAX_SEND_NOTE =
   'Max reserves the most the fee can be. Whatever the fee does not use stays in your wallet.';

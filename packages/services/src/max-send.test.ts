@@ -9,6 +9,8 @@ import {
   maxSolSend,
   maxStxSend,
   maxSuiSend,
+  SOL_EMPTIES_ACCOUNT_NOTICE,
+  solEmptiesAccountNotice,
   solRentProblem,
 } from './max-send.js';
 
@@ -235,5 +237,40 @@ describe('solRentProblem', () => {
       kind: 'recipient-below-rent',
     });
     expect(solRentProblem({ ...empty, amountLamports: 890_880n })).toBe(null);
+  });
+});
+
+describe('solEmptiesAccountNotice', () => {
+  it('gives the notice only when the send leaves exactly 0 lamports', () => {
+    expect(
+      solEmptiesAccountNotice({
+        balanceLamports: 2_000_000_000n,
+        amountLamports: 1_999_995_000n,
+        feeLamports: 5_000n,
+      })
+    ).toBe(SOL_EMPTIES_ACCOUNT_NOTICE);
+    expect(SOL_EMPTIES_ACCOUNT_NOTICE).toBe(
+      'This empties your Solana account. It reopens when it next receives SOL.'
+    );
+    expect(
+      solEmptiesAccountNotice({
+        balanceLamports: 2_000_000_000n,
+        amountLamports: 1_999_994_999n,
+        feeLamports: 5_000n,
+      })
+    ).toBeNull();
+    expect(
+      solEmptiesAccountNotice({
+        balanceLamports: 10_000_000n,
+        amountLamports: 1_000_000n,
+        feeLamports: 5_000n,
+      })
+    ).toBeNull();
+  });
+
+  it('refuses negative amounts', () => {
+    expect(() =>
+      solEmptiesAccountNotice({ balanceLamports: -1n, amountLamports: 0n, feeLamports: 0n })
+    ).toThrow(RangeError);
   });
 });

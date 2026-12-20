@@ -116,6 +116,8 @@ export const SendQuoteViewSchema = z.object({
   requiresAcknowledgement: z.boolean(),
   /** Set on a max send: what the review explains about the amount. */
   maxNote: z.optional(z.string()),
+  /** A plain one-line notice the review shows, such as a SOL send that empties the account. */
+  notice: z.optional(z.string()),
 });
 
 export type SendQuoteView = z.infer<typeof SendQuoteViewSchema>;

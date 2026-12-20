@@ -3,6 +3,7 @@ import {
   ETH_MAX_SEND_NOTE,
   EthFeeAboveQuoteError,
   formatOutpoint,
+  SOL_EMPTIES_ACCOUNT_NOTICE,
   SOL_MAX_SEND_NOTE,
   SUI_MAX_SEND_NOTE,
   type BroadcastOutcome,
@@ -624,10 +625,18 @@ describe('extension max send', () => {
       feeLabel: '0.000005 SOL',
       totalLabel: '2 SOL',
       maxNote: SOL_MAX_SEND_NOTE,
+      notice: SOL_EMPTIES_ACCOUNT_NOTICE,
     });
     await expect(
       sends.confirm(quote.quoteId, { acknowledgeHeuristic: false })
     ).resolves.toMatchObject({ status: 'accepted', txid: 'solsig' });
+
+    const funded = createSendService({ signer, network: solNetwork(10_000_000n, 1n) });
+    await expect(
+      funded.quote({ chain: 'sol', recipient, amountText: '0.009995' })
+    ).resolves.toMatchObject({ notice: SOL_EMPTIES_ACCOUNT_NOTICE });
+    const partial = await funded.quote({ chain: 'sol', recipient, amountText: '0.001' });
+    expect(partial.notice).toBeUndefined();
 
     const empty = createSendService({ signer, network: solNetwork(10_000_000n, 0n) });
     await expect(empty.quote({ chain: 'sol', recipient, amountText: '0.00095' })).rejects.toThrow(

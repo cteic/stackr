@@ -474,6 +474,12 @@ function SendReview({
         </div>
       ) : null}
 
+      {quote.notice !== undefined ? (
+        <div role="status" data-testid="send-review-notice" style={styles.muted}>
+          {quote.notice}
+        </div>
+      ) : null}
+
       {quote.protectionNotice !== null ? (
         <div style={{ ...styles.warningBox, display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div>{quote.protectionNotice}</div>
