@@ -52,7 +52,11 @@ async function mockEsplora(page: Page) {
   });
 }
 
-test('a Bitcoin activity row opens the in-app transaction page', async ({ page }) => {
+test('a Bitcoin activity row opens the in-app transaction page', async ({ page, browserName }) => {
+  test.skip(
+    browserName === 'webkit',
+    'CTE-364: page.route mocks do not reach this request in WebKit.'
+  );
   test.slow();
   await mockEsplora(page);
   await page.goto('/wallet/add');
