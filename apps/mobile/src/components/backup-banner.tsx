@@ -19,7 +19,7 @@ export function BackupBanner({ variant, onDismiss }: BackupBannerProps) {
   return (
     <Card borderColor={urgent ? 'destructive' : 'border'} gap="2">
       <Badge tone={urgent ? 'danger' : 'warning'}>
-        {urgent ? 'Back up your wallet — funds at risk' : 'Back up your wallet'}
+        {urgent ? 'Back up your wallet: funds at risk' : 'Back up your wallet'}
       </Badge>
       <Value tone="muted" fontSize="2">
         {urgent

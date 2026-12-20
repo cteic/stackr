@@ -87,7 +87,7 @@ function parsePayload<Schema extends z.ZodTypeAny>(
     const issues = result.error.issues
       .map((issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`)
       .join('; ');
-    throw new SignerError(signerErrorCodes.invalidPayload, `Invalid payload — ${issues}`);
+    throw new SignerError(signerErrorCodes.invalidPayload, `Invalid payload: ${issues}`);
   }
   return result.data;
 }
@@ -135,7 +135,7 @@ export function createSigner(storage: SecureStorage): StackrSigner {
     if ((await storage.get(MNEMONIC_STORAGE_KEY)) !== null) {
       throw new SignerError(
         signerErrorCodes.alreadyInitialized,
-        'Signer is already initialized — wipe() first to replace the wallet'
+        'Signer is already initialized. Call wipe() first to replace the wallet'
       );
     }
     await storage.set(MNEMONIC_STORAGE_KEY, mnemonic.normalize('NFKD').trim());

@@ -4,7 +4,7 @@ import { SITE_NAME } from '@/lib/site';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: `Support — ${SITE_NAME}`,
+  title: `Support | ${SITE_NAME}`,
   description:
     'Get help with stackr.ie and the Stackr Wallet app: contact support and read answers on connecting wallets, alerts, non-custodial keys, deleting your account and recovery phrases.',
   alternates: { canonical: '/support' },

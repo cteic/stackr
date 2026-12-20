@@ -6,7 +6,7 @@ import type { Metadata } from 'next';
 // A server-rendered page can carry its own metadata; the layout.tsx indirection
 // the client-rendered routes use is not needed here.
 export const metadata: Metadata = {
-  title: `Privacy Policy — ${SITE_NAME}`,
+  title: `Privacy Policy | ${SITE_NAME}`,
   description:
     'What Stackr and the Stackr Wallet app store, what never leaves your device, which third parties see a public address, and how to delete your data.',
   alternates: { canonical: '/privacy' },

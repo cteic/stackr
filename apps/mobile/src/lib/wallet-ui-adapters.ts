@@ -94,7 +94,7 @@ export function derivePortfolioTotal(params: {
     hasError || (balances?.length ?? 0) < accountCount || pricedCount < (balances?.length ?? 0);
 
   if (pricedCount === 0 && missingData) {
-    return { totalFiat: 0, displayText: '—', isIncomplete: true };
+    return { totalFiat: 0, displayText: '-', isIncomplete: true };
   }
 
   return {

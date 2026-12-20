@@ -133,7 +133,7 @@ function LabsContent() {
       <Header />
       <main className="page-shell flex flex-col gap-5">
         <div>
-          <h1 className="text-2xl font-bold">Controller pattern — Labs</h1>
+          <h1 className="text-2xl font-bold">Controller pattern · Labs</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             A faithful-minimal mirror of MetaMask&apos;s controller/messenger pattern. Change a
             preference and watch the portfolio re-derive through the messenger.
@@ -142,7 +142,7 @@ function LabsContent() {
 
         <Callout variant="warning">
           Experimental sandbox. These controllers are self-contained and not connected to the rest
-          of Stackr — the dashboard still runs on Jotai + React Query. See ADR 0013.
+          of Stackr. The dashboard still runs on Jotai + React Query. See ADR 0013.
         </Callout>
 
         <Link href="/labs/lightning" className="w-fit rounded-sm text-sm underline">
@@ -205,7 +205,7 @@ function LabsContent() {
 
           <p className="text-sm text-muted-foreground">
             One {`{ status, accounts, chains }`} entry per source. Connecting a wallet flows in
-            through the adapter and re-aggregates the portfolio below — through the messenger, with
+            through the adapter and re-aggregates the portfolio below, through the messenger, with
             no reference between the two controllers.
           </p>
 
@@ -280,7 +280,7 @@ function LabsContent() {
 
           {walletRefs.length === 0 && !hasOnlyDemoWallets && (
             <p className="text-sm text-muted-foreground">
-              No watched wallets yet — add some on the dashboard, then refresh here to aggregate
+              No watched wallets yet. Add some on the dashboard, then refresh here to aggregate
               them.
             </p>
           )}
@@ -343,7 +343,7 @@ function LabsContent() {
 
           {walletRefs.length === 0 && !hasOnlyDemoWallets && (
             <p className="text-sm text-muted-foreground">
-              No watched wallets yet — add some on the dashboard, or connect a source above.
+              No watched wallets yet. Add some on the dashboard, or connect a source above.
             </p>
           )}
           {hasOnlyDemoWallets && <DemoWalletsNote />}

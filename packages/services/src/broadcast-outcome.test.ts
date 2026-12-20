@@ -20,7 +20,7 @@ describe('broadcast outcomes', () => {
     stubFetch(async () => new Response('dust', { status: 400, statusText: 'Bad Request' }));
     await expect(broadcastBtcTxOutcome('deadbeef')).resolves.toEqual({
       status: 'rejected',
-      reason: 'Failed to broadcast BTC transaction: 400 Bad Request — dust',
+      reason: 'Failed to broadcast BTC transaction: 400 Bad Request: dust',
       httpStatus: 400,
     });
   });

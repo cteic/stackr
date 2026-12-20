@@ -29,7 +29,7 @@ function TxRowList({ title, rows }: TxRowListProps) {
               {row.isMine && <span className="ml-2 font-sans text-primary">(yours)</span>}
             </span>
             <span className="shrink-0 font-mono">
-              {row.amountText === null ? '—' : `${row.amountText} BTC`}
+              {row.amountText === null ? '-' : `${row.amountText} BTC`}
             </span>
           </li>
         ))}

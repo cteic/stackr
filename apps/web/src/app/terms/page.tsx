@@ -4,7 +4,7 @@ import { SITE_NAME } from '@/lib/site';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: `Terms of Service — ${SITE_NAME}`,
+  title: `Terms of Service | ${SITE_NAME}`,
   description:
     'The terms for using stackr.ie and the Stackr Wallet app: an informational tool and non-custodial signer, not financial advice, not an exchange, no custody.',
   alternates: { canonical: '/terms' },
