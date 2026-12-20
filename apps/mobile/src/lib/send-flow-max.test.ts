@@ -1,10 +1,13 @@
+import { Buffer } from 'buffer';
 import {
+  decodeSuiTransactionData,
   formatOutpoint,
   resetSolRentExemptMinimumCache,
   SOL_NETWORK_BUSY_MESSAGE,
   SUI_GRAPHQL_URL,
   type BtcUtxoAssetIndexer,
 } from '@stackr/services';
+import { isHex, parseTransaction } from 'viem';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createSigner } from './contracts/signer';
@@ -64,6 +67,39 @@ function firstParam(init: RequestInit | undefined): string {
   return '';
 }
 
+/** Output values of a raw BTC transaction, read straight from its bytes. */
+function btcOutputValues(rawHex: string): bigint[] {
+  const bytes = Buffer.from(rawHex, 'hex');
+  let at = 4;
+  const varint = (): number => {
+    const first = bytes[at] ?? 0;
+    at += 1;
+    if (first < 0xfd) return first;
+    if (first === 0xfd) {
+      const value = bytes.readUInt16LE(at);
+      at += 2;
+      return value;
+    }
+    throw new Error('varint wider than 2 bytes is not expected in this test');
+  };
+  if (bytes[at] === 0 && bytes[at + 1] === 1) at += 2;
+  const inputs = varint();
+  for (let i = 0; i < inputs; i += 1) {
+    at += 36;
+    const scriptLength = varint();
+    at += scriptLength + 4;
+  }
+  const outputs = varint();
+  const values: bigint[] = [];
+  for (let i = 0; i < outputs; i += 1) {
+    values.push(bytes.readBigUInt64LE(at).valueOf());
+    at += 8;
+    const scriptLength = varint();
+    at += scriptLength;
+  }
+  return values;
+}
+
 afterEach(() => {
   vi.restoreAllMocks();
   resetSolRentExemptMinimumCache();
@@ -95,7 +131,8 @@ describe('BTC max', () => {
   it('spends every clean coin with no change and signs the quoted amount', async () => {
     const signer = await makeInitializedSigner();
     const txid = 'c'.repeat(64);
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const broadcasts: string[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = urlOf(input);
       if (url.endsWith('/utxo')) {
         return Response.json([
@@ -104,7 +141,10 @@ describe('BTC max', () => {
         ]);
       }
       if (url.endsWith('/fee-estimates')) return Response.json({ '6': 5 });
-      if (url.endsWith('/tx')) return new Response(txid);
+      if (url.endsWith('/tx')) {
+        broadcasts.push(String(init?.body ?? ''));
+        return new Response(txid);
+      }
       throw new Error(`unexpected url ${url}`);
     });
 
@@ -129,6 +169,9 @@ describe('BTC max', () => {
       status: 'accepted',
       txid,
     });
+    // The signed transaction pays the quoted amount in one output, with no change.
+    expect(broadcasts).toHaveLength(1);
+    expect(btcOutputValues(broadcasts[0] ?? '')).toEqual([249_155n]);
   });
 });
 
@@ -184,6 +227,7 @@ describe('ETH max', () => {
   it('sends the balance minus the most the fee can be, and explains it', async () => {
     const signer = await makeInitializedSigner();
     const hash = `0x${'e'.repeat(64)}`;
+    const raws: string[] = [];
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
       const method = rpcMethod(init);
       const reply = (result: unknown) => Response.json({ jsonrpc: '2.0', id: 1, result });
@@ -193,7 +237,10 @@ describe('ETH max', () => {
       if (method === 'eth_getTransactionCount') return reply('0x3');
       if (method === 'eth_getBlockByNumber') return reply({ baseFeePerGas: '0x3b9aca00' });
       if (method === 'eth_maxPriorityFeePerGas') return reply('0x3b9aca00');
-      if (method === 'eth_sendRawTransaction') return reply(hash);
+      if (method === 'eth_sendRawTransaction') {
+        raws.push(firstParam(init));
+        return reply(hash);
+      }
       throw new Error(`unexpected ETH RPC method ${method}`);
     });
     const quote = await quoteSend({
@@ -213,6 +260,45 @@ describe('ETH max', () => {
       status: 'accepted',
       txid: hash,
     });
+    const raw = raws[0] ?? '';
+    if (!isHex(raw)) throw new Error('no ETH broadcast');
+    const signed = parseTransaction(raw);
+    expect(signed).toMatchObject({
+      to: ETH_RECIPIENT.toLowerCase(),
+      value: 99_937_000_000_000_000n,
+      gas: 21_000n,
+      maxFeePerGas: 3_000_000_000n,
+      maxPriorityFeePerGas: 1_000_000_000n,
+      chainId: 1,
+    });
+    // The signed value plus the most the fee can be is exactly the balance.
+    expect((signed.value ?? 0n) + 21_000n * (signed.maxFeePerGas ?? 0n)).toBe(10n ** 17n);
+  });
+
+  it('refuses Max while an earlier send is still pending', async () => {
+    const signer = await makeInitializedSigner();
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
+      const method = rpcMethod(init);
+      const body = bodyOf(init);
+      const tag =
+        typeof body === 'object' && body !== null && 'params' in body && Array.isArray(body.params)
+          ? body.params[1]
+          : '';
+      const reply = (result: unknown) => Response.json({ jsonrpc: '2.0', id: 1, result });
+      if (method === 'eth_chainId') return reply('0x1');
+      if (method === 'eth_getTransactionCount') return reply(tag === 'pending' ? '0x4' : '0x3');
+      throw new Error(`unexpected ETH RPC method ${method}`);
+    });
+    await expect(
+      quoteSend({
+        signer,
+        chain: 'eth',
+        recipient: ETH_RECIPIENT,
+        baseUnits: 0n,
+        feeTier: 'medium',
+        max: true,
+      })
+    ).rejects.toThrow(/still pending/);
   });
 });
 
@@ -339,6 +425,7 @@ describe('SUI max', () => {
   it('sends the coin total minus the dry-run gas budget, and signs that budget', async () => {
     const signer = await makeInitializedSigner();
     const recipient = (await signer.getAccount('sui', 1)).address;
+    const executed: unknown[] = [];
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       expect(urlOf(input)).toBe(SUI_GRAPHQL_URL);
       const body = bodyOf(init);
@@ -385,6 +472,9 @@ describe('SUI max', () => {
         });
       }
       if (query.includes('executeTransaction')) {
+        if (typeof body === 'object' && body !== null && 'variables' in body) {
+          executed.push(body.variables);
+        }
         return Response.json({
           data: { executeTransaction: { effects: { digest, status: 'SUCCESS' } } },
         });
@@ -409,5 +499,18 @@ describe('SUI max', () => {
       txid: digest,
     });
     expect(signSpy).toHaveBeenCalledTimes(1);
+    const variables = executed[0];
+    const txBase64 =
+      typeof variables === 'object' && variables !== null && 'tx' in variables
+        ? String(variables.tx)
+        : '';
+    const decoded = decodeSuiTransactionData(Buffer.from(txBase64, 'base64'));
+    expect(decoded).toMatchObject({ gasPriceMist: 100n, gasBudgetMist: 3_114_000n });
+    const amounts = decoded.pureInputs
+      .filter((input) => input.length === 8)
+      .map((input) => Buffer.from(input).readBigUInt64LE(0).valueOf());
+    expect(amounts).toEqual([4_996_886_000n]);
+    // Amount plus budget is exactly the coin total.
+    expect((amounts[0] ?? 0n) + decoded.gasBudgetMist).toBe(5_000_000_000n);
   });
 });
