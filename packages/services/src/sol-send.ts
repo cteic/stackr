@@ -86,8 +86,13 @@ async function callSolRpc(method: string, params: readonly unknown[]): Promise<u
  */
 export const SOL_RENT_EXEMPT_FALLBACK_LAMPORTS = 890_880n;
 
-/** Above 1 SOL for an empty account means a broken or hostile RPC. */
-const SOL_RENT_EXEMPT_SANITY_MAX_LAMPORTS = 1_000_000_000n;
+/**
+ * Range a network rent minimum must fall in to be used: half to ten times the
+ * fallback. Rent has not moved in years, so a value outside it means a broken
+ * or hostile RPC, and the fallback is used instead.
+ */
+export const SOL_RENT_EXEMPT_MIN_ACCEPTED_LAMPORTS = SOL_RENT_EXEMPT_FALLBACK_LAMPORTS / 2n;
+export const SOL_RENT_EXEMPT_MAX_ACCEPTED_LAMPORTS = SOL_RENT_EXEMPT_FALLBACK_LAMPORTS * 10n;
 
 const SolRentExemptMinimumSchema = z.union([
   z.number().int().nonnegative(),
@@ -109,9 +114,9 @@ export function resetSolRentExemptMinimumCache(): void {
 /**
  * The rent-exempt minimum for a 0-byte account, from
  * `getMinimumBalanceForRentExemption(0)`. Read once per session and cached.
- * On any failure (network, 429, a value that fails the schema or the sanity
- * range) it returns `SOL_RENT_EXEMPT_FALLBACK_LAMPORTS` and tries again next
- * time.
+ * On any failure (network, 429, a value that fails the schema, or one outside
+ * half to ten times the fallback) it returns `SOL_RENT_EXEMPT_FALLBACK_LAMPORTS`,
+ * caches nothing, and asks again next time.
  */
 export async function fetchSolRentExemptMinimum(): Promise<bigint> {
   if (rentExemptMinimum !== null) return rentExemptMinimum;
@@ -120,7 +125,10 @@ export async function fetchSolRentExemptMinimum(): Promise<bigint> {
     const parsed = SolRentExemptMinimumSchema.safeParse(raw);
     if (!parsed.success) return SOL_RENT_EXEMPT_FALLBACK_LAMPORTS;
     const lamports = BigInt(parsed.data);
-    if (lamports < 1n || lamports > SOL_RENT_EXEMPT_SANITY_MAX_LAMPORTS) {
+    if (
+      lamports < SOL_RENT_EXEMPT_MIN_ACCEPTED_LAMPORTS ||
+      lamports > SOL_RENT_EXEMPT_MAX_ACCEPTED_LAMPORTS
+    ) {
       return SOL_RENT_EXEMPT_FALLBACK_LAMPORTS;
     }
     rentExemptMinimum = lamports;

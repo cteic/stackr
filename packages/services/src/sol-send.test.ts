@@ -165,6 +165,8 @@ describe('fetchSolRentExemptMinimum', () => {
       () => new Response('busy', { status: 429 }),
       () => Response.json({ jsonrpc: '2.0', id: 1, result: -1 }),
       () => Response.json({ jsonrpc: '2.0', id: 1, result: 0 }),
+      () => Response.json({ jsonrpc: '2.0', id: 1, result: 445_439 }),
+      () => Response.json({ jsonrpc: '2.0', id: 1, result: 8_908_801 }),
       () => Response.json({ jsonrpc: '2.0', id: 1, result: 2_000_000_000 }),
       () => Response.json({ jsonrpc: '2.0', id: 1, result: 'lots' }),
       () => Response.json({ jsonrpc: '2.0', id: 1, error: { code: -32601, message: 'nope' } }),
@@ -175,6 +177,25 @@ describe('fetchSolRentExemptMinimum', () => {
       expect(fetchMock).toHaveBeenCalledTimes(1);
     }
     expect(cachedSolRentExemptMinimum()).toBe(890_880n);
+  });
+});
+
+describe('fetchSolRentExemptMinimum range', () => {
+  afterEach(() => {
+    resetSolRentExemptMinimumCache();
+  });
+
+  it('accepts half and ten times the fallback, and asks again after a refused value', async () => {
+    for (const lamports of [445_440, 8_908_800]) {
+      resetSolRentExemptMinimumCache();
+      stubFetch(() => Response.json({ jsonrpc: '2.0', id: 1, result: lamports }));
+      await expect(fetchSolRentExemptMinimum()).resolves.toBe(BigInt(lamports));
+    }
+    resetSolRentExemptMinimumCache();
+    const refused = stubFetch(() => Response.json({ jsonrpc: '2.0', id: 1, result: 1 }));
+    await expect(fetchSolRentExemptMinimum()).resolves.toBe(890_880n);
+    await expect(fetchSolRentExemptMinimum()).resolves.toBe(890_880n);
+    expect(refused).toHaveBeenCalledTimes(2);
   });
 });
 
