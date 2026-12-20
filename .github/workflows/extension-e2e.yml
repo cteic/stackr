@@ -1,0 +1,56 @@
+name: Extension E2E
+
+# Loads the development build of the MV3 extension into a real Chromium and
+# drives it end to end (apps/extension/scripts/e2e-check.mjs). Runs only when
+# the extension, a package it bundles, or this workflow changes.
+#
+# The script launches Playwright's full Chromium (`channel: 'chromium'`) in
+# new headless mode, which loads extensions. The headless shell does not, so
+# do not switch the script to it.
+
+on:
+  pull_request:
+    paths:
+      - 'apps/extension/**'
+      - 'packages/signer/**'
+      - 'packages/services/**'
+      - 'packages/models/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/extension-e2e.yml'
+  push:
+    branches: [dev]
+    paths:
+      - 'apps/extension/**'
+      - 'packages/signer/**'
+      - 'packages/services/**'
+      - 'packages/models/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/extension-e2e.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  extension-e2e:
+    name: Extension E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/provision
+
+      - name: Build extension dependencies
+        run: pnpm turbo run build --filter=@stackr/extension^...
+
+      - name: Install Chromium
+        run: pnpm --filter @stackr/web exec playwright install --with-deps chromium
+
+      - name: Run extension E2E
+        run: pnpm --filter @stackr/extension test:e2e
