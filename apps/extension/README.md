@@ -29,6 +29,16 @@ pnpm --filter @stackr/extension build
 pnpm --filter @stackr/extension build:dev
 ```
 
+### Solana RPC endpoint
+
+Solana balances and sends use the public mainnet RPC, which rate-limits. A refused request shows "network busy, try again" rather than a generic failure. To use another endpoint, set `STACKR_SOLANA_RPC_URL` when building:
+
+```bash
+STACKR_SOLANA_RPC_URL=https://rpc.example.org pnpm --filter @stackr/extension build
+```
+
+The URL is inlined into the bundle, so it must not carry an API key. Only a plain `https` URL is used; one with a query string or credentials is ignored and the public endpoint stays.
+
 ## Browser check (manual)
 
 `pnpm --filter @stackr/extension test:e2e` builds `dist-dev/`, loads it into Playwright's Chromium in headless mode and runs vault setup, lock and unlock, provider injection, and the connect, reject and locked-account checks against a local page. Install the browser once with `pnpm --filter @stackr/web exec playwright install chromium`. Set `STACKR_E2E_CHROMIUM` to use another Chromium binary, or `STACKR_E2E_HEADED=1` to watch it run. It is not in CI yet: it has only been run on macOS.

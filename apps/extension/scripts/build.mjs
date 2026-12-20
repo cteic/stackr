@@ -25,6 +25,9 @@ const common = {
   platform: 'browser',
   define: {
     'process.env.NODE_ENV': '"production"',
+    // Optional Solana RPC endpoint. It is inlined into the bundle, so it must
+    // never carry a key; the app ignores a URL with a query or credentials.
+    __STACKR_SOLANA_RPC_URL__: JSON.stringify(process.env.STACKR_SOLANA_RPC_URL ?? ''),
   },
 };
 
