@@ -302,7 +302,7 @@
     html,
     * {
       scrollbar-width: thin;
-      scrollbar-color: var(--color-input) transparent;
+      scrollbar-color: var(--color-muted-foreground) transparent;
     }
   }
 
@@ -316,14 +316,14 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    background-color: var(--color-input);
+    background-color: var(--color-muted-foreground);
     border-radius: var(--radius-sm);
     border: 2px solid transparent;
     background-clip: content-box;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background-color: var(--color-muted-foreground);
+    background-color: var(--color-foreground);
   }
 
   ::-webkit-scrollbar-corner {
