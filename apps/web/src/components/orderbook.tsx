@@ -69,7 +69,7 @@ export function Orderbook({ orderbook, synthetic = false }: OrderbookProps) {
       {/* Asks (reversed so lowest ask is at bottom) */}
       <div>
         <div className="grid grid-cols-3 px-3 py-1 text-xs text-muted-foreground border-b">
-          <span>Price</span>
+          <span>Price (USD)</span>
           <span className="text-right">Amount</span>
           <span className="text-right">Total</span>
         </div>
