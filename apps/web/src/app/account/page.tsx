@@ -12,8 +12,8 @@ import { protocolsForChain } from '@/lib/alerts/protocols';
 import { subscribeToPush, unsubscribeFromPush } from '@/lib/alerts/push';
 import { FREE_SUBSCRIPTION_LIMIT, type AlertSubscriptionRow } from '@/lib/alerts/types';
 import { liveWallets } from '@/lib/live-wallets';
-import { getSupabaseBrowserClient } from '@/lib/supabase/client';
-import { vapidPublicKey } from '@/lib/supabase/config';
+import { useSupabaseBrowserClient } from '@/lib/supabase/client';
+import { supabaseConfig, vapidPublicKey } from '@/lib/supabase/config';
 import { walletsAtom } from '@/lib/wallet-store';
 import {
   Badge,
@@ -38,30 +38,46 @@ type PushStatus = 'unsupported' | 'off' | 'on';
  * optional — nothing else in the app depends on being signed in.
  */
 export default function AccountPage() {
-  const supabase = getSupabaseBrowserClient();
+  const configured = supabaseConfig() !== null;
 
   return (
     <NarrowPage align="top">
       <div className="space-y-6">
         <h1 className="text-2xl font-bold">Account</h1>
-        {supabase === null ? (
+        {configured ? (
+          <AccountBody />
+        ) : (
           <Callout variant="info">
             Sign-in isn&apos;t set up for this deployment yet — it only unlocks alerts and sync.
             Your portfolio itself never needed an account.
           </Callout>
-        ) : (
-          <AccountBody supabase={supabase} />
         )}
       </div>
     </NarrowPage>
   );
 }
 
-interface AccountBodyProps {
+function AccountBody() {
+  const state = useSupabaseBrowserClient();
+
+  if (state.phase === 'loading') {
+    return <p className="text-sm text-muted-foreground">Loading session…</p>;
+  }
+  if (state.phase === 'unavailable') {
+    return (
+      <Callout variant="error">
+        Sign-in could not load. Check your connection and reload the page.
+      </Callout>
+    );
+  }
+  return <AccountSession supabase={state.client} />;
+}
+
+interface AccountSessionProps {
   supabase: SupabaseClient;
 }
 
-function AccountBody({ supabase }: AccountBodyProps) {
+function AccountSession({ supabase }: AccountSessionProps) {
   const [user, setUser] = useState<User | null>(null);
   const [checked, setChecked] = useState(false);
 
