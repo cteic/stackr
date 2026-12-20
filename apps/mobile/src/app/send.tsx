@@ -21,6 +21,7 @@ import {
   moveKey,
   paymentKey,
   preQuoteError,
+  quoteAmountText,
   quoteProtectedCoinMove,
   quoteSend,
   rebroadcast,
@@ -36,7 +37,7 @@ import {
 import { useUncertainPayments } from '@/lib/uncertain-payments-singleton';
 import { useUnprotectedBtcAssets } from '@/lib/unprotected-assets-singleton';
 import type { UnprotectedAsset } from '@/lib/unprotected-assets-store';
-import { chainMeta } from '@stackr/models';
+import { chainMeta, validateAddress } from '@stackr/models';
 import type { ProtectedBtcCoin } from '@stackr/services';
 import { Badge, Button, Card, ChainBadge, Col, Field, Label, Row, Value } from '@stackr/wallet-ui';
 import * as Clipboard from 'expo-clipboard';
@@ -399,6 +400,38 @@ export default function SendScreen() {
     }
   }, [confirmingUnprotect, unprotectAssets, resetQuote]);
 
+  const handleMax = useCallback(async (): Promise<void> => {
+    const trimmed = recipient.trim();
+    if (!validateAddress(chain, trimmed).valid || busy) return;
+    setError(null);
+    setResult(null);
+    setHeuristicAck(false);
+    setUnprotectedAck(false);
+    setQuoteState({ status: 'loading' });
+    const run = await runQuote(quoteSequencer, () =>
+      quoteSend({
+        signer: getSigner(),
+        chain,
+        recipient: trimmed,
+        baseUnits: 0n,
+        feeTier,
+        memo,
+        unprotectedAssetIds,
+        max: true,
+      })
+    );
+    if (run.status === 'stale') return;
+    // The field shows the quoted amount, so the review and the form agree.
+    if (run.status === 'ready') setAmountText(quoteAmountText(run.quote));
+    setQuoteState(run);
+  }, [recipient, chain, busy, feeTier, memo, unprotectedAssetIds, quoteSequencer]);
+
+  const maxDisabled =
+    !validateAddress(chain, recipient.trim()).valid ||
+    busy ||
+    quoteState.status === 'loading' ||
+    btcPaused;
+
   const reviewDisabled =
     !validation.ok ||
     formError !== null ||
@@ -497,6 +530,23 @@ export default function SendScreen() {
                 required
                 disabled={fieldsLocked}
               />
+
+              {quoteState.status === 'ready' ? null : (
+                <Row gap="2" alignItems="center">
+                  <Button
+                    testID="send-max"
+                    variant="secondary"
+                    size="sm"
+                    disabled={maxDisabled}
+                    onPress={() => void handleMax()}
+                  >
+                    Max
+                  </Button>
+                  <Value tone="muted" fontSize="2" flexShrink={1}>
+                    {`Fills the most you can send after the ${meta.symbol} network fee.`}
+                  </Value>
+                </Row>
+              )}
 
               {chain === 'btc' ? (
                 <Col gap="1">

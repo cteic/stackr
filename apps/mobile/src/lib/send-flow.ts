@@ -2,6 +2,7 @@ import {
   formatBaseUnitsShort,
   isSendChain,
   parseDecimalToBaseUnits,
+  SEND_CHAIN_DECIMALS,
   SEND_CHAINS,
   validateSendInput,
   type FeeTier,
@@ -17,22 +18,31 @@ import {
   broadcastSuiTxOutcome,
   btcRecipientDustLimitSats,
   buildSuiTransferTxBytes,
+  cachedSolRentExemptMinimum,
   classifyBtcUtxos,
   classifyBtcUtxosForSend,
   createOrdUtxoAssetIndexer,
-  estimateSuiTransferFee,
+  ETH_MAX_SEND_NOTE,
   fetchBtcFeeRates,
   fetchBtcUtxos,
   fetchEthNonce,
   fetchSolBalance,
   fetchSolLatestBlockhash,
+  fetchSolRentExemptMinimum,
   fetchStxAccountNonce,
+  fetchStxSpendableMicroStx,
   formatOutpoint,
+  maxSolSend,
+  maxSuiSend,
   planBtcSendFromQuote,
   prepareEthSendFromQuote,
+  quoteBtcMaxSend,
   quoteBtcSend,
+  quoteEthMaxSend,
   quoteEthSend,
+  quoteStxMaxSend,
   quoteStxSend,
+  quoteSuiTransferFee,
   REBROADCAST_CHECK_ACTIVITY,
   rebroadcastBtcTxOutcome,
   rebroadcastEthTxOutcome,
@@ -41,6 +51,10 @@ import {
   rebroadcastSuiTxOutcome,
   selectProtectedCoinTransferUtxos,
   SOL_BASE_FEE_LAMPORTS,
+  SOL_MAX_SEND_NOTE,
+  SOL_RENT_EXEMPT_FALLBACK_LAMPORTS,
+  solRentProblem,
+  SUI_MAX_SEND_NOTE,
   unconfiguredUtxoAssetIndexer,
   type BroadcastOutcome,
   type BtcProtectionMode,
@@ -94,7 +108,10 @@ export async function inspectBtcCoins(params: {
 }
 
 export {
+  ETH_MAX_SEND_NOTE,
   SEND_CHAINS,
+  SOL_MAX_SEND_NOTE,
+  SUI_MAX_SEND_NOTE,
   formatBaseUnitsShort,
   isSendChain,
   parseDecimalToBaseUnits,
@@ -102,16 +119,42 @@ export {
 };
 export type { FeeTier, SendChain };
 
+/** Whether a balance row offers Send: every chain the send flow supports. */
+export function canSendFromRow(chain: string): boolean {
+  return isSendChain(chain);
+}
+
 /** Stacks memos are a fixed 34-byte field, so the limit is in UTF-8 bytes, not characters. */
 export const STX_MEMO_MAX_BYTES = 34;
 
 /** Rent-exempt minimum for a plain Solana account (0 data bytes) at the default rent. */
-export const SOL_RENT_EXEMPT_MIN_LAMPORTS = 890_880n;
+export const SOL_RENT_EXEMPT_MIN_LAMPORTS = SOL_RENT_EXEMPT_FALLBACK_LAMPORTS;
 
 export function stxMemoError(memo: string): string | null {
   const bytes = new TextEncoder().encode(memo).length;
   if (bytes <= STX_MEMO_MAX_BYTES) return null;
   return `Memo is ${bytes} bytes. The limit is ${STX_MEMO_MAX_BYTES} bytes, and some characters use more than one.`;
+}
+
+/** The amount a quote will sign, in base units. */
+export function quoteAmountBaseUnits(quote: SendQuote): bigint {
+  switch (quote.chain) {
+    case 'btc':
+      return quote.quote.amountSats;
+    case 'stx':
+      return quote.quote.amountMicroStx;
+    case 'eth':
+      return quote.quote.amountWei;
+    case 'sol':
+      return quote.amountLamports;
+    case 'sui':
+      return quote.amountMist;
+  }
+}
+
+/** The quoted amount as exact decimal text, for filling the amount field after Max. */
+export function quoteAmountText(quote: SendQuote): string {
+  return formatBaseUnitsShort(quoteAmountBaseUnits(quote), SEND_CHAIN_DECIMALS[quote.chain]);
 }
 
 /** Checks that need only the form, run before any network call. */
@@ -159,7 +202,12 @@ export interface UnprotectedSpend {
   assets: { id: string; label: string }[];
 }
 
-export type SendQuote =
+export type SendQuote = SendQuoteByChain & {
+  /** Set on a max send: what the review explains about the amount. */
+  maxNote?: string;
+};
+
+type SendQuoteByChain =
   | { chain: 'btc'; quote: BtcSendQuote; unprotectedSpends: UnprotectedSpend[] }
   | { chain: 'stx'; recipient: string; memo?: string; quote: StxSendQuote }
   | { chain: 'eth'; quote: EthSendQuote }
@@ -193,6 +241,13 @@ function eth(wei: bigint): string {
 
 /** What the review step shows, in order, before hold-to-send is enabled. */
 export function describeSendQuote(quote: SendQuote): ReviewRow[] {
+  const rows = describeChainQuote(quote);
+  return quote.maxNote === undefined
+    ? rows
+    : [...rows, { label: 'Max send', value: quote.maxNote }];
+}
+
+function describeChainQuote(quote: SendQuote): ReviewRow[] {
   switch (quote.chain) {
     case 'btc': {
       const q = quote.quote;
@@ -305,29 +360,66 @@ export interface QuoteSendParams {
   memo?: string;
   indexer?: BtcUtxoAssetIndexer;
   unprotectedAssetIds?: ReadonlySet<string>;
+  /**
+   * Send the largest amount that leaves exactly the fee. `baseUnits` is
+   * ignored: the quote computes the amount from the balance and its own fee,
+   * and the review and signing use that quoted amount.
+   */
+  max?: boolean;
+}
+
+function sol(lamports: bigint): string {
+  return `${formatBaseUnitsShort(lamports, 9)} SOL`;
 }
 
 async function quoteSol(params: QuoteSendParams): Promise<SendQuote> {
   const account = await params.signer.getAccount('sol', 0);
-  const [sender, recipient] = await Promise.all([
+  const [sender, recipient, rentMinimum] = await Promise.all([
     fetchSolBalance(account.address),
     fetchSolBalance(params.recipient),
+    fetchSolRentExemptMinimum(),
   ]);
   const balance = BigInt(sender.rawBalance);
-  const total = params.baseUnits + SOL_BASE_FEE_LAMPORTS;
-  const minimum = `${formatBaseUnitsShort(SOL_RENT_EXEMPT_MIN_LAMPORTS, 9)} SOL`;
-  if (total > balance) {
+  const recipientLamports = BigInt(recipient.rawBalance);
+  const minimum = sol(rentMinimum);
+
+  let amountLamports = params.baseUnits;
+  if (params.max === true) {
+    const max = maxSolSend({
+      balanceLamports: balance,
+      feeLamports: SOL_BASE_FEE_LAMPORTS,
+      rentExemptMinimumLamports: rentMinimum,
+      recipientFunded: recipientLamports > 0n,
+    });
+    if (max.status === 'insufficient') {
+      throw new Error(`Not enough SOL to cover the ${sol(SOL_BASE_FEE_LAMPORTS)} network fee.`);
+    }
+    if (max.status === 'below-minimum') {
+      throw new Error(
+        `This address holds no SOL yet, so it must receive at least ${minimum}. After the fee only ${sol(max.amount)} is left to send.`
+      );
+    }
+    amountLamports = max.amount;
+  }
+
+  const problem = solRentProblem({
+    balanceLamports: balance,
+    amountLamports,
+    feeLamports: SOL_BASE_FEE_LAMPORTS,
+    recipientLamports,
+    rentExemptMinimumLamports: rentMinimum,
+  });
+  if (problem?.kind === 'insufficient') {
     throw new Error(
-      `Not enough SOL. This send needs ${formatBaseUnitsShort(total, 9)} SOL including the fee.`
+      `Not enough SOL. This send needs ${sol(problem.totalLamports)} including the fee.`
     );
   }
-  const remaining = balance - total;
-  if (remaining > 0n && remaining < SOL_RENT_EXEMPT_MIN_LAMPORTS) {
+  if (problem?.kind === 'sender-below-rent') {
     throw new Error(
-      `This would leave ${formatBaseUnitsShort(remaining, 9)} SOL, below the ${minimum} Solana keeps in every account. Send less, or send everything.`
+      `This would leave ${sol(problem.remainingLamports)}, below the ${minimum} Solana keeps in every account. Send less, or use Max to send everything.`
     );
   }
-  if (BigInt(recipient.rawBalance) === 0n && params.baseUnits < SOL_RENT_EXEMPT_MIN_LAMPORTS) {
+  if (problem?.kind === 'recipient-below-rent') {
     throw new Error(
       `This address holds no SOL yet, so it must receive at least ${minimum}. Send more.`
     );
@@ -335,10 +427,51 @@ async function quoteSol(params: QuoteSendParams): Promise<SendQuote> {
   return {
     chain: 'sol',
     recipient: params.recipient,
-    amountLamports: params.baseUnits,
+    amountLamports,
     feeLamports: SOL_BASE_FEE_LAMPORTS,
-    totalDebitLamports: total,
+    totalDebitLamports: amountLamports + SOL_BASE_FEE_LAMPORTS,
+    ...(params.max === true ? { maxNote: SOL_MAX_SEND_NOTE } : {}),
   };
+}
+
+async function quoteSui(params: QuoteSendParams): Promise<SendQuote> {
+  const account = await params.signer.getAccount('sui', 0);
+  const { fee, totalMist } = await quoteSuiTransferFee({
+    sender: account.address,
+    recipient: params.recipient,
+    amountMist: params.max === true ? 'max' : params.baseUnits,
+  });
+  let amountMist = params.baseUnits;
+  if (params.max === true) {
+    const max = maxSuiSend({ totalMist, gasBudgetMist: fee.gasBudgetMist });
+    if (max.status !== 'ok') {
+      throw new Error(
+        `Not enough SUI to cover the ${formatBaseUnitsShort(fee.gasBudgetMist, 9)} SUI gas budget.`
+      );
+    }
+    amountMist = max.amount;
+  }
+  return {
+    chain: 'sui',
+    recipient: params.recipient,
+    amountMist,
+    fee,
+    totalMaxDebitMist: amountMist + fee.gasBudgetMist,
+    ...(params.max === true ? { maxNote: SUI_MAX_SEND_NOTE } : {}),
+  };
+}
+
+function preQuoteCheck(params: QuoteSendParams): string | null {
+  // A max send has no amount yet; its quote applies the dust and fee checks.
+  if (params.max === true) {
+    return params.chain === 'stx' ? stxMemoError(params.memo ?? '') : null;
+  }
+  return preQuoteError({
+    chain: params.chain,
+    recipient: params.recipient,
+    baseUnits: params.baseUnits,
+    memo: params.memo ?? '',
+  });
 }
 
 /**
@@ -347,12 +480,7 @@ async function quoteSol(params: QuoteSendParams): Promise<SendQuote> {
  * cannot go ahead (dust, fee caps, balance, rent).
  */
 export async function quoteSend(params: QuoteSendParams): Promise<SendQuote> {
-  const early = preQuoteError({
-    chain: params.chain,
-    recipient: params.recipient,
-    baseUnits: params.baseUnits,
-    memo: params.memo ?? '',
-  });
+  const early = preQuoteCheck(params);
   if (early !== null) throw new Error(early);
 
   switch (params.chain) {
@@ -364,14 +492,23 @@ export async function quoteSend(params: QuoteSendParams): Promise<SendQuote> {
         fetchBtcFeeRates(),
         indexer.fetchAddressUtxoAssets(account.address),
       ]);
-      const quote = quoteBtcSend({
-        utxos,
-        indexResult,
-        recipient: params.recipient,
-        amountSats: params.baseUnits,
-        feeRateSatPerVbyte: rates[params.feeTier],
-        unprotectedAssetIds: params.unprotectedAssetIds,
-      });
+      const quote =
+        params.max === true
+          ? quoteBtcMaxSend({
+              utxos,
+              indexResult,
+              recipient: params.recipient,
+              feeRateSatPerVbyte: rates[params.feeTier],
+              unprotectedAssetIds: params.unprotectedAssetIds,
+            })
+          : quoteBtcSend({
+              utxos,
+              indexResult,
+              recipient: params.recipient,
+              amountSats: params.baseUnits,
+              feeRateSatPerVbyte: rates[params.feeTier],
+              unprotectedAssetIds: params.unprotectedAssetIds,
+            });
       const unprotectedSpends =
         indexResult.status === 'verified'
           ? unprotectedSpendsFor(quote.inputs, indexResult.byOutpoint)
@@ -379,7 +516,14 @@ export async function quoteSend(params: QuoteSendParams): Promise<SendQuote> {
       return { chain: 'btc', quote, unprotectedSpends };
     }
     case 'stx': {
-      const quote = await quoteStxSend({ amountMicroStx: params.baseUnits });
+      const quote =
+        params.max === true
+          ? await quoteStxMaxSend({
+              spendableMicroStx: await fetchStxSpendableMicroStx(
+                (await params.signer.getAccount('stx', 0)).address
+              ),
+            })
+          : await quoteStxSend({ amountMicroStx: params.baseUnits });
       const memo = params.memo?.trim() ?? '';
       return {
         chain: 'stx',
@@ -390,6 +534,10 @@ export async function quoteSend(params: QuoteSendParams): Promise<SendQuote> {
     }
     case 'eth': {
       const account = await params.signer.getAccount('eth', 0);
+      if (params.max === true) {
+        const quote = await quoteEthMaxSend({ from: account.address, to: params.recipient });
+        return { chain: 'eth', quote, maxNote: ETH_MAX_SEND_NOTE };
+      }
       const quote = await quoteEthSend({
         from: account.address,
         to: params.recipient,
@@ -399,16 +547,8 @@ export async function quoteSend(params: QuoteSendParams): Promise<SendQuote> {
     }
     case 'sol':
       return quoteSol(params);
-    case 'sui': {
-      const fee = await estimateSuiTransferFee();
-      return {
-        chain: 'sui',
-        recipient: params.recipient,
-        amountMist: params.baseUnits,
-        fee,
-        totalMaxDebitMist: params.baseUnits + fee.gasBudgetMist,
-      };
-    }
+    case 'sui':
+      return quoteSui(params);
   }
 }
 
@@ -433,7 +573,7 @@ const INSUFFICIENT_FUNDS = /insufficient (?:funds|lamports|balance)|not enough/i
 /** The node's refusal in plain words; unknown reasons pass through unchanged. */
 export function plainRejectionReason(chain: SendChain, reason: string): string {
   if (chain === 'sol' && SOL_RENT_REJECTION.test(reason)) {
-    return `Solana refused it: an account would be left below the ${formatBaseUnitsShort(SOL_RENT_EXEMPT_MIN_LAMPORTS, 9)} SOL minimum. Send more, or send everything.`;
+    return `Solana refused it: an account would be left below the ${formatBaseUnitsShort(cachedSolRentExemptMinimum(), 9)} SOL minimum. Send more, or send everything.`;
   }
   if (INSUFFICIENT_FUNDS.test(reason)) {
     return 'The network refused it: not enough balance to cover the amount and fee.';
