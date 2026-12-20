@@ -256,11 +256,39 @@ export interface SuiGasSummary {
 }
 
 /**
+ * Storage cost of a plain SUI transfer: the new coin plus the rewritten gas
+ * coin, 1,976,000 MIST at the mainnet storage price of 76 (measured with a
+ * dry run on 2026-12-20).
+ */
+export const SUI_TRANSFER_STORAGE_COST_MIST = 1_976_000n;
+
+/** Computation units Sui charges a plain transfer: its smallest bucket. */
+const SUI_TRANSFER_COMPUTATION_UNITS = 1_000n;
+
+/**
+ * Lowest budget a transfer quote may carry: a plain transfer's computation
+ * plus storage, with the dry-run margin, and never under the reference gas
+ * price times the transfer's gas units. About 0.0041 SUI at a 750 MIST gas
+ * price, against the old 0.01 SUI floor. A dry run that under-reports cannot
+ * push the budget below what a transfer really costs.
+ */
+export function suiTransferBudgetFloor(
+  referenceGasPriceMist: bigint,
+  marginBps: bigint = SUI_DRY_RUN_GAS_MARGIN_BPS
+): bigint {
+  const plain =
+    referenceGasPriceMist * SUI_TRANSFER_COMPUTATION_UNITS + SUI_TRANSFER_STORAGE_COST_MIST;
+  const withMargin = (plain * (BPS + marginBps) + BPS - 1n) / BPS;
+  const units = referenceGasPriceMist * SUI_TRANSFER_GAS_UNITS;
+  return withMargin > units ? withMargin : units;
+}
+
+/**
  * Gas budget and likely fee from a dry run's gas summary. Sui charges
  * computation plus storage against the budget before the storage rebate is
  * paid back, so the budget is that sum plus the margin, rounded up, and never
- * under the reference gas price times the transfer's gas units. The likely
- * fee is the net charge, and at least the computation cost.
+ * under `suiTransferBudgetFloor`. The likely fee is the net charge, and at
+ * least the computation cost.
  */
 export function suiFeeFromGasSummary(
   summary: SuiGasSummary,
@@ -269,7 +297,7 @@ export function suiFeeFromGasSummary(
 ): SuiFeeEstimate {
   const charged = summary.computationCostMist + summary.storageCostMist;
   const withMargin = (charged * (BPS + marginBps) + BPS - 1n) / BPS;
-  const floor = referenceGasPriceMist * SUI_TRANSFER_GAS_UNITS;
+  const floor = suiTransferBudgetFloor(referenceGasPriceMist, marginBps);
   const gasBudgetMist = withMargin > floor ? withMargin : floor;
   const net = charged - summary.storageRebateMist;
   const estimatedFeeMist = net > summary.computationCostMist ? net : summary.computationCostMist;
@@ -277,14 +305,27 @@ export function suiFeeFromGasSummary(
 }
 
 async function simulateSuiGas(txBytesBase64: string): Promise<SuiGasSummary> {
-  const raw = await callSuiGraphQl(
-    SIMULATE_QUERY,
-    { tx: { bcs: { value: txBytesBase64 } } },
-    'simulateTransaction'
-  );
-  const data = parseOrThrow(SuiSimulateResultSchema, raw, 'sui.simulateTransaction(ingress)');
-  const { status, gasEffects } = data.simulateTransaction.effects;
-  if (status !== 'SUCCESS') throw new Error(`SUI dry run did not succeed: ${status}`);
+  let raw: unknown;
+  try {
+    raw = await callSuiGraphQl(
+      SIMULATE_QUERY,
+      { tx: { bcs: { value: txBytesBase64 } } },
+      'simulateTransaction'
+    );
+  } catch (err) {
+    throw new SuiDryRunError('unavailable', err instanceof Error ? err.message : String(err));
+  }
+  const parsed = SuiSimulateResultSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new SuiDryRunError(
+      'schema-mismatch',
+      `sui.simulateTransaction(ingress) failed validation: ${parsed.error.message}`
+    );
+  }
+  const { status, gasEffects } = parsed.data.simulateTransaction.effects;
+  if (status !== 'SUCCESS') {
+    throw new SuiDryRunError('dry-run-failed', `SUI dry run did not succeed: ${status}`);
+  }
   return {
     computationCostMist: BigInt(gasEffects.gasSummary.computationCost),
     storageCostMist: BigInt(gasEffects.gasSummary.storageCost),
@@ -292,12 +333,33 @@ async function simulateSuiGas(txBytesBase64: string): Promise<SuiGasSummary> {
   };
 }
 
-export interface SuiTransferQuote {
+export type SuiDryRunFallbackReason =
+  /** The coins cannot cover a provisional budget, so there was nothing to dry-run. */
+  | 'not-run'
+  /** The dry run's reply did not match the expected schema: the API changed. */
+  | 'schema-mismatch'
+  /** The dry run ran and the transfer would fail. */
+  | 'dry-run-failed'
+  /** Network, HTTP or GraphQL error. */
+  | 'unavailable';
+
+export type SuiTransferQuote = {
   fee: SuiFeeEstimate;
   /** Sum of the sender's SUI coins that can pay gas (up to 250 coins). */
   totalMist: bigint;
-  /** `dry-run` when the budget came from the network; `fallback` for the fixed estimate. */
-  feeSource: 'dry-run' | 'fallback';
+} & (
+  | { feeSource: 'dry-run' }
+  | { feeSource: 'fallback'; fallbackReason: SuiDryRunFallbackReason; fallbackDetail: string }
+);
+
+class SuiDryRunError extends Error {
+  readonly reason: SuiDryRunFallbackReason;
+
+  constructor(reason: SuiDryRunFallbackReason, message: string) {
+    super(message);
+    this.name = 'SuiDryRunError';
+    this.reason = reason;
+  }
 }
 
 /**
@@ -305,7 +367,10 @@ export interface SuiTransferQuote {
  * sender's real coins, the reference gas price and a provisional budget. With
  * `amountMist: 'max'` the dry run spends every coin, as the max send will.
  * When the dry run cannot run or fails, falls back to `estimateSuiTransferFee`,
- * whose budget is at least 0.01 SUI. The returned budget is the one to sign.
+ * whose budget is at least 0.01 SUI, and says why in `fallbackReason`. A
+ * reply that no longer matches the schema also logs a warning, so an API
+ * change cannot quietly turn every quote into the fallback. The returned
+ * budget is the one to sign.
  */
 export async function quoteSuiTransferFee(params: {
   sender: string;
@@ -326,25 +391,46 @@ export async function quoteSuiTransferFee(params: {
       : minBigint(SUI_DEFAULT_GAS_BUDGET_MIST, totalMist - params.amountMist);
   const dryRunAmount = params.amountMist === 'max' ? totalMist - provisional : params.amountMist;
 
-  if (referenceGasPriceMist > 0n && provisional >= floor && dryRunAmount > 0n) {
-    try {
-      const built = encodeSuiTransfer(
-        { sender: params.sender, recipient: params.recipient, amountMist: dryRunAmount },
-        coins,
-        referenceGasPriceMist,
-        provisional
-      );
-      const summary = await simulateSuiGas(built.txBytesBase64);
-      return {
-        fee: suiFeeFromGasSummary(summary, referenceGasPriceMist),
-        totalMist,
-        feeSource: 'dry-run',
-      };
-    } catch {
-      // Fall through to the fixed estimate below.
-    }
+  const fallback = (
+    fallbackReason: SuiDryRunFallbackReason,
+    fallbackDetail: string
+  ): SuiTransferQuote => ({
+    fee: feeFromGasPrice(referenceGasPriceMist),
+    totalMist,
+    feeSource: 'fallback',
+    fallbackReason,
+    fallbackDetail,
+  });
+  if (referenceGasPriceMist <= 0n || provisional < floor || dryRunAmount <= 0n) {
+    return fallback('not-run', 'The coins cannot cover a provisional gas budget.');
   }
-  return { fee: feeFromGasPrice(referenceGasPriceMist), totalMist, feeSource: 'fallback' };
+  let built: BuiltSuiTransfer;
+  try {
+    built = encodeSuiTransfer(
+      { sender: params.sender, recipient: params.recipient, amountMist: dryRunAmount },
+      coins,
+      referenceGasPriceMist,
+      provisional
+    );
+  } catch (err) {
+    return fallback('not-run', err instanceof Error ? err.message : String(err));
+  }
+  try {
+    const summary = await simulateSuiGas(built.txBytesBase64);
+    return {
+      fee: suiFeeFromGasSummary(summary, referenceGasPriceMist),
+      totalMist,
+      feeSource: 'dry-run',
+    };
+  } catch (err) {
+    if (!(err instanceof SuiDryRunError)) throw err;
+    if (err.reason === 'schema-mismatch') {
+      console.warn(
+        `sui: dry-run reply changed shape, using the fixed fee estimate. ${err.message}`
+      );
+    }
+    return fallback(err.reason, err.message);
+  }
 }
 
 function minBigint(a: bigint, b: bigint): bigint {

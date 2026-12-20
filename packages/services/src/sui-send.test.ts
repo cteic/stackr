@@ -11,7 +11,9 @@ import {
   SUI_DEFAULT_GAS_BUDGET_MIST,
   SUI_GRAPHQL_URL,
   SUI_MIN_TRANSFER_FEE_MIST,
+  SUI_TRANSFER_STORAGE_COST_MIST,
   suiFeeFromGasSummary,
+  suiTransferBudgetFloor,
 } from './sui-send.js';
 import { decodeSuiTransactionData } from './sui-transaction-data.js';
 
@@ -250,16 +252,20 @@ describe('suiFeeFromGasSummary', () => {
       estimatedFeeMist: 1_088_099n,
       gasBudgetMist: 3_114_000n,
     });
+    // 3,000,001 x 1.5 = 4,500,001.5, rounded up.
     expect(
       suiFeeFromGasSummary(
-        { computationCostMist: 1n, storageCostMist: 0n, storageRebateMist: 0n },
+        { computationCostMist: 3_000_001n, storageCostMist: 0n, storageRebateMist: 0n },
         0n,
         5_000n
       ).gasBudgetMist
-    ).toBe(2n);
+    ).toBe(4_500_002n);
   });
 
-  it('never budgets under the reference gas price times the transfer gas units', () => {
+  it('never budgets under what a plain transfer costs, even if the dry run under-reports', () => {
+    // (750 x 1,000 computation + 1,976,000 storage) x 1.5 = 4,089,000, under 0.01 SUI.
+    expect(suiTransferBudgetFloor(750n)).toBe(4_089_000n);
+    expect(suiTransferBudgetFloor(750n)).toBeLessThan(SUI_DEFAULT_GAS_BUDGET_MIST);
     expect(
       suiFeeFromGasSummary(
         { computationCostMist: 75_000n, storageCostMist: 0n, storageRebateMist: 0n },
@@ -268,8 +274,14 @@ describe('suiFeeFromGasSummary', () => {
     ).toEqual({
       referenceGasPriceMist: 750n,
       estimatedFeeMist: 75_000n,
-      gasBudgetMist: 1_500_000n,
+      gasBudgetMist: 4_089_000n,
     });
+    expect(SUI_TRANSFER_STORAGE_COST_MIST).toBe(1_976_000n);
+  });
+
+  it('keeps the reference gas price times the transfer gas units when that is higher', () => {
+    // At 100,000 MIST: (100,000,000 + 1,976,000) x 1.5 = 152,964,000 < 200,000,000.
+    expect(suiTransferBudgetFloor(100_000n)).toBe(200_000_000n);
   });
 
   it('reports at least the computation cost when the rebate exceeds storage', () => {
@@ -377,32 +389,39 @@ describe('quoteSuiTransferFee', () => {
     expect(decoded.gasPayment).toHaveLength(3);
   });
 
-  it('falls back to the fixed estimate when the dry run fails', async () => {
-    const failures = [
-      () => new Response('down', { status: 500 }),
-      () => Response.json({ errors: [{ message: 'simulation failed' }] }),
-      () =>
-        Response.json({
-          data: {
-            simulateTransaction: {
-              effects: { status: 'FAILURE', gasEffects: { gasSummary: GAS_SUMMARY } },
+  it('falls back to the fixed estimate when the dry run fails, and says why', async () => {
+    const failures: [() => Response, string][] = [
+      [() => new Response('down', { status: 500 }), 'unavailable'],
+      [() => Response.json({ errors: [{ message: 'simulation failed' }] }), 'unavailable'],
+      [
+        () =>
+          Response.json({
+            data: {
+              simulateTransaction: {
+                effects: { status: 'FAILURE', gasEffects: { gasSummary: GAS_SUMMARY } },
+              },
             },
-          },
-        }),
-      () =>
-        Response.json({
-          data: {
-            simulateTransaction: {
-              effects: { status: 'SUCCESS', gasEffects: { gasSummary: { computationCost: -1 } } },
+          }),
+        'dry-run-failed',
+      ],
+      [
+        () =>
+          Response.json({
+            data: {
+              simulateTransaction: {
+                effects: { status: 'SUCCESS', gasEffects: { gasSummary: { computationCost: -1 } } },
+              },
             },
-          },
-        }),
+          }),
+        'schema-mismatch',
+      ],
     ];
-    for (const failure of failures) {
+    for (const [failure, reason] of failures) {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
       stubSuiNetwork([coinNode(COIN_1, '3000000000')], failure);
       await expect(
         quoteSuiTransferFee({ sender: SUI_SENDER, recipient: SUI_RECIPIENT, amountMist: 1n })
-      ).resolves.toEqual({
+      ).resolves.toMatchObject({
         fee: {
           referenceGasPriceMist: 100n,
           estimatedFeeMist: SUI_MIN_TRANSFER_FEE_MIST,
@@ -410,7 +429,11 @@ describe('quoteSuiTransferFee', () => {
         },
         totalMist: 3_000_000_000n,
         feeSource: 'fallback',
+        fallbackReason: reason,
       });
+      // Only a changed reply shape is logged; an outage is expected now and then.
+      expect(warn).toHaveBeenCalledTimes(reason === 'schema-mismatch' ? 1 : 0);
+      warn.mockRestore();
     }
   });
 
@@ -422,7 +445,7 @@ describe('quoteSuiTransferFee', () => {
       amountMist: 'max',
     });
     expect(simulated).toHaveLength(0);
-    expect(quote.feeSource).toBe('fallback');
+    expect(quote).toMatchObject({ feeSource: 'fallback', fallbackReason: 'not-run' });
     expect(quote.totalMist).toBe(300_000n);
   });
 });
