@@ -39,8 +39,10 @@ import {
   derivePaperAccountSummary,
   parsePaperAccountStateResult,
   placePaperOrder,
+  roundPaperOrderInput,
   tickPaperAccount,
   type PaperAccountState,
+  type PaperOrderRounding,
 } from '@stackr/features';
 import {
   buildHyperliquidCancelAction,
@@ -378,16 +380,42 @@ export default function TradePage() {
       ? Number(roundedOrder.p) * Number(roundedOrder.s)
       : ticketMetrics.notionalUsd;
 
+  // Paper rounds typed input exactly as the live order builder does before it signs.
+  const paperRounding = useMemo((): PaperOrderRounding | null => {
+    if (activeMarket === null || resolvedSize <= 0) return null;
+    if (orderType === 'limit' && (!limitPriceState.valid || resolvedPrice <= 0)) return null;
+    return roundPaperOrderInput({
+      size: resolvedSize,
+      limitPx: orderType === 'limit' ? resolvedPrice : undefined,
+      szDecimals: activeMarket.szDecimals,
+    });
+  }, [activeMarket, resolvedSize, orderType, limitPriceState.valid, resolvedPrice]);
+
+  const paperRoundingChanged =
+    paperRounding !== null &&
+    paperRounding.ok &&
+    (paperRounding.size !== resolvedSize ||
+      (paperRounding.limitPx !== undefined && paperRounding.limitPx !== resolvedPrice));
+
   function handleSubmitPaperOrder() {
-    if (activeMarket === null || resolvedSize <= 0) return;
+    if (activeMarket === null || paperRounding === null) return;
+    if (!paperRounding.ok) {
+      setOrderStatus({
+        mode: executionMode,
+        kind: 'err',
+        message: withPaperMarker(paperRounding.error),
+      });
+      return;
+    }
     const outcome = placePaperOrder(
       paperState,
       {
         coin: activeMarket.coin,
+        szDecimals: activeMarket.szDecimals,
         side,
         orderType,
-        size: resolvedSize,
-        limitPx: orderType === 'limit' ? resolvedPrice : undefined,
+        size: paperRounding.size,
+        limitPx: paperRounding.limitPx,
         leverage: effectiveLeverage,
         maxLeverage: activeMarket.maxLeverage,
         reduceOnly,
@@ -1003,6 +1031,15 @@ export default function TradePage() {
                   <Callout variant={orderStatus.kind === 'ok' ? 'info' : 'error'}>
                     {orderStatus.message}
                   </Callout>
+                ) : null}
+
+                {isPaperMode && paperRoundingChanged && paperRounding?.ok === true ? (
+                  <p className="text-xs" data-testid="paper-rounded-order">
+                    {paperRounding.limitPx === undefined
+                      ? `Submits ${paperRounding.size} ${selectedCoin}`
+                      : `Submits ${paperRounding.size} ${selectedCoin} at $${paperRounding.limitPx}`}
+                    , rounded to Hyperliquid&apos;s size and price rules.
+                  </p>
                 ) : null}
 
                 {isLiveMode && roundedOrder !== null ? (
