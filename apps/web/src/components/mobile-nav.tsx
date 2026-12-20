@@ -18,6 +18,8 @@ const ADD_WALLET_LINK = { href: '/wallet/add', label: 'Add Wallet' };
 const LINKS: { href: string; label: string }[] = [
   { href: '/holdings', label: 'Holdings' },
   { href: '/market', label: 'Markets' },
+  { href: '/trade', label: 'Trade' },
+  { href: '/stock-to-flow', label: 'Stock-to-flow' },
   { href: '/collectibles', label: 'Collectibles' },
   { href: '/account', label: 'Account' },
   { href: '/settings', label: 'Settings' },

@@ -5,8 +5,10 @@ import { ethBalanceAdapter } from './eth.js';
 import { aaveHealthAdapter } from './health/aave.js';
 import { arkadikoHealthAdapter } from './health/arkadiko.js';
 import { graniteHealthAdapter } from './health/granite.js';
+import { hyperliquidHealthAdapter } from './health/hyperliquid.js';
 import { kaminoHealthAdapter } from './health/kamino.js';
 import { zestHealthAdapter } from './health/zest.js';
+import { ordinalsNftAdapter } from './nft/ordinals.js';
 import { stacksNftAdapter } from './nft/stacks.js';
 import type { BalanceAdapter, HealthAdapter, NftAdapter, TokenPositionAdapter } from './ports.js';
 import { solTokenPositionAdapter } from './sol-tokens.js';
@@ -57,8 +59,180 @@ export {
   krakenCandleAdapter,
   type KrakenOhlcRow,
 } from './ohlc.js';
+export {
+  KRAKEN_TOKENIZED_ASSETS,
+  getKrakenTokenizedAsset,
+  isKrakenTokenizedSymbol,
+  resolveKrakenTokenizedAsset,
+  searchKrakenTokenizedAssets,
+  parseKrakenTokenizedTickers,
+  fetchKrakenTokenizedQuotes,
+  fetchKrakenTokenizedOhlc,
+  fetchKrakenTokenizedPriceHistory,
+  type KrakenTokenizedAsset,
+  type KrakenTokenizedCategory,
+} from './kraken-xstocks.js';
+export {
+  HYPERLIQUID_INFO_URL,
+  HYPERLIQUID_EXCHANGE_URL,
+  HYPERLIQUID_WS_URL,
+  fetchHyperliquidMarkets,
+  fetchHyperliquidCandles,
+  fetchHyperliquidOrderBook,
+  fetchHyperliquidAccount,
+  fetchHyperliquidMaxBuilderFee,
+  fetchHyperliquidOpenOrders,
+  formatHyperliquidDecimal,
+  formatHyperliquidPrice,
+  formatHyperliquidSize,
+  hyperliquidPriceDecimals,
+  buildHyperliquidLimitOrderAction,
+  buildHyperliquidCancelAction,
+  type HyperliquidCandleInterval,
+  type HyperliquidTimeInForce,
+  type HyperliquidMarket,
+  type HyperliquidOrderBookLevel,
+  type HyperliquidOrderBook,
+  type HyperliquidPosition,
+  type HyperliquidAccountState,
+  type HyperliquidOpenOrder,
+  type HyperliquidLimitOrderInput,
+  type HyperliquidMarketKind,
+  type HyperliquidBuilderConfig,
+  type HyperliquidLimitOrderAction,
+  type HyperliquidCancelAction,
+} from './hyperliquid.js';
+export {
+  HYPERLIQUID_TESTNET_EXCHANGE_URL,
+  encodeMsgpack,
+  computeHyperliquidActionHash,
+  buildHyperliquidPhantomAgentTypedData,
+  buildHyperliquidApproveBuilderFeeTypedData,
+  splitEvmSignature,
+  submitHyperliquidExchangeAction,
+  submitHyperliquidApproveBuilderFee,
+  type HyperliquidL1Action,
+  type HyperliquidSplitSignature,
+  type HyperliquidAgentTypedData,
+  type HyperliquidApproveBuilderFeeTypedData,
+  type HyperliquidExchangeResult,
+} from './hyperliquid-signing.js';
+export {
+  BTC_DUST_THRESHOLD_SATS,
+  fetchBtcUtxos,
+  fetchBtcFeeRates,
+  estimateTaprootVbytes,
+  selectBtcUtxos,
+  broadcastBtcTx,
+  broadcastBtcTxOutcome,
+  rebroadcastBtcTxOutcome,
+  type BtcUtxo,
+  type BtcFeeRates,
+  type SelectBtcUtxosParams,
+  type BtcUtxoSelection,
+} from './btc-send.js';
+export {
+  BtcAssetVerificationError,
+  ORDINALS_UTXOS_PROXY_PATH,
+  classifyBtcUtxos,
+  createOrdUtxoAssetIndexer,
+  createProxyUtxoAssetIndexer,
+  createXverseUtxoAssetIndexer,
+  formatOutpoint,
+  isCoinFullyUnprotected,
+  makeRuneAssetId,
+  selectProtectedCoinTransferUtxos,
+  selectVerifiedBtcUtxos,
+  unconfiguredUtxoAssetIndexer,
+  type BtcCoinAsset,
+  type BtcUtxoAssetIndexer,
+  type ClassifiedBtcUtxos,
+  type IndexedUtxoAssets,
+  type ProtectedBtcCoin,
+  type ProtectedCoinTransferSelection,
+  type UtxoIndexResult,
+} from './btc-utxo-protection.js';
+export {
+  BTC_HEURISTIC_PROTECTION_NOTICE,
+  BTC_MAX_FEE_RATE_SAT_PER_VBYTE,
+  BTC_MAX_FEE_SHARE_BPS,
+  BTC_P2TR_DUST_SATS,
+  BtcFeeGuardError,
+  btcRecipientDustLimitSats,
+  classifyBtcUtxosBySizeRule,
+  classifyBtcUtxosForSend,
+  planBtcSendFromQuote,
+  quoteBtcSend,
+  resolveBtcProtectionMode,
+  type BtcProtectionMode,
+  type BtcSendPlan,
+  type BtcSendQuote,
+} from './btc-send-quote.js';
+export {
+  STX_MIN_TRANSFER_FEE_MICRO_STX,
+  fetchStxAccountNonce,
+  fetchStxTransferFeeRate,
+  assertStxTransferFee,
+  quoteStxSend,
+  STX_MAX_FEE_SHARE_BPS,
+  STX_MAX_TRANSFER_FEE_MICRO_STX,
+  type StxSendQuote,
+  broadcastStxTx,
+  broadcastStxTxOutcome,
+  rebroadcastStxTxOutcome,
+} from './stx-send.js';
+export {
+  ETH_DEFAULT_PRIORITY_FEE_WEI,
+  ETH_MAINNET_CHAIN_ID,
+  ETH_TRANSFER_GAS_LIMIT,
+  broadcastEthTx,
+  broadcastEthTxOutcome,
+  rebroadcastEthTxOutcome,
+  fetchEthFeeData,
+  fetchEthNonce,
+  assertEthChainId,
+  estimateEthTransferGas,
+  EthFeeAboveQuoteError,
+  ETH_FEE_QUOTE_TOLERANCE_BPS,
+  ETH_GAS_ESTIMATE_MARGIN_BPS,
+  ETH_MAX_TRANSFER_GAS_LIMIT,
+  fetchEthChainId,
+  prepareEthSendFromQuote,
+  quoteEthSend,
+  type EthSendQuote,
+  type EthSignableFeeParams,
+  type EthFeeData,
+} from './eth-send.js';
+export {
+  SOL_BASE_FEE_LAMPORTS,
+  broadcastSolTx,
+  broadcastSolTxOutcome,
+  rebroadcastSolTxOutcome,
+  solSignatureOf,
+  fetchSolLatestBlockhash,
+  type SolBlockhashInfo,
+} from './sol-send.js';
+export {
+  SUI_DEFAULT_GAS_BUDGET_MIST,
+  SUI_MIN_TRANSFER_FEE_MIST,
+  SUI_PUBLIC_RPC_URL,
+  broadcastSuiTx,
+  broadcastSuiTxOutcome,
+  rebroadcastSuiTxOutcome,
+  fetchSuiReferenceGasPrice,
+  SUI_GRAPHQL_URL,
+  buildSuiTransferTxBytes,
+  estimateSuiTransferFee,
+  fetchSuiGasCoins,
+  type BroadcastSuiTxParams,
+  type BuildSuiTransferParams,
+  type BuiltSuiTransfer,
+  type SuiCoinObject,
+  type SuiFeeEstimate,
+} from './sui-send.js';
 export { fetchGoldPrice, normalizeGoldPrice, type GoldPrice } from './gold.js';
 export { ETH_PROXY_PATH, ethPublicRpcUrl, resolveEthRpcUrl } from './eth-rpc.js';
+export { SOLANA_PROXY_PATH, solanaPublicRpcUrl, resolveSolanaRpcUrl } from './sol-rpc.js';
 export {
   BTC_HISTORY_PROXY_PATH,
   btcHistoryPublicUrl,
@@ -87,7 +261,16 @@ export {
 } from './service-error.js';
 export { safeFetch } from './fetch-wrapper.js';
 export { formatBaseUnits } from './base-units.js';
-export { formatFiat, formatUsd, formatCrypto, formatChange, maskFiat } from './format.js';
+export {
+  formatFiat,
+  formatUsd,
+  formatCrypto,
+  formatCoinAmount,
+  formatChange,
+  formatUtcDate,
+  formatUtcDateTime,
+  maskFiat,
+} from './format.js';
 export {
   serializeOrderBook,
   generateMockOrderBook,
@@ -161,6 +344,11 @@ export {
   graniteHealthAdapter,
   type GranitePositionInputs,
 } from './health/granite.js';
+export {
+  fetchHyperliquidPosition,
+  normalizeHyperliquidAccount,
+  hyperliquidHealthAdapter,
+} from './health/hyperliquid.js';
 
 export { toIpfsGatewayUrl, DEFAULT_IPFS_GATEWAY } from './nft/ipfs-url.js';
 export {
@@ -180,15 +368,26 @@ export {
   stacksNftAdapter,
   type StacksNftDeps,
 } from './nft/stacks.js';
+export {
+  fetchOrdinals,
+  isNftSourceUnavailableError,
+  isOrdinalInscriptionId,
+  NftSourceUnavailableError,
+  isTextPreviewContentType,
+  ordinalsNftAdapter,
+  ORDINALS_MAX_PAGES,
+  ORDINALS_PAGE_LIMIT,
+  ORDINALS_PROXY_PATH,
+} from './nft/ordinals.js';
 
 /**
  * All NFT adapters, one per chain × protocol. The `useNftHoldings` hook fans
  * out across these (filtered to the adapters whose chain it has addresses for)
- * and concatenates the results. Ships the Stacks SIP-9 adapter; the EVM
- * (Alchemy), Bitcoin ordinals/runes/stamps and Solana (Helius) adapters
- * register here in later phases of #93.
+ * and concatenates the results. Ships Stacks SIP-9 and Bitcoin Ordinals;
+ * the EVM (Alchemy), Bitcoin runes/stamps and Solana (Helius) adapters register
+ * here in later phases of #93.
  */
-export const nftAdapters: readonly NftAdapter[] = [stacksNftAdapter];
+export const nftAdapters: readonly NftAdapter[] = [stacksNftAdapter, ordinalsNftAdapter];
 
 /**
  * All liquidation-health adapters, one per protocol. The `useHealthPositions`
@@ -198,6 +397,7 @@ export const nftAdapters: readonly NftAdapter[] = [stacksNftAdapter];
  */
 export const healthAdapters: readonly HealthAdapter[] = [
   aaveHealthAdapter,
+  hyperliquidHealthAdapter,
   kaminoHealthAdapter,
   zestHealthAdapter,
   graniteHealthAdapter,
@@ -249,3 +449,22 @@ export async function fetchTokenPositions(chain: Chain, address: string): Promis
   if (!adapter) return [];
   return adapter.fetchTokenPositions(address);
 }
+export {
+  BROADCAST_TIMEOUT_MS,
+  BroadcastOutcomeError,
+  isBroadcastOutcomeError,
+  REBROADCAST_CHECK_ACTIVITY,
+  type BroadcastOutcome,
+  type RebroadcastOutcome,
+} from './broadcast-outcome.js';
+export { btcTxidFromRawHex } from './btc-txid.js';
+export {
+  decodeSuiTransactionData,
+  encodeSuiTransferTransactionData,
+  SuiTransactionMismatchError,
+  verifySuiTransferTransactionData,
+  type DecodedSuiTransactionData,
+  type SuiObjectRef,
+  type SuiTransferExpectation,
+  type SuiTransferTransactionParams,
+} from './sui-transaction-data.js';

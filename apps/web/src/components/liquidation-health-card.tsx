@@ -13,6 +13,7 @@ import { RiskPill } from './risk-pill';
 
 const protocolLabels: Record<Protocol, string> = {
   'aave-v3': 'Aave v3',
+  hyperliquid: 'Hyperliquid',
   kamino: 'Kamino',
   zest: 'Zest V1 (legacy)',
   granite: 'Granite',

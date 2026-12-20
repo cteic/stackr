@@ -5,6 +5,7 @@ node_modules/
 .open-next/
 .turbo/
 dist/
+dist-dev/
 coverage/
 playwright-report/
 test-results/
@@ -20,3 +21,5 @@ apps/web/storybook-static
 
 # Written by release-please, which uses its own bullet style
 CHANGELOG.md
+
+apps/web/public/wasm/btc-hrt/

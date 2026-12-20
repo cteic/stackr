@@ -62,7 +62,7 @@ describe('balance adapters — normalization', () => {
   });
 
   it('normalizes a Sui getBalance payload (9 decimals, MIST string)', async () => {
-    mockFetchOnce({ result: { coinType: '0x2::sui::SUI', totalBalance: '4000000000' } });
+    mockFetchOnce({ data: { address: { balance: { totalBalance: '4000000000' } } } });
 
     const balance = await fetchBalance('sui', `0x${'b'.repeat(64)}`);
 

@@ -19,7 +19,9 @@ const STOCK_TO_FLOW: ChartViewOption = { id: 'stock-to-flow', label: 'Stock-to-F
  * stocks get the price line alone and only BTC gets all three.
  */
 export function availableChartViews(asset: ChartAsset | undefined): ChartViewOption[] {
-  if (asset?.kind !== 'crypto') return [PRICE];
+  if (!asset) return [PRICE];
+  if (asset.kind === 'tokenized') return [PRICE, CANDLES];
+  if (asset.kind !== 'crypto') return [PRICE];
   return asset.chain === 'btc' ? [PRICE, CANDLES, STOCK_TO_FLOW] : [PRICE, CANDLES];
 }
 
@@ -64,15 +66,40 @@ export function formatCrosshairTime(ms: number): string {
   return crosshairTime.format(ms);
 }
 
+const candleDay = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  timeZone: 'UTC',
+});
+const candleMonth = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  year: '2-digit',
+  timeZone: 'UTC',
+});
+
+const INTRADAY_INTERVALS: ReadonlySet<CandleInterval> = new Set(['15m', '1h', '4h']);
+
 /**
- * The `days` value that picks the right axis label granularity for a candle
- * interval in `formatAxisTime`: month and day for intraday candles, month and
- * year for daily and weekly ones.
+ * Intraday ticks can fall twice on one day, so they carry the UTC hour too:
+ * "Dec 17 06:00" and "Dec 17 20:00" instead of two "Dec 17" labels.
  */
-export function candleAxisDays(interval: CandleInterval): number {
-  return interval === '1d' || interval === '1w' ? 365 : 30;
+function formatIntradayAxisTime(ms: number): string {
+  const date = new Date(ms);
+  const hh = String(date.getUTCHours()).padStart(2, '0');
+  const mm = String(date.getUTCMinutes()).padStart(2, '0');
+  return `${candleDay.format(ms)} ${hh}:${mm}`;
+}
+
+/** Keep axis labels on the same UTC calendar as the candle crosshair. */
+export function formatCandleAxisTime(ms: number, interval: CandleInterval): string {
+  if (INTRADAY_INTERVALS.has(interval)) return formatIntradayAxisTime(ms);
+  return (interval === '1w' ? candleMonth : candleDay).format(ms);
 }
 
 export function candleChartTitle(chain: Chain): string {
   return `${chainMeta[chain].symbol}/USD · Heikin Ashi`;
+}
+
+export function tokenizedCandleChartTitle(symbol: string): string {
+  return `${symbol}/USD · Heikin Ashi`;
 }

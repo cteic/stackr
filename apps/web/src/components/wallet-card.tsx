@@ -1,14 +1,17 @@
 'use client';
 
 import { ChainCoin } from '@/components/chain-coin';
+import { isDemoWallet } from '@/lib/demo-portfolio';
 import { useEnsName } from '@/lib/ens-queries';
 import { isEthAddress } from '@/lib/eth-address';
+import { maskFiat } from '@/lib/mask-fiat';
 import { walletHref } from '@/lib/wallet-href';
-import { Sparkline } from '@stackr/charts/react';
 import { createPortfolioRowView } from '@stackr/features';
 import type { Balance, Currency, Price, Wallet } from '@stackr/models';
 import { Badge, ItemLayout, Skeleton } from '@stackr/ui';
 import Link from 'next/link';
+
+import { Sparkline } from '@cteic/charts/react';
 
 interface WalletCardProps {
   wallet: Wallet;
@@ -40,18 +43,22 @@ export function WalletCard({
     settings: { currency, hideBalance },
   });
 
+  // Skip live ENS RPC lookups for synthetic demo addresses.
   const { data: ensName } = useEnsName(
-    wallet.chain === 'eth' && isEthAddress(wallet.address) ? wallet.address : undefined
+    !isDemoWallet(wallet) && wallet.chain === 'eth' && isEthAddress(wallet.address)
+      ? wallet.address
+      : undefined
   );
 
   return (
     <Link
       href={walletHref(wallet.chain, wallet.address)}
-      className="block rounded-lg border bg-card p-4 transition-colors hover:border-ring"
+      className="block rounded-lg border bg-card p-4 transition-colors hover:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
     >
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2.5 sm:gap-3">
         <ChainCoin chain={wallet.chain} size={32} label={`${wallet.chain.toUpperCase()} icon`} />
         <ItemLayout
+          className="min-w-0 gap-2 max-sm:flex-col max-sm:[&>div]:max-w-full max-sm:[&>div]:items-start [overflow-wrap:anywhere]"
           titleLeft={
             <div className="flex items-center gap-1.5">
               <span className="text-sm font-semibold text-foreground">{view.title}</span>
@@ -68,11 +75,15 @@ export function WalletCard({
             isLoading ? (
               <Skeleton width={80} height="1.25em" />
             ) : view.symbolText !== null ? (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5">
                 {sparklineData && sparklineData.length >= 2 && (
-                  <Sparkline data={sparklineData} width={60} height={20} strokeWidth={1} />
+                  <span className="hidden sm:block" title="Asset price · 7 days">
+                    <Sparkline data={sparklineData} width={60} height={20} strokeWidth={1.25} />
+                  </span>
                 )}
-                <span className="font-mono text-sm text-foreground">{view.symbolText}</span>
+                <span className="font-mono text-sm tabular-nums text-foreground">
+                  {maskFiat(view.symbolText, hideBalance)}
+                </span>
               </div>
             ) : (
               <span className="text-sm text-muted-foreground">&mdash;</span>
@@ -82,13 +93,11 @@ export function WalletCard({
             isLoading ? (
               <Skeleton width={60} height="0.875em" />
             ) : view.fiatText !== null ? (
-              <span className="text-xs text-muted-foreground">
+              <span className="text-xs tabular-nums text-muted-foreground">
                 {view.fiatText}
                 {view.changeText !== null && (
                   <span
-                    className={`ml-1 ${
-                      view.changeDirection === 'positive' ? 'text-success' : 'text-destructive'
-                    }`}
+                    className={`ml-1.5 ${view.changeDirection === 'positive' ? 'text-success' : 'text-destructive'}`}
                   >
                     {view.changeText}
                   </span>
@@ -96,7 +105,7 @@ export function WalletCard({
               </span>
             ) : isError ? (
               <span className="text-xs text-muted-foreground">Couldn&apos;t load</span>
-            ) : undefined
+            ) : null
           }
         />
       </div>

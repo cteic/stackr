@@ -1,5 +1,5 @@
 import { generateLinePath } from './line.js';
-import { closePath, horizontalTo, lineTo, verticalTo } from './paths.js';
+import { closePath, horizontalTo, verticalTo } from './paths.js';
 import type { DataPoint } from './types.js';
 
 /**
@@ -18,7 +18,6 @@ export function generateAreaPath(
   const linePath = generateLinePath(points, scaleX, scaleY, interpolation);
 
   // Close the path: go to bottom-right, then bottom-left, then close
-  const lastX = scaleX(points[points.length - 1].x);
   const firstX = scaleX(points[0].x);
 
   return linePath + verticalTo(baseline) + horizontalTo(firstX) + closePath();

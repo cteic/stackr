@@ -1,10 +1,27 @@
 import type { DataPoint } from '@stackr/charts';
 import { chainMeta } from '@stackr/models';
 import type { Chain, Currency, PriceHistoryPoint } from '@stackr/models';
-import type { Tick } from '@stackr/services';
+import {
+  getKrakenTokenizedAsset,
+  KRAKEN_TOKENIZED_ASSETS,
+  resolveKrakenTokenizedAsset,
+  type Tick,
+} from '@stackr/services';
+
+import { syntheticUsdPrice, type SyntheticPriceSeeds } from './synthetic-prices';
 
 export type ChartAsset =
   | { kind: 'crypto'; chain: Chain; label: string }
+  | {
+      kind: 'tokenized';
+      symbol: string;
+      label: string;
+      wsPair: string;
+      /** Null for a symbol with no live feed: it has no known price to centre a book on. */
+      midPrice: number | null;
+      /** False for a symbol outside the curated Kraken list: it has no known feed or price. */
+      liveFeed: boolean;
+    }
   | { kind: 'stock'; symbol: string; label: string };
 
 export interface ChartRange {
@@ -24,12 +41,14 @@ const DEFAULT_CHAINS: Chain[] = ['btc', 'eth', 'sol', 'stx', 'sui'];
 
 /**
  * The assets a user can chart: the distinct chains they watch/connect (or the
- * default four), followed by any stock symbols they hold.
+ * default five), optional featured Kraken tokenized ETFs/funds, followed by
+ * any tokenized or traditional stock symbols they hold.
  */
 export function buildAssetOptions(input: {
   walletChains: Chain[];
   connectedChains: Chain[];
   stockSymbols: string[];
+  includeFeaturedFunds?: boolean;
 }): ChartAsset[] {
   const chainSet = new Set<Chain>([...input.walletChains, ...input.connectedChains]);
   const chains = chainSet.size > 0 ? [...chainSet] : DEFAULT_CHAINS;
@@ -40,20 +59,51 @@ export function buildAssetOptions(input: {
     label: `${chainMeta[chain].name} (${chainMeta[chain].symbol})`,
   }));
 
-  const seen = new Set<string>();
+  const seenTokenized = new Set<string>();
+  const tokenized: ChartAsset[] = [];
+  const addTokenized = (symbol: string) => {
+    const resolved = resolveKrakenTokenizedAsset(symbol);
+    if (!resolved) return false;
+    const key = resolved.symbol.toLowerCase();
+    if (!seenTokenized.has(key)) {
+      seenTokenized.add(key);
+      const curated = getKrakenTokenizedAsset(symbol) !== undefined;
+      tokenized.push({
+        kind: 'tokenized',
+        symbol: resolved.symbol,
+        label: resolved.shortLabel,
+        wsPair: resolved.wsPair,
+        midPrice: curated ? resolved.fallbackMidPrice : null,
+        liveFeed: curated,
+      });
+    }
+    return true;
+  };
+
+  if (input.includeFeaturedFunds) {
+    for (const asset of KRAKEN_TOKENIZED_ASSETS) {
+      if (asset.featuredInMarkets) addTokenized(asset.symbol);
+    }
+  }
+
+  const seenStocks = new Set<string>();
   const stocks: ChartAsset[] = [];
   for (const symbol of input.stockSymbols) {
-    if (symbol.length > 0 && !seen.has(symbol)) {
-      seen.add(symbol);
+    if (symbol.length === 0) continue;
+    if (addTokenized(symbol)) continue;
+    if (!seenStocks.has(symbol)) {
+      seenStocks.add(symbol);
       stocks.push({ kind: 'stock', symbol, label: symbol });
     }
   }
 
-  return [...crypto, ...stocks];
+  return [...crypto, ...tokenized, ...stocks];
 }
 
 export function assetId(asset: ChartAsset): string {
-  return asset.kind === 'crypto' ? `crypto:${asset.chain}` : `stock:${asset.symbol}`;
+  if (asset.kind === 'crypto') return `crypto:${asset.chain}`;
+  if (asset.kind === 'tokenized') return `tokenized:${asset.symbol}`;
+  return `stock:${asset.symbol}`;
 }
 
 export function findAsset(options: ChartAsset[], id: string): ChartAsset | undefined {
@@ -71,25 +121,15 @@ export function toDataPoints(history: PriceHistoryPoint[]): DataPoint[] {
 }
 
 /**
- * Plausible mid prices for the mock order book, per chain. Live mode replaces
- * these with the real Kraken book, so they only need to be in the right
- * ballpark for the mock ladder to look sensible.
- */
-const CRYPTO_MID_PRICE: Record<Chain, number> = {
-  btc: 50_000,
-  eth: 3_000,
-  sol: 150,
-  stx: 2,
-  sui: 3,
-};
-
-/**
  * The Kraken trading pair (and mock mid price) for a crypto chain. The pair
  * string is derived from the chain's ticker symbol so it stays in step with
  * `chainMeta`.
  */
-export function cryptoPair(chain: Chain): { pair: string; midPrice: number } {
-  return { pair: `${chainMeta[chain].symbol}/USD`, midPrice: CRYPTO_MID_PRICE[chain] };
+export function cryptoPair(
+  chain: Chain,
+  seeds: SyntheticPriceSeeds = {}
+): { pair: string; midPrice: number } {
+  return { pair: `${chainMeta[chain].symbol}/USD`, midPrice: syntheticUsdPrice(chain, seeds) };
 }
 
 /**

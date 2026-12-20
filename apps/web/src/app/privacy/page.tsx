@@ -88,10 +88,17 @@ export default function PrivacyPage() {
       <LegalSection title="Blockchain and market data">
         <p>
           To show balances, activity and prices, Stackr sends the public addresses you watch and the
-          assets you follow to third-party data providers: Alchemy, Helius, Etherscan, Alpha Vantage
-          and Hiro. These requests go through Stackr&apos;s own Cloudflare Worker proxies, which
-          hold the provider API keys so they never reach your browser. No private key ever passes
-          through them. Wallet addresses are already public on their blockchains.
+          assets you follow to third-party data providers: Blockstream, Hiro, Alchemy, Etherscan,
+          Helius, the public Solana RPC, the public Sui RPC, CoinGecko, Kraken and Alpha Vantage. On
+          the web app, keyed provider calls go through Stackr&apos;s own Cloudflare Worker proxies
+          so provider API keys never reach your browser; Stackr Wallet on mobile reads directly from
+          public blockchain and market endpoints, and uses Supabase Realtime as an end-to-end
+          encrypted relay when paired with stackr.ie. No private key or recovery phrase is ever sent
+          to Stackr servers. A recovery phrase leaves the app only if you explicitly export it
+          during backup, either through your device share sheet or by copying it to the clipboard.
+          Stackr clears a copied phrase from the clipboard after 60 seconds, but other apps on the
+          device may read the clipboard before then. Wallet addresses are already public on their
+          blockchains.
         </p>
       </LegalSection>
 

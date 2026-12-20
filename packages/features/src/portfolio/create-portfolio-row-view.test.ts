@@ -122,4 +122,16 @@ describe('createPortfolioRowView', () => {
     expect(view.fiatText).toBeNull();
     expect(view.changeText).toBe('+2.50%');
   });
+
+  it('groups thousands in the coin amount the same way as the fiat value', () => {
+    const view = createPortfolioRowView({
+      wallet,
+      balance: { ...balance, balance: '18500.00' },
+      price,
+      settings: { currency: 'usd', hideBalance: false },
+    });
+
+    expect(view.symbolText).toBe('18,500.00 BTC');
+    expect(view.fiatText).toBe('$1,110,000,000.00');
+  });
 });

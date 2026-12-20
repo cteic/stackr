@@ -1,6 +1,7 @@
 'use client';
 
 import { NarrowPage } from '@/components/narrow-page';
+import { isDemoAddress } from '@/lib/demo-portfolio';
 import { addWalletAtom } from '@/lib/wallet-store';
 import { track } from '@stackr/analytics';
 import type { Chain } from '@stackr/models';
@@ -35,6 +36,10 @@ export default function AddWalletPage() {
     const result = validateAddress(chain, address);
     if (!result.valid) {
       setAddressError(result.error ?? 'Invalid address');
+      return;
+    }
+    if (isDemoAddress(chain, address.trim())) {
+      setAddressError('This is a demo address. Load the demo from the dashboard instead.');
       return;
     }
 

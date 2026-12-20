@@ -53,6 +53,40 @@ feature('chart asset options', () => {
       expect(options.map(assetId)).toEqual(['crypto:btc', 'stock:AAPL', 'stock:TSLA'])
     );
   });
+
+  scenario('classifies Kraken tokenized ETFs and optionally includes featured funds', () => {
+    const options = buildAssetOptions({
+      walletChains: ['btc'],
+      connectedChains: [],
+      stockSymbols: ['VTx', 'AAPL'],
+      includeFeaturedFunds: true,
+    });
+    then('featured funds and held xStocks resolve as tokenized assets with Kraken pairs', () => {
+      const vt = findAsset(options, 'tokenized:VTx');
+      expect(vt).toMatchObject({
+        kind: 'tokenized',
+        symbol: 'VTx',
+        wsPair: 'VTx/USD',
+      });
+      expect(options.filter((o) => o.kind === 'tokenized').map((o) => o.symbol)).toContain('VTx');
+      expect(findAsset(options, 'stock:AAPL')?.kind).toBe('stock');
+    });
+  });
+
+  scenario('marks an xStock outside the curated list as having no live feed', () => {
+    const options = buildAssetOptions({
+      walletChains: ['btc'],
+      connectedChains: [],
+      stockSymbols: ['VTx', 'ZZZQx'],
+    });
+    then('the curated fund has a live feed and the unknown symbol does not', () => {
+      expect(findAsset(options, 'tokenized:VTx')).toMatchObject({ liveFeed: true });
+      expect(findAsset(options, 'tokenized:ZZZQx')).toMatchObject({
+        liveFeed: false,
+        midPrice: null,
+      });
+    });
+  });
 });
 
 feature('asset id round-trip', () => {

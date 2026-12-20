@@ -15,9 +15,14 @@ import {
   toDataPoints,
 } from '@/lib/chart-assets';
 import { availableChartViews, resolveChartView, type ChartView } from '@/lib/chart-views';
+import {
+  generateSyntheticHistoryForPrice,
+  generateSyntheticPriceHistory,
+} from '@/lib/demo-portfolio';
 import { holdingsAtom } from '@/lib/holdings-store';
 import { currencyAtom } from '@/lib/settings-store';
 import { useLiveOrderbookFallback } from '@/lib/use-live-orderbook-fallback';
+import { useSyntheticPriceSeeds } from '@/lib/use-synthetic-price-seeds';
 import { connectedAddressesAtom, walletsAtom } from '@/lib/wallet-store';
 import { calculatePriceStudies, type PriceStudySelection } from '@stackr/charts/core';
 import type { Chain } from '@stackr/models';
@@ -46,12 +51,19 @@ export default function MarketsPage() {
     const stockSymbols = holdings
       .filter((h): h is Extract<typeof h, { type: 'stock' }> => h.type === 'stock')
       .map((h) => h.symbol);
-    return buildAssetOptions({ walletChains, connectedChains, stockSymbols });
+    return buildAssetOptions({
+      walletChains,
+      connectedChains,
+      stockSymbols,
+      includeFeaturedFunds: true,
+    });
   }, [wallets, connectedAddresses, holdings]);
 
   const [selectedId, setSelectedId] = useState('');
   const [rangeDays, setRangeDays] = useState(7);
   const [mode, setMode] = useState<'mock' | 'live'>('live');
+  // Invented prices are only ever shown on request, never by the book fallback.
+  const [syntheticPrices, setSyntheticPrices] = useState(false);
   const [requestedView, setRequestedView] = useState<ChartView>('price');
   const [selection, setSelection] = useState<PriceStudySelection>({
     bollinger: false,
@@ -75,38 +87,99 @@ export default function MarketsPage() {
     }
   }, [selected, range]);
 
-  const cryptoChain = selected?.kind === 'crypto' ? selected.chain : undefined;
-  const stockSymbol = selected?.kind === 'stock' ? selected.symbol : undefined;
-  const isStock = stockSymbol !== undefined;
-  const isCrypto = cryptoChain !== undefined;
-  const quoteCurrency = isStock ? 'usd' : currency;
+  // A new asset starts live: a synthetic choice made for one asset must not
+  // carry over, least of all to an asset with no feed and no toggle.
+  const selectedKey = selected ? assetId(selected) : '';
+  useEffect(() => {
+    setMode('live');
+    setSyntheticPrices(false);
+  }, [selectedKey]);
 
-  // Kraken only quotes the crypto pairs; stocks keep the chart but get no book
-  // and no live tail. The book pair falls back to BTC for stocks so the hooks
-  // stay unconditional, but it is forced to mock and never rendered for them.
-  const { pair, midPrice } = cryptoPair(cryptoChain ?? 'btc');
-  const bookMode = isCrypto ? mode : 'mock';
-  const liveEnabled = isCrypto && mode === 'live';
+  const cryptoChain = selected?.kind === 'crypto' ? selected.chain : undefined;
+  const tokenizedAsset = selected?.kind === 'tokenized' ? selected : undefined;
+  const stockSymbol =
+    selected?.kind === 'stock'
+      ? selected.symbol
+      : selected?.kind === 'tokenized'
+        ? selected.symbol
+        : undefined;
+  const isCrypto = cryptoChain !== undefined;
+  const isTokenized = tokenizedAsset !== undefined;
+  // A symbol outside the curated Kraken list has no known pair or price, so it
+  // gets no order book rather than one built around a made-up mid price.
+  const noLiveFeed = isTokenized && !tokenizedAsset.liveFeed;
+  const hasKrakenFeed = isCrypto || (isTokenized && !noLiveFeed);
+  const quoteCurrency = isCrypto ? currency : 'usd';
+
+  // Kraken quotes both native crypto pairs and tokenized xStocks (e.g. VTx/USD).
+  // Traditional stocks keep the price chart alone and render no order book.
+  // Mock mode prices every crypto view (chart, book, depth) from one seeded
+  // synthetic price, the same one the demo portfolio uses.
+  const syntheticSeeds = useSyntheticPriceSeeds(cryptoChain ? [cryptoChain] : []);
+  const krakenTarget =
+    isTokenized && tokenizedAsset.midPrice !== null
+      ? { pair: tokenizedAsset.wsPair, midPrice: tokenizedAsset.midPrice }
+      : cryptoPair(cryptoChain ?? 'btc', syntheticSeeds);
+  const { pair, midPrice } = krakenTarget;
+  const bookMode = hasKrakenFeed ? mode : 'mock';
+  const liveEnabled = hasKrakenFeed && mode === 'live';
 
   const { orderbook } = useOrderbook({ pair, mode: bookMode, midPrice });
-  const ticks = useLiveTicks(pair, liveEnabled && canAppendLiveTicks(currency));
+  const ticks = useLiveTicks(pair, liveEnabled && canAppendLiveTicks(quoteCurrency));
 
   // Live by default, but never a dead screen: an empty live book past the
-  // fallback delay drops the page to mock (the toggle stays for retrying).
+  // fallback delay drops the book to mock (the toggle stays for retrying).
   const fallBackToMock = useCallback(() => setMode('mock'), []);
+
+  function showSynthetic(synthetic: boolean) {
+    setMode(synthetic ? 'mock' : 'live');
+    setSyntheticPrices(synthetic);
+  }
+
   useLiveOrderbookFallback(liveEnabled, orderbook !== null, fallBackToMock);
 
   const cryptoQuery = usePriceHistory(cryptoChain ?? 'btc', rangeDays, currency, {
-    enabled: isCrypto,
+    enabled: isCrypto && !syntheticPrices,
   });
-  const stockQuery = useStockPriceHistory(stockSymbol ?? '', rangeDays);
-
-  const activeQuery = isStock ? stockQuery : cryptoQuery;
-  const polledPoints = useMemo(
-    () => (activeQuery.data ? toDataPoints(activeQuery.data) : []),
-    [activeQuery.data]
+  const stockQuery = useStockPriceHistory(
+    isTokenized && syntheticPrices && !noLiveFeed ? '' : (stockSymbol ?? ''),
+    rangeDays
   );
-  // CoinGecko owns the history; Kraken supplies the live tail appended here.
+
+  const syntheticHistory = useMemo(() => {
+    if (!syntheticPrices) return undefined;
+    if (isCrypto) {
+      return generateSyntheticPriceHistory(
+        cryptoChain,
+        rangeDays,
+        currency,
+        Date.now(),
+        syntheticSeeds
+      );
+    }
+    if (isTokenized && tokenizedAsset.liveFeed && tokenizedAsset.midPrice !== null) {
+      return generateSyntheticHistoryForPrice(
+        tokenizedAsset.midPrice,
+        rangeDays,
+        tokenizedAsset.symbol.charCodeAt(0)
+      );
+    }
+    return undefined;
+  }, [
+    syntheticPrices,
+    isCrypto,
+    cryptoChain,
+    isTokenized,
+    tokenizedAsset,
+    rangeDays,
+    currency,
+    syntheticSeeds,
+  ]);
+
+  const activeQuery = isCrypto ? cryptoQuery : stockQuery;
+  const rawHistory = syntheticHistory ?? activeQuery.data;
+  const polledPoints = useMemo(() => (rawHistory ? toDataPoints(rawHistory) : []), [rawHistory]);
+  // Polled/OHLC owns the history; Kraken WS supplies the live tail appended here.
   const points = useMemo(() => appendLiveTicks(polledPoints, ticks), [polledPoints, ticks]);
   const studies = useMemo(
     () => calculatePriceStudies(polledPoints, selection),
@@ -115,15 +188,16 @@ export default function MarketsPage() {
 
   const last = points[points.length - 1]?.y;
   const first = points[0]?.y;
-  const changePct = first && last ? ((last - first) / first) * 100 : undefined;
+  const changePct = points.length > 1 && first && last ? ((last - first) / first) * 100 : undefined;
 
   const cryptoOptions = options.filter((option) => option.kind === 'crypto');
+  const tokenizedOptions = options.filter((option) => option.kind === 'tokenized');
   const stockOptions = options.filter((option) => option.kind === 'stock');
 
   return (
     <>
       <Header />
-      <main className="w-full mx-auto max-w-6xl px-4 py-6">
+      <main className="page-shell">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-2xl font-bold">Markets</h1>
           <div className="flex items-center gap-2">
@@ -143,6 +217,16 @@ export default function MarketsPage() {
                     </SelectItem>
                   ))}
                 </SelectGroup>
+                {tokenizedOptions.length > 0 && (
+                  <SelectGroup>
+                    <SelectLabel>ETFs &amp; Funds (Kraken)</SelectLabel>
+                    {tokenizedOptions.map((option) => (
+                      <SelectItem key={assetId(option)} value={assetId(option)}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                )}
                 {stockOptions.length > 0 && (
                   <SelectGroup>
                     <SelectLabel>Stocks</SelectLabel>
@@ -155,9 +239,9 @@ export default function MarketsPage() {
                 )}
               </SelectContent>
             </Select>
-            {isCrypto && (
+            {hasKrakenFeed && (
               <button
-                onClick={() => setMode((m) => (m === 'mock' ? 'live' : 'mock'))}
+                onClick={() => showSynthetic(mode === 'live')}
                 className={`cursor-pointer rounded-md border px-3 py-2 text-xs transition-colors ${
                   mode === 'live'
                     ? 'border-success/30 bg-success/15 text-success'
@@ -194,13 +278,16 @@ export default function MarketsPage() {
         </div>
 
         <MarketChartGrid
-          isCrypto={isCrypto}
+          isCrypto={hasKrakenFeed}
           assetLabel={selected?.label}
           quoteCurrency={quoteCurrency}
           pair={pair}
           last={last}
           changePct={changePct}
           orderbook={orderbook}
+          syntheticChart={syntheticHistory !== undefined}
+          syntheticBook={hasKrakenFeed && bookMode === 'mock'}
+          noLiveFeed={noLiveFeed}
           selection={selection}
           onToggle={toggleStudy}
           viewSwitch={
@@ -211,14 +298,22 @@ export default function MarketsPage() {
             />
           }
           alternateChart={
-            view === 'price' ? undefined : <AlternateChart view={view} chain={cryptoChain} />
+            view === 'price' ? undefined : (
+              <AlternateChart
+                view={view}
+                chain={cryptoChain}
+                tokenizedSymbol={tokenizedAsset?.symbol}
+              />
+            )
           }
           chart={{
-            isLoading: activeQuery.isLoading,
-            isError: activeQuery.isError,
+            isLoading: syntheticHistory ? false : activeQuery.isLoading,
+            isError: syntheticHistory ? false : activeQuery.isError,
             onRetry: () => {
               void activeQuery.refetch();
             },
+            onUseSynthetic:
+              hasKrakenFeed && !syntheticPrices ? () => showSynthetic(true) : undefined,
             points,
             studies,
             currency: quoteCurrency,

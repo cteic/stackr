@@ -32,6 +32,8 @@ export const queryKeys = {
   ohlcAll: () => [...queryKeys.all, 'ohlc'] as const,
   ohlc: (chain: Chain, interval: CandleInterval) =>
     [...queryKeys.ohlcAll(), chain, interval] as const,
+  tokenizedOhlc: (symbol: string, interval: CandleInterval) =>
+    [...queryKeys.ohlcAll(), 'tokenized', symbol, interval] as const,
   btcLongHistory: () => [...queryKeys.all, 'btc-long-history'] as const,
   nfts: () => [...queryKeys.all, 'nfts'] as const,
   nftHoldings: (protocol: string, address: string) =>

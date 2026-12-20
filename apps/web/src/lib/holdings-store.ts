@@ -23,6 +23,7 @@ const PERSIST_VERSION = 2;
 /** Mirrors the `{ holdings: [...] }` blob already in users' localStorage. */
 interface PersistedHoldings {
   holdings: Holding[];
+  demoIds?: string[];
 }
 
 function migrateHoldings(persisted: unknown): PersistedHoldings {
@@ -35,7 +36,14 @@ function migrateHoldings(persisted: unknown): PersistedHoldings {
     const parsed = HoldingSchema.safeParse(item);
     return parsed.success ? [parsed.data] : [];
   });
-  return { holdings };
+  const recorded =
+    persisted && typeof persisted === 'object' && 'demoIds' in persisted
+      ? persisted.demoIds
+      : undefined;
+  const demoIds = Array.isArray(recorded)
+    ? holdings.filter(({ id }) => recorded.includes(id)).map(({ id }) => id)
+    : [];
+  return demoIds.length ? { holdings, demoIds } : { holdings };
 }
 
 const { valueAtom: persistedHoldingsAtom, rehydrate: rehydrateHoldings } =
@@ -51,8 +59,10 @@ export { rehydrateHoldings };
 /** Every manually-entered position: cash, stock, crypto, gold and self-valued assets. */
 export const holdingsAtom = atom(
   (get) => get(persistedHoldingsAtom).holdings,
-  (_get, set, holdings: Holding[]) => {
-    set(persistedHoldingsAtom, { holdings });
+  (get, set, holdings: Holding[]) => {
+    const ids = new Set(holdings.map(({ id }) => id));
+    const demoIds = get(persistedHoldingsAtom).demoIds?.filter((id) => ids.has(id));
+    set(persistedHoldingsAtom, demoIds?.length ? { holdings, demoIds } : { holdings });
   }
 );
 
@@ -138,6 +148,50 @@ export const addGoldHoldingAtom = atom(null, (get, set, input: GoldHoldingInput)
       createdAt: new Date().toISOString(),
     } satisfies GoldHolding,
   ]);
+});
+
+export const onlyDemoGoldAtom = atom((get) => {
+  const { holdings, demoIds = [] } = get(persistedHoldingsAtom);
+  const gold = holdings.filter(({ type }) => type === 'gold');
+  return gold.length > 0 && gold.every(({ id }) => demoIds.includes(id));
+});
+
+export const demoHoldingIdsAtom = atom(
+  (get) => new Set<string>(get(persistedHoldingsAtom).demoIds ?? [])
+);
+
+export const hasDemoHoldingsAtom = atom((get) =>
+  Boolean(get(persistedHoldingsAtom).demoIds?.length)
+);
+
+export const loadDemoHoldingsAtom = atom(
+  null,
+  (get, set, cash: CashHoldingInput, gold: GoldHoldingInput) => {
+    const { holdings, demoIds = [] } = get(persistedHoldingsAtom);
+    const loaded = new Set(
+      holdings.filter(({ id }) => demoIds.includes(id)).map(({ type }) => type)
+    );
+    const createdAt = new Date().toISOString();
+    const samples: Holding[] = [];
+    if (!loaded.has('cash')) {
+      samples.push({ ...cash, type: 'cash', id: crypto.randomUUID(), createdAt });
+    }
+    if (!loaded.has('gold')) {
+      samples.push({ ...gold, type: 'gold', id: crypto.randomUUID(), createdAt });
+    }
+    if (!samples.length) return;
+    set(persistedHoldingsAtom, {
+      holdings: [...holdings, ...samples],
+      demoIds: [...demoIds, ...samples.map(({ id }) => id)],
+    });
+  }
+);
+
+export const removeDemoHoldingsAtom = atom(null, (get, set) => {
+  const { holdings, demoIds } = get(persistedHoldingsAtom);
+  if (!demoIds?.length) return;
+  const ids = new Set(demoIds);
+  set(persistedHoldingsAtom, { holdings: holdings.filter(({ id }) => !ids.has(id)) });
 });
 
 interface AssetHoldingInput {

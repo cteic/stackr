@@ -1,10 +1,4 @@
-import { existsSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
-
-const DECODER_PRESENT = existsSync(
-  fileURLToPath(new URL('../../public/wasm/btc-hrt/go-wasm.json', import.meta.url))
-);
 
 const CRAFTED_TX =
   '0200000001aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0000000000ffffffff0250c30000000000001976a9140102030405060708090a0b0c0d0e0f101112131488ac0000000000000000156a13526566756e6420e280ae656d616e2072756f7900000000';
@@ -29,8 +23,6 @@ test('says the decoder is unavailable when its files are absent', async ({ page 
 });
 
 test.describe('with the decoder installed', () => {
-  test.skip(!DECODER_PRESENT, 'Install the decoder with pnpm explain:decoder <tarball>.');
-
   test('explains a BOLT 11 test vector and announces the headline', async ({ page }) => {
     await page.goto('/labs/explain');
     const example = page.getByRole('button', { name: /1 cup coffee/ });

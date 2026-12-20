@@ -1,17 +1,20 @@
 import { isLinkAvailable, useLinkSession } from '@/lib/link-singleton';
 import { useWalletState } from '@/lib/use-wallet-state';
 import { AnnouncedAddressSchema, type AnnouncedAddress } from '@stackr/wallet-link';
+import { Badge, Button, Card, Col, Value } from '@stackr/wallet-ui';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Button, Text, YStack } from 'tamagui';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { YStack } from 'tamagui';
 
 /**
- * "Connect to Stackr web" — scan the QR shown in the stackr.ie connect modal,
+ * "Connect to Stackr web": scan the QR shown in the stackr.ie connect modal,
  * pair over the encrypted link, and announce this wallet's addresses. While
  * paired, sign requests from the portfolio arrive on the sign sheet.
  */
 export default function LinkScreen() {
+  const insets = useSafeAreaInsets();
   const { link, pair, disconnect } = useLinkSession();
   const { accountsView } = useWalletState();
   const [permission, requestPermission] = useCameraPermissions();
@@ -40,69 +43,68 @@ export default function LinkScreen() {
   }
 
   return (
-    <YStack flex={1} backgroundColor="$background" padding="$5" gap="$4">
-      <Text color="$text" fontSize="$5" fontWeight="700">
-        Connect to Stackr web
-      </Text>
+    <YStack
+      flex={1}
+      backgroundColor="background"
+      padding="4"
+      paddingTop={insets.top + 16}
+      paddingBottom={insets.bottom + 16}
+      gap="4"
+    >
+      <Value emphasis>Connect to Stackr web</Value>
 
       {!isLinkAvailable() ? (
-        <Text color="$textMuted" fontSize="$3">
-          Pairing is not configured in this build.
-        </Text>
+        <Card title="Pairing unavailable">
+          <Badge tone="neutral">Not configured</Badge>
+          <Value tone="muted" fontSize="3">
+            Pairing is not configured in this build.
+          </Value>
+        </Card>
       ) : link.status === 'paired' ? (
-        <YStack gap="$4">
-          <Text color="$text" fontSize="$3">
+        <Card title="Active session">
+          <Badge tone="success">Paired</Badge>
+          <Value fontSize="3">
             Paired with stackr.ie. Your addresses are shared and sign requests from the portfolio
             will appear here for approval.
-          </Text>
-          <Button onPress={() => void disconnect()}>
-            <Text color="$text" fontSize="$3" fontWeight="700">
-              Disconnect
-            </Text>
+          </Value>
+          <Button variant="danger" onPress={() => void disconnect()}>
+            Disconnect
           </Button>
-        </YStack>
+        </Card>
       ) : scanning ? (
-        <YStack flex={1} gap="$3">
+        <Col flex={1} gap="3">
           <CameraView
             style={{ flex: 1 }}
             barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
             onBarcodeScanned={(result) => onScanned(result.data)}
           />
-          <Button chromeless onPress={() => setScanning(false)}>
-            <Text color="$textMuted" fontSize="$3">
-              Cancel
-            </Text>
+          <Button variant="ghost" onPress={() => setScanning(false)}>
+            Cancel
           </Button>
-        </YStack>
+        </Col>
       ) : (
-        <YStack gap="$4">
-          <Text color="$textMuted" fontSize="$3">
+        <Card title="End-to-end encrypted link">
+          <Value tone="muted" fontSize="3">
             On stackr.ie, open Connect wallet and choose Stackr Wallet, then scan the QR code it
-            shows. The connection is end-to-end encrypted — the relay never sees your addresses.
-          </Text>
+            shows. The connection is end-to-end encrypted: the relay never sees your addresses.
+          </Value>
           {link.status === 'pairing' ? (
-            <Text color="$textMuted" fontSize="$3">
-              Pairing…
-            </Text>
+            <Badge tone="info">Pairing…</Badge>
           ) : (
-            <Button backgroundColor="$accent" onPress={() => void beginScan()}>
-              <Text color="$accentText" fontSize="$3" fontWeight="700">
-                Scan pairing code
-              </Text>
+            <Button variant="primary" onPress={() => void beginScan()}>
+              Scan pairing code
             </Button>
           )}
           {link.status === 'error' ? (
-            <Text color="$negative" fontSize="$3">
+            <Value tone="negative" fontSize="2">
               {link.message}
-            </Text>
+            </Value>
           ) : null}
-        </YStack>
+        </Card>
       )}
 
-      <Button chromeless onPress={() => router.back()}>
-        <Text color="$textMuted" fontSize="$3">
-          Back
-        </Text>
+      <Button variant="ghost" onPress={() => router.back()}>
+        Back
       </Button>
     </YStack>
   );

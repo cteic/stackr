@@ -1,16 +1,16 @@
 'use client';
 
 import { CandleIntervalControls } from '@/components/candle-interval-controls';
-import { formatAxisTime } from '@/lib/chart-assets';
 import {
-  candleAxisDays,
   candleChartTitle,
+  formatCandleAxisTime,
   formatCrosshairTime,
   hasEnoughCandleHistory,
+  tokenizedCandleChartTitle,
   VISIBLE_CANDLES,
 } from '@/lib/chart-views';
 import type { Candle, CandleInterval, Chain } from '@stackr/models';
-import { useOhlc } from '@stackr/queries';
+import { useOhlc, useTokenizedOhlc } from '@stackr/queries';
 import { formatFiat } from '@stackr/services';
 import { Button, Callout, Skeleton } from '@stackr/ui';
 import { useState } from 'react';
@@ -18,6 +18,9 @@ import { useState } from 'react';
 import { TradingChart } from '@cteic/charts/react';
 
 const CHART_HEIGHT = 600;
+/** Up and down follow the theme's semantic colours, like the change figures beside the chart. */
+const RISING_COLOR = 'var(--color-success)';
+const FALLING_COLOR = 'var(--color-destructive)';
 const PANE_HEIGHT = 90;
 
 function formatUsd(value: number): string {
@@ -63,10 +66,10 @@ export function CandleChartBody({
       </div>
     );
   }
-  const axisDays = candleAxisDays(interval);
   return (
     <TradingChart
       key={interval}
+      className="candle-chart"
       data={candles}
       variant="heikin-ashi"
       title={title}
@@ -74,8 +77,10 @@ export function CandleChartBody({
       paneHeight={PANE_HEIGHT}
       height={CHART_HEIGHT}
       formatValue={formatUsd}
-      formatTime={(ms) => formatAxisTime(ms, axisDays)}
+      formatTime={(ms) => formatCandleAxisTime(ms, interval)}
       formatCrosshairTime={formatCrosshairTime}
+      risingColor={RISING_COLOR}
+      fallingColor={FALLING_COLOR}
     />
   );
 }
@@ -89,17 +94,28 @@ function ChartHelp() {
 }
 
 interface MarketCandleViewProps {
-  chain: Chain;
+  chain?: Chain;
+  tokenizedSymbol?: string;
 }
 
 /**
- * Heikin Ashi candles with the Accelerator Oscillator and the Directional
- * Movement Index, the only two indicators this view offers. Candles are
- * always quoted in USD.
+ * Heikin Ashi candles with Bollinger Bands, Volume, Awesome Oscillator and
+ * RSI 14, powered by Kraken's public USD OHLC feed for both native chains and
+ * Kraken tokenized equities/ETFs.
  */
-export function MarketCandleView({ chain }: MarketCandleViewProps) {
+export function MarketCandleView({ chain, tokenizedSymbol }: MarketCandleViewProps) {
   const [interval, setInterval] = useState<CandleInterval>('1d');
-  const query = useOhlc(chain, interval);
+  const isTokenized = Boolean(tokenizedSymbol);
+  const cryptoQuery = useOhlc(chain ?? 'btc', interval, {
+    enabled: !isTokenized && Boolean(chain),
+  });
+  const tokenizedQuery = useTokenizedOhlc(tokenizedSymbol ?? '', interval, {
+    enabled: isTokenized,
+  });
+  const query = isTokenized ? tokenizedQuery : cryptoQuery;
+  const title = tokenizedSymbol
+    ? tokenizedCandleChartTitle(tokenizedSymbol)
+    : candleChartTitle(chain ?? 'btc');
 
   return (
     <div data-testid="candle-chart" className="w-full">
@@ -112,7 +128,7 @@ export function MarketCandleView({ chain }: MarketCandleViewProps) {
         }}
         candles={query.data ?? []}
         interval={interval}
-        title={candleChartTitle(chain)}
+        title={title}
       />
       <ChartHelp />
     </div>

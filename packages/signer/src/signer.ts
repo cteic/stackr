@@ -2,8 +2,8 @@ import type { z } from 'zod';
 
 import { wipe } from './bytes.js';
 import type { DerivedAccount, SignerChain } from './chains.js';
-import { signBtcMessage, signBtcTransaction } from './chains/btc.js';
-import { signEthMessage, signEthTransaction } from './chains/eth.js';
+import { signBtcBip322Message, signBtcMessage, signBtcTransaction } from './chains/btc.js';
+import { signEthMessage, signEthTransaction, signEthTypedData } from './chains/eth.js';
 import { signSolMessage, signSolTransaction } from './chains/sol.js';
 import { signStxMessage, signStxTransaction } from './chains/stx.js';
 import { signSuiMessage, signSuiTransaction } from './chains/sui.js';
@@ -18,9 +18,12 @@ import { mnemonicToSeed, validateMnemonic } from './mnemonic.js';
 import {
   BtcTransactionPayloadSchema,
   EthTransactionPayloadSchema,
+  EthTypedDataPayloadSchema,
   SolTransactionPayloadSchema,
   StxTransactionPayloadSchema,
   SuiTransactionPayloadSchema,
+  type BtcSignMessageOptions,
+  type EthTypedDataPayload,
   type SignMessageResult,
   type SignTransactionResult,
 } from './payloads.js';
@@ -40,6 +43,12 @@ export const MNEMONIC_STORAGE_KEY = 'stackr.signer.mnemonic.v1';
 
 export interface StackrSigner {
   initialize(mnemonic: string): Promise<void>;
+  /**
+   * Swap the stored phrase for another one in a single storage write. The old
+   * phrase stays in place until that write succeeds, so a failure never leaves
+   * the device without a seed.
+   */
+  replace(mnemonic: string): Promise<void>;
   isInitialized(): Promise<boolean>;
   /**
    * Return the stored recovery phrase for a user-facing backup ceremony.
@@ -49,7 +58,17 @@ export interface StackrSigner {
    */
   revealMnemonic(): Promise<string>;
   getAccount(chain: SignerChain, index: number): Promise<DerivedAccount>;
-  signMessage(chain: SignerChain, index: number, message: string): Promise<SignMessageResult>;
+  signMessage(
+    chain: SignerChain,
+    index: number,
+    message: string,
+    options?: BtcSignMessageOptions
+  ): Promise<SignMessageResult>;
+  signTypedData(
+    chain: 'eth',
+    accountIndex: number,
+    payload: EthTypedDataPayload
+  ): Promise<SignMessageResult>;
   signTransaction(
     chain: SignerChain,
     index: number,
@@ -122,17 +141,24 @@ export function createSigner(storage: SecureStorage): StackrSigner {
     await storage.set(MNEMONIC_STORAGE_KEY, mnemonic.normalize('NFKD').trim());
   }
 
+  function enqueueWrite(mnemonic: string, write: () => Promise<void>): Promise<void> {
+    if (!validateMnemonic(mnemonic)) {
+      throw new SignerError(signerErrorCodes.invalidMnemonic, 'Mnemonic failed BIP-39 validation');
+    }
+    const run = initializeQueue.then(write);
+    initializeQueue = run.catch(() => undefined);
+    return run;
+  }
+
   return {
     async initialize(mnemonic: string): Promise<void> {
-      if (!validateMnemonic(mnemonic)) {
-        throw new SignerError(
-          signerErrorCodes.invalidMnemonic,
-          'Mnemonic failed BIP-39 validation'
-        );
-      }
-      const run = initializeQueue.then(() => initializeOnce(mnemonic));
-      initializeQueue = run.catch(() => undefined);
-      return run;
+      return enqueueWrite(mnemonic, () => initializeOnce(mnemonic));
+    },
+
+    async replace(mnemonic: string): Promise<void> {
+      return enqueueWrite(mnemonic, () =>
+        storage.set(MNEMONIC_STORAGE_KEY, mnemonic.normalize('NFKD').trim())
+      );
     },
 
     async isInitialized(): Promise<boolean> {
@@ -150,17 +176,26 @@ export function createSigner(storage: SecureStorage): StackrSigner {
     async signMessage(
       chain: SignerChain,
       index: number,
-      message: string
+      message: string,
+      options?: BtcSignMessageOptions
     ): Promise<SignMessageResult> {
       if (typeof message !== 'string' || message.length === 0) {
         throw new SignerError(signerErrorCodes.invalidMessage, 'Message must be non-empty');
+      }
+      if (options?.format !== undefined && chain !== 'btc') {
+        throw new SignerError(
+          signerErrorCodes.invalidPayload,
+          `Message format '${options.format}' is only supported for btc`
+        );
       }
       return withPrivateKey(chain, index, (privateKey) => {
         switch (chain) {
           case 'eth':
             return signEthMessage(privateKey, message);
           case 'btc':
-            return signBtcMessage(privateKey, message);
+            return options?.format === 'bip322'
+              ? signBtcBip322Message(privateKey, message)
+              : signBtcMessage(privateKey, message);
           case 'sol':
             return signSolMessage(privateKey, message);
           case 'stx':
@@ -169,6 +204,24 @@ export function createSigner(storage: SecureStorage): StackrSigner {
             return signSuiMessage(privateKey, message);
         }
       });
+    },
+
+    async signTypedData(
+      chain: 'eth',
+      accountIndex: number,
+      payload: EthTypedDataPayload
+    ): Promise<SignMessageResult> {
+      if (chain !== 'eth') {
+        throw new SignerError(
+          signerErrorCodes.unsupportedChain,
+          `Typed-data signing is not supported for chain: ${String(chain)}`
+        );
+      }
+      assertAccountIndex(accountIndex);
+      const parsed = parsePayload(EthTypedDataPayloadSchema, payload);
+      return withPrivateKey(chain, accountIndex, (privateKey) =>
+        signEthTypedData(privateKey, parsed)
+      );
     },
 
     async signTransaction(

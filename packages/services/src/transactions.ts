@@ -10,6 +10,7 @@ import { resolveHiroBase } from './hiro-config.js';
 import type { TransactionAdapter } from './ports.js';
 import { isRateLimited } from './service-error.js';
 import { resolveSolanaRpcUrl } from './sol-rpc.js';
+import { SUI_GRAPHQL_URL } from './sui-send.js';
 import { parseOrThrow } from './validate.js';
 
 const TransactionListSchema = z.array(TransactionSchema);
@@ -183,22 +184,57 @@ export function normalizeEthTransactions(txs: EtherscanTx[], address: string): T
   return parseOrThrow(TransactionListSchema, normalized, 'eth.fetchTransactions(egress)');
 }
 
-async function fetchEthTransactions(address: string): Promise<Transaction[]> {
-  // Browser → same-origin `/api/etherscan` proxy (appends the server-only key);
-  // else → public Etherscan base keyless.
+const BLOCKSCOUT_ETH_API = 'https://eth.blockscout.com/api';
+
+type EthTxFetchResult = { ok: true; txs: Transaction[] } | { ok: false; error: string };
+
+async function fetchEthTransactionsFromBase(
+  baseUrl: string,
+  address: string
+): Promise<EthTxFetchResult> {
   const res = await fetch(
-    `${resolveEtherscanBase()}?module=account&action=txlist&address=${encodeURIComponent(address)}&startblock=0&endblock=99999999&sort=desc&page=1&offset=20`
+    `${baseUrl}?module=account&action=txlist&address=${encodeURIComponent(address)}&startblock=0&endblock=99999999&sort=desc&page=1&offset=20`
   );
-  if (!res.ok) throw new Error(`Etherscan API error: ${res.status}`);
+  if (!res.ok) {
+    return { ok: false, error: `Etherscan API error: ${res.status}` };
+  }
 
   const data = parseOrThrow(
     EtherscanTxListSchema,
     await res.json(),
     'eth.fetchTransactions(ingress)'
   );
-  if (data.status !== '1' || !Array.isArray(data.result)) return [];
+  if (data.status === '1' && Array.isArray(data.result)) {
+    return { ok: true, txs: normalizeEthTransactions(data.result, address) };
+  }
+  // Blockscout answers an address with no history as `status: '0'` with an
+  // empty array result, not a message string.
+  if (Array.isArray(data.result) && data.result.length === 0) {
+    return { ok: true, txs: [] };
+  }
+  const message = typeof data.result === 'string' ? data.result : '';
+  if (/no transactions found/i.test(message)) {
+    return { ok: true, txs: [] };
+  }
+  return { ok: false, error: message || 'ETH activity upstream returned status 0' };
+}
 
-  return normalizeEthTransactions(data.result, address);
+async function fetchEthTransactions(address: string): Promise<Transaction[]> {
+  // Browser -> same-origin `/api/etherscan` proxy (appends the server-only key);
+  // extension / mobile / SSR -> public Etherscan base, falling back to keyless
+  // Blockscout when Etherscan rejects keyless V1/V2 calls.
+  const primary: EthTxFetchResult = await fetchEthTransactionsFromBase(
+    resolveEtherscanBase(),
+    address
+  ).catch((err: unknown): EthTxFetchResult => ({
+    ok: false,
+    error: err instanceof Error ? err.message : 'ETH activity fetch failed',
+  }));
+  if (primary.ok) return primary.txs;
+
+  const fallback = await fetchEthTransactionsFromBase(BLOCKSCOUT_ETH_API, address);
+  if (fallback.ok) return fallback.txs;
+  throw new Error(primary.error);
 }
 
 // ---------------------------------------------------------------------------
@@ -504,8 +540,6 @@ async function fetchSolTransactions(address: string): Promise<Transaction[]> {
 // SUI — suix_queryTransactionBlocks
 // ---------------------------------------------------------------------------
 
-const SUI_RPC = 'https://fullnode.mainnet.sui.io';
-
 /** The native SUI coin type; activity amounts are read only from its deltas. */
 const SUI_COIN_TYPE = '0x2::sui::SUI';
 
@@ -530,12 +564,6 @@ const SuiTxBlockSchema = z.object({
     .nullable()
     .optional(),
   balanceChanges: z.array(SuiBalanceChangeSchema).nullable().optional(),
-});
-
-const SuiTxBlocksSchema = z.object({
-  result: z.object({
-    data: z.array(SuiTxBlockSchema),
-  }),
 });
 
 type SuiTxBlock = z.infer<typeof SuiTxBlockSchema>;
@@ -611,48 +639,100 @@ export function normalizeSuiTransactions(txs: SuiTxBlock[], address: string): Tr
   );
 }
 
+const SuiGraphQlTxSchema = z.object({
+  data: z.object({
+    address: z
+      .object({
+        transactions: z.object({
+          nodes: z.array(
+            z.object({
+              digest: z.string(),
+              sender: z.object({ address: z.string() }).nullable().optional(),
+              effects: z
+                .object({
+                  timestamp: z.string().nullable().optional(),
+                  balanceChanges: z
+                    .object({
+                      nodes: z.array(
+                        z.object({
+                          owner: z.object({ address: z.string() }).nullable().optional(),
+                          coinType: z.object({ repr: z.string() }).nullable().optional(),
+                          amount: z.string().nullable().optional(),
+                        })
+                      ),
+                    })
+                    .nullable()
+                    .optional(),
+                })
+                .nullable()
+                .optional(),
+            })
+          ),
+        }),
+      })
+      .nullable(),
+  }),
+});
+
+const SUI_LONG_COIN_TYPE = `0x${'0'.repeat(63)}2::sui::SUI`;
+
+const SUI_ACTIVITY_QUERY = `query ($owner: SuiAddress!) {
+  address(address: $owner) {
+    transactions(last: 20, relation: AFFECTED) {
+      nodes {
+        digest
+        sender { address }
+        effects {
+          timestamp
+          balanceChanges(first: 50) { nodes { owner { address } coinType { repr } amount } }
+        }
+      }
+    }
+  }
+}`;
+
+/**
+ * Sui retired JSON-RPC on its public full nodes, so activity is read from the
+ * public GraphQL endpoint (`relation: AFFECTED` covers sent and received) and
+ * mapped onto the block shape the normalizer already understands.
+ */
 async function fetchSuiTransactions(address: string): Promise<Transaction[]> {
-  // No single filter ORs sender and recipient, so the inbound and outbound
-  // sides are queried separately and merged/deduped in the normalizer.
-  const queryBody = (filterKey: 'FromAddress' | 'ToAddress') =>
-    JSON.stringify({
-      jsonrpc: '2.0',
-      id: 1,
-      method: 'suix_queryTransactionBlocks',
-      params: [
-        {
-          filter: { [filterKey]: address },
-          options: { showInput: true, showBalanceChanges: true },
-        },
-        null,
-        20,
-        true,
-      ],
-    });
+  const res = await fetch(SUI_GRAPHQL_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query: SUI_ACTIVITY_QUERY, variables: { owner: address } }),
+  });
+  if (!res.ok) throw new Error(`Sui GraphQL error: ${res.status}`);
 
-  const post = (filterKey: 'FromAddress' | 'ToAddress') =>
-    fetch(SUI_RPC, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: queryBody(filterKey),
-    });
-
-  const [fromRes, toRes] = await Promise.all([post('FromAddress'), post('ToAddress')]);
-  if (!fromRes.ok) throw new Error(`Sui RPC error: ${fromRes.status}`);
-  if (!toRes.ok) throw new Error(`Sui RPC error: ${toRes.status}`);
-
-  const fromData = parseOrThrow(
-    SuiTxBlocksSchema,
-    await fromRes.json(),
-    'sui.fetchTransactions(ingress)'
+  const data = parseOrThrow(SuiGraphQlTxSchema, await res.json(), 'sui.fetchTransactions(ingress)');
+  const nodes = data.data.address?.transactions.nodes ?? [];
+  const blocks: SuiTxBlock[] = nodes.map((node) => {
+    const timestamp = node.effects?.timestamp;
+    const parsedTime = timestamp !== undefined && timestamp !== null ? Date.parse(timestamp) : NaN;
+    return {
+      digest: node.digest,
+      timestampMs: Number.isFinite(parsedTime) ? String(parsedTime) : null,
+      transaction:
+        node.sender !== undefined && node.sender !== null
+          ? { data: { sender: node.sender.address } }
+          : null,
+      balanceChanges: (node.effects?.balanceChanges?.nodes ?? []).map((change) => {
+        const repr = change.coinType?.repr ?? '';
+        return {
+          coinType: repr === SUI_LONG_COIN_TYPE ? SUI_COIN_TYPE : repr,
+          amount: change.amount ?? '0',
+          owner:
+            change.owner !== undefined && change.owner !== null
+              ? { AddressOwner: change.owner.address }
+              : null,
+        };
+      }),
+    };
+  });
+  return normalizeSuiTransactions(
+    parseOrThrow(z.array(SuiTxBlockSchema), blocks, 'sui.fetchTransactions(mapped)'),
+    address
   );
-  const toData = parseOrThrow(
-    SuiTxBlocksSchema,
-    await toRes.json(),
-    'sui.fetchTransactions(ingress)'
-  );
-
-  return normalizeSuiTransactions([...fromData.result.data, ...toData.result.data], address);
 }
 
 /** Multi-chain implementation of the transaction port. */

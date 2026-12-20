@@ -15,7 +15,6 @@ export const space = {
   10: 40,
   12: 48,
   16: 64,
-  true: 16,
 };
 
 export const size = {
@@ -25,6 +24,9 @@ export const size = {
   11: 44,
   14: 56,
   20: 80,
+  /** WCAG AA / AAA minimum touch-target heights (matches @cteic/ui-tamagui). */
+  controlSm: 32,
+  controlMd: 44,
 };
 
 export const radius = {
@@ -33,7 +35,6 @@ export const radius = {
   2: 0,
   3: 0,
   4: 0,
-  true: 0,
 };
 
 export const zIndex = {

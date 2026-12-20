@@ -29,3 +29,37 @@ test('marks the current page in the header nav', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Markets' })).toHaveAttribute('aria-current', 'page');
   await expect(holdingsLink).not.toHaveAttribute('aria-current');
 });
+
+for (const width of [375, 768, 1440]) {
+  test(`keeps wallet activity and primary pages aligned at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    test.setTimeout(90_000);
+    let reference: { x: number; width: number; padding: string } | undefined;
+    for (const path of [
+      '/',
+      '/wallet/btc/bc1qdemo0000000000000000000000000000000001',
+      '/holdings',
+      '/collectibles',
+      '/market',
+      '/labs/explain',
+      '/account',
+      '/settings',
+    ]) {
+      await page.goto(path);
+      const main = page.getByRole('main');
+      await expect(main).toBeVisible();
+      const bounds = await main.evaluate((element) => {
+        const { x, width: rectWidth } = element.getBoundingClientRect();
+        return { x, width: rectWidth, padding: getComputedStyle(element).paddingLeft };
+      });
+      reference ??= bounds;
+      expect(bounds, path).toEqual(reference);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+        ),
+        path
+      ).toBe(0);
+    }
+  });
+}

@@ -58,6 +58,8 @@ export interface SignRequestQueueState {
   enqueue(request: SignRequest): void;
   /** Resolve the request with the given id and drop it from the queue. */
   resolve(decision: SignDecision): Promise<void>;
+  /** Drop every queued request without signing any (the wallet's keys changed). */
+  clear(): void;
 }
 
 export function createSignRequestQueue(
@@ -74,6 +76,9 @@ export function createSignRequestQueue(
       if (!get().queue.some((queued) => queued.id === decision.id)) return;
       await transport.respond(decision);
       set((state) => ({ queue: state.queue.filter((queued) => queued.id !== decision.id) }));
+    },
+    clear(): void {
+      set({ queue: [] });
     },
   }));
 

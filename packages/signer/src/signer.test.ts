@@ -12,8 +12,9 @@ import {
   serializeTransaction,
 } from '@stacks/transactions';
 import { verifyMessage } from 'viem';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
+import { verifyBtcBip322Message } from './chains/btc.js';
 import { stxMessageHash } from './chains/stx.js';
 import { isSignerError } from './errors.js';
 import { createSigner, MNEMONIC_STORAGE_KEY, type SecureStorage } from './signer.js';
@@ -126,6 +127,21 @@ describe('createSigner — lifecycle', () => {
     await signer.wipe();
     expect(await signer.isInitialized()).toBe(false);
     await expect(signer.getAccount('eth', 0)).rejects.toMatchObject({ code: 'not_initialized' });
+  });
+
+  it('replace() keeps the stored phrase when the new one is invalid or cannot be written', async () => {
+    const { signer, storage } = await initializedSigner();
+    const next = 'legal winner thank year wave sausage worth useful legal winner thank yellow';
+    vi.spyOn(storage, 'set').mockRejectedValueOnce(new Error('keystore busy'));
+    await expect(signer.replace(next)).rejects.toThrow();
+    expect(await signer.revealMnemonic()).toBe(TEST_MNEMONIC);
+
+    await signer.replace(next);
+    expect(await signer.revealMnemonic()).toBe(next);
+    await expect(signer.replace('not a phrase')).rejects.toMatchObject({
+      code: 'invalid_mnemonic',
+    });
+    expect(await signer.revealMnemonic()).toBe(next);
   });
 
   it('getAccount matches the pure derivation contract', async () => {
@@ -258,6 +274,65 @@ describe('signTransaction — per chain', () => {
     }
   });
 
+  it('btc: signs a verifiable BIP-322 simple message for P2TR when format is bip322', async () => {
+    const { signer } = await initializedSigner();
+    const account = await signer.getAccount('btc', 0);
+    const { signature, publicKey } = await signer.signMessage('btc', 0, 'Hello BIP-322', {
+      format: 'bip322',
+    });
+    expect(publicKey).toBe(account.publicKey);
+    expect(verifyBtcBip322Message(account.address, 'Hello BIP-322', signature)).toBe(true);
+    expect(verifyBtcBip322Message(account.address, 'Tampered message', signature)).toBe(false);
+    const other = await signer.getAccount('btc', 1);
+    expect(verifyBtcBip322Message(other.address, 'Hello BIP-322', signature)).toBe(false);
+  });
+
+  it('btc: signs only selected signAtIndex inputs and keeps PSBT unfinalized when finalize is false', async () => {
+    const { signer } = await initializedSigner();
+    const account = await signer.getAccount('btc', 0);
+    const payment = btc.p2tr(hexToBytes(account.publicKey));
+    const unsigned = new btc.Transaction();
+    unsigned.addInput({
+      txid: '75ddabb27b8845f5247975c8a5ba7c6f336c4570708ebe230caf6db5217ae858',
+      index: 0,
+      witnessUtxo: { script: payment.script, amount: 10_000n },
+      tapInternalKey: hexToBytes(account.publicKey),
+    });
+    unsigned.addInput({
+      txid: '85ddabb27b8845f5247975c8a5ba7c6f336c4570708ebe230caf6db5217ae859',
+      index: 1,
+      witnessUtxo: { script: payment.script, amount: 15_000n },
+      tapInternalKey: hexToBytes(account.publicKey),
+    });
+    unsigned.addOutputAddress(account.address, 24_000n);
+
+    const psbtBase64 = base64.encode(unsigned.toPSBT());
+    const selective = await signer.signTransaction('btc', 0, {
+      psbtBase64,
+      signAtIndex: [1],
+      finalize: false,
+    });
+    expect(selective.kind).toBe('transaction');
+    if (selective.kind === 'transaction') {
+      expect(selective.encoding).toBe('psbt-base64');
+      const parsed = btc.Transaction.fromPSBT(base64.decode(selective.signedTransaction));
+      expect(parsed.getInput(0).tapKeySig).toBeUndefined();
+      expect(parsed.getInput(1).tapKeySig).toBeDefined();
+    }
+
+    const unfinalizedAll = await signer.signTransaction('btc', 0, {
+      psbtBase64,
+      finalize: false,
+    });
+    expect(unfinalizedAll.kind).toBe('transaction');
+    if (unfinalizedAll.kind === 'transaction') {
+      expect(unfinalizedAll.encoding).toBe('psbt-base64');
+      const parsedAll = btc.Transaction.fromPSBT(base64.decode(unfinalizedAll.signedTransaction));
+      expect(parsedAll.getInput(0).tapKeySig).toBeDefined();
+      expect(parsedAll.getInput(1).tapKeySig).toBeDefined();
+    }
+  });
+
   it('btc: refuses a PSBT this account cannot sign', async () => {
     const { signer } = await initializedSigner();
     const foreign = await signer.getAccount('btc', 7);
@@ -332,18 +407,43 @@ describe('signTransaction — per chain', () => {
     ).rejects.toMatchObject({ code: 'signing_failed' });
   });
 
-  it('sui: returns a wallet-format signature over the TransactionData intent', async () => {
+  it('sui: returns a deterministic wallet-format signature over the TransactionData intent', async () => {
     const { signer } = await initializedSigner();
+    const account = await signer.getAccount('sui', 0);
     const txBytes = utf8ToBytes('fake bcs transaction data');
     const result = await signer.signTransaction('sui', 0, {
       txBytesBase64: base64.encode(txBytes),
     });
+    const resultAgain = await signer.signTransaction('sui', 0, {
+      txBytesBase64: base64.encode(txBytes),
+    });
+    expect(result).toEqual(resultAgain);
     expect(result.kind).toBe('signature');
     if (result.kind === 'signature') {
+      expect(result.encoding).toBe('sui-base64');
       const decoded = base64.decode(result.signature);
+      expect(decoded).toHaveLength(1 + 64 + 32);
+      expect(decoded[0]).toBe(0x00);
+      expect(bytesToHex(decoded.slice(65))).toBe(account.publicKey);
       const digest = blake2b(concatBytes(new Uint8Array([0, 0, 0]), txBytes), { dkLen: 32 });
       expect(ed25519.verify(decoded.slice(1, 65), digest, decoded.slice(65))).toBe(true);
     }
+  });
+
+  it('sui & sol: rejects malformed base64 transaction bytes with invalid_payload', async () => {
+    const { signer } = await initializedSigner();
+    await expect(signer.signTransaction('sui', 0, { txBytesBase64: 'abc' })).rejects.toMatchObject({
+      code: 'invalid_payload',
+    });
+    await expect(signer.signTransaction('sol', 0, { messageBase64: 'abc' })).rejects.toMatchObject({
+      code: 'invalid_payload',
+    });
+    await expect(
+      signer.signTransaction('sol', 0, {
+        messageBase64: base64.encode(new Uint8Array([0x80, 1, 2, 3])),
+        serializeTransaction: true,
+      })
+    ).rejects.toMatchObject({ code: 'invalid_payload' });
   });
 
   it('rejects malformed payloads without leaking their contents', async () => {

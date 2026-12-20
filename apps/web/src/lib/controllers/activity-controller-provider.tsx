@@ -1,5 +1,6 @@
 'use client';
 
+import { isDemoAddress } from '@/lib/demo-portfolio';
 import { connectedAddressesAtom, walletsAtom } from '@/lib/wallet-store';
 import {
   ActivityController,
@@ -74,8 +75,8 @@ function buildWalletRefs(
     }
   }
   refs.push(...pinned);
-  // The controller dedupes internally, so a duplicate here is harmless.
-  return refs;
+  // Synthetic demo addresses resolve locally without live network fetches.
+  return refs.filter((ref) => !isDemoAddress(ref.chain, ref.address));
 }
 
 export function ActivityControllerProvider({ children }: { children: ReactNode }) {

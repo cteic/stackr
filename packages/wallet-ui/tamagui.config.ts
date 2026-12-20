@@ -4,7 +4,7 @@ import { createTamagui, createTokens } from 'tamagui';
 
 import { light, terminalDark, type SemanticColors } from './src/theme/colors';
 import { radius, size, space, zIndex } from './src/theme/spacing';
-import { monoFont } from './src/theme/typography';
+import { bodyFont, monoFont } from './src/theme/typography';
 
 /**
  * Tamagui configuration for the native wallet. Themes carry the full semantic
@@ -45,8 +45,8 @@ export const config = createTamagui({
   shorthands,
   tokens,
   fonts: {
-    heading: monoFont,
-    body: monoFont,
+    heading: bodyFont,
+    body: bodyFont,
     mono: monoFont,
   },
   themes: {
@@ -57,5 +57,12 @@ export const config = createTamagui({
 });
 
 export type WalletUiConfig = typeof config;
+
+declare module 'tamagui' {
+  // Tamagui's documented augmentation point: merging this config types every
+  // `$token` prop across consuming apps.
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+  interface TamaguiCustomConfig extends WalletUiConfig {}
+}
 
 export default config;

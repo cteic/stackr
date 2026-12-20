@@ -6,12 +6,12 @@
     "orientation": "portrait",
     "scheme": "stackr",
     "userInterfaceStyle": "dark",
-    "backgroundColor": "#0b0d10",
+    "backgroundColor": "#000000",
     "icon": "./assets/icon.png",
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#0b0d10"
+      "backgroundColor": "#000000"
     },
     "assetBundlePatterns": ["**/*"],
     "ios": {
@@ -19,6 +19,7 @@
       "bundleIdentifier": "ie.stackr.wallet",
       "buildNumber": "1",
       "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
         "NSFaceIDUsageDescription": "Face ID protects access to your wallet keys."
       }
     },
@@ -27,7 +28,7 @@
       "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#0b0d10"
+        "backgroundColor": "#000000"
       }
     },
     "web": {
@@ -54,7 +55,8 @@
           "cameraPermission": "Stackr uses the camera to scan the pairing code shown on stackr.ie.",
           "recordAudioAndroid": false
         }
-      ]
+      ],
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true

@@ -60,6 +60,28 @@ describe('validateAddress', () => {
       const result = validateAddress('eth', '0xd8dA6BF269');
       expect(result.valid).toBe(false);
     });
+
+    it('accepts an all-uppercase ETH address, which carries no checksum', () => {
+      expect(validateAddress('eth', '0xD8DA6BF26964AF9D7EED9E03E53415D37AA96045').valid).toBe(true);
+    });
+
+    it('rejects a mixed-case ETH address whose EIP-55 checksum is wrong', () => {
+      // One letter's case flipped from the valid checksum above (aF9D -> af9D).
+      const result = validateAddress('eth', '0xd8dA6BF26964af9D7eEd9e03E53415D37aA96045');
+      expect(result.valid).toBe(false);
+      expect(result.error).toContain('checksum');
+    });
+
+    it('accepts the EIP-55 specification vectors', () => {
+      for (const address of [
+        '0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed',
+        '0xfB6916095ca1df60bB79Ce92cE3Ea74c37c5d359',
+        '0xdbF03B407c01E7cD3CBea99509d93f8DDDC8C6FB',
+        '0xD1220A0cf47c7B9Be7A2E6BA89F429762e7b9aDb',
+      ]) {
+        expect(validateAddress('eth', address).valid).toBe(true);
+      }
+    });
   });
 
   describe('STX', () => {

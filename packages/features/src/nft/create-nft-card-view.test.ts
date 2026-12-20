@@ -27,10 +27,24 @@ describe('classifyNftMediaKind', () => {
     expect(classifyNftMediaKind('video/mp4')).toBe('video');
     expect(classifyNftMediaKind('audio/mpeg')).toBe('audio');
     expect(classifyNftMediaKind('model/gltf-binary')).toBe('model');
+    expect(classifyNftMediaKind('model/gltf+json')).toBe('model');
+  });
+
+  it('maps text, JSON, and HTML inscription content types', () => {
+    expect(classifyNftMediaKind('text/plain')).toBe('text');
+    expect(classifyNftMediaKind('text/plain; charset=utf-8')).toBe('text');
+    expect(classifyNftMediaKind('text/markdown')).toBe('text');
+    expect(classifyNftMediaKind('application/json')).toBe('text');
+    expect(classifyNftMediaKind('application/json; charset=utf-8')).toBe('text');
+    expect(classifyNftMediaKind('application/ld+json')).toBe('text');
+    expect(classifyNftMediaKind('text/html')).toBe('html');
+    expect(classifyNftMediaKind('text/html;charset=utf-8')).toBe('html');
+    expect(classifyNftMediaKind('application/xhtml+xml')).toBe('html');
   });
 
   it('is unsupported for unknown or missing types', () => {
-    expect(classifyNftMediaKind('application/json')).toBe('unsupported');
+    expect(classifyNftMediaKind('application/octet-stream')).toBe('unsupported');
+    expect(classifyNftMediaKind('application/pdf')).toBe('unsupported');
     expect(classifyNftMediaKind(undefined)).toBe('unsupported');
     expect(classifyNftMediaKind(null)).toBe('unsupported');
   });
@@ -72,12 +86,33 @@ describe('createNftCardView', () => {
     expect(createNftCardView(assetWith('model/gltf+json'), { hideBalance: false }).media.kind).toBe(
       'model'
     );
+    expect(createNftCardView(assetWith('text/plain'), { hideBalance: false }).media.kind).toBe(
+      'text'
+    );
+    expect(
+      createNftCardView(assetWith('application/json'), { hideBalance: false }).media.kind
+    ).toBe('text');
+    expect(createNftCardView(assetWith('text/html'), { hideBalance: false }).media.kind).toBe(
+      'html'
+    );
   });
 
-  it('builds a stable key and passes the resolved media URL through', () => {
-    const view = createNftCardView(assetWith('image/png'), { hideBalance: false });
+  it('builds a stable key and passes media URLs and preview metadata through', () => {
+    const view = createNftCardView(
+      assetWith('application/json', {
+        media: {
+          url: 'https://ord.example/content/1',
+          contentType: 'application/json',
+          previewUrl: '/api/ordinals/content/1',
+          textPreview: '{"p":"brc-20"}',
+        },
+      }),
+      { hideBalance: false }
+    );
     expect(view.key).toBe('SP000.collection:1');
-    expect(view.media.url).toBe('https://ipfs.io/ipfs/Qm/1');
+    expect(view.media.url).toBe('https://ord.example/content/1');
+    expect(view.media.previewUrl).toBe('/api/ordinals/content/1');
+    expect(view.media.textPreview).toBe('{"p":"brc-20"}');
   });
 
   it('formats a labelled floor estimate and masks it when balances are hidden', () => {

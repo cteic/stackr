@@ -17,11 +17,18 @@ export {
 export {
   BtcTransactionPayloadSchema,
   EthTransactionPayloadSchema,
+  EthTypedDataDomainSchema,
+  EthTypedDataFieldSchema,
+  EthTypedDataPayloadSchema,
   SolTransactionPayloadSchema,
   StxTransactionPayloadSchema,
   SuiTransactionPayloadSchema,
+  type BtcSignMessageOptions,
   type BtcTransactionPayload,
   type EthTransactionPayload,
+  type EthTypedDataDomain,
+  type EthTypedDataField,
+  type EthTypedDataPayload,
   type SignMessageResult,
   type SignTransactionResult,
   type SolTransactionPayload,
@@ -29,3 +36,25 @@ export {
   type SuiTransactionPayload,
 } from './payloads.js';
 export { isSignerError, SignerError, signerErrorCodes, type SignerErrorCode } from './errors.js';
+export { verifyBtcBip322Message } from './chains/btc.js';
+export {
+  describeBtcPsbt,
+  describeSolTransaction,
+  describeStxTransaction,
+} from './describe-transaction.js';
+export {
+  BTC_RBF_SEQUENCE,
+  buildUnsignedBtcPsbt,
+  buildUnsignedEthTransfer,
+  buildUnsignedSolTransfer,
+  buildUnsignedStxTransfer,
+  type BuildUnsignedBtcPsbtParams,
+  type BuildUnsignedEthTransferParams,
+  type BuildUnsignedSolTransferParams,
+  type BuildUnsignedStxTransferParams,
+  type UnsignedBtcPsbtInput,
+  type UnsignedBtcPsbtResult,
+  type UnsignedEthTransferResult,
+  type UnsignedSolTransferResult,
+  type UnsignedStxTransferResult,
+} from './tx-builders.js';

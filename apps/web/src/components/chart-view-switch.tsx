@@ -36,10 +36,14 @@ export function ChartViewSwitch({ views, view, onChange }: ChartViewSwitchProps)
 interface AlternateChartProps {
   view: ChartView;
   chain: Chain | undefined;
+  tokenizedSymbol?: string;
 }
 
 /** The chart for a view other than the price line, or nothing for the price line. */
-export function AlternateChart({ view, chain }: AlternateChartProps) {
+export function AlternateChart({ view, chain, tokenizedSymbol }: AlternateChartProps) {
+  if (view === 'candles' && tokenizedSymbol) {
+    return <MarketCandleView tokenizedSymbol={tokenizedSymbol} />;
+  }
   if (view === 'candles' && chain) return <MarketCandleView chain={chain} />;
   if (view === 'stock-to-flow') return <MarketStockToFlowView />;
   return null;

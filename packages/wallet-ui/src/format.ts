@@ -8,13 +8,19 @@
 /** Mask shown wherever a value is privacy-hidden. */
 export const HIDDEN_VALUE = '••••••';
 
+/** Middle-truncate any long string (hash, address, ID) keeping `head` and `tail` chars. */
+export function truncateMiddle(value: string, options?: { head?: number; tail?: number }): string {
+  const head = options?.head ?? 6;
+  const tail = options?.tail ?? 4;
+  if (value.length <= head + tail + 1) {
+    return value;
+  }
+  return `${value.slice(0, head)}…${value.slice(-tail)}`;
+}
+
 /** Middle-truncate an address: `bc1qxy2k…0wlh` — enough to recognise, short enough for a row. */
 export function truncateAddress(address: string, visible = 4): string {
-  const head = visible * 2;
-  if (address.length <= head + visible + 1) {
-    return address;
-  }
-  return `${address.slice(0, head)}…${address.slice(-visible)}`;
+  return truncateMiddle(address, { head: visible * 2, tail: visible });
 }
 
 /** Sign-prefixed amount for an activity row: `+0.5 SOL` / `-0.5 SOL`. */

@@ -1,4 +1,4 @@
-import { closePath, horizontalTo, lineTo, moveTo, verticalTo } from './paths.js';
+import { closePath, horizontalTo, moveTo, verticalTo } from './paths.js';
 import { computeDomain, holdDomain } from './scales.js';
 import type { DepthOrder } from './types.js';
 
@@ -108,7 +108,6 @@ export function generateDepthLinePath(
   const parts = [moveTo(scaleX(sorted[0].price), scaleY(sorted[0].cumulativeAmount))];
 
   for (let i = 1; i < sorted.length; i++) {
-    const prevX = scaleX(sorted[i - 1].price);
     const currX = scaleX(sorted[i].price);
     const currY = scaleY(sorted[i].cumulativeAmount);
     // Step: horizontal then vertical

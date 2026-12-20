@@ -1,0 +1,11 @@
+# The sign screen with an empty queue. A build without the link relay has no
+# way to receive a request, so this is the reachable sign state.
+appId: ie.stackr.wallet
+---
+- runFlow: common/launch.yaml
+- openLink: stackr://sign
+- extendedWaitUntil:
+    visible: 'Nothing waiting for your signature.'
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: sign-empty-queue

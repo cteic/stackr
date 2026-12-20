@@ -1,8 +1,14 @@
+import { DEMO_BTC_ADDRESS } from '@/lib/demo-portfolio';
+import { hideBalanceAtom } from '@/lib/settings-store';
+import { walletsAtom } from '@/lib/wallet-store';
 import type * as QueriesModule from '@stackr/queries';
 import { cleanup, render, screen } from '@testing-library/react';
+import { getDefaultStore } from 'jotai';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { WalletDetailView } from './wallet-detail-view';
+
+const store = getDefaultStore();
 
 const BTC_ADDRESS = 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4';
 const SOL_ADDRESS = '9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM';
@@ -34,6 +40,23 @@ vi.mock('@stackr/queries', async () => {
 
 afterEach(() => {
   cleanup();
+  store.set(hideBalanceAtom, false);
+  store.set(walletsAtom, []);
+});
+
+describe('WalletDetailView privacy & synthetic demo', () => {
+  it('masks balance, fiat value, and transaction amounts when hideBalance is enabled', () => {
+    render(<WalletDetailView chain="btc" address={DEMO_BTC_ADDRESS} />);
+
+    expect(screen.getByText('1.42500000 BTC')).toBeTruthy();
+
+    store.set(hideBalanceAtom, true);
+    cleanup();
+    render(<WalletDetailView chain="btc" address={DEMO_BTC_ADDRESS} />);
+
+    expect(screen.queryByText('1.42500000 BTC')).toBeNull();
+    expect(screen.getAllByText('••••').length).toBeGreaterThanOrEqual(2);
+  });
 });
 
 describe('WalletDetailView token positions', () => {
@@ -52,5 +75,24 @@ describe('WalletDetailView token positions', () => {
 
     expect(screen.queryByText('Tokens')).toBeNull();
     expect(screen.queryByText('No token balances on this account.')).toBeNull();
+  });
+});
+
+describe('WalletDetailView header', () => {
+  it('puts the edit control on the title row, beside the wallet name', () => {
+    store.set(walletsAtom, [
+      {
+        id: crypto.randomUUID(),
+        label: 'Cold storage',
+        chain: 'btc',
+        address: BTC_ADDRESS,
+        createdAt: new Date(0).toISOString(),
+      },
+    ]);
+    render(<WalletDetailView chain="btc" address={BTC_ADDRESS} />);
+
+    const heading = screen.getByRole('heading', { level: 1, name: 'Cold storage' });
+    const edit = screen.getByRole('button', { name: 'Edit wallet label' });
+    expect(edit.parentElement).toBe(heading.parentElement);
   });
 });

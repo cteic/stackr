@@ -9,28 +9,35 @@ import { getSigner } from '@/lib/local-wallet-singleton';
 import { buildShareMessage, createExpiringClipboard } from '@/lib/phrase-export';
 import { createScreenGuard } from '@/lib/screen-guard';
 import { useBackupStatus } from '@/lib/use-backup-status';
-import { createHoldToConfirm } from '@stackr/wallet-ui';
+import {
+  ActionButton,
+  ActionButtonText,
+  Badge,
+  Button,
+  Card,
+  Col,
+  Field,
+  Label,
+  Panel,
+  Row,
+  terminalDark,
+  Value,
+} from '@stackr/wallet-ui';
+import { createHoldToConfirm } from '@stackr/wallet-ui/hold-to-confirm';
 import * as Clipboard from 'expo-clipboard';
 import * as LocalAuthentication from 'expo-local-authentication';
-import { useFocusEffect } from 'expo-router';
+import { Link, useFocusEffect } from 'expo-router';
 import * as ScreenCapture from 'expo-screen-capture';
 import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
 import { Platform, Share, View } from 'react-native';
-import { Button, Input, ScrollView, Text, XStack, YStack } from 'tamagui';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ScrollView, XStack } from 'tamagui';
 
 const screenGuard = createScreenGuard(ScreenCapture);
 const expiringClipboard = createExpiringClipboard(Clipboard, (fn, ms) => {
   const handle = setTimeout(fn, ms);
   return () => clearTimeout(handle);
 });
-
-function Paragraph({ children, muted = false }: { children: React.ReactNode; muted?: boolean }) {
-  return (
-    <Text color={muted ? '$textMuted' : '$text'} fontSize="$3">
-      {children}
-    </Text>
-  );
-}
 
 function HoldToReveal({ onReveal }: { onReveal: () => void }) {
   const [progress, setProgress] = useState(0);
@@ -41,28 +48,34 @@ function HoldToReveal({ onReveal }: { onReveal: () => void }) {
   useEffect(() => hold.dispose, [hold]);
 
   return (
-    <YStack gap="$3">
-      <Paragraph>Make sure nobody can see your screen.</Paragraph>
-      <Button backgroundColor="$accent" onPressIn={hold.start} onPressOut={hold.cancel}>
-        <Text color="$accentText" fontSize="$4" fontWeight="700">
+    <Card title="Reveal recovery phrase">
+      <Value fontSize="3">Make sure nobody can see your screen.</Value>
+      <ActionButton tone="primary" onPressIn={hold.start} onPressOut={hold.cancel}>
+        <ActionButtonText tone="primary">
           {progress > 0 && progress < 1 ? 'Keep holding…' : 'Hold to reveal'}
-        </Text>
-      </Button>
-      <View style={{ height: 2, backgroundColor: '#232830' }}>
+        </ActionButtonText>
+      </ActionButton>
+      <View style={{ height: 2, backgroundColor: terminalDark.muted }}>
         <View
-          style={{ height: 2, width: `${Math.round(progress * 100)}%`, backgroundColor: '#ff9f0a' }}
+          style={{
+            height: 2,
+            width: `${Math.round(progress * 100)}%`,
+            backgroundColor: terminalDark.primary,
+          }}
         />
       </View>
-    </YStack>
+    </Card>
   );
 }
 
 export default function BackupScreen() {
+  const insets = useSafeAreaInsets();
   const [stage, dispatch] = useReducer(backupFlowReducer, 'intro');
   const [words, setWords] = useState<string[]>([]);
   const [quizIndexes, setQuizIndexes] = useState<[number, number]>([0, 1]);
   const [quizAnswers, setQuizAnswers] = useState<[string, string]>(['', '']);
   const [quizError, setQuizError] = useState(false);
+  const [revealError, setRevealError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const backup = useBackupStatus(false);
   const { refresh: refreshBackup } = backup;
@@ -85,6 +98,7 @@ export default function BackupScreen() {
     setWords([]);
     setQuizAnswers(['', '']);
     setQuizError(false);
+    setRevealError(null);
     setCopied(false);
     void expiringClipboard.clearNow();
     dispatch({ type: 'exit' });
@@ -99,6 +113,7 @@ export default function BackupScreen() {
   );
 
   async function begin(): Promise<void> {
+    setRevealError(null);
     dispatch({ type: 'begin' });
     const result = await authenticateForReveal(LocalAuthentication, Platform.OS);
     if (result === 'passed') dispatch({ type: 'auth-passed' });
@@ -107,11 +122,16 @@ export default function BackupScreen() {
   }
 
   const reveal = useCallback((): void => {
+    setRevealError(null);
     void getSigner()
       .revealMnemonic()
       .then((mnemonic) => {
         setWords(mnemonic.split(' '));
         dispatch({ type: 'hold-confirmed' });
+      })
+      .catch(() => {
+        setRevealError('Could not read the recovery phrase from secure storage.');
+        dispatch({ type: 'exit' });
       });
   }, []);
 
@@ -135,191 +155,185 @@ export default function BackupScreen() {
   const phrase = useMemo(() => words.join(' '), [words]);
 
   return (
-    <ScrollView
-      flex={1}
-      backgroundColor="$background"
-      contentContainerStyle={{ padding: 20, paddingTop: 72, gap: 20 }}
-    >
-      <Text color="$text" fontSize="$5" fontWeight="700">
-        Backup & keys
-      </Text>
-
-      {stage === 'intro' ? (
-        <YStack gap="$3">
-          <Paragraph>
-            Your recovery phrase is the only backup for Bitcoin, Stacks and Sui. Anyone who has it
-            controls those funds; Stackr can never recover it for you, and will never ask for it.
-          </Paragraph>
-          <Paragraph muted>
-            Ethereum and Solana are held by your email sign-in and recover through it — the phrase
-            below does not affect them.
-          </Paragraph>
+    <ScrollView flex={1} backgroundColor="background">
+      <Col padding="4" paddingTop={insets.top + 16} paddingBottom={insets.bottom + 24} gap="4">
+        <Row justifyContent="space-between">
+          <Value fontWeight="600">Backup & keys</Value>
           {backup.verified ? (
-            <Paragraph muted>
-              Backup verified on this device. You can view it again anytime.
-            </Paragraph>
-          ) : null}
-          <Button backgroundColor="$accent" onPress={() => void begin()}>
-            <Text color="$accentText" fontSize="$4" fontWeight="700">
-              Show recovery phrase
-            </Text>
-          </Button>
-          <YStack
-            backgroundColor="$surface"
-            borderColor="$border"
-            borderWidth={1}
-            borderRadius="$2"
-            padding="$3"
-            gap="$2"
-          >
-            <Text color="$text" fontSize="$3" fontWeight="700">
-              Ethereum & Solana keys
-            </Text>
-            <Paragraph muted>
-              Those keys are managed by Privy and recover via your email. Key export from the app is
-              coming; until then it is available from Privy directly.
-            </Paragraph>
-          </YStack>
-        </YStack>
-      ) : null}
-
-      {stage === 'authenticating' ? <Paragraph muted>Confirm it is you…</Paragraph> : null}
-
-      {stage === 'unprotected-warning' ? (
-        <YStack gap="$3">
-          <Paragraph>
-            This device has no passcode or biometrics. Anyone holding it could open this screen —
-            consider enabling a device lock first.
-          </Paragraph>
-          <Button
-            backgroundColor="$accent"
-            onPress={() => dispatch({ type: 'acknowledge-unprotected' })}
-          >
-            <Text color="$accentText" fontSize="$4" fontWeight="700">
-              I understand, continue
-            </Text>
-          </Button>
-          <Button chromeless onPress={leave}>
-            <Text color="$textMuted" fontSize="$3">
-              Cancel
-            </Text>
-          </Button>
-        </YStack>
-      ) : null}
-
-      {stage === 'hold' ? <HoldToReveal onReveal={reveal} /> : null}
-
-      {stage === 'revealed' || stage === 'quiz' ? (
-        <YStack gap="$3">
-          <XStack flexWrap="wrap" gap="$2">
-            {words.map((word, index) => (
-              <XStack
-                key={`${index}-${word}`}
-                backgroundColor="$surface"
-                borderColor="$border"
-                borderWidth={1}
-                borderRadius="$2"
-                paddingHorizontal="$3"
-                paddingVertical="$2"
-                gap="$2"
-              >
-                <Text color="$textMuted" fontSize="$2" fontFamily="$mono">
-                  {index + 1}
-                </Text>
-                <Text color="$text" fontSize="$3" fontFamily="$mono">
-                  {word}
-                </Text>
-              </XStack>
-            ))}
-          </XStack>
-
-          {stage === 'revealed' ? (
-            <YStack gap="$2">
-              <Button backgroundColor="$accent" onPress={startQuiz}>
-                <Text color="$accentText" fontSize="$4" fontWeight="700">
-                  I wrote it down — verify
-                </Text>
-              </Button>
-              <Button
-                chromeless
-                onPress={() => {
-                  void Share.share({ message: buildShareMessage(phrase) });
-                }}
-              >
-                <Text color="$textMuted" fontSize="$3">
-                  Save to password manager…
-                </Text>
-              </Button>
-              <Button
-                chromeless
-                onPress={() => {
-                  void expiringClipboard.copy(phrase).then(() => setCopied(true));
-                }}
-              >
-                <Text color="$textMuted" fontSize="$3">
-                  {copied ? 'Copied — clears in 60s' : 'Copy (auto-clears in 60s)'}
-                </Text>
-              </Button>
-              <Paragraph muted>
-                A phrase in a password manager is recoverable, but only as safe as that manager.
-                Ethereum and Solana are unaffected either way.
-              </Paragraph>
-            </YStack>
+            <Badge tone="success">Verified</Badge>
           ) : (
-            <YStack gap="$2">
-              <Paragraph>
-                Enter word #{quizIndexes[0] + 1} and word #{quizIndexes[1] + 1} to verify your
-                backup.
-              </Paragraph>
-              <Input
-                value={quizAnswers[0]}
-                onChangeText={(value) => setQuizAnswers([value, quizAnswers[1]])}
-                placeholder={`Word #${quizIndexes[0] + 1}`}
-                autoCapitalize="none"
-                autoCorrect={false}
-                backgroundColor="$surface"
-                borderColor="$border"
-                color="$text"
-                fontFamily="$mono"
-              />
-              <Input
-                value={quizAnswers[1]}
-                onChangeText={(value) => setQuizAnswers([quizAnswers[0], value])}
-                placeholder={`Word #${quizIndexes[1] + 1}`}
-                autoCapitalize="none"
-                autoCorrect={false}
-                backgroundColor="$surface"
-                borderColor="$border"
-                color="$text"
-                fontFamily="$mono"
-              />
-              {quizError ? (
-                <Text color="$negative" fontSize="$2">
-                  Those words do not match — check your backup and try again.
-                </Text>
-              ) : null}
-              <Button backgroundColor="$accent" onPress={() => void submitQuiz()}>
-                <Text color="$accentText" fontSize="$4" fontWeight="700">
-                  Verify backup
-                </Text>
-              </Button>
-            </YStack>
+            <Badge tone="warning">Unverified</Badge>
           )}
-        </YStack>
-      ) : null}
+        </Row>
 
-      {stage === 'verified' ? (
-        <YStack gap="$3">
-          <Paragraph>
-            Backup verified. Your Bitcoin, Stacks and Sui keys are now recoverable from your phrase.
-          </Paragraph>
-          <Button chromeless onPress={leave}>
-            <Text color="$textMuted" fontSize="$3">
+        {revealError === null ? null : (
+          <Card borderColor="destructive" gap="1">
+            <Badge tone="danger">Reveal failed</Badge>
+            <Value tone="negative" fontSize="2">
+              {revealError}
+            </Value>
+          </Card>
+        )}
+
+        {stage === 'intro' ? (
+          <Col gap="3">
+            <Card title="Your recovery phrase">
+              <Value fontSize="3">
+                Your recovery phrase is the only backup for the Bitcoin, Stacks, Ethereum, Solana
+                and Sui keys on this device. Anyone who has it controls those funds. Stackr cannot
+                recover it for you and will never ask for it.
+              </Value>
+              <Value tone="muted" fontSize="2">
+                If you signed in with email, the Ethereum and Solana accounts from that sign-in
+                recover through your email instead.
+              </Value>
+              {backup.verified ? (
+                <Value tone="positive" fontSize="2">
+                  Backup verified on this device. You can view it again anytime.
+                </Value>
+              ) : null}
+              <Button variant="primary" onPress={() => void begin()}>
+                Show recovery phrase
+              </Button>
+            </Card>
+
+            <Card title="Import / restore recovery phrase">
+              <Value tone="muted" fontSize="2">
+                Already have a 12- or 24-word recovery phrase? Restore it onto this device to
+                replace the keys stored here.
+              </Value>
+              <Link href="/restore" asChild>
+                <Button variant="secondary">Import / restore recovery phrase</Button>
+              </Link>
+            </Card>
+
+            <Card title="Email sign-in accounts">
+              <Value tone="muted" fontSize="2">
+                Ethereum and Solana accounts made by email sign-in are managed by Privy and recover
+                through your email. Export them from Privy directly.
+              </Value>
+            </Card>
+          </Col>
+        ) : null}
+
+        {stage === 'authenticating' ? (
+          <Card>
+            <Value tone="muted" fontSize="3">
+              Confirm it is you…
+            </Value>
+          </Card>
+        ) : null}
+
+        {stage === 'unprotected-warning' ? (
+          <Card title="No device lock detected" borderColor="warning">
+            <Badge tone="warning">Device unprotected</Badge>
+            <Value fontSize="3">
+              This device has no passcode or biometrics. Anyone holding it could open this screen:
+              consider enabling a device lock first.
+            </Value>
+            <Button variant="primary" onPress={() => dispatch({ type: 'acknowledge-unprotected' })}>
+              I understand, continue
+            </Button>
+            <Button variant="ghost" onPress={leave}>
+              Cancel
+            </Button>
+          </Card>
+        ) : null}
+
+        {stage === 'hold' ? <HoldToReveal onReveal={reveal} /> : null}
+
+        {stage === 'revealed' || stage === 'quiz' ? (
+          <Col gap="3">
+            <XStack flexWrap="wrap" gap="2">
+              {words.map((word, index) => (
+                <Panel
+                  key={`${index}-${word}`}
+                  flexDirection="row"
+                  alignItems="center"
+                  paddingHorizontal="3"
+                  paddingVertical="2"
+                  gap="2"
+                >
+                  <Label>{String(index + 1)}</Label>
+                  <Value fontSize="3">{word}</Value>
+                </Panel>
+              ))}
+            </XStack>
+
+            {stage === 'revealed' ? (
+              <Col gap="2">
+                <Button variant="primary" onPress={startQuiz}>
+                  I wrote it down, verify
+                </Button>
+                <Button
+                  variant="secondary"
+                  onPress={() => {
+                    void Share.share({ message: buildShareMessage(phrase) });
+                  }}
+                >
+                  Save to password manager…
+                </Button>
+                <Button
+                  variant="ghost"
+                  onPress={() => {
+                    void expiringClipboard.copy(phrase).then(() => setCopied(true));
+                  }}
+                >
+                  {copied ? 'Copied, clears in 60s' : 'Copy (auto-clears in 60s)'}
+                </Button>
+                <Value tone="muted" fontSize="2">
+                  A phrase in a password manager is recoverable, but only as safe as that manager.
+                </Value>
+              </Col>
+            ) : (
+              <Card title="Verify your backup">
+                <Value fontSize="3">
+                  Enter word #{quizIndexes[0] + 1} and word #{quizIndexes[1] + 1} to confirm your
+                  backup.
+                </Value>
+                <Field
+                  label={`Word #${quizIndexes[0] + 1}`}
+                  value={quizAnswers[0]}
+                  onChangeText={(value: string) => setQuizAnswers([value, quizAnswers[1]])}
+                  placeholder={`Word #${quizIndexes[0] + 1}`}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  required
+                />
+                <Field
+                  label={`Word #${quizIndexes[1] + 1}`}
+                  value={quizAnswers[1]}
+                  onChangeText={(value: string) => setQuizAnswers([quizAnswers[0], value])}
+                  placeholder={`Word #${quizIndexes[1] + 1}`}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  required
+                  error={
+                    quizError
+                      ? 'Those words do not match. Check your backup and try again.'
+                      : undefined
+                  }
+                />
+                <Button variant="primary" onPress={() => void submitQuiz()}>
+                  Verify backup
+                </Button>
+              </Card>
+            )}
+          </Col>
+        ) : null}
+
+        {stage === 'verified' ? (
+          <Card title="Backup complete" borderColor="success">
+            <Badge tone="success">Verified</Badge>
+            <Value fontSize="3">
+              Backup verified. The keys on this device are now recoverable from your phrase.
+            </Value>
+            <Button variant="ghost" onPress={leave}>
               Done
-            </Text>
-          </Button>
-        </YStack>
-      ) : null}
+            </Button>
+          </Card>
+        ) : null}
+      </Col>
     </ScrollView>
   );
 }
