@@ -19,8 +19,10 @@ import {
   executeSend,
   quoteAmountText,
   quoteSend,
+  SEND_CHAINS,
   SOL_MAX_SEND_NOTE,
   SUI_MAX_SEND_NOTE,
+  type SendChain,
 } from './send-flow';
 
 const TEST_MNEMONIC =
@@ -107,11 +109,38 @@ afterEach(() => {
 });
 
 describe('balance rows', () => {
-  it('offers Send on every chain the send flow supports', () => {
-    for (const chain of ['btc', 'stx', 'eth', 'sol', 'sui']) {
-      expect(canSendFromRow(chain)).toBe(true);
+  async function localAddresses() {
+    const signer = await makeInitializedSigner();
+    const address = async (chain: SendChain) => (await signer.getAccount(chain, 0)).address;
+    return {
+      btc: await address('btc'),
+      stx: await address('stx'),
+      eth: await address('eth'),
+      sol: await address('sol'),
+      sui: await address('sui'),
+    };
+  }
+
+  it('offers Send on every supported chain whose row shows the local signer address', async () => {
+    const local = await localAddresses();
+    for (const chain of SEND_CHAINS) {
+      expect(canSendFromRow({ chain, address: local[chain] }, local)).toBe(true);
     }
-    expect(canSendFromRow('doge')).toBe(false);
+    expect(canSendFromRow({ chain: 'eth', address: local.eth.toLowerCase() }, local)).toBe(true);
+    expect(canSendFromRow({ chain: 'doge', address: local.btc }, local)).toBe(false);
+  });
+
+  it('offers no Send on a row showing another account, such as a Privy wallet', async () => {
+    const local = await localAddresses();
+    const signer = await makeInitializedSigner();
+    const privyEth = (await signer.getAccount('eth', 1)).address;
+    const privySol = (await signer.getAccount('sol', 1)).address;
+    expect(canSendFromRow({ chain: 'eth', address: privyEth }, local)).toBe(false);
+    expect(canSendFromRow({ chain: 'sol', address: privySol }, local)).toBe(false);
+    // No local key for the chain yet: nothing on this device can sign.
+    expect(canSendFromRow({ chain: 'eth', address: local.eth }, { ...local, eth: null })).toBe(
+      false
+    );
   });
 });
 

@@ -246,7 +246,7 @@ export default function BalanceScreen() {
               address={row.address}
               onCopyAddress={copyAddress}
               onSend={
-                canSendFromRow(row.chain)
+                canSendFromRow(row, localWallet.addresses)
                   ? () =>
                       router.push({
                         pathname: '/send',

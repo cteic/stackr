@@ -73,6 +73,7 @@ import {
   buildUnsignedStxTransfer,
 } from '@stackr/signer';
 
+import type { LocalAddresses } from './accounts';
 import type { Signer } from './contracts/signer';
 
 /**
@@ -119,9 +120,23 @@ export {
 };
 export type { FeeTier, SendChain };
 
-/** Whether a balance row offers Send: every chain the send flow supports. */
-export function canSendFromRow(chain: string): boolean {
-  return isSendChain(chain);
+/**
+ * Whether a balance row offers Send. The send flow signs with this device's
+ * keys, so the row must be on a chain the flow supports and show the local
+ * signer's own address for that chain. A row showing another account, such
+ * as a Privy embedded wallet, keeps Receive but gets no Send.
+ */
+export function canSendFromRow(
+  row: { chain: string; address: string },
+  localAddresses: LocalAddresses
+): boolean {
+  if (!isSendChain(row.chain)) return false;
+  const local = localAddresses[row.chain] ?? null;
+  if (local === null) return false;
+  // ETH and SUI addresses are hex, where letter case carries no meaning.
+  return row.chain === 'eth' || row.chain === 'sui'
+    ? local.toLowerCase() === row.address.toLowerCase()
+    : local === row.address;
 }
 
 /** Stacks memos are a fixed 34-byte field, so the limit is in UTF-8 bytes, not characters. */
