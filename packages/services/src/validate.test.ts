@@ -12,7 +12,7 @@ describe('parseOrThrow', () => {
 
   it('throws with the context label and the offending path when validation fails', () => {
     expect(() => parseOrThrow(Schema, { id: 'a', n: 'nope' }, 'btc.fetchBalance(ingress)')).toThrow(
-      /btc\.fetchBalance\(ingress\): response failed validation — n:/
+      /btc\.fetchBalance\(ingress\): response failed validation: n:/
     );
   });
 

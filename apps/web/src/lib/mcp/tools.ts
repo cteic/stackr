@@ -163,7 +163,7 @@ export async function callTool(name: string, rawArguments: unknown): Promise<Too
   if (!parsed.success) {
     const [issue] = parsed.error.issues;
     return toolError(
-      `Invalid arguments: ${issue?.path.join('.') || 'arguments'} — ${issue?.message ?? 'invalid'}`
+      `Invalid arguments: ${issue?.path.join('.') || 'arguments'}: ${issue?.message ?? 'invalid'}`
     );
   }
 

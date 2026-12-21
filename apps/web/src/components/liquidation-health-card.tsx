@@ -154,8 +154,8 @@ export function LiquidationHealthCard({
       {isError && (
         <Callout variant="error" className="mb-3">
           {!hasPositions
-            ? "Couldn't check lending positions — one or more protocol reads failed."
-            : 'Some protocol reads failed — positions below may be incomplete.'}
+            ? "Couldn't check lending positions: one or more protocol reads failed."
+            : 'Some protocol reads failed, so positions below may be incomplete.'}
         </Callout>
       )}
 

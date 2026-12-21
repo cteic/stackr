@@ -48,8 +48,8 @@ export default function AccountPage() {
           <AccountBody />
         ) : (
           <Callout variant="info">
-            Sign-in isn&apos;t set up for this deployment yet — it only unlocks alerts and sync.
-            Your portfolio itself never needed an account.
+            Sign-in isn&apos;t set up for this deployment yet. It only unlocks alerts and sync. Your
+            portfolio itself never needed an account.
           </Callout>
         )}
       </div>
@@ -105,7 +105,7 @@ function AccountSession({ supabase }: AccountSessionProps) {
     return (
       <Card className="p-4 space-y-3">
         <p className="text-sm text-muted-foreground">
-          Sign in to get liquidation alerts for your watched wallets — even when Stackr is closed.
+          Sign in to get liquidation alerts for your watched wallets, even when Stackr is closed.
         </p>
         <Button asChild>
           <a href="/login">Sign in</a>
@@ -331,7 +331,7 @@ function SubscriptionsSection({ supabase, userId }: SectionProps) {
         </p>
       ) : alertableWallets.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          Add an ETH, SOL, or STX wallet on the dashboard first — those are the chains with
+          Add an ETH, SOL, or STX wallet on the dashboard first. Those are the chains with
           monitorable lending protocols today.
         </p>
       ) : (

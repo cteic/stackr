@@ -5,7 +5,7 @@ import type { Metadata } from 'next';
  * index or an answer engine, so it is kept out of both.
  */
 export const metadata: Metadata = {
-  title: 'Settings — Stackr',
+  title: 'Settings | Stackr',
   description:
     'Currency, theme and privacy preferences for your Stackr portfolio. Stored in this browser only.',
   // No canonical either: the root layout's self-referencing `/` would otherwise

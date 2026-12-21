@@ -36,7 +36,7 @@ export function PortfolioSummary({
           {isLoading ? (
             <Skeleton width={180} height="2.5rem" />
           ) : isError ? (
-            <div className="text-3xl font-mono font-bold text-muted-foreground">&mdash;</div>
+            <div className="text-3xl font-mono font-bold text-muted-foreground">-</div>
           ) : (
             <div className="break-all font-mono text-2xl font-bold tracking-tight tabular-nums text-foreground sm:text-4xl">
               {maskFiat(formatFiat(totalFiat, currency), hideBalance)}

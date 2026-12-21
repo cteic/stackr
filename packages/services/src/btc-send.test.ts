@@ -240,7 +240,7 @@ describe('broadcastBtcTx', () => {
       new Response('bad-txns-inputs-missingorspent', { status: 400, statusText: 'Bad Request' })
     );
     await expect(broadcastBtcTx('deadbeef')).rejects.toThrow(
-      'Failed to broadcast BTC transaction: 400 Bad Request — bad-txns-inputs-missingorspent'
+      'Failed to broadcast BTC transaction: 400 Bad Request: bad-txns-inputs-missingorspent'
     );
   });
 

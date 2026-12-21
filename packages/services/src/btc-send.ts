@@ -246,7 +246,7 @@ export async function broadcastBtcTxOutcome(rawTxHex: string): Promise<Broadcast
 
   const detail = res.text.trim();
   if (!res.ok) {
-    const reason = `Failed to broadcast BTC transaction: ${res.status} ${res.statusText}${detail ? ` — ${detail}` : ''}`;
+    const reason = `Failed to broadcast BTC transaction: ${res.status} ${res.statusText}${detail ? `: ${detail}` : ''}`;
     if (ALREADY_KNOWN_PATTERN.test(detail)) {
       const txid = tryBtcTxidFromRawHex(normalizedHex);
       if (txid !== undefined) return { status: 'accepted', txid };

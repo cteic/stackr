@@ -96,7 +96,7 @@ export function buildRobotsTxt(siteUrl: string, indexable: boolean): string {
   }
 
   return [
-    '# Content Signals Policy — https://developers.cloudflare.com/ai-crawl-control/',
+    '# Content Signals Policy: https://developers.cloudflare.com/ai-crawl-control/',
     '# search: search engines building an index and showing links/excerpts',
     '# ai-input: real-time use in generative AI answers (e.g. RAG)',
     '# ai-train: use as training/fine-tuning data',
@@ -111,7 +111,7 @@ export function buildRobotsTxt(siteUrl: string, indexable: boolean): string {
     '',
     `# Allowed on purpose: ${ALLOWED_CITATION_CRAWLERS.join(', ')}. These answer`,
     '# live questions and cite the source back, which is the whole point of being',
-    '# crawlable at all. Do not add Disallow groups for them — ai-train=no above',
+    '# crawlable at all. Do not add Disallow groups for them: ai-train=no above',
     '# already withholds training use. The groups below are training-only',
     '# crawlers, which cite nothing.',
     ...BLOCKED_TRAINING_CRAWLERS.flatMap((userAgent) => [

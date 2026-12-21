@@ -9,7 +9,10 @@ interface TxRowLinkProps {
   hash: string;
   className: string;
   children: ReactNode;
-  /** Demo rows carry made-up hashes, so they render as plain rows, not links. */
+  /**
+   * Demo rows carry made-up hashes, so they render as plain rows. The one
+   * exception is a known demo BTC txid, which links to its in-app detail page.
+   */
   demo?: boolean;
 }
 

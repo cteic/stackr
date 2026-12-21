@@ -308,7 +308,7 @@ export default function AddHoldingPage() {
                 )}
                 {selectedStock && (
                   <div className="text-sm text-success">
-                    Selected: {selectedStock.symbol} — {selectedStock.name}
+                    Selected: {selectedStock.symbol} · {selectedStock.name}
                   </div>
                 )}
               </div>
@@ -506,7 +506,7 @@ export default function AddHoldingPage() {
                 placeholder="e.g. Last valued at purchase"
               />
               <p className="text-xs text-muted-foreground">
-                Self-valued — there is no price feed, so update the value whenever it changes.
+                Self-valued: there is no price feed, so update the value whenever it changes.
               </p>
               <Button
                 type="submit"

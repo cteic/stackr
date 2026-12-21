@@ -25,7 +25,7 @@ export async function listAlertSubscriptions(
     .order('created_at', { ascending: true });
 
   if (error) {
-    throw new Error(`alerts: failed to load subscriptions — ${error.message}`);
+    throw new Error(`alerts: failed to load subscriptions: ${error.message}`);
   }
 
   const parsed = AlertSubscriptionListSchema.safeParse(data);
@@ -66,7 +66,7 @@ export async function createAlertSubscriptions(
     .single();
 
   if (error) {
-    throw new Error(`alerts: failed to save wallet — ${error.message}`);
+    throw new Error(`alerts: failed to save wallet: ${error.message}`);
   }
 
   const wallet = WatchedWalletRowSchema.safeParse(data);
@@ -85,7 +85,7 @@ export async function createAlertSubscriptions(
     .upsert(rows, { onConflict: 'user_id,wallet_id,protocol' });
 
   if (inserted.error) {
-    throw new Error(`alerts: failed to save subscription — ${inserted.error.message}`);
+    throw new Error(`alerts: failed to save subscription: ${inserted.error.message}`);
   }
 }
 
@@ -95,7 +95,7 @@ export async function deleteAlertSubscription(
 ): Promise<void> {
   const { error } = await supabase.from('alert_subscriptions').delete().eq('id', subscriptionId);
   if (error) {
-    throw new Error(`alerts: failed to remove subscription — ${error.message}`);
+    throw new Error(`alerts: failed to remove subscription: ${error.message}`);
   }
 }
 
@@ -121,7 +121,7 @@ export async function savePushSubscription(
     { onConflict: 'user_id,endpoint' }
   );
   if (error) {
-    throw new Error(`alerts: failed to save push subscription — ${error.message}`);
+    throw new Error(`alerts: failed to save push subscription: ${error.message}`);
   }
 }
 
@@ -131,6 +131,6 @@ export async function deletePushSubscription(
 ): Promise<void> {
   const { error } = await supabase.from('push_subscriptions').delete().eq('endpoint', endpoint);
   if (error) {
-    throw new Error(`alerts: failed to remove push subscription — ${error.message}`);
+    throw new Error(`alerts: failed to remove push subscription: ${error.message}`);
   }
 }
