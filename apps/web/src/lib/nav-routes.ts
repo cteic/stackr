@@ -4,7 +4,8 @@
  * `placement` says where a destination sits on a wide screen: in the bar, or
  * in the labelled More menu. A narrow screen shows the same list in one menu.
  * `aliases` are path prefixes with no nav entry of their own that still
- * belong to a destination, so the old `/charts` path marks Markets.
+ * belong to a destination, so a wallet detail page marks Wallets and a
+ * transaction page marks Activity.
  */
 export interface NavRoute {
   href: string;
@@ -21,8 +22,10 @@ export const ADD_WALLET_ROUTE: NavRoute = {
 };
 
 export const NAV_ROUTES: readonly NavRoute[] = [
+  { href: '/wallets', label: 'Wallets', placement: 'bar', aliases: ['/wallet'] },
   { href: '/holdings', label: 'Holdings', placement: 'bar' },
   { href: '/market', label: 'Markets', placement: 'bar', aliases: ['/charts'] },
+  { href: '/activity', label: 'Activity', placement: 'bar', aliases: ['/tx'] },
   { href: '/trade', label: 'Trade', placement: 'bar' },
   { href: '/collectibles', label: 'Collectibles', placement: 'bar' },
   { href: '/stock-to-flow', label: 'Stock-to-flow', placement: 'more' },

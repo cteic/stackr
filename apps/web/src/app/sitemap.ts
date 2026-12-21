@@ -9,6 +9,8 @@ import type { MetadataRoute } from 'next';
 // disallowed in robots.txt, so listing them here would contradict both.
 const PUBLIC_ROUTES = [
   '/',
+  '/wallets',
+  '/activity',
   '/holdings',
   '/holdings/add',
   '/market',

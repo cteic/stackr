@@ -63,6 +63,21 @@ feature('one current destination', () => {
     );
   });
 
+  scenario('a wallet detail page belongs to Wallets in the real list', () => {
+    then('the nested address route marks Wallets', () =>
+      expect(activeNavHref('/wallet/btc/bc1qsample')).toBe('/wallets')
+    );
+    then('adding a wallet stays its own destination', () =>
+      expect(activeNavHref('/wallet/add')).toBe('/wallet/add')
+    );
+  });
+
+  scenario('a transaction page belongs to Activity in the real list', () => {
+    then('the nested transaction route marks Activity', () =>
+      expect(activeNavHref('/tx/btc/540dc188')).toBe('/activity')
+    );
+  });
+
   scenario('a nested holdings page belongs to Holdings', () => {
     then('the parent is marked', () => expect(activeNavHref('/holdings/add')).toBe('/holdings'));
   });
@@ -112,6 +127,13 @@ feature('the route list', () => {
       ]) {
         expect(labels).toContain(label);
       }
+    });
+  });
+
+  scenario('the wallet list and the activity page are in the bar', () => {
+    then('both are listed', () => {
+      const hrefs = BAR_NAV_ROUTES.map((route) => route.href);
+      expect(hrefs).toEqual(expect.arrayContaining(['/wallets', '/activity']));
     });
   });
 

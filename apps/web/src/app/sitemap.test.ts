@@ -32,7 +32,14 @@ describe('sitemap', () => {
       expect(url).not.toContain('/charts');
       expect(url).not.toContain('/wallet/view');
     });
-    expect(urls.filter((url) => url.includes('/wallet'))).toEqual(['https://stackr.ie/wallet/add']);
+    expect(urls.filter((url) => url.includes('/wallet/'))).toEqual([
+      'https://stackr.ie/wallet/add',
+    ]);
+  });
+
+  it('lists the wallet list and the activity page', () => {
+    expect(urls).toContain('https://stackr.ie/wallets');
+    expect(urls).toContain('https://stackr.ie/activity');
   });
 
   it('omits the routes that are noindexed in their route metadata', () => {
