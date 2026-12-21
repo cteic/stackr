@@ -13,11 +13,10 @@ async function mockCoinGecko(page: Page) {
   );
 }
 
-test('markets page is reachable from the nav', async ({ page, browserName }) => {
-  test.skip(
-    browserName === 'webkit',
-    'CTE-364: WebKit narrows the xl media query by the styled scrollbar, so the full nav is hidden at 1280px.'
-  );
+test('markets page is reachable from the nav', async ({ page }) => {
+  // Clear of the xl breakpoint in every engine. WebKit counts the styled
+  // scrollbar against the media query, so at 1280px it shows the menu button.
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   await page.getByRole('link', { name: 'Markets' }).click();
   await expect(page).toHaveURL(/\/market/);
@@ -43,14 +42,7 @@ test('switching the time range keeps the chart visible', async ({ page }) => {
   await expect(page.getByTestId('price-chart').locator('svg')).toBeVisible();
 });
 
-test('does not chart older tokenized ETF prices under the 24-hour label', async ({
-  page,
-  browserName,
-}) => {
-  test.skip(
-    browserName === 'webkit',
-    'CTE-364: page.route mocks do not reach this request in WebKit.'
-  );
+test('does not chart older tokenized ETF prices under the 24-hour label', async ({ page }) => {
   const snapshot = new Date('2026-12-17T12:00:00Z');
   await page.clock.setFixedTime(snapshot);
   await page.routeWebSocket('wss://ws.kraken.com/v2', () => {});
@@ -266,14 +258,7 @@ test('shows the stock-to-flow chart for bitcoin with its not-a-forecast note', a
   await expect(chart.getByRole('note')).toContainText('It is not a forecast');
 });
 
-test('overlays three USD histories and keeps the model visible on mobile', async ({
-  page,
-  browserName,
-}) => {
-  test.skip(
-    browserName === 'webkit',
-    'CTE-364: page.route mocks do not reach this request in WebKit.'
-  );
+test('overlays three USD histories and keeps the model visible on mobile', async ({ page }) => {
   const history = Array.from({ length: 400 }, (_, i) => ({
     timestamp: Date.UTC(2025, 0, 1 + i),
     price: 65_000 + i,
@@ -290,6 +275,8 @@ test('overlays three USD histories and keeps the model visible on mobile', async
   await page.route('**/api/btc-history', (route) => route.fulfill({ json: history }));
   await page.goto('/stock-to-flow');
   await page.setViewportSize({ width: 375, height: 812 });
+  // The BTC price and the model are drawn, so the page is live before the clicks.
+  await expect(page.locator('[data-series]')).toHaveCount(2);
   for (const name of ['STX', 'ETH', 'SOL'])
     await page.getByRole('button', { name, exact: true }).click();
   await expect(page.locator('[data-series]')).toHaveCount(5);

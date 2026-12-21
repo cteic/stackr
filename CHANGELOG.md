@@ -1,5 +1,54 @@
 # Changelog
 
+## [0.4.0](https://github.com/cteic/stackr/compare/v0.3.0...v0.4.0) (2026-12-21)
+
+
+### Features
+
+* **extension:** add a Max send control and Solana rent checks ([89b06a8](https://github.com/cteic/stackr/commit/89b06a834328e96054f6a84ff97b975cf7076335))
+* **extension:** make the Solana RPC endpoint configurable at build time ([0acaefe](https://github.com/cteic/stackr/commit/0acaefe514641ddff9a19115229455f307e7bfeb))
+* **mobile,extension:** say when a SOL send empties the account ([0468344](https://github.com/cteic/stackr/commit/04683440aff63712a3be03026e3022e2ed2bea74))
+* **mobile:** add a Max send control and use the network rent minimum ([760fee5](https://github.com/cteic/stackr/commit/760fee5a4fd42d178b11d8df87b180ea400e1c36))
+* **mobile:** make the Solana RPC endpoint configurable ([a08c7e7](https://github.com/cteic/stackr/commit/a08c7e723168f97009e90cf3765ffd491b4c9fbb))
+* **mobile:** offer Send on every balance row the send flow supports ([4a561a8](https://github.com/cteic/stackr/commit/4a561a8868e4dec7e4c91fb326d99356afe6d605))
+* **sends:** max send, network rent minimum and send from every balance row ([1f7537e](https://github.com/cteic/stackr/commit/1f7537e46a620f747d12709b37088ec8de08260a))
+* **services:** add max-send arithmetic and max quotes for BTC, STX and ETH ([c0d91dd](https://github.com/cteic/stackr/commit/c0d91dd1c32d3d8fc3aa7904ef7251177dcd6d4a))
+* **services:** read the Solana rent minimum and handle RPC rate limits ([5d9bc7a](https://github.com/cteic/stackr/commit/5d9bc7abd03cbe41232df59fdcc7cd81b5fb7a59))
+
+
+### Bug Fixes
+
+* **extension:** inject the provider as a MAIN-world content script ([1af2c5e](https://github.com/cteic/stackr/commit/1af2c5e9b58c705627db5cb1558b38e4720de697))
+* **extension:** inject the provider without a web-accessible script and show the STX nonce ([90d8bee](https://github.com/cteic/stackr/commit/90d8beebb25be5f49834388e5e661103819f8a9b))
+* **extension:** pass the Solana RPC variable through the Turbo build ([6a83dd2](https://github.com/cteic/stackr/commit/6a83dd26e8d17ed5c46fe26d86f30800d7cb5b9b))
+* **features:** paper engine refuses orders the exchange would refuse ([aa25b05](https://github.com/cteic/stackr/commit/aa25b059d81438285ba1e8f8b621db0e8ff9069c))
+* **mobile:** offer Send only on rows this device can sign for ([5bb631d](https://github.com/cteic/stackr/commit/5bb631d091ac6cfa7bdc5bbb7de25a384d610b12))
+* **mobile:** refuse a keyed Solana RPC URL before Expo bundles it ([2104909](https://github.com/cteic/stackr/commit/21049095a8b165d745d6541745ed83011b46bae5))
+* **send:** treat a SOL send to the same address as spending only the fee ([5315cbb](https://github.com/cteic/stackr/commit/5315cbb18b4df0c6f893d58173b50ab2e9436228))
+* **services:** accept a Solana rent minimum only near the known value ([d9a07c1](https://github.com/cteic/stackr/commit/d9a07c1313b04ee676aa6a4159e61fff48b8b476))
+* **services:** accept only a keyless Solana RPC origin ([bc76c29](https://github.com/cteic/stackr/commit/bc76c291de605ba85e77a8c2741ff29609d2837f))
+* **services:** bound the optional Kraken read for BTC history ([74a06a9](https://github.com/cteic/stackr/commit/74a06a91f64c16a4d5b12d8cfe55242688bf59a7))
+* **services:** raise the SUI budget floor and report dry-run fallbacks ([dde6788](https://github.com/cteic/stackr/commit/dde678809448cc7a089e5e0b38bff24a8040f5af))
+* **services:** refuse STX and ETH Max while a send is pending ([e73870a](https://github.com/cteic/stackr/commit/e73870a2de8d9e37a3b06869112d941965f1cc9a))
+* **services:** size ETH Max for a contract recipient with the real amount ([b54d352](https://github.com/cteic/stackr/commit/b54d3529a7f0c7ef169f92535d1442c0328376d7))
+* **services:** size the SUI gas budget from a dry run of the transfer ([0e94558](https://github.com/cteic/stackr/commit/0e945582f677512cdd25a6a6da08d514c5a209a7))
+* **services:** skip Etherscan for ETH balances when no key is configured ([3fbee65](https://github.com/cteic/stackr/commit/3fbee6551e757b37298cfd97e7edaceff73d076d))
+* **signer:** show the nonce in the STX signing description ([42f93af](https://github.com/cteic/stackr/commit/42f93af2f8434738c943afe9d84d5ac0aa3f3432))
+* **trade:** size paper estimates and whole-position closes on the market step ([ff9a030](https://github.com/cteic/stackr/commit/ff9a0303c5af42fad31ef9ebf684edc9fe0e1f2e))
+* **web:** draw the scrollbar thumb in the muted foreground colour ([0918364](https://github.com/cteic/stackr/commit/09183642f897caffc4deefcab422ddf0a1fd631f))
+* **web:** fresh BTC close on stock-to-flow and a visible scrollbar thumb ([f6344ac](https://github.com/cteic/stackr/commit/f6344acf3eccba9dc6882fe61ed81f7aac08bd58))
+* **web:** label Hyperliquid health as account value, notional and leverage ([95ee3a1](https://github.com/cteic/stackr/commit/95ee3a11083de7b7aff8c592aa5cb5fc0adf9b5c))
+* **web:** paper orders follow exchange rules and Hyperliquid health reads correctly ([2862063](https://github.com/cteic/stackr/commit/286206327bb20187445f3d88caec9c2a10c28f0d))
+* **web:** render the Stackr Link QR with next/image ([ba540ca](https://github.com/cteic/stackr/commit/ba540ca2d0e1193cf49d31140fe3da8a3e67d128))
+* **web:** round paper ticket input like the live ticket before submit ([3bce8ba](https://github.com/cteic/stackr/commit/3bce8bafb5f78189dc350d4f8e55f527215cc149))
+* **web:** show the synthetic market chart in USD like the mock book ([a2cc5d2](https://github.com/cteic/stackr/commit/a2cc5d233c65e7081bcf035140714acfef503e66))
+* **web:** top up the BTC history with Kraken daily closes ([533bd92](https://github.com/cteic/stackr/commit/533bd926200529794e209ef387cf129e0dfe3273))
+
+
+### Performance Improvements
+
+* **web:** load the Supabase SDK after first paint on auth routes ([fdf557b](https://github.com/cteic/stackr/commit/fdf557ba7889653773073ca4cd0549b48b51a4be))
+
 ## [0.3.0](https://github.com/cteic/stackr/compare/v0.2.0...v0.3.0) (2026-12-19)
 
 

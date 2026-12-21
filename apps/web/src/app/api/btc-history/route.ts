@@ -1,4 +1,5 @@
-import { btcHistoryPublicUrl, buildBtcLongHistory } from '@stackr/services';
+import type { PriceHistoryPoint } from '@stackr/models';
+import { btcHistoryPublicUrl, buildBtcLongHistory, topUpBtcLongHistory } from '@stackr/services';
 
 import { checkProxyRateLimit } from '../proxy-limit';
 
@@ -20,6 +21,10 @@ import { checkProxyRateLimit } from '../proxy-limit';
 // One day at the edge, one hour in the browser. A stale copy may be served for
 // up to a week while a fresh one is fetched.
 const CACHE_CONTROL = 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800';
+
+// When the Kraken top-up fails the series may end days ago, so that copy is
+// kept for an hour at the edge and the next read tries the top-up again.
+const CACHE_CONTROL_NO_TOP_UP = 'public, max-age=600, s-maxage=3600, stale-while-revalidate=604800';
 
 interface EdgeCache {
   match(request: Request): Promise<Response | undefined>;
@@ -117,18 +122,23 @@ export async function GET(request: Request): Promise<Response> {
 
   // Server-side validation: a malformed or empty upstream body becomes the
   // fixed 502 and is never cached.
-  let body: string;
+  const now = Date.now();
+  let history: PriceHistoryPoint[];
   try {
-    body = JSON.stringify(buildBtcLongHistory(await upstreamRes.json(), Date.now()));
+    history = buildBtcLongHistory(await upstreamRes.json(), now);
   } catch {
     return proxyError(502, 'upstream returned an invalid payload');
   }
 
-  const response = new Response(body, {
+  // blockchain.info can stop publishing for days; Kraken's public daily closes
+  // fill the gap. A Kraken failure still serves the blockchain.info series.
+  const { points, toppedUp } = await topUpBtcLongHistory(history, now);
+
+  const response = new Response(JSON.stringify(points), {
     status: 200,
     headers: {
       'Content-Type': 'application/json',
-      'Cache-Control': CACHE_CONTROL,
+      'Cache-Control': toppedUp ? CACHE_CONTROL : CACHE_CONTROL_NO_TOP_UP,
       'X-Content-Type-Options': 'nosniff',
     },
   });

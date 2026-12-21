@@ -66,14 +66,18 @@ test('the price chart card is not stretched to the height of the order book', as
 
 test('the full nav shows on a wide screen and the menu button on a narrow one', async ({
   page,
-  browserName,
 }) => {
-  test.skip(
-    browserName === 'webkit',
-    'CTE-364: WebKit narrows the xl media query by the styled scrollbar, so the full nav is hidden at 1280px.'
-  );
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Portfolio' })).toBeVisible();
+  // WebKit gives the styled scrollbar layout width and counts it against the xl
+  // media query. Widen the window by the scrollbar so the page itself is 1280px
+  // wide, the xl breakpoint, in every engine.
+  const scrollbar = await page.evaluate(
+    () => window.innerWidth - document.documentElement.clientWidth
+  );
+  await page.setViewportSize({ width: 1280 + scrollbar, height: 800 });
+  expect(await page.evaluate(() => document.documentElement.clientWidth)).toBe(1280);
   await expect(page.getByRole('link', { name: 'Holdings' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Open menu' })).toBeHidden();
 

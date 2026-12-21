@@ -7,6 +7,7 @@ export interface SafeFetchOptions {
   method?: 'GET' | 'POST';
   headers?: Record<string, string>;
   body?: string;
+  signal?: AbortSignal;
 }
 
 /**
@@ -53,6 +54,7 @@ export async function safeFetch(url: string, options?: SafeFetchOptions): Promis
       method: options?.method ?? 'GET',
       headers: options?.headers,
       body: options?.body,
+      signal: options?.signal,
     });
   } catch (cause) {
     throw new ServiceException({

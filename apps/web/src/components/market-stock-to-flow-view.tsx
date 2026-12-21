@@ -193,6 +193,7 @@ interface PriceSummaryProps {
   last: DataPoint;
 }
 function PriceSummary({ last }: PriceSummaryProps) {
+  const { ratio } = stockToFlow(last.x);
   return (
     <div className="mb-5 flex flex-wrap items-center justify-between gap-4 border-b pb-5">
       <div>
@@ -211,7 +212,7 @@ function PriceSummary({ last }: PriceSummaryProps) {
       <div className="border-l-2 border-chain-btc pl-4">
         <p className="text-xs text-muted-foreground">Stock / annual issuance</p>
         <p className="mt-1 text-2xl font-semibold tabular-nums">
-          {stockToFlow(last.x).ratio?.toFixed(1) ?? '—'}×
+          {ratio === null ? 'Not available' : `${ratio.toFixed(1)}×`}
         </p>
       </div>
     </div>

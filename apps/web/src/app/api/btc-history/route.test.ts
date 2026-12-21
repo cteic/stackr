@@ -40,10 +40,33 @@ function upstreamChart(days: number): { values: Array<{ x: number; y: number }> 
   };
 }
 
-function stubUpstream(body: unknown, status: number = 200) {
-  const fetchMock = vi.fn(async (_url: string) => Response.json(body, { status }));
+/** A Kraken OHLC body holding one daily candle per `[dayStartSeconds, close]`. */
+function krakenDaily(closes: Array<[number, string]>) {
+  return {
+    error: [],
+    result: {
+      XXBTZUSD: closes.map(([time, close]) => [time, close, close, close, close, close, '1', 1]),
+      last: closes.at(-1)?.[0] ?? 0,
+    },
+  };
+}
+
+/**
+ * Answer blockchain.info with `body` and Kraken with `kraken`. Kraken defaults
+ * to no candles, so a test about blockchain.info alone is not topped up.
+ */
+function stubUpstream(body: unknown, status: number = 200, kraken: unknown = krakenDaily([])) {
+  const fetchMock = vi.fn(async (url: string) =>
+    url.startsWith('https://api.kraken.com/')
+      ? Response.json(kraken)
+      : Response.json(body, { status })
+  );
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
+}
+
+function blockchainCalls(fetchMock: ReturnType<typeof stubUpstream>) {
+  return fetchMock.mock.calls.filter(([url]) => url.includes('api.blockchain.info'));
 }
 
 async function readSeries(res: Response) {
@@ -65,9 +88,47 @@ describe('GET /api/btc-history', () => {
     const fetchMock = stubUpstream(upstreamChart(3));
     const res = await GET(routeRequest());
     expect(res.status).toBe(200);
-    expect(fetchMock).toHaveBeenCalledOnce();
-    expect(fetchMock.mock.calls[0]?.[0]).toContain('api.blockchain.info/charts/market-price');
-    expect(fetchMock.mock.calls[0]?.[0]).toContain('sampled=false');
+    expect(blockchainCalls(fetchMock)).toHaveLength(1);
+    expect(blockchainCalls(fetchMock)[0]?.[0]).toContain('api.blockchain.info/charts/market-price');
+    expect(blockchainCalls(fetchMock)[0]?.[0]).toContain('sampled=false');
+  });
+
+  it('adds Kraken daily closes for the days blockchain.info has not published', async () => {
+    // blockchain.info stops five days before today; Kraken has every day to
+    // today, and today's candle is still forming.
+    const chart = { values: [6, 5].map((back) => ({ x: NOW_S - back * DAY_S, y: 100 })) };
+    const fetchMock = stubUpstream(
+      chart,
+      200,
+      krakenDaily([
+        [NOW_S - 5 * DAY_S, '101'],
+        [NOW_S - 4 * DAY_S, '102'],
+        [NOW_S - 3 * DAY_S, '103'],
+        [NOW_S - 2 * DAY_S, '104'],
+        [NOW_S - DAY_S, '105'],
+        [NOW_S, '106'],
+      ])
+    );
+
+    const series = await readSeries(await GET(routeRequest()));
+
+    expect(fetchMock.mock.calls.some(([url]) => url.includes('pair=XBTUSD&interval=1440'))).toBe(
+      true
+    );
+    expect(series.at(-1)).toEqual({ timestamp: NOW - DAY_MS, price: 105 });
+    expect(series.map((point) => point.price)).toEqual([100, 100, 102, 103, 104, 105]);
+  });
+
+  it('serves the blockchain.info series for a shorter time when Kraken fails', async () => {
+    stubUpstream(upstreamChart(3), 200, { error: ['EService:Unavailable'] });
+
+    const res = await GET(routeRequest());
+
+    expect(res.status).toBe(200);
+    expect(await readSeries(res)).toHaveLength(3);
+    expect(res.headers.get('cache-control')).toBe(
+      'public, max-age=600, s-maxage=3600, stale-while-revalidate=604800'
+    );
   });
 
   it('returns price points with millisecond timestamps', async () => {

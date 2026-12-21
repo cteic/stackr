@@ -18,11 +18,10 @@ async function seedBtcWallet(page: Page, address: string) {
   }, address);
 }
 
-test('collectibles page is reachable from the nav', async ({ page, browserName }) => {
-  test.skip(
-    browserName === 'webkit',
-    'CTE-364: WebKit narrows the xl media query by the styled scrollbar, so the full nav is hidden at 1280px.'
-  );
+test('collectibles page is reachable from the nav', async ({ page }) => {
+  // Clear of the xl breakpoint in every engine. WebKit counts the styled
+  // scrollbar against the media query, so at 1280px it shows the menu button.
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   await page.getByRole('link', { name: 'Collectibles' }).click();
   await expect(page).toHaveURL(/\/collectibles/, { timeout: 15_000 });
@@ -57,11 +56,7 @@ function silentWav(): Buffer {
   return wav;
 }
 
-test('plays an audio inscription held by a Bitcoin wallet', async ({ page, browserName }) => {
-  test.skip(
-    browserName === 'webkit',
-    'CTE-364: page.route mocks do not reach this request in WebKit.'
-  );
+test('plays an audio inscription held by a Bitcoin wallet', async ({ page }) => {
   const contentUrl = 'https://content.example/song';
   await page.route(`**/api/ordinals/${BTC_ADDRESS}*`, (route) =>
     route.fulfill({
