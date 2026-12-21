@@ -154,6 +154,41 @@ describe('TradePage paper mode', () => {
     expect(await screen.findByText(/^Buy filled: .* \(paper\)$/)).toBeTruthy();
     expect(wallet.signAndSubmit).not.toHaveBeenCalled();
   });
+
+  it('rounds a paper limit order to the exchange rules before it is placed', async () => {
+    renderTradePage();
+    const submit = await screen.findByRole('button', { name: 'Submit Paper Long (market)' });
+    await waitFor(() => expect(submit.hasAttribute('disabled')).toBe(false));
+    fireEvent.click(screen.getByRole('button', { name: 'Limit' }));
+    fireEvent.change(screen.getByLabelText('Limit Price (USD)'), {
+      target: { value: '90000.123' },
+    });
+    fireEvent.change(screen.getByLabelText(/^Size/), { target: { value: '0.123456789' } });
+
+    expect((await screen.findByTestId('paper-rounded-order')).textContent).toBe(
+      "Submits 0.12345 BTC at $90000, rounded to Hyperliquid's size and price rules."
+    );
+    // The estimate uses the rounded order: 0.12345 x $90,000, not the typed values.
+    expect(screen.getByText('$11,110.50')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Paper Long (limit)' }));
+    expect(
+      await screen.findByText('Buy limit order resting: 0.12345 BTC at $90,000.00 (paper)')
+    ).toBeTruthy();
+  });
+
+  it('shows why the paper engine refused an order under the minimum value', async () => {
+    renderTradePage();
+    const submit = await screen.findByRole('button', { name: 'Submit Paper Long (market)' });
+    await waitFor(() => expect(submit.hasAttribute('disabled')).toBe(false));
+    fireEvent.change(screen.getByLabelText(/^Size/), { target: { value: '0.00005' } });
+    fireEvent.click(submit);
+
+    expect(
+      await screen.findByText(
+        'Order value $5.00 is below the $10 minimum. Increase the size. (paper)'
+      )
+    ).toBeTruthy();
+  });
 });
 
 describe('TradePage live order ticket', () => {

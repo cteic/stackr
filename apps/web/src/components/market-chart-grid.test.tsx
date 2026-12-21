@@ -58,6 +58,13 @@ describe('MarketChartGrid synthetic labels', () => {
     expect(screen.getAllByText('Synthetic data')).toHaveLength(2);
   });
 
+  it('names USD as the unit of the depth chart and the order book', () => {
+    renderGrid({ syntheticBook: true, syntheticChart: true });
+    const depth = screen.getByRole('region', { name: /Depth Chart/ });
+    expect(within(depth).getByText('Prices in USD')).toBeTruthy();
+    expect(screen.getByText('Price (USD)')).toBeTruthy();
+  });
+
   it('labels the price chart when prices are synthetic', () => {
     renderGrid({ syntheticChart: true });
     expect(screen.getAllByText('Synthetic data')).toHaveLength(1);

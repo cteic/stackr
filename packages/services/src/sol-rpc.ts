@@ -8,6 +8,8 @@
  */
 
 import { isBrowserWithOrigin } from './runtime.js';
+import { ServiceException } from './service-error.js';
+import { checkSolanaRpcUrl } from './solana-rpc-url.js';
 
 /** Same-origin route that proxies Solana JSON-RPC with a server-only key. */
 export const SOLANA_PROXY_PATH = '/api/rpc/solana';
@@ -20,6 +22,9 @@ export const SOLANA_PROXY_PATH = '/api/rpc/solana';
  * traffic goes through the keyed proxy instead.
  */
 export const solanaPublicRpcUrl = 'https://api.mainnet-beta.solana.com';
+
+/** Set once at startup by `configureSolanaRpcUrl`; `null` means the public endpoint. */
+let configuredSolanaRpcUrl: string | null = null;
 
 /**
  * Resolve the URL a Solana JSON-RPC read should target.
@@ -36,5 +41,31 @@ export const solanaPublicRpcUrl = 'https://api.mainnet-beta.solana.com';
  * unit-testable for both cases.
  */
 export function resolveSolanaRpcUrl(inBrowser: boolean = isBrowserWithOrigin()): string {
-  return inBrowser ? SOLANA_PROXY_PATH : solanaPublicRpcUrl;
+  if (inBrowser) return SOLANA_PROXY_PATH;
+  return configuredSolanaRpcUrl ?? solanaPublicRpcUrl;
+}
+
+export { checkSolanaRpcUrl, type SolanaRpcUrlCheck } from './solana-rpc-url.js';
+
+/**
+ * Point the apps that call Solana directly (mobile and the extension) at
+ * another keyless RPC endpoint. Unset or empty keeps the public endpoint. A
+ * value `checkSolanaRpcUrl` refuses throws, so a misconfigured build fails
+ * loudly instead of shipping a key. Returns the URL now in effect outside the
+ * browser.
+ */
+export function configureSolanaRpcUrl(raw: string | undefined): string {
+  const check = checkSolanaRpcUrl(raw);
+  if (!check.ok) throw new Error(check.error);
+  configuredSolanaRpcUrl = check.url;
+  return check.url ?? solanaPublicRpcUrl;
+}
+
+/** Shown when a Solana RPC answers 429: the request was refused, not failed. */
+export const SOL_NETWORK_BUSY_MESSAGE =
+  'The Solana network is busy right now. Wait a moment and try again.';
+
+/** The error a Solana read throws on HTTP 429, so callers can say "try again". */
+export function solNetworkBusyError(): ServiceException {
+  return new ServiceException({ kind: 'rate-limited', message: SOL_NETWORK_BUSY_MESSAGE });
 }

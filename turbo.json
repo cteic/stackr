@@ -39,6 +39,7 @@
     "@stackr/extension#build": {
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$"],
+      "env": ["STACKR_SOLANA_RPC_URL"],
       "outputs": ["dist/**"]
     }
   }

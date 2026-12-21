@@ -9,17 +9,25 @@ import {
   BtcAssetVerificationError,
   buildSuiTransferTxBytes,
   classifyBtcUtxos,
-  estimateSuiTransferFee,
+  ETH_MAX_SEND_NOTE,
   fetchBtcFeeRates,
   fetchBtcUtxos,
   fetchEthNonce,
+  fetchSolBalance,
   fetchSolLatestBlockhash,
+  fetchSolRentExemptMinimum,
   fetchStxAccountNonce,
+  maxSolSend,
+  maxSuiSend,
   planBtcSendFromQuote,
   prepareEthSendFromQuote,
+  quoteBtcMaxSend,
   quoteBtcSend,
+  quoteEthMaxSend,
   quoteEthSend,
+  quoteStxMaxSend,
   quoteStxSend,
+  quoteSuiTransferFee,
   rebroadcastBtcTxOutcome,
   rebroadcastEthTxOutcome,
   rebroadcastSolTxOutcome,
@@ -27,6 +35,10 @@ import {
   rebroadcastSuiTxOutcome,
   selectProtectedCoinTransferUtxos,
   SOL_BASE_FEE_LAMPORTS,
+  SOL_MAX_SEND_NOTE,
+  solEmptiesAccountNotice,
+  solRentProblem,
+  SUI_MAX_SEND_NOTE,
   unconfiguredUtxoAssetIndexer,
   type BroadcastOutcome,
   type BtcSendQuote,
@@ -201,6 +213,11 @@ export interface SendQuoteInput {
   amountText: string;
   feeTier?: BtcFeeTier;
   memo?: string;
+  /**
+   * Send the largest amount that leaves exactly the fee. `amountText` is
+   * ignored: the quote computes the amount, and confirm signs that amount.
+   */
+  max?: boolean;
 }
 
 type StoredQuote =
@@ -261,15 +278,21 @@ export interface SendNetwork {
   btcIndexer: BtcUtxoAssetIndexer;
   broadcastBtc: typeof broadcastBtcTxOutcome;
   quoteStx: typeof quoteStxSend;
+  quoteStxMax: typeof quoteStxMaxSend;
   fetchStxNonce: typeof fetchStxAccountNonce;
   broadcastStx: typeof broadcastStxTxOutcome;
   quoteEth: typeof quoteEthSend;
+  quoteEthMax: typeof quoteEthMaxSend;
   prepareEth: typeof prepareEthSendFromQuote;
   fetchEthNonce: typeof fetchEthNonce;
   broadcastEth: typeof broadcastEthTxOutcome;
   fetchSolBlockhash: typeof fetchSolLatestBlockhash;
+  /** Lamports held by an address. */
+  fetchSolLamports: (address: string) => Promise<bigint>;
+  fetchSolRentMinimum: typeof fetchSolRentExemptMinimum;
   broadcastSol: typeof broadcastSolTxOutcome;
-  estimateSuiFee: typeof estimateSuiTransferFee;
+  /** Gas budget from a dry run of the transfer, and the sender's coin total. */
+  quoteSuiFee: typeof quoteSuiTransferFee;
   buildSuiTransfer: typeof buildSuiTransferTxBytes;
   broadcastSui: typeof broadcastSuiTxOutcome;
   /** "Check again": the same bytes, where a refusal is never final. */
@@ -286,15 +309,19 @@ export const defaultSendNetwork: SendNetwork = {
   btcIndexer: unconfiguredUtxoAssetIndexer,
   broadcastBtc: broadcastBtcTxOutcome,
   quoteStx: quoteStxSend,
+  quoteStxMax: quoteStxMaxSend,
   fetchStxNonce: fetchStxAccountNonce,
   broadcastStx: broadcastStxTxOutcome,
   quoteEth: quoteEthSend,
+  quoteEthMax: quoteEthMaxSend,
   prepareEth: prepareEthSendFromQuote,
   fetchEthNonce,
   broadcastEth: broadcastEthTxOutcome,
   fetchSolBlockhash: fetchSolLatestBlockhash,
+  fetchSolLamports: async (address) => BigInt((await fetchSolBalance(address)).rawBalance),
+  fetchSolRentMinimum: fetchSolRentExemptMinimum,
   broadcastSol: broadcastSolTxOutcome,
-  estimateSuiFee: estimateSuiTransferFee,
+  quoteSuiFee: quoteSuiTransferFee,
   buildSuiTransfer: buildSuiTransferTxBytes,
   broadcastSui: broadcastSuiTxOutcome,
   rebroadcastBtc: rebroadcastBtcTxOutcome,
@@ -331,6 +358,77 @@ function requireAmount(text: string, decimals: number, symbol: string): bigint {
 
 function btcLabel(sats: bigint): string {
   return `${formatBaseUnitsExact(sats, BTC_DECIMALS)} BTC (${sats.toString()} sats)`;
+}
+
+function noticeField(notice: string | null): { notice?: string } {
+  return notice === null ? {} : { notice };
+}
+
+function solLabel(lamports: bigint): string {
+  return `${formatBaseUnitsExact(lamports, SOL_DECIMALS)} SOL`;
+}
+
+/**
+ * The SOL amount to quote: the requested one, or the max, after the rent
+ * rules. Throws a plain message when Solana would refuse the send.
+ */
+function solAmountFor(params: {
+  max: boolean;
+  requested: bigint;
+  balanceLamports: bigint;
+  feeLamports: bigint;
+  recipientLamports: bigint;
+  rentMinimum: bigint;
+  selfTransfer: boolean;
+}): bigint {
+  const minimum = solLabel(params.rentMinimum);
+  let amountLamports = params.requested;
+  if (params.max) {
+    const max = maxSolSend({
+      balanceLamports: params.balanceLamports,
+      feeLamports: params.feeLamports,
+      rentExemptMinimumLamports: params.rentMinimum,
+      recipientFunded: params.recipientLamports > 0n,
+    });
+    if (max.status === 'insufficient') {
+      throw new Error(`Not enough SOL to cover the ${solLabel(params.feeLamports)} network fee.`);
+    }
+    if (max.status === 'below-minimum') {
+      throw new Error(
+        `This address holds no SOL yet, so it must receive at least ${minimum}. After the fee only ${solLabel(max.amount)} is left to send.`
+      );
+    }
+    amountLamports = max.amount;
+  }
+  const problem = solRentProblem({
+    balanceLamports: params.balanceLamports,
+    amountLamports,
+    feeLamports: params.feeLamports,
+    recipientLamports: params.recipientLamports,
+    rentExemptMinimumLamports: params.rentMinimum,
+    selfTransfer: params.selfTransfer,
+  });
+  if (problem?.kind === 'insufficient') {
+    throw new Error(
+      `Not enough SOL. This send needs ${solLabel(problem.totalLamports)} including the fee.`
+    );
+  }
+  if (problem?.kind === 'sender-below-rent' && params.selfTransfer) {
+    throw new Error(
+      `A send to your own address still pays the fee, which would leave ${solLabel(problem.remainingLamports)}, below the ${minimum} Solana keeps in every account.`
+    );
+  }
+  if (problem?.kind === 'sender-below-rent') {
+    throw new Error(
+      `This would leave ${solLabel(problem.remainingLamports)}, below the ${minimum} Solana keeps in every account. Send less, or use Max to send everything.`
+    );
+  }
+  if (problem?.kind === 'recipient-below-rent') {
+    throw new Error(
+      `This address holds no SOL yet, so it must receive at least ${minimum}. Send more.`
+    );
+  }
+  return amountLamports;
 }
 
 function describeIndexerFailure(err: unknown): never {
@@ -432,7 +530,8 @@ export function createSendService(deps: {
     switch (input.chain) {
       case 'btc': {
         const recipient = requireRecipient('btc', input.recipient);
-        const amountSats = requireAmount(input.amountText, BTC_DECIMALS, 'BTC');
+        const amountSats =
+          input.max === true ? 0n : requireAmount(input.amountText, BTC_DECIMALS, 'BTC');
         const feeTier = input.feeTier ?? 'medium';
         const sender = await deps.signer.getAccount('btc', 0);
         const [utxos, rates, indexResult] = await Promise.all([
@@ -442,13 +541,21 @@ export function createSendService(deps: {
         ]);
         let quote: BtcSendQuote;
         try {
-          quote = quoteBtcSend({
-            utxos,
-            indexResult,
-            recipient,
-            amountSats,
-            feeRateSatPerVbyte: rates[feeTier],
-          });
+          quote =
+            input.max === true
+              ? quoteBtcMaxSend({
+                  utxos,
+                  indexResult,
+                  recipient,
+                  feeRateSatPerVbyte: rates[feeTier],
+                })
+              : quoteBtcSend({
+                  utxos,
+                  indexResult,
+                  recipient,
+                  amountSats,
+                  feeRateSatPerVbyte: rates[feeTier],
+                });
         } catch (err) {
           describeIndexerFailure(err);
         }
@@ -457,6 +564,7 @@ export function createSendService(deps: {
           view: {
             chain: 'btc',
             recipient: quote.recipient,
+            amountText: formatBaseUnitsExact(quote.amountSats, BTC_DECIMALS),
             amountLabel: btcLabel(quote.amountSats),
             feeLabel: btcLabel(quote.feeSats),
             details: [
@@ -475,18 +583,23 @@ export function createSendService(deps: {
       }
       case 'stx': {
         const recipient = requireRecipient('stx', input.recipient);
-        const amountMicroStx = requireAmount(input.amountText, STX_DECIMALS, 'STX');
         const memo = input.memo?.trim() ?? '';
         if (new TextEncoder().encode(memo).length > STX_MAX_MEMO_BYTES) {
           throw new Error(`STX memo must be ${STX_MAX_MEMO_BYTES} bytes or fewer`);
         }
-        const quote = await net.quoteStx({ amountMicroStx });
+        const quote =
+          input.max === true
+            ? await net.quoteStxMax({ address: (await deps.signer.getAccount('stx', 0)).address })
+            : await net.quoteStx({
+                amountMicroStx: requireAmount(input.amountText, STX_DECIMALS, 'STX'),
+              });
         const details = memo.length > 0 ? [{ label: 'Memo', value: memo }] : [];
         return {
           stored: { chain: 'stx', quote, recipient, memo },
           view: {
             chain: 'stx',
             recipient,
+            amountText: formatBaseUnitsExact(quote.amountMicroStx, STX_DECIMALS),
             amountLabel: `${formatBaseUnitsExact(quote.amountMicroStx, STX_DECIMALS)} STX`,
             feeLabel: `${formatBaseUnitsExact(quote.feeMicroStx, STX_DECIMALS)} STX`,
             details,
@@ -498,15 +611,21 @@ export function createSendService(deps: {
       }
       case 'eth': {
         const recipient = requireRecipient('eth', input.recipient);
-        const amountWei = requireAmount(input.amountText, ETH_DECIMALS, 'ETH');
+        const amountWei =
+          input.max === true ? 0n : requireAmount(input.amountText, ETH_DECIMALS, 'ETH');
         const sender = await deps.signer.getAccount('eth', 0);
-        const quote = await net.quoteEth({ from: sender.address, to: recipient, amountWei });
+        const quote =
+          input.max === true
+            ? await net.quoteEthMax({ from: sender.address, to: recipient })
+            : await net.quoteEth({ from: sender.address, to: recipient, amountWei });
         return {
           stored: { chain: 'eth', quote },
           view: {
             chain: 'eth',
             recipient,
-            amountLabel: `${formatBaseUnitsExact(amountWei, ETH_DECIMALS)} ETH`,
+            amountText: formatBaseUnitsExact(quote.amountWei, ETH_DECIMALS),
+            ...(input.max === true ? { maxNote: ETH_MAX_SEND_NOTE } : {}),
+            amountLabel: `${formatBaseUnitsExact(quote.amountWei, ETH_DECIMALS)} ETH`,
             feeLabel: `about ${formatBaseUnitsExact(quote.estimatedFeeWei, ETH_DECIMALS)} ETH`,
             details: [
               {
@@ -523,14 +642,42 @@ export function createSendService(deps: {
       }
       case 'sol': {
         const recipient = requireRecipient('sol', input.recipient);
-        const amountLamports = requireAmount(input.amountText, SOL_DECIMALS, 'SOL');
+        const requested =
+          input.max === true ? 0n : requireAmount(input.amountText, SOL_DECIMALS, 'SOL');
         // One signature, no priority fee: the base fee is exactly what is paid.
         const feeLamports = SOL_BASE_FEE_LAMPORTS;
+        const sender = await deps.signer.getAccount('sol', 0);
+        const [balanceLamports, recipientLamports, rentMinimum] = await Promise.all([
+          net.fetchSolLamports(sender.address),
+          net.fetchSolLamports(recipient),
+          net.fetchSolRentMinimum(),
+        ]);
+        // A send to the sender's own address only spends the fee.
+        const selfTransfer = recipient === sender.address;
+        const amountLamports = solAmountFor({
+          max: input.max === true,
+          requested,
+          balanceLamports,
+          feeLamports,
+          recipientLamports,
+          rentMinimum,
+          selfTransfer,
+        });
         return {
           stored: { chain: 'sol', recipient, amountLamports, feeLamports },
           view: {
             chain: 'sol',
             recipient,
+            amountText: formatBaseUnitsExact(amountLamports, SOL_DECIMALS),
+            ...(input.max === true && !selfTransfer ? { maxNote: SOL_MAX_SEND_NOTE } : {}),
+            ...noticeField(
+              solEmptiesAccountNotice({
+                balanceLamports,
+                amountLamports,
+                feeLamports,
+                selfTransfer,
+              })
+            ),
             amountLabel: `${formatBaseUnitsExact(amountLamports, SOL_DECIMALS)} SOL`,
             feeLabel: `${formatBaseUnitsExact(feeLamports, SOL_DECIMALS)} SOL`,
             details: [],
@@ -542,13 +689,31 @@ export function createSendService(deps: {
       }
       case 'sui': {
         const recipient = requireRecipient('sui', input.recipient);
-        const amountMist = requireAmount(input.amountText, SUI_DECIMALS, 'SUI');
-        const fee = await net.estimateSuiFee();
+        const requested =
+          input.max === true ? 0n : requireAmount(input.amountText, SUI_DECIMALS, 'SUI');
+        const sender = await deps.signer.getAccount('sui', 0);
+        const { fee, totalMist } = await net.quoteSuiFee({
+          sender: sender.address,
+          recipient,
+          amountMist: input.max === true ? 'max' : requested,
+        });
+        let amountMist = requested;
+        if (input.max === true) {
+          const max = maxSuiSend({ totalMist, gasBudgetMist: fee.gasBudgetMist });
+          if (max.status !== 'ok') {
+            throw new Error(
+              `Not enough SUI to cover the ${formatBaseUnitsExact(fee.gasBudgetMist, SUI_DECIMALS)} SUI gas budget.`
+            );
+          }
+          amountMist = max.amount;
+        }
         return {
           stored: { chain: 'sui', recipient, amountMist, fee },
           view: {
             chain: 'sui',
             recipient,
+            amountText: formatBaseUnitsExact(amountMist, SUI_DECIMALS),
+            ...(input.max === true ? { maxNote: SUI_MAX_SEND_NOTE } : {}),
             amountLabel: `${formatBaseUnitsExact(amountMist, SUI_DECIMALS)} SUI`,
             feeLabel: `about ${formatBaseUnitsExact(fee.estimatedFeeMist, SUI_DECIMALS)} SUI`,
             details: [

@@ -220,7 +220,10 @@ export function MarketChartGrid({
               <h2 id="depth-chart-title" className="text-sm font-semibold">
                 Depth Chart — {assetLabel}
               </h2>
-              {syntheticBook && <SyntheticDataBadge />}
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-muted-foreground">Prices in USD</span>
+                {syntheticBook && <SyntheticDataBadge />}
+              </div>
             </div>
             {orderbook && !syntheticBook && isThinOrderBook(orderbook) && (
               <div className="mb-2">

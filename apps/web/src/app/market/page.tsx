@@ -109,7 +109,9 @@ export default function MarketsPage() {
   // gets no order book rather than one built around a made-up mid price.
   const noLiveFeed = isTokenized && !tokenizedAsset.liveFeed;
   const hasKrakenFeed = isCrypto || (isTokenized && !noLiveFeed);
-  const quoteCurrency = isCrypto ? currency : 'usd';
+  // The order book and depth chart always quote USD (Kraken */USD pairs), so an
+  // invented chart is drawn in USD too: all three synthetic views share a unit.
+  const quoteCurrency = isCrypto && !syntheticPrices ? currency : 'usd';
 
   // Kraken quotes both native crypto pairs and tokenized xStocks (e.g. VTx/USD).
   // Traditional stocks keep the price chart alone and render no order book.
@@ -152,7 +154,7 @@ export default function MarketsPage() {
       return generateSyntheticPriceHistory(
         cryptoChain,
         rangeDays,
-        currency,
+        quoteCurrency,
         Date.now(),
         syntheticSeeds
       );
@@ -172,7 +174,7 @@ export default function MarketsPage() {
     isTokenized,
     tokenizedAsset,
     rangeDays,
-    currency,
+    quoteCurrency,
     syntheticSeeds,
   ]);
 
