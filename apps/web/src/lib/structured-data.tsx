@@ -150,3 +150,29 @@ export function breadcrumbSchema(
     })),
   };
 }
+
+export interface FaqItem {
+  question: string;
+  answer: string;
+}
+
+/**
+ * The questions and answers must be the ones the page shows. A `FAQPage` node
+ * describing text a visitor cannot see breaks Google's structured-data policy.
+ */
+export function faqPageSchema(
+  items: readonly FaqItem[],
+  path: string,
+  siteUrl: string = resolveSiteUrl()
+): JsonLdObject {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    '@id': `${absoluteUrl(path, siteUrl)}#faq`,
+    mainEntity: items.map((item) => ({
+      '@type': 'Question',
+      name: item.question,
+      acceptedAnswer: { '@type': 'Answer', text: item.answer },
+    })),
+  };
+}
