@@ -114,7 +114,7 @@ describe('broadcastStxTx', () => {
       })
     );
     await expect(broadcastStxTx('deadbeef')).rejects.toThrow(
-      'Failed to broadcast STX transaction: 400 Bad Request — {"error":"transaction rejected","reason":"BadNonce"}'
+      'Failed to broadcast STX transaction: 400 Bad Request: {"error":"transaction rejected","reason":"BadNonce"}'
     );
   });
 

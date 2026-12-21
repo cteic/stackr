@@ -49,11 +49,11 @@ export function TokenPositions({ chain, address, hideBalance = false }: TokenPos
           </div>
         ) : isRateLimitError(error) ? (
           <Callout variant="warning" className="m-2">
-            Too many requests to the Solana RPC right now — token balances will load again shortly.
+            Too many requests to the Solana RPC right now. Token balances will load again shortly.
           </Callout>
         ) : isError ? (
           <Callout variant="error" className="m-2">
-            Couldn&apos;t load token balances — the Solana RPC read failed.
+            Couldn&apos;t load token balances: the Solana RPC read failed.
           </Callout>
         ) : positions.length === 0 ? (
           <p className="py-4 text-center text-sm text-muted-foreground">

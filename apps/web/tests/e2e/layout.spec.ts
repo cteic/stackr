@@ -37,7 +37,7 @@ for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/market');
     await page.getByRole('button', { name: 'Live' }).click();
-    await expect(page.getByText('Depth Chart —')).toBeVisible();
+    await expect(page.getByText('Depth Chart ·')).toBeVisible();
     expect(await horizontalOverflow(page)).toBe(0);
   });
 }
@@ -47,7 +47,7 @@ test('the price chart card is not stretched to the height of the order book', as
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/market');
   await page.getByRole('button', { name: 'Live' }).click();
-  await expect(page.getByText('Order Book — BTC/USD')).toBeVisible();
+  await expect(page.getByText('Order Book · BTC/USD')).toBeVisible();
 
   const chart = page.getByTestId('price-chart');
   await expect(chart.locator('svg')).toBeVisible();

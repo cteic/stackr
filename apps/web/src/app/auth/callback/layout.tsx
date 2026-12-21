@@ -5,7 +5,7 @@ import type { Metadata } from 'next';
  * index or an answer engine, so it is kept out of both.
  */
 export const metadata: Metadata = {
-  title: 'Signing In — Stackr',
+  title: 'Signing In | Stackr',
   description: 'Completing your Stackr sign-in.',
   // No canonical either: the root layout's self-referencing `/` would otherwise
   // be inherited here, telling a crawler this page *is* the homepage.

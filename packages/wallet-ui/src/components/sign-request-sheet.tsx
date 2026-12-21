@@ -146,7 +146,7 @@ export function SignRequestSheet({
             onPress={() => setWarningAcknowledged(true)}
             testID="sign-acknowledge-warning"
           >
-            I checked this — unlock approval
+            I checked this: unlock approval
           </Button>
         ) : (
           <>

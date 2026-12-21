@@ -57,7 +57,7 @@ export function Orderbook({ orderbook, synthetic = false }: OrderbookProps) {
   return (
     <Card className="overflow-hidden">
       <div className="flex items-center justify-between gap-2 p-3 text-sm font-semibold border-b">
-        <span>Order Book — {orderbook.pair}</span>
+        <span>Order Book · {orderbook.pair}</span>
         {synthetic && <SyntheticDataBadge />}
       </div>
       {thin && !synthetic && (

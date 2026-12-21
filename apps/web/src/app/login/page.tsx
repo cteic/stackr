@@ -50,18 +50,18 @@ export default function LoginPage() {
     <NarrowPage>
       <h1 className="text-2xl font-bold mb-2">Sign in</h1>
       <p className="text-sm text-muted-foreground mb-6">
-        An account powers liquidation alerts — your portfolio itself stays on this device, no
-        account needed.
+        An account powers liquidation alerts. Your portfolio itself stays on this device, no account
+        needed.
       </p>
 
       {!configured ? (
         <Callout variant="info">
-          Sign-in isn&apos;t set up for this deployment yet — it only unlocks liquidation alerts.
+          Sign-in isn&apos;t set up for this deployment yet. It only unlocks liquidation alerts.
           Your portfolio itself never needed an account.
         </Callout>
       ) : state.phase === 'sent' ? (
         <Callout variant="info">
-          Check your email — we sent a sign-in link to {email}. Open it on this device.
+          Check your email: we sent a sign-in link to {email}. Open it on this device.
         </Callout>
       ) : (
         <Card className="p-4">

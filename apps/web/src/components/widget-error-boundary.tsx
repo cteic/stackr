@@ -37,8 +37,8 @@ export class WidgetErrorBoundary extends Component<
             {this.props.label} unavailable
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
-            This section hit an error and was paused. The rest of your portfolio is unaffected —
-            reload to retry.
+            This section hit an error and was paused. The rest of your portfolio is unaffected.
+            Reload to retry.
           </p>
         </Card>
       );

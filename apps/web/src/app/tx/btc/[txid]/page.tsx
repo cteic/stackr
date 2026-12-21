@@ -8,7 +8,7 @@ interface BtcTxPageProps {
 }
 
 export const metadata: Metadata = {
-  title: 'Bitcoin transaction — Stackr',
+  title: 'Bitcoin transaction | Stackr',
   alternates: { canonical: null },
   robots: { index: false, follow: false },
 };

@@ -1261,7 +1261,7 @@ export default function TradePage() {
                                   <td className="py-2 pr-3 text-amber-400">
                                     {pos.liquidationPx !== null
                                       ? formatFiat(pos.liquidationPx, 'usd')
-                                      : '—'}
+                                      : '-'}
                                   </td>
                                   <td
                                     className={`py-2 text-right ${

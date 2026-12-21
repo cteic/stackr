@@ -3,7 +3,7 @@ import { breadcrumbSchema, JsonLd } from '@/lib/structured-data';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Add a Holding — Cash, Stocks or Gold | Stackr',
+  title: 'Add a Holding: Cash, Stocks or Gold | Stackr',
   description:
     'Add cash, a stock position or physical gold to your Stackr portfolio. Amounts stay in your browser and are valued live against the base currency you picked.',
   alternates: { canonical: '/holdings/add' },
