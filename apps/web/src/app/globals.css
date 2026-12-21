@@ -313,6 +313,20 @@
   outline-offset: 3px;
 }
 
+/* The same controls on the other themes. Without this they fall back to the
+   browser's thin default ring, which is hard to see on these dark canvases. */
+:root:not(.theme-afterlight) .afterlight-control:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+/* Kraken's violet is a fill colour. As text on the tinted pressed state it
+   sits under 4.5:1, so a pressed control there uses the foreground colour
+   and keeps the violet border and tint as the pressed signal. */
+.theme-kraken .afterlight-control[aria-pressed='true'] {
+  color: var(--color-foreground);
+}
+
 /* The server renders the landing for a first visit. A visitor who stored
    another theme gets that theme's class before hydration, and one who tracks
    a wallet or holding gets a mark from the first-paint script. Either keeps

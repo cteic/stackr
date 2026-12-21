@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { openLanding } from './fixtures/landing';
+import { measureLegibility } from './fixtures/portfolio-sources';
+import { storeTheme } from './fixtures/stored-theme';
 
 // The Agent page explains the read tool and answers from a fixed sample. It
 // must not ask any wallet, price or model endpoint for anything: not another
@@ -188,6 +190,44 @@ test.describe('Wallets and Activity', () => {
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
         expect(await horizontalOverflow(page), `${path} at ${String(width)}px`).toBe(0);
       }
+    });
+  }
+});
+
+test.describe('New controls on the other themes', () => {
+  for (const theme of ['terminal', 'kraken', 'leather', 'onyx', 'custom']) {
+    test(`with ${theme} stored, the setting toggles and agent questions keep a focus ring and readable text`, async ({
+      page,
+    }) => {
+      await storeTheme(page, theme);
+      await page.goto('/settings');
+      await expect(page.locator('html')).not.toHaveClass(/theme-afterlight/);
+      const controls = [
+        page.getByRole('group', { name: 'Bitcoin unit' }).getByRole('button', { name: 'sats' }),
+        page.getByRole('group', { name: 'Motion' }).getByRole('button', { name: 'Reduced' }),
+      ];
+      for (const control of controls) {
+        await control.focus();
+        const ring = await control.evaluate((element) => {
+          const style = getComputedStyle(element);
+          return { style: style.outlineStyle, width: parseFloat(style.outlineWidth) };
+        });
+        expect(ring).toEqual({ style: 'solid', width: 2 });
+      }
+      for (const group of ['Bitcoin unit', 'Motion']) {
+        const pressed = page.getByRole('group', { name: group }).locator('[aria-pressed="true"]');
+        expect((await pressed.evaluate(measureLegibility)).contrast).toBeGreaterThanOrEqual(4.5);
+      }
+
+      await page.goto('/agent');
+      const question = page.getByRole('button', { name: 'What just came in?' });
+      await question.focus();
+      expect(await question.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe(
+        'solid'
+      );
+      await page.keyboard.press('Enter');
+      await expect(question).toHaveAttribute('aria-pressed', 'true');
+      expect((await question.evaluate(measureLegibility)).contrast).toBeGreaterThanOrEqual(4.5);
     });
   }
 });
