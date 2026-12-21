@@ -947,8 +947,8 @@ importers:
   packages/wallet-ui:
     dependencies:
       '@cteic/tokens':
-        specifier: ^1.0.0
-        version: 1.0.0
+        specifier: ^1.2.0
+        version: 1.2.0
       '@stackr/models':
         specifier: workspace:*
         version: link:../models
@@ -1928,8 +1928,8 @@ packages:
     peerDependencies:
       prettier: ^3.0.0
 
-  '@cteic/tokens@1.0.0':
-    resolution: {integrity: sha512-61H5sb5VLNunbaJgWpgxxSee6zYfBHCk2hi9exxJrSN8BID7Nx+LncKDkYsUzjhUZ1mvZql7wW9loAE0/FiDaw==}
+  '@cteic/tokens@1.2.0':
+    resolution: {integrity: sha512-zj+78VNR+IFShnz0yYL5PopEWsjrrvdG6T8SiT48qG93ogvBOwHst/sCCv4TDb1ZzvOHzON+zpJXlj7r3sGNIQ==}
     hasBin: true
 
   '@cteic/tsconfig@1.0.2':
@@ -12852,7 +12852,7 @@ snapshots:
       - prettier-plugin-ember-template-tag
       - supports-color
 
-  '@cteic/tokens@1.0.0':
+  '@cteic/tokens@1.2.0':
     dependencies:
       '@radix-ui/colors': 3.0.0
 
