@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { PRODUCTION_SITE_URL } from './site';
 import {
   breadcrumbSchema,
+  faqPageSchema,
   organizationSchema,
   serializeJsonLd,
   supportedChainNames,
@@ -28,7 +29,7 @@ describe('organizationSchema', () => {
     expect(schema['@id']).toBe('https://stackr.ie/#organization');
     expect(schema.url).toBe('https://stackr.ie/');
     expect(schema.logo).toBe('https://stackr.ie/icons/icon-512.svg');
-    expect(schema.sameAs).toEqual(['https://github.com/pete-watters/stackr']);
+    expect(schema.sameAs).toEqual(['https://github.com/cteic/stackr']);
   });
 });
 
@@ -103,6 +104,29 @@ describe('breadcrumbSchema', () => {
         position: 2,
         name: 'Add a wallet',
         item: 'https://stackr.ie/wallet/add',
+      },
+    ]);
+  });
+});
+
+describe('faqPageSchema', () => {
+  const schema = faqPageSchema(
+    [{ question: 'What does non-custodial mean?', answer: 'Only you hold the keys.' }],
+    '/support',
+    PRODUCTION_SITE_URL
+  );
+
+  it('declares a FAQ page anchored on the page that shows the questions', () => {
+    expect(schema['@type']).toBe('FAQPage');
+    expect(schema['@id']).toBe('https://stackr.ie/support#faq');
+  });
+
+  it('carries each question with its accepted answer', () => {
+    expect(schema.mainEntity).toEqual([
+      {
+        '@type': 'Question',
+        name: 'What does non-custodial mean?',
+        acceptedAnswer: { '@type': 'Answer', text: 'Only you hold the keys.' },
       },
     ]);
   });

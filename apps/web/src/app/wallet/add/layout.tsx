@@ -1,13 +1,14 @@
+import { pageMetadata } from '@/lib/page-metadata';
 import { resolveSiteUrl } from '@/lib/site';
 import { breadcrumbSchema, JsonLd } from '@/lib/structured-data';
 import type { Metadata } from 'next';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: 'Add a Wallet: Watch BTC, ETH, STX, SOL or SUI | Stackr',
   description:
     'Add any Bitcoin, Ethereum, Stacks, Solana or Sui address to watch. The address is validated before it is saved, and the list stays in your browser and is never uploaded.',
-  alternates: { canonical: '/wallet/add' },
-};
+  path: '/wallet/add',
+});
 
 export default function AddWalletLayout({ children }: { children: React.ReactNode }) {
   return (
