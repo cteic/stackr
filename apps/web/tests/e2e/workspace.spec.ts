@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 // The Agent page explains the read tool and answers from a fixed sample. It
 // must not ask any wallet, price or model endpoint for anything: not another
@@ -26,6 +26,16 @@ async function horizontalOverflow(page: Page): Promise<number> {
   return page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth
   );
+}
+
+const TRANSPARENT = 'rgba(0, 0, 0, 0)';
+
+/** The computed bottom border, which is the underline of a header nav item. */
+async function bottomBorder(target: Locator): Promise<{ width: string; color: string }> {
+  return target.evaluate((node) => {
+    const style = getComputedStyle(node);
+    return { width: style.borderBottomWidth, color: style.borderBottomColor };
+  });
 }
 
 test.describe('Agent page', () => {
@@ -175,6 +185,27 @@ test.describe('Wallets and Activity', () => {
     await expect(menu.getByRole('menuitem', { name: 'Account' })).toBeVisible();
     await menu.getByRole('menuitem', { name: 'Stock-to-flow' }).click();
     await expect(page).toHaveURL(/\/stock-to-flow/, { timeout: 15_000 });
+  });
+
+  test('the More trigger is underlined only when the current page is inside it', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const nav = page.getByRole('banner').getByRole('navigation');
+    const more = nav.getByRole('button', { name: 'More' });
+    const walletsLink = nav.getByRole('link', { name: 'Wallets', exact: true });
+
+    await page.goto('/wallets');
+    await expect(walletsLink).toHaveAttribute('aria-current', 'page');
+    const currentLink = await bottomBorder(walletsLink);
+    expect(currentLink.width).not.toBe('0px');
+    expect(currentLink.color).not.toBe(TRANSPARENT);
+    await expect.poll(() => bottomBorder(more)).toMatchObject({ color: TRANSPARENT });
+
+    await page.goto('/settings');
+    await expect(more).not.toHaveAttribute('aria-current');
+    await expect.poll(() => bottomBorder(more)).toEqual(currentLink);
+    await expect.poll(() => bottomBorder(walletsLink)).toMatchObject({ color: TRANSPARENT });
   });
 
   for (const width of [320, 390, 768, 1280, 1440]) {

@@ -5,6 +5,7 @@ import { Header } from '@/components/header';
 import { Segmented } from '@/components/tour/tour-ui';
 import { buildConnectedWallets } from '@/lib/connected-wallets';
 import { useRefreshActivity } from '@/lib/controllers/activity-controller-provider';
+import { isDemoAddress } from '@/lib/demo-portfolio';
 import {
   countUnknownDirection,
   filterActivities,
@@ -13,6 +14,7 @@ import {
 } from '@/lib/merged-activity';
 import { hideBalanceAtom } from '@/lib/settings-store';
 import { connectedAddressesAtom, walletsAtom } from '@/lib/wallet-store';
+import type { Activity } from '@stackr/models';
 import { Button, Card, Skeleton } from '@stackr/ui';
 import { useAtomValue } from 'jotai';
 import Link from 'next/link';
@@ -34,6 +36,18 @@ function plural(count: number, one: string, many: string): string {
   return `${String(count)} ${count === 1 ? one : many}`;
 }
 
+/**
+ * What the failure alert says about the rows still listed. Sample rows never
+ * come from a network. Any other row was loaded before the failed refresh.
+ */
+function failedRowsNote(entries: Activity[]): string {
+  if (entries.length === 0) return '';
+  const sampleCount = entries.filter((entry) => isDemoAddress(entry.chain, entry.wallet)).length;
+  if (sampleCount === entries.length) return ' The rows below are sample entries only.';
+  const stale = ' The list could not be refreshed, so the rows below may be out of date.';
+  return sampleCount === 0 ? stale : `${stale} Rows marked Demo are sample entries.`;
+}
+
 export default function ActivityPage() {
   const wallets = useAtomValue(walletsAtom);
   const connectedAddresses = useAtomValue(connectedAddressesAtom);
@@ -44,6 +58,13 @@ export default function ActivityPage() {
   // The same wallet set as the dashboard panel, so both read one feed.
   const allWallets = [...wallets, ...buildConnectedWallets(wallets, connectedAddresses)];
   const { entries, status } = useMergedActivity(allWallets);
+
+  // The feed also reads connected chains that add no wallet card, so a
+  // connected address or a listed row counts as a source on its own.
+  const hasSource =
+    allWallets.length > 0 ||
+    Object.values(connectedAddresses).some((addresses) => addresses.length > 0) ||
+    entries.length > 0;
 
   const shown = filterActivities(entries, filter);
   const unknownCount = countUnknownDirection(entries);
@@ -64,7 +85,7 @@ export default function ActivityPage() {
               </p>
             )}
           </div>
-          {allWallets.length > 0 && (
+          {hasSource && (
             <Segmented
               label="Direction"
               options={FILTER_OPTIONS}
@@ -74,7 +95,7 @@ export default function ActivityPage() {
           )}
         </div>
 
-        {allWallets.length === 0 ? (
+        {!hasSource ? (
           <div className="w-full rounded-lg border border-dashed px-6 py-12 text-center text-muted-foreground">
             <p className="mb-2 text-base">No activity to show</p>
             <p className="text-sm">
@@ -96,7 +117,7 @@ export default function ActivityPage() {
               >
                 <span>
                   Activity could not be loaded from any network.
-                  {entries.length > 0 ? ' The rows below are sample entries only.' : ''}
+                  {failedRowsNote(entries)}
                 </span>
                 <Button variant="outline" size="sm" onClick={refresh}>
                   Retry
