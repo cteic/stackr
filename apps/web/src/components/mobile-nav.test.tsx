@@ -66,4 +66,34 @@ feature('mobile nav', () => {
       );
     });
   });
+
+  scenario('keeps the less frequent destinations reachable under a More label', async () => {
+    usePathnameMock.mockReturnValue('/');
+    given('the open mobile nav', async () => {
+      render(<MobileNav />);
+      fireEvent.keyDown(screen.getByLabelText('Open menu'), { key: 'Enter' });
+      await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Holdings' })).toBeTruthy());
+    });
+    then('Stock-to-flow and Account sit under More', () => {
+      expect(screen.getByText('More')).toBeTruthy();
+      expect(screen.getByRole('menuitem', { name: 'Stock-to-flow' })).toBeTruthy();
+      expect(screen.getByRole('menuitem', { name: 'Account' })).toBeTruthy();
+    });
+  });
+
+  scenario('the add wallet page marks Add Wallet and nothing else', async () => {
+    usePathnameMock.mockReturnValue('/wallet/add');
+    given('the mobile nav is open on the add wallet page', async () => {
+      render(<MobileNav />);
+      fireEvent.keyDown(screen.getByLabelText('Open menu'), { key: 'Enter' });
+      await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Holdings' })).toBeTruthy());
+    });
+    then('exactly one item is current and it is Add Wallet', () => {
+      const current = screen
+        .getAllByRole('menuitem')
+        .filter((item) => item.getAttribute('aria-current') === 'page');
+      expect(current).toHaveLength(1);
+      expect(current[0]?.textContent).toBe('Add Wallet');
+    });
+  });
 });
