@@ -242,6 +242,132 @@ test.describe('Afterlight first visit', () => {
   });
 });
 
+/**
+ * Records whether the landing ever marked itself as launching. The mark is
+ * kept in session storage, so it outlives a full page navigation in the tab.
+ */
+async function watchForLaunch(page: Page) {
+  await page.evaluate(() => {
+    const observer = new MutationObserver(() => {
+      if (document.querySelector('[data-afterlight-launch]')) {
+        sessionStorage.setItem('launch-seen', '1');
+      }
+    });
+    observer.observe(document.body, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['data-afterlight-launch'],
+    });
+  });
+}
+
+function launchSeen(page: Page): Promise<string | null> {
+  return page.evaluate(() => sessionStorage.getItem('launch-seen'));
+}
+
+test.describe('Afterlight launch transition', () => {
+  test('with motion on, Launch demo plays the transition and then opens the tour', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    const launch = page.getByRole('link', { name: 'Launch demo' });
+    await expect(page.getByRole('button', { name: 'Pause motion' })).toBeVisible();
+    await watchForLaunch(page);
+    await launch.click();
+    await expect(page).toHaveURL(/\/demo$/);
+    await expect(total(page)).toHaveText('€136,200');
+    expect(await launchSeen(page)).toBe('1');
+  });
+
+  test('the route still changes when the animation never reports its end', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: 'Pause motion' })).toBeVisible();
+    await page.addStyleTag({
+      content: '.afterlight-stage, .afterlight-launch-copy { animation: none !important; }',
+    });
+    await watchForLaunch(page);
+    await page.getByRole('link', { name: 'Launch demo' }).click();
+    await expect(page).toHaveURL(/\/demo$/);
+    expect(await launchSeen(page)).toBe('1');
+  });
+
+  test('with motion paused, Launch demo opens the tour with no transition', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Pause motion' }).click();
+    await watchForLaunch(page);
+    await page.getByRole('link', { name: 'Launch demo' }).click();
+    await expect(page).toHaveURL(/\/demo$/);
+    await expect(total(page)).toHaveText('€136,200');
+    expect(await launchSeen(page)).toBeNull();
+  });
+
+  test('with the stored Reduced setting, Launch demo opens the tour with no transition', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        'stackr-settings',
+        JSON.stringify({ state: { motion: 'reduced' }, version: 3 })
+      );
+    });
+    await page.goto('/');
+    await expect(page.getByRole('link', { name: 'Motion reduced in Settings' })).toBeVisible();
+    await watchForLaunch(page);
+    await page.getByRole('link', { name: 'Launch demo' }).click();
+    await expect(page).toHaveURL(/\/demo$/);
+    expect(await launchSeen(page)).toBeNull();
+  });
+
+  test('when the system asks for reduced motion, Launch demo opens the tour with no transition', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: /motion/ })).toBeVisible();
+    await watchForLaunch(page);
+    await page.getByRole('link', { name: 'Launch demo' }).click();
+    await expect(page).toHaveURL(/\/demo$/);
+    expect(await launchSeen(page)).toBeNull();
+  });
+
+  test('the keyboard activates Launch demo as a plain link', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: 'Pause motion' })).toBeVisible();
+    await watchForLaunch(page);
+    await page.getByRole('link', { name: 'Launch demo' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/demo$/);
+    expect(await launchSeen(page)).toBeNull();
+  });
+
+  test('a modifier click opens the tour in a new tab and leaves the landing as it was', async ({
+    page,
+    context,
+  }) => {
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: 'Pause motion' })).toBeVisible();
+    await watchForLaunch(page);
+    const opened = context.waitForEvent('page');
+    await page.getByRole('link', { name: 'Launch demo' }).click({ modifiers: ['ControlOrMeta'] });
+    const tab = await opened;
+    await expect(tab).toHaveURL(/\/demo$/);
+    await expect(page).toHaveURL(/\/$/);
+    expect(await launchSeen(page)).toBeNull();
+    await expect(page.getByRole('link', { name: 'Launch demo' })).toBeVisible();
+  });
+
+  test('a middle click does not start the transition on the landing', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: 'Pause motion' })).toBeVisible();
+    await watchForLaunch(page);
+    await page.getByRole('link', { name: 'Launch demo' }).click({ button: 'middle' });
+    // Where a middle click leads is the browser's choice. What must hold is
+    // that the landing did not start its transition, so wait past its limit.
+    await page.waitForTimeout(800);
+    expect(await launchSeen(page)).toBeNull();
+  });
+});
+
 test.describe('Afterlight tour', () => {
   test('one 25,000 sat receipt reads the same on every screen and undoes cleanly', async ({
     page,

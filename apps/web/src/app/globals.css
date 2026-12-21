@@ -364,6 +364,45 @@
   }
 }
 
+/* Launch transition. The scene pushes in toward the courier and fades while
+   the copy drops away, then the route changes. It only runs when the landing
+   sets the attribute, which it never does with motion paused or reduced. */
+.theme-afterlight [data-afterlight-launch] .afterlight-stage {
+  transform-origin: 72% 34%;
+  animation: afterlight-tunnel 450ms cubic-bezier(0.55, 0, 0.9, 0.5) both;
+}
+
+.theme-afterlight [data-afterlight-launch] .afterlight-launch-copy {
+  animation: afterlight-launch-copy 300ms ease-in both;
+}
+
+@keyframes afterlight-tunnel {
+  to {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
+@keyframes afterlight-launch-copy {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-afterlight [data-afterlight-launch] .afterlight-stage,
+  .theme-afterlight [data-afterlight-launch] .afterlight-launch-copy {
+    animation: none;
+  }
+}
+
+:root[data-motion='reduced'] [data-afterlight-launch] .afterlight-stage,
+:root[data-motion='reduced'] [data-afterlight-launch] .afterlight-launch-copy,
+:root[data-motion-paused] [data-afterlight-launch] .afterlight-stage,
+:root[data-motion-paused] [data-afterlight-launch] .afterlight-launch-copy {
+  animation: none;
+}
+
 /* Cut-corner controls clip their own outline, so the focus ring sits inside. */
 .theme-afterlight .afterlight-cut {
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%);

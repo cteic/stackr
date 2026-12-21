@@ -4,6 +4,12 @@ import { RainCanvas } from '@/components/afterlight/rain-canvas';
 import { Change, CutButton, CutLink, OUTLINE_CLASS } from '@/components/tour/tour-ui';
 import { DEMO_CASH_HOLDING, DEMO_GOLD_HOLDING, DEMO_WALLETS } from '@/lib/demo-portfolio';
 import { loadDemoHoldingsAtom } from '@/lib/holdings-store';
+import {
+  LAUNCH_FALLBACK_MS,
+  LAUNCH_STAGE_CLASS,
+  shouldPlayLaunchTransition,
+  systemPrefersReducedMotion,
+} from '@/lib/launch-transition';
 import { motionPausedAtom, motionReducedAtom } from '@/lib/motion-store';
 import { formatEuroCents, MASK, TOUR_FIXTURE } from '@/lib/tour/tour-model';
 import { tourStateAtom, tourViewAtom } from '@/lib/tour/tour-store';
@@ -12,10 +18,20 @@ import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { Pause, Play, ScanEye, SquareTerminal, Wallet } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type AnimationEvent,
+  type MouseEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from 'react';
 
 const POSTER_ALT =
   'A courier with long locs, an orange scarf, a Bitcoin eyepiece and a sheathed sword looks across a ruined neon city where robots and people share a street.';
+
+const DEMO_HREF = '/demo';
 
 const CHAPTERS = [
   {
@@ -80,6 +96,51 @@ export function AfterlightLanding() {
     return () => document.removeEventListener('keydown', onKey);
   }, [lensOn]);
 
+  const router = useRouter();
+  const [launching, setLaunching] = useState(false);
+  const launchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const launched = useRef(false);
+  const keyActivation = useRef(false);
+
+  useEffect(() => () => clearTimeout(launchTimer.current), []);
+
+  function finishLaunch() {
+    if (launched.current) return;
+    launched.current = true;
+    clearTimeout(launchTimer.current);
+    router.push(DEMO_HREF);
+  }
+
+  // The link stays a real link. Only a plain primary click with motion on is
+  // held back for the transition, and a timer routes even if the animation
+  // never reports its end.
+  function onLaunchClick(event: MouseEvent<HTMLAnchorElement>) {
+    const motion = { paused, reduced, prefersReducedMotion: systemPrefersReducedMotion() };
+    const fromKeyboard = keyActivation.current;
+    keyActivation.current = false;
+    if (!shouldPlayLaunchTransition(motion, event, fromKeyboard)) return;
+    event.preventDefault();
+    if (launching) return;
+    setLaunching(true);
+    launchTimer.current = setTimeout(finishLaunch, LAUNCH_FALLBACK_MS);
+  }
+
+  function onLaunchKeyDown(event: ReactKeyboardEvent<HTMLAnchorElement>) {
+    keyActivation.current = event.key === 'Enter';
+  }
+
+  function onLaunchPointerDown() {
+    keyActivation.current = false;
+  }
+
+  function onLaunchAnimationEnd(event: AnimationEvent<HTMLElement>) {
+    // The lens wipe is a child of the stage and bubbles here too. Only the
+    // stage's own animation ending completes the launch.
+    const onStage =
+      event.target instanceof Element && event.target.classList.contains(LAUNCH_STAGE_CLASS);
+    if (launching && onStage) finishLaunch();
+  }
+
   function loadDemoPortfolio() {
     loadWallets(DEMO_WALLETS);
     loadHoldings(DEMO_CASH_HOLDING, DEMO_GOLD_HOLDING);
@@ -92,10 +153,12 @@ export function AfterlightLanding() {
     <div data-afterlight-motion={still ? 'paused' : 'running'} className="flex flex-col">
       <section
         aria-label="Get started"
+        data-afterlight-launch={launching ? '' : undefined}
+        onAnimationEnd={onLaunchAnimationEnd}
         className="relative isolate flex min-h-[min(46rem,calc(100svh-4rem))] flex-col justify-center overflow-hidden"
       >
         <div className="afterlight-scene absolute inset-0 -z-10">
-          <div role="img" aria-label={POSTER_ALT} className="afterlight-stage">
+          <div role="img" aria-label={POSTER_ALT} className={LAUNCH_STAGE_CLASS}>
             {lensOn && <div aria-hidden data-afterlight-fx className="afterlight-lens-layer" />}
           </div>
           {!still && <RainCanvas paused={still} />}
@@ -105,7 +168,7 @@ export function AfterlightLanding() {
           />
         </div>
 
-        <div className="mx-auto w-full max-w-6xl px-4 pb-4 pt-[42svh] sm:py-16 md:px-5">
+        <div className="afterlight-launch-copy mx-auto w-full max-w-6xl px-4 pb-4 pt-[42svh] sm:py-16 md:px-5">
           <p className="font-mono text-sm uppercase tracking-[0.12em] text-success">
             <span aria-hidden className="mr-2 font-bold">
               {'///'}
@@ -127,7 +190,13 @@ export function AfterlightLanding() {
             keep the keys.
           </p>
           <div className="mt-7 flex flex-wrap gap-3">
-            <CutLink href="/demo" className="min-w-44">
+            <CutLink
+              href={DEMO_HREF}
+              onClick={onLaunchClick}
+              onKeyDown={onLaunchKeyDown}
+              onPointerDown={onLaunchPointerDown}
+              className="min-w-44"
+            >
               <SquareTerminal aria-hidden className="h-4 w-4" />
               Launch demo
             </CutLink>
