@@ -150,6 +150,14 @@ feature('Afterlight tour: the balance mask', () => {
 });
 
 feature('Afterlight tour: sources and filters', () => {
+  scenario('the Activity filter does not reach a wallet history', () => {
+    then('every event stays in the unfiltered list', () => {
+      const view = deriveTour({ ...INITIAL_TOUR_STATE, filter: 'out' });
+      expect(view.activity.every((row) => row.title === 'Sent')).toBe(true);
+      expect(view.allActivity.filter((row) => row.asset === 'stx')).toHaveLength(1);
+      expect(view.allActivity).toHaveLength(3);
+    });
+  });
   scenario('each answer names the right kind of source', () => {
     then('holdings cite two single-address wallet reads', () => {
       const answer = deriveTour(INITIAL_TOUR_STATE).answer;

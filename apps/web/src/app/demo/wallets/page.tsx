@@ -22,7 +22,7 @@ export default function TourWalletsPage() {
         <h2 className="text-xl font-bold">Watch your own wallet</h2>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
           Adding a real address leaves the tour. A public lookup shares that address with the data
-          provider for its chain, and the form says which one before you confirm.
+          provider for its chain.
         </p>
         <Link href="/wallet/add" className={`${OUTLINE_CLASS} mt-4`}>
           Watch a wallet

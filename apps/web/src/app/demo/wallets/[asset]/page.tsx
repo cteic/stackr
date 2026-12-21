@@ -25,7 +25,7 @@ export default function TourWalletPage() {
     );
   }
 
-  const events = view.activity.filter((row) => row.asset === holding.asset);
+  const events = view.allActivity.filter((row) => row.asset === holding.asset);
 
   return (
     <>

@@ -30,6 +30,22 @@ async function chooseAfterlight(page: Page) {
 
 const total = (page: Page) => page.getByTestId('tour-total');
 
+// The wallet connection libraries write their own version and connection
+// keys when any page starts. Those are not the tour's, so they are left out.
+const WALLET_LIBRARY_KEYS = ['rk-version', 'wagmi.store'];
+
+function appStorage(page: Page): Promise<string> {
+  return page.evaluate(
+    (ignored) =>
+      JSON.stringify(
+        Object.entries(localStorage)
+          .filter(([key]) => !ignored.includes(key))
+          .sort()
+      ),
+    WALLET_LIBRARY_KEYS
+  );
+}
+
 test.describe('Afterlight first visit', () => {
   test('a visitor with nothing stored gets Afterlight and its landing', async ({ page }) => {
     await page.goto('/');
@@ -154,6 +170,12 @@ test.describe('Afterlight first visit', () => {
     await expect(lens).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('lens-readout')).toHaveText('142,500,000 sats');
     await expect(page.getByText('It grants no access.')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Hide balances' }).click();
+    await expect(page.getByTestId('lens-readout')).not.toContainText('142,500,000');
+    await expect(page.getByTestId('landing-total')).not.toContainText('136,2');
+    await page.getByRole('button', { name: 'Show balances' }).click();
+    await expect(page.getByTestId('lens-readout')).toHaveText('142,500,000 sats');
 
     await page.keyboard.press('Escape');
     await expect(lens).toHaveAttribute('aria-pressed', 'false');
@@ -398,10 +420,11 @@ test.describe('Afterlight tour', () => {
     page,
   }) => {
     const requests = recordDataRequests(page);
+    await page.goto('/');
+    const storageBefore = await appStorage(page);
+    requests.length = 0;
     await page.goto('/demo');
     await page.waitForLoadState('networkidle');
-    requests.length = 0;
-    const storageBefore = await page.evaluate(() => JSON.stringify(localStorage));
 
     await expect(total(page)).toHaveText('€136,200');
     await page
@@ -452,7 +475,7 @@ test.describe('Afterlight tour', () => {
     await expect(page.getByTestId('tour-deposit-note')).toHaveCount(0);
 
     expect(requests).toEqual([]);
-    expect(await page.evaluate(() => JSON.stringify(localStorage))).toBe(storageBefore);
+    expect(await appStorage(page)).toBe(storageBefore);
   });
 
   test('hiding balances removes amounts from Portfolio, Wallets, Activity and Agent', async ({
@@ -498,6 +521,39 @@ test.describe('Afterlight tour', () => {
 
     await page.goto('/demo');
     await expect(total(page)).toHaveText('€136,200');
+  });
+
+  test('exit clears the deposit without a reload', async ({ page }) => {
+    await chooseAfterlight(page);
+    await page.goto('/demo');
+    await page.evaluate(() => sessionStorage.setItem('same-document', '1'));
+    await page.getByRole('button', { name: 'Simulate +25,000 sats' }).click();
+    await expect(total(page)).toHaveText('€136,220');
+    await page.getByRole('button', { name: /Exit/ }).click();
+    await page.getByRole('link', { name: 'Launch demo' }).click();
+    await expect(page).toHaveURL(/\/demo$/);
+    await expect(total(page)).toHaveText('€136,200');
+    expect(await page.evaluate(() => performance.getEntriesByType('navigation').length)).toBe(1);
+  });
+
+  test('opening real settings from the tour resets it, and a wallet ignores the Activity filter', async ({
+    page,
+  }) => {
+    await page.goto('/demo/activity');
+    await page.getByRole('button', { name: 'Out', exact: true }).click();
+    await expect(page.getByTestId('tour-activity').getByRole('listitem')).toHaveCount(1);
+
+    const tourNav = page.getByRole('navigation', { name: 'Tour' }).first();
+    await tourNav.getByRole('link', { name: 'Wallets' }).click();
+    await page.locator('a[href="/demo/wallets/stx"]').first().click();
+    await expect(page.getByRole('listitem').filter({ hasText: 'Received' })).toHaveCount(1);
+
+    await tourNav.getByRole('link', { name: 'Settings' }).click();
+    await page.getByRole('link', { name: 'Open real settings' }).click();
+    await expect(page).toHaveURL(/\/settings$/);
+    await page.goBack();
+    await tourNav.getByRole('link', { name: 'Activity' }).click();
+    await expect(page.getByTestId('tour-activity').getByRole('listitem')).toHaveCount(3);
   });
 
   test('markets switches between candles and depth, and labs keeps samples apart from the tools', async ({
