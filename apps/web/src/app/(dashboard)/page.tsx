@@ -33,6 +33,7 @@ import {
   type CryptoPosition,
 } from '@/lib/portfolio-aggregation';
 import { btcUnitAtom, currencyAtom, hideBalanceAtom } from '@/lib/settings-store';
+import { clearStoredPortfolioHint } from '@/lib/stored-portfolio-hint';
 import { useAfterlightActive } from '@/lib/use-afterlight-active';
 import { useSyntheticPriceSeeds } from '@/lib/use-synthetic-price-seeds';
 import { connectedAddressesAtom, walletsAtom } from '@/lib/wallet-store';
@@ -43,6 +44,7 @@ import { Button, Card } from '@stackr/ui';
 import { useAtomValue } from 'jotai';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
+import { useEffect } from 'react';
 
 // Load secondary panels only for portfolios with the relevant holdings or wallets.
 const Collectibles = dynamic(() =>
@@ -73,6 +75,10 @@ export default function DashboardPage() {
   const allHoldings = useAtomValue(holdingsAtom);
   const demoHoldingIds = useAtomValue(demoHoldingIdsAtom);
   const afterlightActive = useAfterlightActive();
+
+  // Declared after the stored atoms above, so their first read is under way
+  // before the first-paint hint is cleared.
+  useEffect(clearStoredPortfolioHint, []);
 
   // Connected addresses that are not already watch-listed become virtual
   // wallets, so an ETH or SOL account reached through a wallet renders through

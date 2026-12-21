@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { openLanding } from './fixtures/landing';
 import { STORED_THEMES, storeTheme } from './fixtures/stored-theme';
+import { storeDemoWallet } from './fixtures/stored-wallets';
 
 // The two-asset tour is a sample held in memory. It must not ask any wallet,
 // price or model endpoint for anything: not another origin, not the app's own
@@ -78,6 +80,29 @@ test.describe('Afterlight first visit', () => {
     await expect(page.getByRole('link', { name: 'Launch demo' })).toBeHidden();
   });
 
+  test('before the app hydrates, a visitor who tracks a wallet is not shown the landing', async ({
+    page,
+  }) => {
+    await storeDemoWallet(page);
+    await page.route('**/*', (route) =>
+      route.request().resourceType() === 'script' ? route.abort() : route.continue()
+    );
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveClass(/theme-afterlight/);
+    await expect(page.getByRole('link', { name: 'Launch demo' })).toBeHidden();
+  });
+
+  test('once the app has mounted, the first-paint mark is gone and removing the wallet shows the landing', async ({
+    page,
+  }) => {
+    await storeDemoWallet(page);
+    await page.goto('/');
+    await expect(page.getByText('Synthetic demo portfolio')).toBeVisible();
+    await expect(page.locator('html')).not.toHaveAttribute('data-stored-portfolio');
+    await page.getByRole('button', { name: 'Remove demo portfolio' }).click();
+    await expect(page.getByRole('link', { name: 'Launch demo' })).toBeVisible();
+  });
+
   for (const theme of STORED_THEMES) {
     test(`a stored ${theme} theme survives a reload untouched`, async ({ page }) => {
       await storeTheme(page, theme);
@@ -119,7 +144,7 @@ test.describe('Afterlight first visit', () => {
   test('the lens is a local toggle that Escape dismisses and the mask covers', async ({ page }) => {
     await chooseAfterlight(page);
     const requests = recordDataRequests(page);
-    await page.goto('/');
+    await openLanding(page);
     await page.waitForLoadState('networkidle');
     requests.length = 0;
 
@@ -139,7 +164,7 @@ test.describe('Afterlight first visit', () => {
   test('the landing works with motion paused and with reduced motion', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await chooseAfterlight(page);
-    await page.goto('/');
+    await openLanding(page);
     await page.getByRole('button', { name: 'Pause motion' }).click();
     await expect(page.getByRole('button', { name: 'Play motion' })).toBeVisible();
     await page.getByRole('button', { name: /Agent lens/ }).click();
@@ -157,7 +182,7 @@ test.describe('Afterlight first visit', () => {
         JSON.stringify({ state: { motion: 'reduced' }, version: 3 })
       );
     });
-    await page.goto('/');
+    await openLanding(page);
     await expect(page.getByRole('link', { name: 'Motion reduced in Settings' })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduced');
     await expect(page.getByRole('region', { name: 'Get started' }).locator('canvas')).toHaveCount(
@@ -177,7 +202,7 @@ test.describe('Afterlight first visit', () => {
 
   test('pausing the landing also stops the coin animation in the workspace', async ({ page }) => {
     await chooseAfterlight(page);
-    await page.goto('/');
+    await openLanding(page);
     await expect(page.getByRole('region', { name: 'Get started' }).locator('canvas')).toHaveCount(
       1
     );
@@ -196,7 +221,7 @@ test.describe('Afterlight first visit', () => {
 
   test('without a pause the coins keep their animation in Afterlight', async ({ page }) => {
     await chooseAfterlight(page);
-    await page.goto('/');
+    await openLanding(page);
     await page.getByRole('button', { name: 'Load demo portfolio' }).click();
     const coin = page.getByRole('main').locator('.chain-coin').first();
     await expect(coin).toBeVisible();
@@ -234,7 +259,7 @@ test.describe('Afterlight first visit', () => {
     page,
   }) => {
     await chooseAfterlight(page);
-    await page.goto('/');
+    await openLanding(page);
     await page.getByRole('button', { name: 'Load demo portfolio' }).click();
     await expect(page.getByText('Synthetic demo portfolio')).toBeVisible();
     await expect(page.getByRole('heading', { level: 1, name: 'Portfolio' })).toBeVisible();
@@ -269,7 +294,7 @@ test.describe('Afterlight launch transition', () => {
   test('with motion on, Launch demo plays the transition and then opens the tour', async ({
     page,
   }) => {
-    await page.goto('/');
+    await openLanding(page);
     const launch = page.getByRole('link', { name: 'Launch demo' });
     await expect(page.getByRole('button', { name: 'Pause motion' })).toBeVisible();
     await watchForLaunch(page);
@@ -280,7 +305,7 @@ test.describe('Afterlight launch transition', () => {
   });
 
   test('the route still changes when the animation never reports its end', async ({ page }) => {
-    await page.goto('/');
+    await openLanding(page);
     await expect(page.getByRole('button', { name: 'Pause motion' })).toBeVisible();
     await page.addStyleTag({
       content: '.afterlight-stage, .afterlight-launch-copy { animation: none !important; }',
@@ -292,7 +317,7 @@ test.describe('Afterlight launch transition', () => {
   });
 
   test('with motion paused, Launch demo opens the tour with no transition', async ({ page }) => {
-    await page.goto('/');
+    await openLanding(page);
     await page.getByRole('button', { name: 'Pause motion' }).click();
     await watchForLaunch(page);
     await page.getByRole('link', { name: 'Launch demo' }).click();
@@ -310,7 +335,7 @@ test.describe('Afterlight launch transition', () => {
         JSON.stringify({ state: { motion: 'reduced' }, version: 3 })
       );
     });
-    await page.goto('/');
+    await openLanding(page);
     await expect(page.getByRole('link', { name: 'Motion reduced in Settings' })).toBeVisible();
     await watchForLaunch(page);
     await page.getByRole('link', { name: 'Launch demo' }).click();
@@ -322,7 +347,7 @@ test.describe('Afterlight launch transition', () => {
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto('/');
+    await openLanding(page);
     await expect(page.getByRole('button', { name: /motion/ })).toBeVisible();
     await watchForLaunch(page);
     await page.getByRole('link', { name: 'Launch demo' }).click();
@@ -331,7 +356,7 @@ test.describe('Afterlight launch transition', () => {
   });
 
   test('the keyboard activates Launch demo as a plain link', async ({ page }) => {
-    await page.goto('/');
+    await openLanding(page);
     await expect(page.getByRole('button', { name: 'Pause motion' })).toBeVisible();
     await watchForLaunch(page);
     await page.getByRole('link', { name: 'Launch demo' }).focus();
@@ -344,7 +369,7 @@ test.describe('Afterlight launch transition', () => {
     page,
     context,
   }) => {
-    await page.goto('/');
+    await openLanding(page);
     await expect(page.getByRole('button', { name: 'Pause motion' })).toBeVisible();
     await watchForLaunch(page);
     const opened = context.waitForEvent('page');
@@ -357,7 +382,7 @@ test.describe('Afterlight launch transition', () => {
   });
 
   test('a middle click does not start the transition on the landing', async ({ page }) => {
-    await page.goto('/');
+    await openLanding(page);
     await expect(page.getByRole('button', { name: 'Pause motion' })).toBeVisible();
     await watchForLaunch(page);
     await page.getByRole('link', { name: 'Launch demo' }).click({ button: 'middle' });

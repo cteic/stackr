@@ -314,9 +314,11 @@
 }
 
 /* The server renders the landing for a first visit. A visitor who stored
-   another theme gets that theme's class before hydration, so the landing is
-   kept out of their first paint until React swaps in their own start page. */
-:root:not(.theme-afterlight) [data-afterlight-only] {
+   another theme gets that theme's class before hydration, and one who tracks
+   a wallet or holding gets a mark from the first-paint script. Either keeps
+   the landing out of the first paint until React swaps in their own page. */
+:root:not(.theme-afterlight) [data-afterlight-only],
+:root[data-stored-portfolio] [data-afterlight-only] {
   display: none;
 }
 

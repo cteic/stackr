@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { openLanding } from './fixtures/landing';
+
 // The Agent page explains the read tool and answers from a fixed sample. It
 // must not ask any wallet, price or model endpoint for anything: not another
 // origin, not the app's own API proxies and not its MCP route.
@@ -16,7 +18,7 @@ function recordDataRequests(page: Page): string[] {
 }
 
 async function loadDemoPortfolio(page: Page) {
-  await page.goto('/');
+  await openLanding(page);
   await page.getByRole('button', { name: 'Load demo portfolio' }).click();
   await expect(page.getByText('Synthetic demo portfolio')).toBeVisible();
 }
