@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
+import { loadDemoPortfolio } from '../fixtures/landing';
 import { defineStep, type StepContext } from './runner';
 
 const MOCK_ADDRESS = '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266';
@@ -332,7 +333,7 @@ defineStep(/^they open the connect modal$/, async ({ page }) => {
 });
 
 defineStep(/^they load the demo portfolio$/, async ({ page }) => {
-  await page.getByRole('button', { name: 'Load demo portfolio' }).click();
+  await loadDemoPortfolio(page);
 });
 
 defineStep(/^they connect MetaMask$/, async (ctx) => {

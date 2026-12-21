@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { openLanding } from './fixtures/landing';
+import { loadDemoPortfolio, openLanding } from './fixtures/landing';
 import { STORED_THEMES, storeTheme } from './fixtures/stored-theme';
 import { storeDemoWallet } from './fixtures/stored-wallets';
 
@@ -231,7 +231,7 @@ test.describe('Afterlight first visit', () => {
     await expect(page.getByRole('region', { name: 'Get started' }).locator('canvas')).toHaveCount(
       0
     );
-    await page.getByRole('button', { name: 'Load demo portfolio' }).click();
+    await loadDemoPortfolio(page);
     await expect(page.getByText('Synthetic demo portfolio')).toBeVisible();
     const coin = page.getByRole('main').locator('.chain-coin').first();
     await expect(coin).toBeVisible();
@@ -243,7 +243,7 @@ test.describe('Afterlight first visit', () => {
   test('without a pause the coins keep their animation in Afterlight', async ({ page }) => {
     await chooseAfterlight(page);
     await openLanding(page);
-    await page.getByRole('button', { name: 'Load demo portfolio' }).click();
+    await loadDemoPortfolio(page);
     const coin = page.getByRole('main').locator('.chain-coin').first();
     await expect(coin).toBeVisible();
     await expect
@@ -256,7 +256,7 @@ test.describe('Afterlight first visit', () => {
   }) => {
     await storeTheme(page, 'terminal');
     await page.goto('/');
-    await page.getByRole('button', { name: 'Load demo portfolio' }).click();
+    await loadDemoPortfolio(page);
     const coin = page.getByRole('main').locator('.chain-coin').first();
     await expect(coin).toBeVisible();
     await expect(page.locator('html')).toHaveClass(/theme-terminal/);
@@ -281,7 +281,7 @@ test.describe('Afterlight first visit', () => {
   }) => {
     await chooseAfterlight(page);
     await openLanding(page);
-    await page.getByRole('button', { name: 'Load demo portfolio' }).click();
+    await loadDemoPortfolio(page);
     await expect(page.getByText('Synthetic demo portfolio')).toBeVisible();
     await expect(page.getByRole('heading', { level: 1, name: 'Portfolio' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Launch demo' })).toHaveCount(0);

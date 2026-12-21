@@ -20,3 +20,10 @@ export async function openLanding(page: Page): Promise<void> {
   await page.goto('/');
   await expectInteractive(page.getByRole('button', { name: /Agent lens/ }));
 }
+
+/** Presses "Load demo portfolio" once the app has attached to it. */
+export async function loadDemoPortfolio(page: Page): Promise<void> {
+  const button = page.getByRole('button', { name: 'Load demo portfolio' });
+  await expectInteractive(button);
+  await button.click();
+}
