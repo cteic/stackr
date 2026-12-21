@@ -313,6 +313,13 @@
   outline-offset: 3px;
 }
 
+/* The server renders the landing for a first visit. A visitor who stored
+   another theme gets that theme's class before hydration, so the landing is
+   kept out of their first paint until React swaps in their own start page. */
+:root:not(.theme-afterlight) [data-afterlight-only] {
+  display: none;
+}
+
 /* Landing scene. Every layer sits on one 1672 x 941 stage that is scaled to
    cover its container and cropped once, so the lens overlay stays registered
    to the courier at any size. */

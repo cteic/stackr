@@ -1,6 +1,17 @@
 import { expect, test } from '@playwright/test';
 
-test('dashboard page loads', async ({ page }) => {
+import { storeTheme } from './fixtures/stored-theme';
+import { storeDemoWallet } from './fixtures/stored-wallets';
+
+test('a first visit loads the Afterlight landing', async ({ page }) => {
+  await page.goto('/');
+  await expect(
+    page.getByRole('heading', { level: 1 }).getByAltText('Stack sats. Stay human.')
+  ).toBeVisible();
+});
+
+test('dashboard page loads for a visitor with a stored Terminal theme', async ({ page }) => {
+  await storeTheme(page, 'terminal');
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Portfolio' })).toBeVisible();
 });
@@ -11,7 +22,15 @@ test('shows the first-run hero when nothing is tracked', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Load demo portfolio' })).toBeVisible();
 });
 
-test('navigates to add wallet page', async ({ page }) => {
+test('a first visit reaches the add wallet page from the landing', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Watch a wallet' }).click();
+  await expect(page).toHaveURL(/\/wallet\/add/);
+  await expect(page.getByRole('heading', { name: 'Add Wallet' })).toBeVisible();
+});
+
+test('navigates to add wallet page from the Terminal first-run hero', async ({ page }) => {
+  await storeTheme(page, 'terminal');
   await page.goto('/');
   await page.getByRole('link', { name: 'Add a wallet' }).click();
   await expect(page).toHaveURL(/\/wallet\/add/);
@@ -38,6 +57,9 @@ for (const width of [375, 768, 1440]) {
   test(`keeps wallet activity and primary pages aligned at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     test.setTimeout(90_000);
+    // With nothing tracked, `/` is a full-bleed first-visit page with no page
+    // shell. The pages compared here are the workspace, so one wallet is held.
+    await storeDemoWallet(page);
     let reference: { x: number; width: number; padding: string } | undefined;
     for (const path of [
       '/',

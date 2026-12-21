@@ -280,7 +280,7 @@ export default function DashboardPage() {
     return (
       <>
         <Header />
-        <main>
+        <main data-afterlight-only>
           <AfterlightLanding />
         </main>
       </>

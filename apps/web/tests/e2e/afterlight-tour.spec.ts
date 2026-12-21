@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { STORED_THEMES, storeTheme } from './fixtures/stored-theme';
+
 // The two-asset tour is a sample held in memory. It must not ask any wallet,
 // price or model endpoint for anything: not another origin, not the app's own
 // API proxies or its MCP route.
@@ -27,12 +29,73 @@ async function chooseAfterlight(page: Page) {
 const total = (page: Page) => page.getByTestId('tour-total');
 
 test.describe('Afterlight first visit', () => {
-  test('a visitor with nothing stored still gets the shipped first-run hero', async ({ page }) => {
+  test('a visitor with nothing stored gets Afterlight and its landing', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1, name: 'Portfolio' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Launch demo' })).toHaveCount(0);
-    await expect(page.locator('html')).toHaveClass(/theme-terminal/);
+    await expect(page.locator('html')).toHaveClass(/theme-afterlight/);
+    await expect(page.locator('html')).not.toHaveClass(/theme-terminal/);
+    await expect(
+      page.getByRole('heading', { level: 1 }).getByAltText('Stack sats. Stay human.')
+    ).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Launch demo' })).toHaveAttribute('href', '/demo');
+    // The default is not a choice, so nothing is written for it.
+    expect(await page.evaluate(() => localStorage.getItem('theme'))).toBeNull();
   });
+
+  test('the server sends the Afterlight class, so a page without scripts is not Terminal', async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const page = await context.newPage();
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveClass(/theme-afterlight/);
+    await expect(page.locator('html')).not.toHaveClass(/theme-terminal/);
+    await expect(page.getByRole('link', { name: 'Launch demo' })).toBeVisible();
+    await context.close();
+  });
+
+  test('before the app hydrates, a first visit is already Afterlight', async ({ page }) => {
+    // Only the inline theme script runs: every script file is refused, so
+    // React never hydrates and the page stays as first painted.
+    await page.route('**/*', (route) =>
+      route.request().resourceType() === 'script' ? route.abort() : route.continue()
+    );
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveClass(/theme-afterlight/);
+    await expect(page.locator('html')).not.toHaveClass(/theme-terminal/);
+    await expect(page.getByRole('link', { name: 'Launch demo' })).toBeVisible();
+  });
+
+  test('before the app hydrates, a stored Terminal theme shows no Afterlight landing', async ({
+    page,
+  }) => {
+    await storeTheme(page, 'terminal');
+    await page.route('**/*', (route) =>
+      route.request().resourceType() === 'script' ? route.abort() : route.continue()
+    );
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveClass(/theme-terminal/);
+    await expect(page.locator('html')).not.toHaveClass(/theme-afterlight/);
+    await expect(page.getByRole('link', { name: 'Launch demo' })).toBeHidden();
+  });
+
+  for (const theme of STORED_THEMES) {
+    test(`a stored ${theme} theme survives a reload untouched`, async ({ page }) => {
+      await storeTheme(page, theme);
+      await page.goto('/');
+      const expectedClass = theme === 'custom' ? 'theme-terminal' : `theme-${theme}`;
+      await expect(page.locator('html')).toHaveClass(new RegExp(expectedClass));
+      await page.reload();
+      await expect(page.locator('html')).toHaveClass(new RegExp(expectedClass));
+      expect(await page.evaluate(() => localStorage.getItem('theme'))).toBe(theme);
+      if (theme === 'afterlight') {
+        await expect(page.getByRole('link', { name: 'Launch demo' })).toBeVisible();
+      } else {
+        await expect(page.locator('html')).not.toHaveClass(/theme-afterlight/);
+        await expect(page.getByRole('heading', { level: 1, name: 'Portfolio' })).toBeVisible();
+        await expect(page.getByRole('link', { name: 'Launch demo' })).toHaveCount(0);
+      }
+    });
+  }
 
   test('with Afterlight chosen, the empty dashboard is the landing page', async ({ page }) => {
     await chooseAfterlight(page);
@@ -145,6 +208,7 @@ test.describe('Afterlight first visit', () => {
   test('on another theme the Reduced setting stops the coins and the default leaves them', async ({
     page,
   }) => {
+    await storeTheme(page, 'terminal');
     await page.goto('/');
     await page.getByRole('button', { name: 'Load demo portfolio' }).click();
     const coin = page.getByRole('main').locator('.chain-coin').first();
@@ -268,8 +332,10 @@ test.describe('Afterlight tour', () => {
   });
 
   test('exit resets the tour and leaves the stored theme and workspace alone', async ({ page }) => {
+    await storeTheme(page, 'terminal');
     await page.goto('/');
     const themeBefore = await page.evaluate(() => localStorage.getItem('theme'));
+    expect(themeBefore).toBe('terminal');
     await page.goto('/demo');
     await page.getByRole('button', { name: 'Simulate +25,000 sats' }).click();
     await expect(total(page)).toHaveText('€136,220');
