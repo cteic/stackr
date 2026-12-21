@@ -53,7 +53,11 @@ export default function TourSettingsPage() {
         </p>
         <div className="mt-5 flex flex-wrap gap-3">
           <CutButton onClick={() => dispatch({ type: 'reset' })}>Reset the tour</CutButton>
-          <Link href="/settings" className={OUTLINE_CLASS}>
+          <Link
+            href="/settings"
+            className={OUTLINE_CLASS}
+            onClick={() => dispatch({ type: 'reset' })}
+          >
             Open real settings
           </Link>
         </div>
