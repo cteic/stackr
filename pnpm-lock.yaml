@@ -350,8 +350,8 @@ importers:
         specifier: workspace:@stackr/btc-hrt@*
         version: link:../../packages/btc-hrt
       '@cteic/charts':
-        specifier: ^1.2.0
-        version: 1.2.0(react@19.3.1)
+        specifier: ^1.3.0
+        version: 1.3.0(react@19.3.1)
       '@rainbow-me/rainbowkit':
         specifier: ^2.2.4
         version: 2.2.11(@tanstack/react-query@5.108.4(@types/react@19.2.14)(react@19.3.1))(@types/react@19.2.14)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@5.9.3)(viem@2.58.8(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.6.7))(wagmi@2.19.5(a9345d50f9c217a062ddb451f83d677c))
@@ -947,8 +947,8 @@ importers:
   packages/wallet-ui:
     dependencies:
       '@cteic/tokens':
-        specifier: ^1.0.0
-        version: 1.0.0
+        specifier: ^1.2.0
+        version: 1.2.0
       '@stackr/models':
         specifier: workspace:*
         version: link:../models
@@ -1910,8 +1910,8 @@ packages:
     resolution: {integrity: sha512-QxULHAm7cNu72w97JUNCBFODFaXpbDg+dP8b/oWFAZ2MTRppA3U00Y2L1HqaS4J6yBqxwa/Y3nMBaxVKbB/NsA==}
     engines: {node: '>=20.19.0'}
 
-  '@cteic/charts@1.2.0':
-    resolution: {integrity: sha512-52B0210v0cPa03THHQQsUMgZUAYWmFnvtl0udq1hF+ZClJ5oQk6Jr5jR71Gcf+MnCcmS0PfPNQFanw0OG6XDDw==}
+  '@cteic/charts@1.3.0':
+    resolution: {integrity: sha512-JNJ3RjU+nwkUS/iy5zTK5H2frpmG2YYRUUIuxrvdhthcvvMTEjusY4lZNLIRZBI8zPt3UmsjsmocAxPgWjndyQ==}
     peerDependencies:
       react: ^18.0.0 || ^19.0.0
     peerDependenciesMeta:
@@ -1928,8 +1928,8 @@ packages:
     peerDependencies:
       prettier: ^3.0.0
 
-  '@cteic/tokens@1.0.0':
-    resolution: {integrity: sha512-61H5sb5VLNunbaJgWpgxxSee6zYfBHCk2hi9exxJrSN8BID7Nx+LncKDkYsUzjhUZ1mvZql7wW9loAE0/FiDaw==}
+  '@cteic/tokens@1.2.0':
+    resolution: {integrity: sha512-zj+78VNR+IFShnz0yYL5PopEWsjrrvdG6T8SiT48qG93ogvBOwHst/sCCv4TDb1ZzvOHzON+zpJXlj7r3sGNIQ==}
     hasBin: true
 
   '@cteic/tsconfig@1.0.2':
@@ -12835,7 +12835,7 @@ snapshots:
 
   '@csstools/css-tokenizer@4.0.0': {}
 
-  '@cteic/charts@1.2.0(react@19.3.1)':
+  '@cteic/charts@1.3.0(react@19.3.1)':
     optionalDependencies:
       react: 19.3.1
 
@@ -12852,7 +12852,7 @@ snapshots:
       - prettier-plugin-ember-template-tag
       - supports-color
 
-  '@cteic/tokens@1.0.0':
+  '@cteic/tokens@1.2.0':
     dependencies:
       '@radix-ui/colors': 3.0.0
 
