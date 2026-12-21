@@ -9,12 +9,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     <NextThemesProvider
       attribute="class"
       defaultTheme="terminal"
-      themes={['terminal', 'kraken', 'leather', 'onyx', 'custom']}
+      themes={['terminal', 'kraken', 'leather', 'onyx', 'afterlight', 'custom']}
       value={{
         terminal: 'theme-terminal',
         kraken: 'theme-kraken',
         leather: 'theme-leather',
         onyx: 'theme-onyx',
+        afterlight: 'theme-afterlight',
         // `custom` has no CSS block of its own — it inherits a base theme and
         // overlays inline token overrides via CustomThemeStyle. Pre-hydration we
         // paint the dark terminal canvas so a reload never flashes the light

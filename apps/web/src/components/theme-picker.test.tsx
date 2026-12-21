@@ -53,3 +53,32 @@ feature('theme picker — custom entry', () => {
     });
   });
 });
+
+feature('theme picker: Afterlight preset', () => {
+  scenario('Afterlight is offered and selecting it applies its theme class', async () => {
+    given('the rendered theme picker', () => renderPicker());
+    when('the theme menu is opened', () =>
+      fireEvent.keyDown(screen.getByLabelText('Choose theme'), { key: 'Enter' })
+    );
+    await when('the Afterlight entry is activated', async () => {
+      fireEvent.click(await screen.findByText('Afterlight'));
+    });
+    await then('the root carries the Afterlight class and no other preset', async () => {
+      await waitFor(() =>
+        expect(document.documentElement.classList.contains('theme-afterlight')).toBe(true)
+      );
+      expect(document.documentElement.classList.contains('theme-terminal')).toBe(false);
+      expect(localStorage.getItem('theme')).toBe('afterlight');
+    });
+  });
+
+  scenario('a first visit with nothing stored still gets the shipped default', async () => {
+    given('the rendered theme picker with empty storage', () => renderPicker());
+    await then('the Terminal class is applied, not Afterlight', async () => {
+      await waitFor(() =>
+        expect(document.documentElement.classList.contains('theme-terminal')).toBe(true)
+      );
+      expect(document.documentElement.classList.contains('theme-afterlight')).toBe(false);
+    });
+  });
+});
