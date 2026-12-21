@@ -141,21 +141,37 @@ export interface ToppedUpBtcHistory {
   toppedUp: boolean;
 }
 
+/** How long the optional Kraken read may take before the series is returned without it. */
+export const BTC_HISTORY_TOP_UP_TIMEOUT_MS = 4_000;
+
 /**
  * Top up a built history with Kraken's daily BTC/USD closes. The top-up is
- * best effort: if Kraken fails, the blockchain.info series is returned as it
- * is and `toppedUp` is false, so the page still draws and says how old its
- * last close is.
+ * best effort: if Kraken fails or does not answer within `timeoutMs`, the
+ * request is cancelled, the blockchain.info series is returned as it is and
+ * `toppedUp` is false, so the page still draws and says how old its last
+ * close is.
  */
 export async function topUpBtcLongHistory(
   history: PriceHistoryPoint[],
-  now: number
+  now: number,
+  timeoutMs: number = BTC_HISTORY_TOP_UP_TIMEOUT_MS
 ): Promise<ToppedUpBtcHistory> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new Error('btcLongHistory.topUp: Kraken read timed out'));
+    }, timeoutMs);
+  });
+
   try {
-    const candles = await fetchOhlc('btc', '1d');
+    const candles = await Promise.race([fetchOhlc('btc', '1d', controller.signal), deadline]);
     return { points: appendDailyCloses(history, candles, now), toppedUp: true };
   } catch {
     return { points: history, toppedUp: false };
+  } finally {
+    clearTimeout(timer);
   }
 }
 

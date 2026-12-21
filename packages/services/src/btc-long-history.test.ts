@@ -9,6 +9,7 @@ import {
   fetchBtcLongHistory,
   normalizeBlockchainInfoChart,
   thinToWeekly,
+  topUpBtcLongHistory,
 } from './btc-long-history';
 import { isServiceException } from './service-error';
 
@@ -242,6 +243,24 @@ describe('fetchBtcLongHistory', () => {
       { timestamp: today - 3 * DAY_MS, price: 50_000 },
       { timestamp: today - DAY_MS, price: 52_000 },
     ]);
+  });
+
+  it('returns the series without the top-up when Kraken does not answer in time', async () => {
+    const today = Math.floor(Date.now() / DAY_MS) * DAY_MS;
+    const history = [{ timestamp: today - 3 * DAY_MS, price: 50_000 }];
+    let krakenSignal: AbortSignal | undefined;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_url: string, init?: RequestInit) => {
+        krakenSignal = init?.signal ?? undefined;
+        return new Promise<Response>(() => {});
+      })
+    );
+
+    const result = await topUpBtcLongHistory(history, Date.now(), 20);
+
+    expect(result).toEqual({ points: history, toppedUp: false });
+    expect(krakenSignal?.aborted).toBe(true);
   });
 
   it.each([
