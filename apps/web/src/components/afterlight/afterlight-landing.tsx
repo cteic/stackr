@@ -4,6 +4,7 @@ import { RainCanvas } from '@/components/afterlight/rain-canvas';
 import { Change, CutButton, CutLink, OUTLINE_CLASS } from '@/components/tour/tour-ui';
 import { DEMO_CASH_HOLDING, DEMO_GOLD_HOLDING, DEMO_WALLETS } from '@/lib/demo-portfolio';
 import { loadDemoHoldingsAtom } from '@/lib/holdings-store';
+import { motionPausedAtom, motionReducedAtom } from '@/lib/motion-store';
 import { formatEuroCents, MASK, TOUR_FIXTURE } from '@/lib/tour/tour-model';
 import { tourStateAtom, tourViewAtom } from '@/lib/tour/tour-store';
 import { loadDemoWalletsAtom } from '@/lib/wallet-store';
@@ -57,7 +58,11 @@ const CHAPTERS = [
  */
 export function AfterlightLanding() {
   const [lensOn, setLensOn] = useState(false);
-  const [paused, setPaused] = useState(false);
+  const [paused, setPaused] = useAtom(motionPausedAtom);
+  const reduced = useAtomValue(motionReducedAtom);
+  // The stored Reduced setting acts like the system preference: the scene is
+  // the finished still and the rain never mounts.
+  const still = paused || reduced;
   const lensButton = useRef<HTMLButtonElement>(null);
   const [tour, dispatch] = useAtom(tourStateAtom);
   const view = useAtomValue(tourViewAtom);
@@ -84,7 +89,7 @@ export function AfterlightLanding() {
   const lensReadout = view.masked ? MASK : `${view.btcSats.toLocaleString('en-IE')} sats`;
 
   return (
-    <div data-afterlight-motion={paused ? 'paused' : 'running'} className="flex flex-col">
+    <div data-afterlight-motion={still ? 'paused' : 'running'} className="flex flex-col">
       <section
         aria-label="Get started"
         className="relative isolate flex min-h-[min(46rem,calc(100svh-4rem))] flex-col justify-center overflow-hidden"
@@ -93,7 +98,7 @@ export function AfterlightLanding() {
           <div role="img" aria-label={POSTER_ALT} className="afterlight-stage">
             {lensOn && <div aria-hidden data-afterlight-fx className="afterlight-lens-layer" />}
           </div>
-          {!paused && <RainCanvas paused={paused} />}
+          {!still && <RainCanvas paused={still} />}
           <div
             aria-hidden
             className="absolute inset-0 bg-[linear-gradient(90deg,var(--color-background)_8%,color-mix(in_srgb,var(--color-background)_72%,transparent)_38%,transparent_64%)] max-sm:bg-[linear-gradient(180deg,transparent_18%,color-mix(in_srgb,var(--color-background)_82%,transparent)_52%,var(--color-background)_78%)]"
@@ -160,18 +165,27 @@ export function AfterlightLanding() {
             </div>
           )}
           <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => setPaused((value) => !value)}
-              aria-label={paused ? 'Play motion' : 'Pause motion'}
-              className="afterlight-control inline-flex h-11 w-11 cursor-pointer items-center justify-center border border-input bg-background/85 backdrop-blur-sm transition-colors duration-150 hover:bg-secondary"
-            >
-              {paused ? (
-                <Play aria-hidden className="h-4 w-4" />
-              ) : (
-                <Pause aria-hidden className="h-4 w-4" />
-              )}
-            </button>
+            {reduced ? (
+              <Link
+                href="/settings"
+                className="afterlight-control inline-flex min-h-11 items-center border border-input bg-background/85 px-3 font-mono text-xs text-muted-foreground backdrop-blur-sm transition-colors duration-150 hover:bg-secondary"
+              >
+                Motion reduced in Settings
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setPaused((value) => !value)}
+                aria-label={paused ? 'Play motion' : 'Pause motion'}
+                className="afterlight-control inline-flex h-11 w-11 cursor-pointer items-center justify-center border border-input bg-background/85 backdrop-blur-sm transition-colors duration-150 hover:bg-secondary"
+              >
+                {paused ? (
+                  <Play aria-hidden className="h-4 w-4" />
+                ) : (
+                  <Pause aria-hidden className="h-4 w-4" />
+                )}
+              </button>
+            )}
             <button
               ref={lensButton}
               type="button"

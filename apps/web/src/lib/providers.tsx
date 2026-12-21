@@ -1,5 +1,6 @@
 'use client';
 
+import { MotionRoot } from '@/components/motion-root';
 import { ThemeProvider } from '@/components/theme-provider';
 import { LazyWalletLayer } from '@/components/wallet-layer-loader';
 import { ActivityControllerProvider } from '@/lib/controllers/activity-controller-provider';
@@ -23,6 +24,7 @@ export function Providers({ children }: { children: ReactNode }) {
 
   return (
     <ThemeProvider>
+      <MotionRoot />
       <QueryClientProvider client={queryClient}>
         <TooltipProvider delayDuration={300}>
           <PostHogProvider>
