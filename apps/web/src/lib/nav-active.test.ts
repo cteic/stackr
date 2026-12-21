@@ -137,6 +137,17 @@ feature('the route list', () => {
     });
   });
 
+  scenario('the Agent page is in the bar and the machine endpoint is not a destination', () => {
+    then('Agent is listed and marks itself', () => {
+      expect(BAR_NAV_ROUTES.map((route) => route.href)).toContain('/agent');
+      expect(activeNavHref('/agent')).toBe('/agent');
+    });
+    then('no navigation entry points at /mcp', () => {
+      expect(ALL_NAV_ROUTES.map((route) => route.href)).not.toContain('/mcp');
+      expect(activeNavHref('/mcp')).toBeNull();
+    });
+  });
+
   scenario('each destination sits in exactly one place and has a unique path', () => {
     then('the bar and the More menu together are the whole list', () => {
       expect(BAR_NAV_ROUTES.length + MORE_NAV_ROUTES.length).toBe(NAV_ROUTES.length);

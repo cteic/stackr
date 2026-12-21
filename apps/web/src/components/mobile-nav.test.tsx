@@ -107,6 +107,9 @@ feature('mobile nav', () => {
     then('Activity is offered beside Wallets', () => {
       expect(screen.getByRole('menuitem', { name: 'Activity' })).toBeTruthy();
     });
+    then('Agent is offered and links to the page, not the endpoint', () => {
+      expect(screen.getByRole('menuitem', { name: 'Agent' }).getAttribute('href')).toBe('/agent');
+    });
   });
 
   scenario('a wallet detail page marks Wallets and nothing else', async () => {

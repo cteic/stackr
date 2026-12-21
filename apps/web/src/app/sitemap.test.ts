@@ -42,6 +42,11 @@ describe('sitemap', () => {
     expect(urls).toContain('https://stackr.ie/activity');
   });
 
+  it('lists the Agent page and leaves the machine endpoint out', () => {
+    expect(urls).toContain('https://stackr.ie/agent');
+    expect(urls).not.toContain('https://stackr.ie/mcp');
+  });
+
   it('omits the routes that are noindexed in their route metadata', () => {
     ['/settings', '/account', '/login', '/auth/callback'].forEach((route) => {
       expect(urls).not.toContain(`https://stackr.ie${route}`);

@@ -28,6 +28,7 @@ export const NAV_ROUTES: readonly NavRoute[] = [
   { href: '/activity', label: 'Activity', placement: 'bar', aliases: ['/tx'] },
   { href: '/trade', label: 'Trade', placement: 'bar' },
   { href: '/collectibles', label: 'Collectibles', placement: 'bar' },
+  { href: '/agent', label: 'Agent', placement: 'bar' },
   { href: '/stock-to-flow', label: 'Stock-to-flow', placement: 'more' },
   { href: '/account', label: 'Account', placement: 'more' },
   { href: '/settings', label: 'Settings', placement: 'more' },
