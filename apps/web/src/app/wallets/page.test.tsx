@@ -150,7 +150,10 @@ feature('wallets page', () => {
     then('each row carries a Demo badge', () => {
       const rows = screen.getAllByRole('listitem');
       expect(rows.length).toBe(DEMO_WALLETS.length);
-      rows.forEach((item) => expect(within(item).getByText('Demo')).toBeTruthy());
+      rows.forEach((item) => {
+        expect(within(item).getByText('Demo')).toBeTruthy();
+        expect(within(item).getByText(/Nothing is read from a network/)).toBeTruthy();
+      });
     });
     then('the sample balance is shown from the local fixture', () =>
       expect(screen.getByText('1.42500000 BTC')).toBeTruthy()

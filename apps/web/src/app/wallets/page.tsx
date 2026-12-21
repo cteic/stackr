@@ -89,8 +89,9 @@ function WalletRow({ wallet, status, demo, resolved, amount }: WalletRowProps) {
               {wallet.address}
             </span>
             <span className="text-xs text-muted-foreground">
-              {demo ? 'Sample wallet with a fictional balance. ' : ''}
-              {status.note}
+              {demo
+                ? 'Sample wallet with a fictional balance. Nothing is read from a network.'
+                : status.note}
             </span>
           </span>
         </span>

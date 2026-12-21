@@ -105,7 +105,7 @@ export default function SettingsPage() {
             aria-checked={hideBalance}
             aria-labelledby="hide-balances-label"
             onClick={toggleHideBalance}
-            className="afterlight-control inline-flex min-h-11 min-w-20 cursor-pointer items-center justify-center border border-input bg-card px-4 font-mono text-[13px] text-foreground transition-colors hover:bg-secondary"
+            className="afterlight-control inline-flex min-h-11 min-w-20 cursor-pointer items-center justify-center rounded-md border border-input bg-card px-4 font-mono text-[13px] text-foreground transition-colors hover:bg-secondary"
           >
             {hideBalance ? 'Hidden' : 'Shown'}
           </button>
