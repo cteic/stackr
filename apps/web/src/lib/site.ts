@@ -28,7 +28,7 @@ export const SITE_DESCRIPTION =
   'Cross-chain Web3 portfolio for self-custody. Track BTC, ETH, STX, SOL and SUI wallet balances in one place.';
 
 /** Public profile links, used as `sameAs` on the Organization JSON-LD node. */
-export const SITE_SAME_AS: readonly string[] = ['https://github.com/pete-watters/stackr'];
+export const SITE_SAME_AS: readonly string[] = ['https://github.com/cteic/stackr'];
 
 /**
  * Reduce an arbitrary origin string to a bare `protocol//host`, falling back to

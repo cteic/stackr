@@ -1,16 +1,17 @@
 import { LegalList, LegalPage, LegalSection, SupportMailLink } from '@/components/legal-page';
 import { OPERATOR_COUNTRY, OPERATOR_NAME } from '@/lib/legal';
+import { pageMetadata } from '@/lib/page-metadata';
 import { SITE_NAME } from '@/lib/site';
 import type { Metadata } from 'next';
 
 // A server-rendered page can carry its own metadata; the layout.tsx indirection
 // the client-rendered routes use is not needed here.
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: `Privacy Policy | ${SITE_NAME}`,
   description:
     'What Stackr and the Stackr Wallet app store, what never leaves your device, which third parties see a public address, and how to delete your data.',
-  alternates: { canonical: '/privacy' },
-};
+  path: '/privacy',
+});
 
 export default function PrivacyPage() {
   return (

@@ -15,6 +15,7 @@ describe('sitemap', () => {
   it('lists the public static routes on the canonical origin', () => {
     expect(urls).toContain('https://stackr.ie/');
     expect(urls).toContain('https://stackr.ie/market');
+    expect(urls).toContain('https://stackr.ie/trade');
     expect(urls).toContain('https://stackr.ie/holdings');
     expect(urls).toContain('https://stackr.ie/collectibles');
     expect(urls).toContain('https://stackr.ie/wallet/add');

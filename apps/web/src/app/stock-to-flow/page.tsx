@@ -1,11 +1,15 @@
 import { Header } from '@/components/header';
 import { MarketStockToFlowView } from '@/components/market-stock-to-flow-view';
+import { pageMetadata } from '@/lib/page-metadata';
+import type { Metadata } from 'next';
 import Link from 'next/link';
 
-export const metadata = {
-  title: 'Bitcoin stock-to-flow | Stackr',
-  alternates: { canonical: '/stock-to-flow' },
-};
+export const metadata: Metadata = pageMetadata({
+  title: 'Bitcoin Stock-to-Flow Chart | Stackr',
+  description:
+    'Bitcoin price on a log scale against its stock-to-flow ratio: supply divided by one year of new coins. Compare BTC with STX, ETH and SOL over the past year.',
+  path: '/stock-to-flow',
+});
 
 export default function StockToFlowPage() {
   return (

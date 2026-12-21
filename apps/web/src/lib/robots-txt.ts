@@ -69,6 +69,9 @@ export const BLOCKED_TRAINING_CRAWLERS = [
  * already covers training) and cost every citation.
  */
 export const ALLOWED_CITATION_CRAWLERS = [
+  'ChatGPT-User',
+  'Claude-SearchBot',
+  'Claude-User',
   'ClaudeBot',
   'Google-Extended',
   'GPTBot',

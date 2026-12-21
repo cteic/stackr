@@ -7,6 +7,9 @@ requirement and no server-side portfolio: the list of watched addresses lives in
 the visitor's own browser storage. Balances are read live from public chain
 APIs, prices from CoinGecko, and the order book from Kraken.
 
+Stackr is for people who hold their own keys on more than one chain and want one
+total, without giving a tracker an account or custody.
+
 Agents can query Stackr directly over the Model Context Protocol at
 https://stackr.ie/mcp: a JSON-RPC 2.0 endpoint exposing one tool,
 `get_wallet_summary`, which returns the balance and fiat valuation of a public
@@ -20,8 +23,16 @@ currency code.
 - [Holdings](https://stackr.ie/holdings): cash, stock and physical-gold positions held beside on-chain balances
 - [Add a holding](https://stackr.ie/holdings/add): record a cash, stock or gold position
 - [Markets](https://stackr.ie/market): live prices, 24-hour change and a streaming Kraken order book
+- [Trade](https://stackr.ie/trade): Hyperliquid perpetual markets with a live order book and candles; paper mode is the default and is simulated, with no real funds
+- [Bitcoin stock-to-flow](https://stackr.ie/stock-to-flow): Bitcoin price on a log scale against its stock-to-flow ratio, with STX, ETH and SOL to compare
 - [Collectibles](https://stackr.ie/collectibles): Stacks SIP-9 NFTs with media previews and floor-price estimates
 - [Add a wallet](https://stackr.ie/wallet/add): start watching a BTC, STX, ETH, SOL or SUI address
+
+## Help and policies
+
+- [Support](https://stackr.ie/support): contact address and answers to common questions
+- [Privacy Policy](https://stackr.ie/privacy): what Stackr stores and what never leaves the device
+- [Terms of Service](https://stackr.ie/terms): an informational tool, not financial advice and not an exchange
 
 ## For agents
 
@@ -31,4 +42,4 @@ currency code.
 
 ## Optional
 
-- [Source code](https://github.com/pete-watters/stackr): the monorepo behind the app
+- [Source code](https://github.com/cteic/stackr): the monorepo behind the app
