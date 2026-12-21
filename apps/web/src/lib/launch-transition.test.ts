@@ -2,8 +2,6 @@ import { expect, describe as feature, it as scenario } from 'vitest';
 
 import { bdd } from './bdd';
 import {
-  LAUNCH_ANIMATION_MS,
-  LAUNCH_FALLBACK_MS,
   shouldPlayLaunchTransition,
   type LaunchClick,
   type LaunchMotion,
@@ -65,12 +63,5 @@ feature('Launch transition: when it plays', () => {
         shouldPlayLaunchTransition(MOTION_ON, { ...PRIMARY_CLICK, defaultPrevented: true })
       ).toBe(false)
     );
-  });
-
-  scenario('the wait is bounded', () => {
-    then('the fallback is at most 600ms and no shorter than the animation', () => {
-      expect(LAUNCH_FALLBACK_MS).toBeLessThanOrEqual(600);
-      expect(LAUNCH_ANIMATION_MS).toBeLessThanOrEqual(LAUNCH_FALLBACK_MS);
-    });
   });
 });

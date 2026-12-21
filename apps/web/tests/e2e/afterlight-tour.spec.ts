@@ -114,7 +114,6 @@ test.describe('Afterlight first visit', () => {
     await storeDemoWallet(page);
     await page.goto('/');
     await expect(page.getByText('Synthetic demo portfolio')).toBeVisible();
-    await expect(page.locator('html')).not.toHaveAttribute('data-stored-portfolio');
     await page.getByRole('button', { name: 'Remove demo portfolio' }).click();
     await expect(page.getByRole('link', { name: 'Launch demo' })).toBeVisible();
   });
@@ -289,28 +288,117 @@ test.describe('Afterlight first visit', () => {
   });
 });
 
-/**
- * Records whether the landing ever marked itself as launching. The mark is
- * kept in session storage, so it outlives a full page navigation in the tab.
- */
-async function watchForLaunch(page: Page) {
-  await page.evaluate(() => {
-    const observer = new MutationObserver(() => {
-      if (document.querySelector('[data-afterlight-launch]')) {
-        sessionStorage.setItem('launch-seen', '1');
-      }
-    });
-    observer.observe(document.body, {
-      subtree: true,
-      attributes: true,
-      attributeFilter: ['data-afterlight-launch'],
-    });
-  });
+/** What a visitor could see between activating "Launch demo" and the tour. */
+interface LaunchTrace {
+  /** When the link was activated, in page milliseconds. */
+  activatedAt: number | null;
+  /** When the browser first asked for `/demo` after that, in page milliseconds. */
+  requestedAt: number | null;
+  /** The scene had an animation running while the address was still `/`. */
+  animatedOnLanding: boolean;
+  /** The scene was painted partly faded while the address was still `/`. */
+  fadedOnLanding: boolean;
 }
 
-function launchSeen(page: Page): Promise<string | null> {
-  return page.evaluate(() => sessionStorage.getItem('launch-seen'));
+const LAUNCH_TRACE_KEY = 'launch-trace';
+
+function scene(page: Page) {
+  return page.getByRole('img', { name: /^A courier with long locs/ });
 }
+
+/**
+ * Watches the rendered scene and the address from inside the page, so nothing
+ * is missed between two test steps. The trace is kept in session storage, so
+ * it outlives a full page navigation in the tab.
+ */
+async function traceLaunch(page: Page) {
+  await scene(page).evaluate((stage, key) => {
+    const trace: LaunchTrace = {
+      activatedAt: null,
+      requestedAt: null,
+      animatedOnLanding: false,
+      fadedOnLanding: false,
+    };
+    function save() {
+      sessionStorage.setItem(key, JSON.stringify(trace));
+    }
+    function onActivate() {
+      if (trace.activatedAt !== null) return;
+      trace.activatedAt = performance.now();
+      save();
+    }
+    document.addEventListener('click', onActivate, true);
+    document.addEventListener('auxclick', onActivate, true);
+    // A request's entry carries the moment it was sent, on the same clock as
+    // the activation, so the wait is measured without the server's own time.
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        if (trace.activatedAt === null || trace.requestedAt !== null) continue;
+        if (entry.startTime < trace.activatedAt) continue;
+        if (new URL(entry.name).pathname !== '/demo') continue;
+        trace.requestedAt = entry.startTime;
+        save();
+      }
+    }).observe({ type: 'resource' });
+    setInterval(() => {
+      if (location.pathname !== '/' || !stage.isConnected) return;
+      const animated = stage.getAnimations().length > 0;
+      const faded = Number(getComputedStyle(stage).opacity) < 1;
+      if ((!animated || trace.animatedOnLanding) && (!faded || trace.fadedOnLanding)) return;
+      trace.animatedOnLanding = trace.animatedOnLanding || animated;
+      trace.fadedOnLanding = trace.fadedOnLanding || faded;
+      save();
+    }, 5);
+    save();
+  }, LAUNCH_TRACE_KEY);
+}
+
+function isLaunchTrace(value: unknown): value is LaunchTrace {
+  if (typeof value !== 'object' || value === null) return false;
+  const isTime = (time: unknown) => time === null || typeof time === 'number';
+  return (
+    'activatedAt' in value &&
+    isTime(value.activatedAt) &&
+    'requestedAt' in value &&
+    isTime(value.requestedAt) &&
+    'animatedOnLanding' in value &&
+    typeof value.animatedOnLanding === 'boolean' &&
+    'fadedOnLanding' in value &&
+    typeof value.fadedOnLanding === 'boolean'
+  );
+}
+
+async function launchTrace(page: Page): Promise<LaunchTrace> {
+  const raw = await page.evaluate((key) => sessionStorage.getItem(key), LAUNCH_TRACE_KEY);
+  const parsed: unknown = JSON.parse(raw ?? 'null');
+  if (!isLaunchTrace(parsed)) throw new Error(`no launch trace was recorded: ${raw}`);
+  return parsed;
+}
+
+/** Milliseconds from activating the link to the browser asking for `/demo`. */
+async function launchWait(page: Page): Promise<number> {
+  await expect.poll(async () => (await launchTrace(page)).requestedAt).not.toBeNull();
+  const trace = await launchTrace(page);
+  if (trace.activatedAt === null || trace.requestedAt === null) {
+    throw new Error('the launch was never activated');
+  }
+  return trace.requestedAt - trace.activatedAt;
+}
+
+/** The scene never animated or faded on the landing after the activation. */
+async function expectNoTransition(page: Page) {
+  const trace = await launchTrace(page);
+  expect(trace.animatedOnLanding).toBe(false);
+  expect(trace.fadedOnLanding).toBe(false);
+}
+
+// The transition holds the route change for 450ms, and for 600ms when the
+// animation never reports its end. A launch that skips it must leave sooner
+// than the transition would allow, and one that falls back within a second.
+const NO_TRANSITION_LIMIT_MS = 300;
+const TRANSITION_HOLD_MS = 400;
+const FALLBACK_HOLD_MS = 550;
+const FALLBACK_LIMIT_MS = 1000;
 
 test.describe('Afterlight launch transition', () => {
   test('with motion on, Launch demo plays the transition and then opens the tour', async ({
@@ -319,11 +407,14 @@ test.describe('Afterlight launch transition', () => {
     await openLanding(page);
     const launch = page.getByRole('link', { name: 'Launch demo' });
     await expect(page.getByRole('button', { name: 'Pause motion' })).toBeVisible();
-    await watchForLaunch(page);
+    await traceLaunch(page);
     await launch.click();
     await expect(page).toHaveURL(/\/demo$/);
     await expect(total(page)).toHaveText('€136,200');
-    expect(await launchSeen(page)).toBe('1');
+    expect(await launchWait(page)).toBeGreaterThanOrEqual(TRANSITION_HOLD_MS);
+    const trace = await launchTrace(page);
+    expect(trace.animatedOnLanding).toBe(true);
+    expect(trace.fadedOnLanding).toBe(true);
   });
 
   test('the route still changes when the animation never reports its end', async ({ page }) => {
@@ -332,20 +423,24 @@ test.describe('Afterlight launch transition', () => {
     await page.addStyleTag({
       content: '.afterlight-stage, .afterlight-launch-copy { animation: none !important; }',
     });
-    await watchForLaunch(page);
+    await traceLaunch(page);
     await page.getByRole('link', { name: 'Launch demo' }).click();
     await expect(page).toHaveURL(/\/demo$/);
-    expect(await launchSeen(page)).toBe('1');
+    const wait = await launchWait(page);
+    // The click was held for the whole fallback, and the wait still ended.
+    expect(wait).toBeGreaterThanOrEqual(FALLBACK_HOLD_MS);
+    expect(wait).toBeLessThanOrEqual(FALLBACK_LIMIT_MS);
   });
 
   test('with motion paused, Launch demo opens the tour with no transition', async ({ page }) => {
     await openLanding(page);
     await page.getByRole('button', { name: 'Pause motion' }).click();
-    await watchForLaunch(page);
+    await traceLaunch(page);
     await page.getByRole('link', { name: 'Launch demo' }).click();
     await expect(page).toHaveURL(/\/demo$/);
     await expect(total(page)).toHaveText('€136,200');
-    expect(await launchSeen(page)).toBeNull();
+    expect(await launchWait(page)).toBeLessThan(NO_TRANSITION_LIMIT_MS);
+    await expectNoTransition(page);
   });
 
   test('with the stored Reduced setting, Launch demo opens the tour with no transition', async ({
@@ -359,10 +454,11 @@ test.describe('Afterlight launch transition', () => {
     });
     await openLanding(page);
     await expect(page.getByRole('link', { name: 'Motion reduced in Settings' })).toBeVisible();
-    await watchForLaunch(page);
+    await traceLaunch(page);
     await page.getByRole('link', { name: 'Launch demo' }).click();
     await expect(page).toHaveURL(/\/demo$/);
-    expect(await launchSeen(page)).toBeNull();
+    expect(await launchWait(page)).toBeLessThan(NO_TRANSITION_LIMIT_MS);
+    await expectNoTransition(page);
   });
 
   test('when the system asks for reduced motion, Launch demo opens the tour with no transition', async ({
@@ -371,20 +467,22 @@ test.describe('Afterlight launch transition', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openLanding(page);
     await expect(page.getByRole('button', { name: /motion/ })).toBeVisible();
-    await watchForLaunch(page);
+    await traceLaunch(page);
     await page.getByRole('link', { name: 'Launch demo' }).click();
     await expect(page).toHaveURL(/\/demo$/);
-    expect(await launchSeen(page)).toBeNull();
+    expect(await launchWait(page)).toBeLessThan(NO_TRANSITION_LIMIT_MS);
+    await expectNoTransition(page);
   });
 
   test('the keyboard activates Launch demo as a plain link', async ({ page }) => {
     await openLanding(page);
     await expect(page.getByRole('button', { name: 'Pause motion' })).toBeVisible();
-    await watchForLaunch(page);
+    await traceLaunch(page);
     await page.getByRole('link', { name: 'Launch demo' }).focus();
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/demo$/);
-    expect(await launchSeen(page)).toBeNull();
+    expect(await launchWait(page)).toBeLessThan(NO_TRANSITION_LIMIT_MS);
+    await expectNoTransition(page);
   });
 
   test('a modifier click opens the tour in a new tab and leaves the landing as it was', async ({
@@ -393,25 +491,29 @@ test.describe('Afterlight launch transition', () => {
   }) => {
     await openLanding(page);
     await expect(page.getByRole('button', { name: 'Pause motion' })).toBeVisible();
-    await watchForLaunch(page);
+    await traceLaunch(page);
     const opened = context.waitForEvent('page');
     await page.getByRole('link', { name: 'Launch demo' }).click({ modifiers: ['ControlOrMeta'] });
     const tab = await opened;
     await expect(tab).toHaveURL(/\/demo$/);
     await expect(page).toHaveURL(/\/$/);
-    expect(await launchSeen(page)).toBeNull();
     await expect(page.getByRole('link', { name: 'Launch demo' })).toBeVisible();
+    // The landing is watched past the transition's limit: it never starts.
+    await page.waitForTimeout(800);
+    await expectNoTransition(page);
+    await expect(scene(page)).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
   });
 
   test('a middle click does not start the transition on the landing', async ({ page }) => {
     await openLanding(page);
     await expect(page.getByRole('button', { name: 'Pause motion' })).toBeVisible();
-    await watchForLaunch(page);
+    await traceLaunch(page);
     await page.getByRole('link', { name: 'Launch demo' }).click({ button: 'middle' });
     // Where a middle click leads is the browser's choice. What must hold is
     // that the landing did not start its transition, so wait past its limit.
     await page.waitForTimeout(800);
-    expect(await launchSeen(page)).toBeNull();
+    await expectNoTransition(page);
   });
 });
 

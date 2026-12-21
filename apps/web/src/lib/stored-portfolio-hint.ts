@@ -24,11 +24,15 @@ export function markStoredPortfolio(): void {
       ['stackr-holdings', 'holdings'],
     ];
     for (let index = 0; index < lists.length; index += 1) {
-      const entry = lists[index];
-      const raw = entry ? localStorage.getItem(String(entry[0])) : null;
-      const state = raw ? JSON.parse(raw).state : null;
-      const list = state && entry ? state[String(entry[1])] : null;
-      if (Array.isArray(list)) stored += list.length;
+      try {
+        const entry = lists[index];
+        const raw = entry ? localStorage.getItem(String(entry[0])) : null;
+        const state = raw ? JSON.parse(raw).state : null;
+        const list = state && entry ? state[String(entry[1])] : null;
+        if (Array.isArray(list)) stored += list.length;
+      } catch {
+        // One damaged entry must not hide what the other one holds.
+      }
     }
     if (stored > 0) document.documentElement.setAttribute('data-stored-portfolio', '');
   } catch {

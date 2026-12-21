@@ -64,7 +64,12 @@ for (const viewport of VIEWPORTS) {
       await page.goto('/');
       await expect(page.locator('html')).toHaveClass(/theme-afterlight/);
       await expect(page.getByText('Fixture vault')).toBeVisible();
-      await expect(summary(page).locator('.animate-shimmer')).toHaveCount(1);
+      const placeholder = summary(page).locator('.animate-shimmer');
+      await expect(placeholder).toHaveCount(1);
+      await expect(placeholder).toBeVisible();
+      const placeholderBox = await placeholder.boundingBox();
+      expect(placeholderBox?.width ?? 0).toBeGreaterThan(0);
+      expect(placeholderBox?.height ?? 0).toBeGreaterThan(0);
       await expect(page.getByText(INCOMPLETE)).toHaveCount(0);
       await expect(page.getByText("Couldn't load")).toHaveCount(0);
       expect(await horizontalOverflow(page)).toBe(0);

@@ -238,12 +238,33 @@ export function measureLegibility(element: Element): Legibility {
   const [lighter, darker] = [luminance(text), luminance(behind)].sort((a, b) => b - a);
   const contrast = ((lighter ?? 0) + 0.05) / ((darker ?? 0) + 0.05);
 
-  const style = getComputedStyle(element);
-  const hidesOverflow = style.overflowX !== 'visible' || style.overflowY !== 'visible';
-  const clipped =
-    hidesOverflow &&
+  function hidesOverflow(node: Element): boolean {
+    const style = getComputedStyle(node);
+    return style.overflowX !== 'visible' || style.overflowY !== 'visible';
+  }
+  const ownOverflow =
+    hidesOverflow(element) &&
     (element.scrollWidth > element.clientWidth + 1 ||
       element.scrollHeight > element.clientHeight + 1);
+  // A parent that hides its overflow cuts the text off just the same, so the
+  // text's box is checked against the inside of every such box above it.
+  const box = element.getBoundingClientRect();
+  let cutByAncestor = false;
+  for (let node = element.parentElement; node; node = node.parentElement) {
+    if (!hidesOverflow(node)) continue;
+    const outer = node.getBoundingClientRect();
+    const left = outer.left + node.clientLeft;
+    const top = outer.top + node.clientTop;
+    if (
+      box.left < left - 1 ||
+      box.top < top - 1 ||
+      box.right > left + node.clientWidth + 1 ||
+      box.bottom > top + node.clientHeight + 1
+    ) {
+      cutByAncestor = true;
+    }
+  }
+  const clipped = ownOverflow || cutByAncestor;
   return { contrast, clipped };
 }
 
