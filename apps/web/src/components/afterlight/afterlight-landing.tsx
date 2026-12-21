@@ -19,14 +19,7 @@ import { Pause, Play, ScanEye, SquareTerminal, Wallet } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import {
-  useEffect,
-  useRef,
-  useState,
-  type AnimationEvent,
-  type MouseEvent,
-  type KeyboardEvent as ReactKeyboardEvent,
-} from 'react';
+import { useEffect, useRef, useState, type AnimationEvent, type MouseEvent } from 'react';
 
 const POSTER_ALT =
   'A courier with long locs, an orange scarf, a Bitcoin eyepiece and a sheathed sword looks across a ruined neon city where robots and people share a street.';
@@ -125,7 +118,7 @@ export function AfterlightLanding() {
     launchTimer.current = setTimeout(finishLaunch, LAUNCH_FALLBACK_MS);
   }
 
-  function onLaunchKeyDown(event: ReactKeyboardEvent<HTMLAnchorElement>) {
+  function onLaunchKeyDown(event: { key: string }) {
     keyActivation.current = event.key === 'Enter';
   }
 
