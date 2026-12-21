@@ -223,7 +223,7 @@ export async function broadcastStxTxOutcome(
 
   const detail = res.text.trim();
   if (!res.ok) {
-    const reason = `Failed to broadcast STX transaction: ${res.status} ${res.statusText}${detail ? ` — ${detail}` : ''}`;
+    const reason = `Failed to broadcast STX transaction: ${res.status} ${res.statusText}${detail ? `: ${detail}` : ''}`;
     const rejection = StxRejectionSchema.safeParse(parseJsonText(detail));
     const rejectedTxid = rejection.success ? `0x${rejection.data.txid}` : undefined;
     if (ALREADY_KNOWN_PATTERN.test(detail)) {

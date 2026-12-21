@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: WalletDetailPageProps): Promi
   const chainName = parsed.success ? chainMeta[parsed.data].name : 'Unknown chain';
 
   return {
-    title: `${chainName} wallet — Stackr`,
+    title: `${chainName} wallet | Stackr`,
     description: `Watch-only ${chainName} wallet view: balance, recent activity and liquidation health for one address.`,
     alternates: { canonical: null },
     robots: { index: false, follow: false },

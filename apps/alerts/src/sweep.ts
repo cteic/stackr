@@ -91,7 +91,7 @@ export function buildPayload(
   const name = wallet.label ?? shortAddress(wallet.address);
   return {
     title: `${band === 'critical' ? '🚨' : band === 'warn' ? '⚠️' : '✅'} ${BAND_TITLE[reason]}`,
-    body: `${name} · ${subscription.protocol} on ${wallet.chain} — at ${riskPercent}% of the liquidation threshold.`,
+    body: `${name} · ${subscription.protocol} on ${wallet.chain}: at ${riskPercent}% of the liquidation threshold.`,
     url: '/',
     tag: `liquidation-${subscription.id}`,
   };

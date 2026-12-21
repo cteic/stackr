@@ -24,7 +24,7 @@ feature('portfolio summary', () => {
       render(<PortfolioSummary totalFiat={0} currency="usd" isLoading={false} isError />)
     );
     then('it shows a dash instead of $0.00', () => {
-      expect(screen.getByText('—')).toBeTruthy();
+      expect(screen.getByText('-')).toBeTruthy();
       expect(screen.queryByText('$0.00')).toBeNull();
     });
     then('it explains why', () => {

@@ -24,7 +24,7 @@ export default function AuthCallbackPage() {
 
     const code = new URLSearchParams(window.location.search).get('code');
     if (code === null) {
-      setError('This sign-in link is missing its code — request a fresh one.');
+      setError('This sign-in link is missing its code. Request a fresh one.');
       return;
     }
 
@@ -48,7 +48,7 @@ export default function AuthCallbackPage() {
       })
       .catch(() => {
         if (!cancelled) {
-          setError('Sign-in failed — request a fresh link.');
+          setError('Sign-in failed. Request a fresh link.');
         }
       });
 

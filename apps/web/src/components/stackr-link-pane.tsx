@@ -57,7 +57,7 @@ export function StackrLinkPane({ onAddresses, onBack }: StackrLinkPaneProps) {
       ) : status === 'error' ? (
         <>
           <p role="alert" className="text-center text-xs text-destructive">
-            Pairing could not start — check your connection and try again.
+            Pairing could not start. Check your connection and try again.
           </p>
           <Button size="sm" variant="outline" onClick={leave}>
             Back
@@ -85,7 +85,7 @@ export function StackrLinkPane({ onAddresses, onBack }: StackrLinkPaneProps) {
           )}
           <p className="text-center text-xs text-muted-foreground">
             Open Stackr Wallet on your phone and scan. Addresses arrive over an end-to-end encrypted
-            channel — keys never leave your phone, and Stackr never asks to sign.
+            channel. Keys never leave your phone, and Stackr never asks to sign.
           </p>
           <Button size="sm" variant="ghost" onClick={leave}>
             Cancel

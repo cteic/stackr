@@ -85,7 +85,7 @@ export function webSiteSchema(siteUrl: string = resolveSiteUrl()): JsonLdObject 
     '@type': 'WebSite',
     '@id': webSiteId(siteUrl),
     name: SITE_NAME,
-    alternateName: `${SITE_NAME} — ${SITE_TAGLINE}`,
+    alternateName: `${SITE_NAME}: ${SITE_TAGLINE}`,
     url: absoluteUrl('/', siteUrl),
     description: SITE_DESCRIPTION,
     inLanguage: 'en',

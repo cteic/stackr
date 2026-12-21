@@ -44,7 +44,7 @@ export function FirstRunHero() {
           Everything you stack, on one screen.
         </h2>
         <p className="mt-4 max-w-xl text-sm md:text-base text-muted-foreground leading-relaxed">
-          Paste an address to watch it — balances, activity, liquidation health, and collectibles
+          Paste an address to watch its balances, activity, liquidation health, and collectibles
           across five chains, next to cash, stocks, and gold. No account, no custody: your watchlist
           stays in this browser.
         </p>
@@ -111,7 +111,7 @@ export function FirstRunHero() {
           </p>
           <span className="text-lg font-semibold text-foreground">Explain a payment &rarr;</span>
           <p className="mt-2 text-sm text-muted-foreground leading-relaxed">
-            Decode a Lightning invoice or raw Bitcoin transaction on this device — zero data leaves
+            Decode a Lightning invoice or raw Bitcoin transaction on this device. Zero data leaves
             your tab.
           </p>
         </Link>

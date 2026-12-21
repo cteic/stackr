@@ -8,7 +8,7 @@ the visitor's own browser storage. Balances are read live from public chain
 APIs, prices from CoinGecko, and the order book from Kraken.
 
 Agents can query Stackr directly over the Model Context Protocol at
-https://stackr.ie/mcp — a JSON-RPC 2.0 endpoint exposing one tool,
+https://stackr.ie/mcp: a JSON-RPC 2.0 endpoint exposing one tool,
 `get_wallet_summary`, which returns the balance and fiat valuation of a public
 address. It is unauthenticated because it only ever returns public on-chain
 data, and it will refuse any argument that is not a chain, a public address or a

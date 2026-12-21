@@ -86,7 +86,7 @@ export function WalletCard({
                 </span>
               </div>
             ) : (
-              <span className="text-sm text-muted-foreground">&mdash;</span>
+              <span className="text-sm text-muted-foreground">-</span>
             )
           }
           captionRight={

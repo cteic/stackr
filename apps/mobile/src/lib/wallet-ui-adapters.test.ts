@@ -109,7 +109,7 @@ describe('derivePortfolioTotal', () => {
       pricesPending: false,
       hasError: true,
     });
-    expect(result.displayText).toBe('—');
+    expect(result.displayText).toBe('-');
     expect(result.isIncomplete).toBe(true);
   });
 

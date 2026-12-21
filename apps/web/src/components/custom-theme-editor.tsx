@@ -81,7 +81,7 @@ export function CustomThemeEditor({ open, onOpenChange }: CustomThemeEditorProps
 
         {lowContrast && (
           <Callout variant="warning" className="mt-3 text-xs">
-            Background and foreground contrast is {ratio.toFixed(1)}:1 — below the WCAG AA target of{' '}
+            Background and foreground contrast is {ratio.toFixed(1)}:1, below the WCAG AA target of{' '}
             {MIN_BODY_CONTRAST}:1. Text may be hard to read.
           </Callout>
         )}

@@ -8,7 +8,7 @@ import type { Metadata } from 'next';
  * route in this app.
  */
 export const metadata: Metadata = {
-  title: 'Stackr — Self-Custody Multi-Chain Portfolio Tracker',
+  title: 'Stackr: Self-Custody Multi-Chain Portfolio Tracker',
   description:
     'Track Bitcoin, Ethereum, Stacks, Solana and Sui balances in one dashboard. Watch-only and self-custody: paste an address, no account, no keys, no custody.',
   alternates: { canonical: '/' },

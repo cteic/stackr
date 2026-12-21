@@ -237,7 +237,7 @@ export default function HoldingsPage() {
                                   )}
                                 </>
                               ) : (
-                                <span className="text-sm text-muted-foreground">&mdash;</span>
+                                <span className="text-sm text-muted-foreground">-</span>
                               )}
                             </div>
                             <button
@@ -300,7 +300,7 @@ export default function HoldingsPage() {
                                   </Badge>
                                 </>
                               ) : (
-                                <span className="text-sm text-muted-foreground">&mdash;</span>
+                                <span className="text-sm text-muted-foreground">-</span>
                               )}
                             </div>
                             <button
@@ -357,7 +357,7 @@ export default function HoldingsPage() {
                                   )}
                                 </>
                               ) : (
-                                <span className="text-sm text-muted-foreground">&mdash;</span>
+                                <span className="text-sm text-muted-foreground">-</span>
                               )}
                             </div>
                             <button
