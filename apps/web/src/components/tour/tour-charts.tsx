@@ -33,7 +33,7 @@ export function ValueChart({ series, summary }: ValueChartProps) {
       aria-label={summary}
       viewBox={`0 0 ${width} ${height}`}
       preserveAspectRatio="none"
-      className="h-40 w-full sm:h-48"
+      className="h-28 w-full sm:h-48"
     >
       {[0, 1, 2, 3].map((line) => (
         <path
