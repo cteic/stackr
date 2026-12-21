@@ -37,17 +37,3 @@ export function markStoredPortfolio(): void {
 }
 
 export const STORED_PORTFOLIO_SCRIPT = `(${markStoredPortfolio.toString()})()`;
-
-/** Removes the hint two frames after the caller mounts, when stored state has been read. */
-export function clearStoredPortfolioHint(): () => void {
-  let second = 0;
-  const first = requestAnimationFrame(() => {
-    second = requestAnimationFrame(() => {
-      document.documentElement.removeAttribute(STORED_PORTFOLIO_ATTRIBUTE);
-    });
-  });
-  return () => {
-    cancelAnimationFrame(first);
-    cancelAnimationFrame(second);
-  };
-}

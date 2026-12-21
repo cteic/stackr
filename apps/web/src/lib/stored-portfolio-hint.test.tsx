@@ -1,12 +1,13 @@
-import { afterEach, beforeEach, expect, describe as feature, it as scenario, vi } from 'vitest';
+import { renderHook, waitFor } from '@testing-library/react';
+import { beforeEach, expect, describe as feature, it as scenario } from 'vitest';
 
 import { bdd } from './bdd';
 import {
-  clearStoredPortfolioHint,
   markStoredPortfolio,
   STORED_PORTFOLIO_ATTRIBUTE,
   STORED_PORTFOLIO_SCRIPT,
 } from './stored-portfolio-hint';
+import { useClearStoredPortfolioHint } from './use-clear-stored-portfolio-hint';
 
 const { given, when, then } = bdd;
 
@@ -20,7 +21,6 @@ beforeEach(() => {
   localStorage.clear();
   document.documentElement.removeAttribute(STORED_PORTFOLIO_ATTRIBUTE);
 });
-afterEach(() => vi.useRealTimers());
 
 feature('Stored portfolio hint: the first-paint script', () => {
   scenario('a first visit with empty storage is not marked', () => {
@@ -78,34 +78,15 @@ feature('Stored portfolio hint: the script sent with the page', () => {
 });
 
 feature('Stored portfolio hint: clearing', () => {
-  scenario('the mark is removed two frames after mount', () => {
-    given('a marked root and a controlled clock', () => {
-      vi.useFakeTimers();
-      document.documentElement.setAttribute(STORED_PORTFOLIO_ATTRIBUTE, '');
+  scenario('the mark is removed once the caller has mounted and rendered again', async () => {
+    given('a marked root', () =>
+      document.documentElement.setAttribute(STORED_PORTFOLIO_ATTRIBUTE, '')
+    );
+    when('a component using the hook mounts', () => {
+      renderHook(() => useClearStoredPortfolioHint());
     });
-    when('the dashboard mounts', () => {
-      clearStoredPortfolioHint();
+    await then('the mark is gone', async () => {
+      await waitFor(() => expect(marked()).toBe(false));
     });
-    then('the mark is still there on the first frame', () => {
-      vi.advanceTimersToNextFrame();
-      expect(marked()).toBe(true);
-    });
-    then('it is gone on the second', () => {
-      vi.advanceTimersToNextFrame();
-      expect(marked()).toBe(false);
-    });
-  });
-
-  scenario('unmounting first cancels the removal', () => {
-    given('a marked root and a controlled clock', () => {
-      vi.useFakeTimers();
-      document.documentElement.setAttribute(STORED_PORTFOLIO_ATTRIBUTE, '');
-    });
-    when('the dashboard mounts and unmounts at once', () => {
-      clearStoredPortfolioHint()();
-      vi.advanceTimersToNextFrame();
-      vi.advanceTimersToNextFrame();
-    });
-    then('the mark is left for the next mount to clear', () => expect(marked()).toBe(true));
   });
 });
