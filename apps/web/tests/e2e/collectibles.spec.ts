@@ -19,6 +19,9 @@ async function seedBtcWallet(page: Page, address: string) {
 }
 
 test('collectibles page is reachable from the nav', async ({ page }) => {
+  // Clear of the xl breakpoint in every engine. WebKit counts the styled
+  // scrollbar against the media query, so at 1280px it shows the menu button.
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   await page.getByRole('link', { name: 'Collectibles' }).click();
   await expect(page).toHaveURL(/\/collectibles/, { timeout: 15_000 });

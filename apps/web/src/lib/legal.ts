@@ -33,12 +33,12 @@ export const SUPPORT_FAQ: readonly FaqEntry[] = [
   {
     question: 'How do I connect a wallet?',
     answer:
-      'On stackr.ie there are three ways. Add Wallet lets you paste any Bitcoin, Ethereum, Stacks, Solana or Sui address to watch it — no keys and no sign-in. Connect, in the header, reads addresses from a browser wallet such as MetaMask, Phantom, Leather or Slush; Stackr only reads the addresses and never asks you to sign anything. Connect also offers Pair for Stackr Wallet: scan the QR code with the app and its addresses appear on your dashboard.',
+      'On stackr.ie there are three ways. Add Wallet lets you paste any Bitcoin, Ethereum, Stacks, Solana or Sui address to watch it, with no keys and no sign-in. Connect, in the header, reads addresses from a browser wallet such as MetaMask, Phantom, Leather or Slush; Stackr only reads the addresses and never asks you to sign anything. Connect also offers Pair for Stackr Wallet: scan the QR code with the app and its addresses appear on your dashboard.',
   },
   {
     question: 'How do liquidation alerts work?',
     answer:
-      'Sign in on the Account page with an email magic link, enable notifications on the device you want alerted, then choose a watched wallet. Stackr re-checks the position every few minutes and sends a push notification when its risk passes 80% (warning) or 95% (critical) of the liquidation threshold. Alerts cover supported lending protocols on Ethereum, Solana and Stacks. Zest alerts cover the legacy V1 market, not Zest V2. Free accounts can watch one wallet. Alerts are best effort — do not rely on them alone to manage a position.',
+      'Sign in on the Account page with an email magic link, enable notifications on the device you want alerted, then choose a watched wallet. Stackr re-checks the position every few minutes and sends a push notification when its risk passes 80% (warning) or 95% (critical) of the liquidation threshold. Alerts cover supported lending protocols on Ethereum, Solana and Stacks. Zest alerts cover the legacy V1 market, not Zest V2. Free accounts can watch one wallet. Alerts are best effort. Do not rely on them alone to manage a position.',
   },
   {
     question: 'What does non-custodial mean?',
@@ -48,7 +48,7 @@ export const SUPPORT_FAQ: readonly FaqEntry[] = [
   {
     question: 'How do I delete my account?',
     answer:
-      'Email support@stackr.ie from the address you signed in with and we will delete the account together with its watched addresses, alert subscriptions and push subscriptions. Wallets and preferences saved in your browser are removed by clearing the site’s data in your browser. Deleting the account does not touch the keys in Stackr Wallet — those exist only on your device, so make sure you have your recovery phrase before removing the app.',
+      'Email support@stackr.ie from the address you signed in with and we will delete the account together with its watched addresses, alert subscriptions and push subscriptions. Wallets and preferences saved in your browser are removed by clearing the site’s data in your browser. Deleting the account does not touch the keys in Stackr Wallet. Those exist only on your device, so make sure you have your recovery phrase before removing the app.',
   },
   {
     question: 'How do I restore my wallet from a recovery phrase?',

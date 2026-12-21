@@ -9,8 +9,8 @@
 //
 // Ceiling, not a per-route baseline: a single documented ceiling is simple and
 // hard to game. With the wallet stack loaded after first paint, the worst case
-// is `/account` at ~469 kB (measured 2026-11); the 520 kB ceiling leaves ~51 kB
-// (~11%) of headroom for normal churn while still catching a real regression.
+// is `/market` at ~477 kB (measured 2026-12-20); the 520 kB ceiling leaves ~43 kB
+// (~8%) of headroom for normal churn while still catching a real regression.
 // Raising it must be a deliberate, reviewed edit to this file — that is the
 // gate.
 

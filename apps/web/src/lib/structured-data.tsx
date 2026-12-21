@@ -85,7 +85,7 @@ export function webSiteSchema(siteUrl: string = resolveSiteUrl()): JsonLdObject 
     '@type': 'WebSite',
     '@id': webSiteId(siteUrl),
     name: SITE_NAME,
-    alternateName: `${SITE_NAME} — ${SITE_TAGLINE}`,
+    alternateName: `${SITE_NAME}: ${SITE_TAGLINE}`,
     url: absoluteUrl('/', siteUrl),
     description: SITE_DESCRIPTION,
     inLanguage: 'en',
@@ -147,6 +147,32 @@ export function breadcrumbSchema(
       position: index + 1,
       name: item.name,
       item: absoluteUrl(item.path, siteUrl),
+    })),
+  };
+}
+
+export interface FaqItem {
+  question: string;
+  answer: string;
+}
+
+/**
+ * The questions and answers must be the ones the page shows. A `FAQPage` node
+ * describing text a visitor cannot see breaks Google's structured-data policy.
+ */
+export function faqPageSchema(
+  items: readonly FaqItem[],
+  path: string,
+  siteUrl: string = resolveSiteUrl()
+): JsonLdObject {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    '@id': `${absoluteUrl(path, siteUrl)}#faq`,
+    mainEntity: items.map((item) => ({
+      '@type': 'Question',
+      name: item.question,
+      acceptedAnswer: { '@type': 'Answer', text: item.answer },
     })),
   };
 }

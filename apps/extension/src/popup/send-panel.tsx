@@ -76,7 +76,7 @@ export function SendPanel({ fromAddresses, balances, commands, onSent }: SendPan
     setCopiedTxid(false);
   }
 
-  async function handleReview() {
+  async function handleReview(max: boolean) {
     if (busy) return;
     setBusy(true);
     setError(null);
@@ -86,10 +86,13 @@ export function SendPanel({ fromAddresses, balances, commands, onSent }: SendPan
         type: 'quoteSend',
         chain,
         recipient: recipient.trim(),
-        amountText: amount.trim(),
+        amountText: max ? '' : amount.trim(),
         feeTier: chain === 'btc' ? feeTier : undefined,
         memo: chain === 'stx' && memo.trim().length > 0 ? memo.trim() : undefined,
+        ...(max ? { max: true } : {}),
       });
+      // The field shows the quoted amount, so the form and the review agree.
+      if (max && quote.amountText !== undefined) setAmount(quote.amountText);
       setStep({ kind: 'review', quote });
     } catch (err) {
       setError(`Could not prepare this send: ${errorMessage(err, 'unknown error')}`);
@@ -206,7 +209,8 @@ export function SendPanel({ fromAddresses, balances, commands, onSent }: SendPan
             setMemo(value);
             setError(null);
           }}
-          onReview={() => void handleReview()}
+          onReview={() => void handleReview(false)}
+          onMax={() => void handleReview(true)}
         />
       ) : null}
 
@@ -304,6 +308,7 @@ interface SendFormProps {
   onFeeTier: (tier: BtcFeeTier) => void;
   onMemo: (value: string) => void;
   onReview: () => void;
+  onMax: () => void;
 }
 
 function SendForm({
@@ -318,6 +323,7 @@ function SendForm({
   onFeeTier,
   onMemo,
   onReview,
+  onMax,
 }: SendFormProps) {
   const trimmedRecipient = recipient.trim();
   const recipientCheck =
@@ -326,6 +332,7 @@ function SendForm({
   const memoBytes = new TextEncoder().encode(memo.trim()).length;
   const memoOk = chain !== 'stx' || memoBytes <= STX_MAX_MEMO_BYTES;
   const canReview = recipientCheck?.valid === true && amountOk && memoOk && !busy;
+  const canMax = recipientCheck?.valid === true && memoOk && !busy;
 
   return (
     <>
@@ -349,14 +356,24 @@ function SendForm({
         <label style={styles.muted} htmlFor="send-amount">
           Amount ({chain.toUpperCase()})
         </label>
-        <input
-          id="send-amount"
-          style={styles.input}
-          inputMode="decimal"
-          placeholder={AMOUNT_PLACEHOLDERS[chain]}
-          value={amount}
-          onChange={(e) => onAmount(e.target.value)}
-        />
+        <div style={{ display: 'flex', gap: 6 }}>
+          <input
+            id="send-amount"
+            style={{ ...styles.input, flex: 1 }}
+            inputMode="decimal"
+            placeholder={AMOUNT_PLACEHOLDERS[chain]}
+            value={amount}
+            onChange={(e) => onAmount(e.target.value)}
+          />
+          <button
+            style={styles.secondaryBtn}
+            disabled={!canMax}
+            title="Send the most you can after the network fee"
+            onClick={onMax}
+          >
+            Max
+          </button>
+        </div>
       </div>
 
       {chain === 'btc' ? (
@@ -450,6 +467,18 @@ function SendReview({
         ))}
         <ReviewRow label="Total debit" value={quote.totalLabel} strong />
       </div>
+
+      {quote.maxNote !== undefined ? (
+        <div role="note" style={styles.muted}>
+          {quote.maxNote}
+        </div>
+      ) : null}
+
+      {quote.notice !== undefined ? (
+        <div role="status" data-testid="send-review-notice" style={styles.muted}>
+          {quote.notice}
+        </div>
+      ) : null}
 
       {quote.protectionNotice !== null ? (
         <div style={{ ...styles.warningBox, display: 'flex', flexDirection: 'column', gap: 6 }}>

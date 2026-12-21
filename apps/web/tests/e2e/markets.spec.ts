@@ -14,6 +14,9 @@ async function mockCoinGecko(page: Page) {
 }
 
 test('markets page is reachable from the nav', async ({ page }) => {
+  // Clear of the xl breakpoint in every engine. WebKit counts the styled
+  // scrollbar against the media query, so at 1280px it shows the menu button.
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   await page.getByRole('link', { name: 'Markets' }).click();
   await expect(page).toHaveURL(/\/market/);
@@ -78,8 +81,8 @@ test('shows the order book and depth chart alongside the price chart', async ({ 
   // Live is the default; switch to mock so the book renders without any
   // network, for the default BTC pair.
   await page.getByRole('button', { name: 'Live' }).click();
-  await expect(page.getByText('Order Book — BTC/USD')).toBeVisible();
-  await expect(page.getByText('Depth Chart —')).toBeVisible();
+  await expect(page.getByText('Order Book · BTC/USD')).toBeVisible();
+  await expect(page.getByText('Depth Chart ·')).toBeVisible();
 });
 
 test('legacy /charts route redirects to the combined markets page', async ({ page }) => {
@@ -104,7 +107,11 @@ test('toggles price indicators on a narrow screen without overflowing', async ({
     await button.click();
     await expect(indicator).toBeVisible();
   }
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    )
+  ).toBe(0);
 
   await controls.getByRole('button', { name: 'Bollinger Bands' }).click();
   await expect(chart.getByRole('img', { name: 'Bollinger Bands' })).toHaveCount(0);
@@ -268,6 +275,8 @@ test('overlays three USD histories and keeps the model visible on mobile', async
   await page.route('**/api/btc-history', (route) => route.fulfill({ json: history }));
   await page.goto('/stock-to-flow');
   await page.setViewportSize({ width: 375, height: 812 });
+  // The BTC price and the model are drawn, so the page is live before the clicks.
+  await expect(page.locator('[data-series]')).toHaveCount(2);
   for (const name of ['STX', 'ETH', 'SOL'])
     await page.getByRole('button', { name, exact: true }).click();
   await expect(page.locator('[data-series]')).toHaveCount(5);

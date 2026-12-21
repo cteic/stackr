@@ -56,7 +56,7 @@ const isProduction = isProductionSiteUrl(siteUrl);
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: `${SITE_NAME} — Multi-Chain Portfolio Tracker`,
+  title: `${SITE_NAME}: Multi-Chain Portfolio Tracker`,
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
   manifest: '/manifest.json',
@@ -66,13 +66,13 @@ export const metadata: Metadata = {
     type: 'website',
     url: siteUrl,
     siteName: SITE_NAME,
-    title: `${SITE_NAME} — Multi-Chain Portfolio Tracker`,
+    title: `${SITE_NAME}: Multi-Chain Portfolio Tracker`,
     description: 'Cross-chain Web3 portfolio for self-custody.',
-    locale: 'en_US',
+    locale: 'en_IE',
   },
   twitter: {
     card: 'summary_large_image',
-    title: `${SITE_NAME} — Multi-Chain Portfolio Tracker`,
+    title: `${SITE_NAME}: Multi-Chain Portfolio Tracker`,
     description: 'Cross-chain Web3 portfolio for self-custody.',
   },
 };
@@ -85,7 +85,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`dark ${fontVars}`} suppressHydrationWarning>
+    <html lang="en" className={`dark theme-terminal ${fontVars}`} suppressHydrationWarning>
       <body className="flex min-h-screen flex-col">
         <JsonLd schema={organizationSchema(siteUrl)} />
         <JsonLd schema={webSiteSchema(siteUrl)} />

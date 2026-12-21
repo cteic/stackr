@@ -19,13 +19,17 @@ test('navigates to add wallet page', async ({ page }) => {
 });
 
 test('marks the current page in the header nav', async ({ page }) => {
+  // Clear of the xl breakpoint in every engine. WebKit counts the styled
+  // scrollbar against the media query, so at 1280px it shows the menu button.
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/holdings');
   const holdingsLink = page.getByRole('link', { name: 'Holdings' });
   await expect(holdingsLink).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('link', { name: 'Markets' })).not.toHaveAttribute('aria-current');
 
   await page.getByRole('link', { name: 'Markets' }).click();
-  await expect(page).toHaveURL(/\/market/);
+  // The first visit to /market can wait on the dev server compiling it.
+  await expect(page).toHaveURL(/\/market/, { timeout: 15_000 });
   await expect(page.getByRole('link', { name: 'Markets' })).toHaveAttribute('aria-current', 'page');
   await expect(holdingsLink).not.toHaveAttribute('aria-current');
 });
@@ -48,7 +52,15 @@ for (const width of [375, 768, 1440]) {
       await page.goto(path);
       const main = page.getByRole('main');
       await expect(main).toBeVisible();
-      const bounds = await main.evaluate((element) => {
+      // Give every page a scrollbar, so pages are compared in one state. WebKit
+      // gives the styled scrollbar layout width, so a page that scrolls would
+      // otherwise have a narrower main than one that does not. Measure a frame
+      // later, once the media queries match the narrower page.
+      const bounds = await main.evaluate(async (element) => {
+        document.documentElement.style.overflowY = 'scroll';
+        await new Promise((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(resolve));
+        });
         const { x, width: rectWidth } = element.getBoundingClientRect();
         return { x, width: rectWidth, padding: getComputedStyle(element).paddingLeft };
       });

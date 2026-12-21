@@ -14,7 +14,9 @@ async function mockCoinGecko(page: Page) {
 
 /** How far the page is wider than the window. 0 means no sideways scroll. */
 async function horizontalOverflow(page: Page): Promise<number> {
-  return page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  return page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+  );
 }
 
 // Widths either side of each header breakpoint. The header used to switch to
@@ -35,7 +37,7 @@ for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/market');
     await page.getByRole('button', { name: 'Live' }).click();
-    await expect(page.getByText('Depth Chart —')).toBeVisible();
+    await expect(page.getByText('Depth Chart ·')).toBeVisible();
     expect(await horizontalOverflow(page)).toBe(0);
   });
 }
@@ -45,7 +47,7 @@ test('the price chart card is not stretched to the height of the order book', as
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/market');
   await page.getByRole('button', { name: 'Live' }).click();
-  await expect(page.getByText('Order Book — BTC/USD')).toBeVisible();
+  await expect(page.getByText('Order Book · BTC/USD')).toBeVisible();
 
   const chart = page.getByTestId('price-chart');
   await expect(chart.locator('svg')).toBeVisible();
@@ -67,6 +69,15 @@ test('the full nav shows on a wide screen and the menu button on a narrow one', 
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Portfolio' })).toBeVisible();
+  // WebKit gives the styled scrollbar layout width and counts it against the xl
+  // media query. Widen the window by the scrollbar so the page itself is 1280px
+  // wide, the xl breakpoint, in every engine.
+  const scrollbar = await page.evaluate(
+    () => window.innerWidth - document.documentElement.clientWidth
+  );
+  await page.setViewportSize({ width: 1280 + scrollbar, height: 800 });
+  expect(await page.evaluate(() => document.documentElement.clientWidth)).toBe(1280);
   await expect(page.getByRole('link', { name: 'Holdings' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Open menu' })).toBeHidden();
 

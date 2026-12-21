@@ -15,7 +15,7 @@
     "lint:fix": "eslint src/ tamagui.config.ts --fix"
   },
   "dependencies": {
-    "@cteic/tokens": "^1.0.0",
+    "@cteic/tokens": "^1.2.0",
     "@stackr/models": "workspace:*",
     "@tamagui/animations-react-native": "3.3.3",
     "@tamagui/core": "3.3.3",

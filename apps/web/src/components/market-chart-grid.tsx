@@ -42,7 +42,7 @@ function ChartBody({
     return (
       <div className="flex h-[360px] flex-col items-center justify-center gap-3 px-4">
         <Callout variant="error" className="w-full">
-          Couldn&apos;t load price history — the data source failed to respond.
+          Couldn&apos;t load price history. The data source failed to respond.
         </Callout>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" onClick={onRetry}>
@@ -178,7 +178,7 @@ export function MarketChartGrid({
         <Card className="p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3">
-              <div className="text-sm font-semibold">{assetLabel ?? '—'}</div>
+              <div className="text-sm font-semibold">{assetLabel ?? '-'}</div>
               {viewSwitch}
             </div>
             {last !== undefined && (
@@ -218,9 +218,12 @@ export function MarketChartGrid({
           <Card className="p-4" role="region" aria-labelledby="depth-chart-title">
             <div className="mb-3 flex items-center justify-between gap-2">
               <h2 id="depth-chart-title" className="text-sm font-semibold">
-                Depth Chart — {assetLabel}
+                Depth Chart · {assetLabel}
               </h2>
-              {syntheticBook && <SyntheticDataBadge />}
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-muted-foreground">Prices in USD</span>
+                {syntheticBook && <SyntheticDataBadge />}
+              </div>
             </div>
             {orderbook && !syntheticBook && isThinOrderBook(orderbook) && (
               <div className="mb-2">
@@ -247,7 +250,7 @@ export function MarketChartGrid({
             <Orderbook orderbook={orderbook} synthetic={syntheticBook} />
           ) : (
             <Card className="p-4">
-              <div className="mb-3 text-sm font-semibold">Order Book — {pair}</div>
+              <div className="mb-3 text-sm font-semibold">Order Book · {pair}</div>
               <Skeleton width="100%" height={340} />
             </Card>
           )}

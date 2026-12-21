@@ -20,6 +20,22 @@ const protocolLabels: Record<Protocol, string> = {
   arkadiko: 'Arkadiko',
 };
 
+interface HealthValueLabels {
+  collateral: string;
+  debt: string;
+}
+
+/**
+ * A perp account has no loan: Hyperliquid's two values are account value and
+ * position notional, so they never read as collateral and debt.
+ */
+export function healthValueLabels(protocol: Protocol): HealthValueLabels {
+  if (protocol === 'hyperliquid') {
+    return { collateral: 'Account value', debt: 'Position notional' };
+  }
+  return { collateral: 'Collateral', debt: 'Debt' };
+}
+
 function maskAddress(address: string): string {
   return `${address.slice(0, 6)}…${address.slice(-4)}`;
 }
@@ -30,6 +46,8 @@ interface PricedHealthPositionRowProps {
 }
 
 function PricedHealthPositionRow({ position, hideBalance }: PricedHealthPositionRowProps) {
+  const labels = healthValueLabels(position.protocol);
+  const leverage = position.protocol === 'hyperliquid' ? position.native.leverage : undefined;
   return (
     <li className="flex items-center justify-between gap-3 rounded-md border border-border p-3">
       <div className="flex min-w-0 items-center gap-2">
@@ -50,17 +68,22 @@ function PricedHealthPositionRow({ position, hideBalance }: PricedHealthPosition
       <div className="flex items-center gap-4">
         <div className="text-right">
           <div className="text-xs text-muted-foreground">
-            Collateral{' '}
+            {labels.collateral}{' '}
             <span className="font-mono text-foreground">
               {maskFiat(formatFiat(position.collateralValueUsd, 'usd'), hideBalance)}
             </span>
           </div>
           <div className="text-xs text-muted-foreground">
-            Debt{' '}
+            {labels.debt}{' '}
             <span className="font-mono text-foreground">
               {maskFiat(formatFiat(position.debtValueUsd, 'usd'), hideBalance)}
             </span>
           </div>
+          {leverage !== undefined ? (
+            <div className="text-xs text-muted-foreground">
+              Leverage <span className="font-mono text-foreground">{leverage.toFixed(2)}x</span>
+            </div>
+          ) : null}
         </div>
         <RiskPill risk={position.liquidationRisk} />
       </div>
@@ -126,13 +149,13 @@ export function LiquidationHealthCard({
           {isFetching ? 'Refreshing…' : 'Refresh'}
         </Button>
       </div>
-      <p className="mb-3 text-xs text-muted-foreground">Collateral and debt shown in USD.</p>
+      <p className="mb-3 text-xs text-muted-foreground">Values shown in USD.</p>
 
       {isError && (
         <Callout variant="error" className="mb-3">
           {!hasPositions
-            ? "Couldn't check lending positions — one or more protocol reads failed."
-            : 'Some protocol reads failed — positions below may be incomplete.'}
+            ? "Couldn't check lending positions: one or more protocol reads failed."
+            : 'Some protocol reads failed, so positions below may be incomplete.'}
         </Callout>
       )}
 

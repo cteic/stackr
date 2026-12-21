@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { assertValidAddress } from './address-guard.js';
 import { formatBaseUnits } from './base-units.js';
 import type { BalanceAdapter } from './ports.js';
-import { resolveSolanaRpcUrl } from './sol-rpc.js';
+import { resolveSolanaRpcUrl, solNetworkBusyError } from './sol-rpc.js';
 import { parseOrThrow } from './validate.js';
 
 /**
@@ -36,6 +36,7 @@ export async function fetchSolBalance(address: string): Promise<Balance> {
     }),
   });
 
+  if (res.status === 429) throw solNetworkBusyError();
   if (!res.ok) {
     throw new Error(`Failed to fetch SOL balance: ${res.status} ${res.statusText}`);
   }

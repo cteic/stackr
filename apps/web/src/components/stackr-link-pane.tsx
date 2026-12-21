@@ -3,6 +3,7 @@
 import { useStackrLinkPairing } from '@/lib/stackr-link';
 import { Button } from '@stackr/ui';
 import type { AnnouncedAddress } from '@stackr/wallet-link/messages';
+import Image from 'next/image';
 import { useEffect, useState } from 'react';
 
 interface StackrLinkPaneProps {
@@ -56,7 +57,7 @@ export function StackrLinkPane({ onAddresses, onBack }: StackrLinkPaneProps) {
       ) : status === 'error' ? (
         <>
           <p role="alert" className="text-center text-xs text-destructive">
-            Pairing could not start — check your connection and try again.
+            Pairing could not start. Check your connection and try again.
           </p>
           <Button size="sm" variant="outline" onClick={leave}>
             Back
@@ -66,9 +67,12 @@ export function StackrLinkPane({ onAddresses, onBack }: StackrLinkPaneProps) {
         <>
           <p className="text-sm font-semibold text-foreground">Scan with Stackr Wallet</p>
           {status === 'waiting' && qrSvg !== null ? (
-            <img
+            <Image
               src={`data:image/svg+xml;utf8,${encodeURIComponent(qrSvg)}`}
               alt="Stackr Link pairing QR code"
+              width={192}
+              height={192}
+              unoptimized
               className="h-48 w-48 rounded-lg bg-white p-2"
             />
           ) : (
@@ -81,7 +85,7 @@ export function StackrLinkPane({ onAddresses, onBack }: StackrLinkPaneProps) {
           )}
           <p className="text-center text-xs text-muted-foreground">
             Open Stackr Wallet on your phone and scan. Addresses arrive over an end-to-end encrypted
-            channel — keys never leave your phone, and Stackr never asks to sign.
+            channel. Keys never leave your phone, and Stackr never asks to sign.
           </p>
           <Button size="sm" variant="ghost" onClick={leave}>
             Cancel

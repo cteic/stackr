@@ -1,9 +1,10 @@
 'use client';
 
 import { NarrowPage } from '@/components/narrow-page';
-import { getSupabaseBrowserClient } from '@/lib/supabase/client';
+import { loadSupabaseBrowserClient } from '@/lib/supabase/client';
+import { supabaseConfig } from '@/lib/supabase/config';
 import { Button, Callout, Card, Input } from '@stackr/ui';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 type LoginState =
   | { phase: 'idle' }
@@ -18,14 +19,26 @@ type LoginState =
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [state, setState] = useState<LoginState>({ phase: 'idle' });
-  const supabase = getSupabaseBrowserClient();
+  const configured = supabaseConfig() !== null;
+
+  // Fetch the auth SDK after first paint so it is usually ready by submit.
+  useEffect(() => {
+    if (configured) {
+      loadSupabaseBrowserClient().catch(() => undefined);
+    }
+  }, [configured]);
 
   async function sendMagicLink(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setState({ phase: 'sending' });
+    const supabase = await loadSupabaseBrowserClient().catch(() => null);
     if (supabase === null) {
+      setState({
+        phase: 'error',
+        message: 'Sign-in could not load. Check your connection and try again.',
+      });
       return;
     }
-    setState({ phase: 'sending' });
     const { error } = await supabase.auth.signInWithOtp({
       email,
       options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
@@ -37,18 +50,18 @@ export default function LoginPage() {
     <NarrowPage>
       <h1 className="text-2xl font-bold mb-2">Sign in</h1>
       <p className="text-sm text-muted-foreground mb-6">
-        An account powers liquidation alerts — your portfolio itself stays on this device, no
-        account needed.
+        An account powers liquidation alerts. Your portfolio itself stays on this device, no account
+        needed.
       </p>
 
-      {supabase === null ? (
+      {!configured ? (
         <Callout variant="info">
-          Sign-in isn&apos;t set up for this deployment yet — it only unlocks liquidation alerts.
+          Sign-in isn&apos;t set up for this deployment yet. It only unlocks liquidation alerts.
           Your portfolio itself never needed an account.
         </Callout>
       ) : state.phase === 'sent' ? (
         <Callout variant="info">
-          Check your email — we sent a sign-in link to {email}. Open it on this device.
+          Check your email: we sent a sign-in link to {email}. Open it on this device.
         </Callout>
       ) : (
         <Card className="p-4">

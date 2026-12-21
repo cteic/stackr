@@ -39,8 +39,10 @@ import {
   derivePaperAccountSummary,
   parsePaperAccountStateResult,
   placePaperOrder,
+  roundPaperOrderInput,
   tickPaperAccount,
   type PaperAccountState,
+  type PaperOrderRounding,
 } from '@stackr/features';
 import {
   buildHyperliquidCancelAction,
@@ -352,11 +354,28 @@ export default function TradePage() {
     [leverage, activeMarket?.maxLeverage]
   );
 
+  // Paper rounds typed input exactly as the live order builder does before it signs.
+  const paperRounding = useMemo((): PaperOrderRounding | null => {
+    if (activeMarket === null || resolvedSize <= 0) return null;
+    if (orderType === 'limit' && (!limitPriceState.valid || resolvedPrice <= 0)) return null;
+    return roundPaperOrderInput({
+      size: resolvedSize,
+      limitPx: orderType === 'limit' ? resolvedPrice : undefined,
+      szDecimals: activeMarket.szDecimals,
+    });
+  }, [activeMarket, resolvedSize, orderType, limitPriceState.valid, resolvedPrice]);
+
+  // Paper estimates use the rounded order, so the ticket matches what fills.
+  const paperOrder =
+    isPaperMode && paperRounding !== null && paperRounding.ok ? paperRounding : null;
+  const ticketSize = paperOrder === null ? resolvedSize : paperOrder.size;
+  const ticketLimitPx = paperOrder?.limitPx ?? resolvedPrice;
+
   const ticketMetrics = useMemo(
     () =>
       computeOrderTicketMetrics({
-        price: isPaperMode && orderType === 'market' ? (activeMarket?.markPx ?? 0) : resolvedPrice,
-        size: resolvedSize,
+        price: isPaperMode && orderType === 'market' ? (activeMarket?.markPx ?? 0) : ticketLimitPx,
+        size: ticketSize,
         leverage: effectiveLeverage,
         side,
         maxLeverage: activeMarket?.maxLeverage,
@@ -366,8 +385,8 @@ export default function TradePage() {
       orderType,
       activeMarket?.markPx,
       activeMarket?.maxLeverage,
-      resolvedPrice,
-      resolvedSize,
+      ticketLimitPx,
+      ticketSize,
       effectiveLeverage,
       side,
     ]
@@ -378,16 +397,31 @@ export default function TradePage() {
       ? Number(roundedOrder.p) * Number(roundedOrder.s)
       : ticketMetrics.notionalUsd;
 
+  const paperRoundingChanged =
+    paperRounding !== null &&
+    paperRounding.ok &&
+    (paperRounding.size !== resolvedSize ||
+      (paperRounding.limitPx !== undefined && paperRounding.limitPx !== resolvedPrice));
+
   function handleSubmitPaperOrder() {
-    if (activeMarket === null || resolvedSize <= 0) return;
+    if (activeMarket === null || paperRounding === null) return;
+    if (!paperRounding.ok) {
+      setOrderStatus({
+        mode: executionMode,
+        kind: 'err',
+        message: withPaperMarker(paperRounding.error),
+      });
+      return;
+    }
     const outcome = placePaperOrder(
       paperState,
       {
         coin: activeMarket.coin,
+        szDecimals: activeMarket.szDecimals,
         side,
         orderType,
-        size: resolvedSize,
-        limitPx: orderType === 'limit' ? resolvedPrice : undefined,
+        size: paperRounding.size,
+        limitPx: paperRounding.limitPx,
         leverage: effectiveLeverage,
         maxLeverage: activeMarket.maxLeverage,
         reduceOnly,
@@ -1005,6 +1039,15 @@ export default function TradePage() {
                   </Callout>
                 ) : null}
 
+                {isPaperMode && paperRoundingChanged && paperRounding?.ok === true ? (
+                  <p className="text-xs" data-testid="paper-rounded-order">
+                    {paperRounding.limitPx === undefined
+                      ? `Submits ${paperRounding.size} ${selectedCoin}`
+                      : `Submits ${paperRounding.size} ${selectedCoin} at $${paperRounding.limitPx}`}
+                    , rounded to Hyperliquid&apos;s size and price rules.
+                  </p>
+                ) : null}
+
                 {isLiveMode && roundedOrder !== null ? (
                   <p className="text-xs" data-testid="rounded-order">
                     Sends {roundedOrder.s} {selectedCoin} at ${roundedOrder.p}, rounded to
@@ -1218,7 +1261,7 @@ export default function TradePage() {
                                   <td className="py-2 pr-3 text-amber-400">
                                     {pos.liquidationPx !== null
                                       ? formatFiat(pos.liquidationPx, 'usd')
-                                      : '—'}
+                                      : '-'}
                                   </td>
                                   <td
                                     className={`py-2 text-right ${

@@ -9,6 +9,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./solana-rpc-url": {
+      "types": "./dist/solana-rpc-url.d.ts",
+      "default": "./dist/solana-rpc-url.js"
     }
   },
   "files": [

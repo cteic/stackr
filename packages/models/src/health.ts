@@ -41,6 +41,8 @@ export const HealthPositionNativeSchema = z.object({
   collateralRatio: z.number().optional(),
   /** CDP liquidation ratio the position is measured against, as a fraction. */
   liquidationRatio: z.number().optional(),
+  /** Perp account leverage: position notional over account value (3 = 3x). */
+  leverage: z.number().optional(),
 });
 
 export type HealthPositionNative = z.infer<typeof HealthPositionNativeSchema>;
@@ -58,7 +60,15 @@ export const HealthPositionSchema = z.object({
   protocol: ProtocolSchema,
   /** The watched / connected account this position belongs to. */
   address: z.string(),
+  /**
+   * Lending: collateral value. Hyperliquid perps: account value (equity), which
+   * is not collateral backing a loan.
+   */
   collateralValueUsd: z.number(),
+  /**
+   * Lending: debt value. Hyperliquid perps: total position notional, which is
+   * exposure, not debt. Read the pair as loan-to-value only for lending.
+   */
   debtValueUsd: z.number(),
   /**
    * Normalized liquidation risk, 0..1, where 1.0 sits at the liquidation

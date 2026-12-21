@@ -1,8 +1,10 @@
 import { getChromeApi } from '../chrome-types.js';
+import { applySolanaRpcConfig } from '../solana-rpc-config.js';
 import { createBackground } from './handler.js';
 
 export type { PopupStateSnapshot } from '../messages.js';
 
+applySolanaRpcConfig();
 const chromeApi = getChromeApi();
 const background = createBackground({ chromeApi });
 

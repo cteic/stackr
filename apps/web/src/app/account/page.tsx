@@ -12,8 +12,8 @@ import { protocolsForChain } from '@/lib/alerts/protocols';
 import { subscribeToPush, unsubscribeFromPush } from '@/lib/alerts/push';
 import { FREE_SUBSCRIPTION_LIMIT, type AlertSubscriptionRow } from '@/lib/alerts/types';
 import { liveWallets } from '@/lib/live-wallets';
-import { getSupabaseBrowserClient } from '@/lib/supabase/client';
-import { vapidPublicKey } from '@/lib/supabase/config';
+import { useSupabaseBrowserClient } from '@/lib/supabase/client';
+import { supabaseConfig, vapidPublicKey } from '@/lib/supabase/config';
 import { walletsAtom } from '@/lib/wallet-store';
 import {
   Badge,
@@ -38,30 +38,46 @@ type PushStatus = 'unsupported' | 'off' | 'on';
  * optional — nothing else in the app depends on being signed in.
  */
 export default function AccountPage() {
-  const supabase = getSupabaseBrowserClient();
+  const configured = supabaseConfig() !== null;
 
   return (
     <NarrowPage align="top">
       <div className="space-y-6">
         <h1 className="text-2xl font-bold">Account</h1>
-        {supabase === null ? (
-          <Callout variant="info">
-            Sign-in isn&apos;t set up for this deployment yet — it only unlocks alerts and sync.
-            Your portfolio itself never needed an account.
-          </Callout>
+        {configured ? (
+          <AccountBody />
         ) : (
-          <AccountBody supabase={supabase} />
+          <Callout variant="info">
+            Sign-in isn&apos;t set up for this deployment yet. It only unlocks alerts and sync. Your
+            portfolio itself never needed an account.
+          </Callout>
         )}
       </div>
     </NarrowPage>
   );
 }
 
-interface AccountBodyProps {
+function AccountBody() {
+  const state = useSupabaseBrowserClient();
+
+  if (state.phase === 'loading') {
+    return <p className="text-sm text-muted-foreground">Loading session…</p>;
+  }
+  if (state.phase === 'unavailable') {
+    return (
+      <Callout variant="error">
+        Sign-in could not load. Check your connection and reload the page.
+      </Callout>
+    );
+  }
+  return <AccountSession supabase={state.client} />;
+}
+
+interface AccountSessionProps {
   supabase: SupabaseClient;
 }
 
-function AccountBody({ supabase }: AccountBodyProps) {
+function AccountSession({ supabase }: AccountSessionProps) {
   const [user, setUser] = useState<User | null>(null);
   const [checked, setChecked] = useState(false);
 
@@ -89,7 +105,7 @@ function AccountBody({ supabase }: AccountBodyProps) {
     return (
       <Card className="p-4 space-y-3">
         <p className="text-sm text-muted-foreground">
-          Sign in to get liquidation alerts for your watched wallets — even when Stackr is closed.
+          Sign in to get liquidation alerts for your watched wallets, even when Stackr is closed.
         </p>
         <Button asChild>
           <a href="/login">Sign in</a>
@@ -315,7 +331,7 @@ function SubscriptionsSection({ supabase, userId }: SectionProps) {
         </p>
       ) : alertableWallets.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          Add an ETH, SOL, or STX wallet on the dashboard first — those are the chains with
+          Add an ETH, SOL, or STX wallet on the dashboard first. Those are the chains with
           monitorable lending protocols today.
         </p>
       ) : (
