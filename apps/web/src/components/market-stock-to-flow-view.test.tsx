@@ -82,6 +82,30 @@ describe('MarketStockToFlowView', () => {
     expect(screen.queryByText(/has no close after this date/)).toBeNull();
   });
 
+  it('shows the stock-to-flow ratio beside the last close', async () => {
+    renderWithHistoryEndingDaysAgo(1);
+    expect(await screen.findByText(/^\d+\.\d×$/)).toBeTruthy();
+  });
+
+  it('says the ratio is not available, with no dash, when no coins were issued', async () => {
+    // Before the genesis block nothing was issued, so the ratio is undefined.
+    const history = [0, 1].map((i) => ({ timestamp: Date.UTC(2000, 0, 1 + i), price: 1 }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json(history))
+    );
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MarketStockToFlowView />
+      </QueryClientProvider>
+    );
+
+    const label = await screen.findByText('Stock / annual issuance');
+    const value = label.parentElement?.textContent ?? '';
+    expect(value).toContain('Not available');
+    expect(value).not.toContain('\u2014');
+  });
+
   it('only offers to retry Bitcoin when a healthy comparison has no Bitcoin window', async () => {
     const prices = [
       [Date.UTC(2025, 0, 1), 23],

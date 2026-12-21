@@ -13,6 +13,10 @@ describe('btcLongHistoryQueryOptions', () => {
     vi.unstubAllGlobals();
   });
 
+  /**
+   * Answer the blockchain.info chart with a price that rises on every read,
+   * and the Kraken daily top-up with no candles. Returns the chart mock only.
+   */
   function stubChart() {
     const nowSeconds = Math.floor(Date.now() / 1000);
     let calls = 0;
@@ -20,7 +24,14 @@ describe('btcLongHistoryQueryOptions', () => {
       calls += 1;
       return Response.json({ values: [{ x: nowSeconds, y: 50_000 + calls }] });
     });
-    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url.startsWith('https://api.kraken.com/')
+          ? Response.json({ error: [], result: { XXBTZUSD: [], last: 0 } })
+          : fetchMock()
+      )
+    );
     return fetchMock;
   }
 

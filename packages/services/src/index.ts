@@ -291,6 +291,9 @@ export {
 } from './btc-history-config.js';
 export {
   BTC_HISTORY_DAILY_WINDOW_MS,
+  appendDailyCloses,
+  topUpBtcLongHistory,
+  type ToppedUpBtcHistory,
   fetchBtcLongHistory,
   buildBtcLongHistory,
   normalizeBlockchainInfoChart,
