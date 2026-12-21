@@ -193,8 +193,6 @@ async function stubSolanaRpc(page: Page, fixture: SolanaFixture): Promise<void> 
   });
 }
 
-const SOLANA_WEBKIT_SKIP = 'CTE-364: page.route mocks do not reach the Solana RPC reads in WebKit.';
-
 const SYNC_CONFIGURED =
   typeof process.env.NEXT_PUBLIC_SUPABASE_URL === 'string' &&
   process.env.NEXT_PUBLIC_SUPABASE_URL !== '';
@@ -279,19 +277,16 @@ defineStep(/^the Phantom extension is installed$/, async ({ page }) => {
 
 defineStep(
   /^the Solana account holds SOL, a token position and one past transfer$/,
-  async ({ page, testInfo }) => {
-    testInfo.skip(testInfo.project.name === 'webkit', SOLANA_WEBKIT_SKIP);
+  async ({ page }) => {
     await stubSolanaRpc(page, { holdsTokens: true });
   }
 );
 
-defineStep(/^the Solana account holds no tokens$/, async ({ page, testInfo }) => {
-  testInfo.skip(testInfo.project.name === 'webkit', SOLANA_WEBKIT_SKIP);
+defineStep(/^the Solana account holds no tokens$/, async ({ page }) => {
   await stubSolanaRpc(page, { holdsTokens: false });
 });
 
-defineStep(/^the Solana reads are being rate limited$/, async ({ page, testInfo }) => {
-  testInfo.skip(testInfo.project.name === 'webkit', SOLANA_WEBKIT_SKIP);
+defineStep(/^the Solana reads are being rate limited$/, async ({ page }) => {
   // 429 is the one status the services layer separates from a fault — it maps
   // to `rate-limited`, which the Tokens panel renders as "come back shortly"
   // rather than "the read failed". See fetch-wrapper.ts and retry.ts.

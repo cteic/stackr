@@ -53,24 +53,35 @@ async function mockEsplora(page: Page) {
 }
 
 test('a Bitcoin activity row opens the in-app transaction page', async ({ page, browserName }) => {
-  test.skip(
-    browserName === 'webkit',
-    'CTE-364: page.route mocks do not reach this request in WebKit.'
-  );
   test.slow();
   await mockEsplora(page);
   await page.goto('/wallet/add');
-  await page.getByRole('textbox', { name: 'Label' }).fill('Watched wallet');
-  await page.getByRole('textbox', { name: 'Address' }).fill(ME);
-  await page.getByRole('button', { name: 'Add Wallet' }).click();
+  // WebKit can take the input before React hydrates the form, and the form then
+  // submits empty state and stays put. Clear, fill and submit again until it
+  // leaves: React ignores a fill that does not change the value it last saw.
+  await expect(async () => {
+    for (const { name, value } of [
+      { name: 'Label', value: 'Watched wallet' },
+      { name: 'Address', value: ME },
+    ]) {
+      const field = page.getByRole('textbox', { name });
+      await field.clear();
+      await field.fill(value);
+    }
+    await page.getByRole('button', { name: 'Add Wallet' }).click();
+    await expect(page).not.toHaveURL(/\/wallet\/add/, { timeout: 5_000 });
+  }).toPass({ timeout: 30_000 });
   await expect(page.getByRole('heading', { name: 'Recent activity' })).toBeVisible();
 
   const row = page.getByRole('link', { name: /Received/ }).first();
   await expect(row).toBeVisible();
   const before = await row.evaluate((element) => getComputedStyle(element).boxShadow);
   // Navigate with the keyboard rather than asserting the CSS class.
+  // WebKit on macOS, like Safari by default, tabs past links. Option+Tab
+  // reaches them, as it does for a Safari user.
+  const nextFocus = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
   for (let step = 0; step < 60; step++) {
-    await page.keyboard.press('Tab');
+    await page.keyboard.press(nextFocus);
     if (await row.evaluate((element) => document.activeElement === element)) break;
   }
   await expect(row).toBeFocused();
