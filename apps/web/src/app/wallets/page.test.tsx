@@ -1,4 +1,4 @@
-import { DEMO_BTC_ADDRESS, DEMO_WALLETS } from '@/lib/demo-portfolio';
+import { DEMO_WALLETS } from '@/lib/demo-portfolio';
 import { btcUnitAtom, hideBalanceAtom } from '@/lib/settings-store';
 import { connectedAddressesAtom, loadDemoWalletsAtom, walletsAtom } from '@/lib/wallet-store';
 import type { Wallet } from '@stackr/models';
@@ -158,9 +158,10 @@ feature('wallets page', () => {
     then('the sample balance is shown from the local fixture', () =>
       expect(screen.getByText('1.42500000 BTC')).toBeTruthy()
     );
-    then('no demo address was passed to the balance query', () =>
-      expect(balances.requested).not.toContain(DEMO_BTC_ADDRESS)
-    );
+    then('no demo address was passed to the balance query', () => {
+      expect(DEMO_WALLETS.length).toBeGreaterThan(1);
+      DEMO_WALLETS.forEach((wallet) => expect(balances.requested).not.toContain(wallet.address));
+    });
   });
 
   scenario('the Bitcoin unit and the balance mask are honoured', () => {

@@ -1,6 +1,6 @@
 import { DEMO_WALLETS } from '@/lib/demo-portfolio';
 import { hideBalanceAtom } from '@/lib/settings-store';
-import { loadDemoWalletsAtom, walletsAtom } from '@/lib/wallet-store';
+import { connectedAddressesAtom, loadDemoWalletsAtom, walletsAtom } from '@/lib/wallet-store';
 import type { Activity, Wallet } from '@stackr/models';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { getDefaultStore } from 'jotai';
@@ -65,6 +65,7 @@ function rows(): HTMLElement[] {
 afterEach(() => {
   cleanup();
   store.set(walletsAtom, []);
+  store.set(connectedAddressesAtom, {});
   store.set(hideBalanceAtom, false);
   setFeed([]);
   feed.refresh.mockReset();
@@ -79,6 +80,31 @@ feature('activity page', () => {
         '/wallet/add'
       );
       expect(screen.queryByRole('group', { name: 'Direction' })).toBeNull();
+    });
+  });
+
+  scenario('a connected Bitcoin address alone is a source of activity', () => {
+    given('nothing watched, one connected Bitcoin address and a feed with entries', () => {
+      store.set(connectedAddressesAtom, { btc: [BTC_ADDRESS] });
+      setFeed([entry(0), entry(1)]);
+      render(<ActivityPage />);
+    });
+    then('the rows and the filter show, and the empty state does not', () => {
+      expect(rows()).toHaveLength(2);
+      expect(screen.getByRole('group', { name: 'Direction' })).toBeTruthy();
+      expect(screen.queryByText('No activity to show')).toBeNull();
+    });
+  });
+
+  scenario('a connected Stacks address still loading is not an empty state', () => {
+    given('nothing watched, one connected Stacks address and a loading feed', () => {
+      store.set(connectedAddressesAtom, { stx: ['SP2J6ZY48GV1EZ5V2V5RB9MP66SW86PYKKNRV9EJ7'] });
+      setFeed([], 'loading');
+      render(<ActivityPage />);
+    });
+    then('loading is announced in place of the empty state', () => {
+      expect(screen.getByRole('status', { name: 'Loading activity' })).toBeTruthy();
+      expect(screen.queryByText('No activity to show')).toBeNull();
     });
   });
 
@@ -244,6 +270,49 @@ feature('activity page', () => {
     });
     when('Retry is pressed', () => fireEvent.click(screen.getByRole('button', { name: 'Retry' })));
     then('the feed is asked to refresh once', () => expect(feed.refresh).toHaveBeenCalledTimes(1));
+  });
+
+  scenario('rows kept after a failed refresh are not called sample entries', () => {
+    given('a watched wallet whose earlier rows outlive a failed refresh', () => {
+      store.set(walletsAtom, [WALLET]);
+      setFeed([entry(0), entry(1)], 'error');
+      render(<ActivityPage />);
+    });
+    then('the alert says the rows may be out of date and offers a retry', () => {
+      const alert = screen.getByRole('alert');
+      expect(alert.textContent).toContain('could not be refreshed');
+      expect(alert.textContent).toContain('may be out of date');
+      expect(alert.textContent).not.toContain('sample entries');
+      expect(within(alert).getByRole('button', { name: 'Retry' })).toBeTruthy();
+      expect(rows()).toHaveLength(2);
+    });
+  });
+
+  scenario('a failed load with only sample rows says they are samples', () => {
+    given('the demo wallets and a feed that failed', () => {
+      store.set(loadDemoWalletsAtom, DEMO_WALLETS);
+      setFeed([], 'error');
+      render(<ActivityPage />);
+    });
+    then('the alert calls the rows sample entries, not stale ones', () => {
+      const alert = screen.getByRole('alert');
+      expect(alert.textContent).toContain('The rows below are sample entries only.');
+      expect(alert.textContent).not.toContain('out of date');
+    });
+  });
+
+  scenario('a failed refresh with both kinds of row tells them apart', () => {
+    given('the demo wallets, a watched wallet with earlier rows and a failed feed', () => {
+      store.set(loadDemoWalletsAtom, DEMO_WALLETS);
+      store.set(walletsAtom, [...store.get(walletsAtom), WALLET]);
+      setFeed([entry(0)], 'error');
+      render(<ActivityPage />);
+    });
+    then('the alert says live rows may be stale and Demo rows are samples', () => {
+      const alert = screen.getByRole('alert');
+      expect(alert.textContent).toContain('may be out of date');
+      expect(alert.textContent).toContain('Rows marked Demo are sample entries.');
+    });
   });
 
   scenario('sample wallets list their sample rows with a Demo mark', () => {
