@@ -313,6 +313,16 @@
   outline-offset: 3px;
 }
 
+/* Cut-corner controls clip their own outline, so the focus ring sits inside. */
+.theme-afterlight .afterlight-cut {
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%);
+}
+
+.theme-afterlight .afterlight-cut:focus-visible {
+  outline: 3px solid var(--color-background);
+  outline-offset: -6px;
+}
+
 .theme-afterlight [data-afterlight-motion='paused'] [data-afterlight-fx] {
   animation-play-state: paused;
   transition: none;
