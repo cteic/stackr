@@ -1,6 +1,5 @@
 'use client';
 
-import { AfterlightLanding } from '@/components/afterlight/afterlight-landing';
 import { DemoNotice } from '@/components/demo-notice';
 import { FirstRunHero } from '@/components/first-run-hero';
 import { Header } from '@/components/header';
@@ -51,6 +50,11 @@ const Collectibles = dynamic(() =>
 );
 const LiquidationHealth = dynamic(() =>
   import('@/components/liquidation-health').then((module) => module.LiquidationHealth)
+);
+
+// Only a visitor on the Afterlight palette with nothing saved loads the landing.
+const AfterlightLanding = dynamic(() =>
+  import('@/components/afterlight/afterlight-landing').then((module) => module.AfterlightLanding)
 );
 
 const PortfolioBreakdown = dynamic(() =>
