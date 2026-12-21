@@ -1,7 +1,7 @@
 {
   "name": "Stackr",
   "short_name": "Stackr",
-  "description": "Multi-chain portfolio tracker for BTC, STX, ETH, and SOL",
+  "description": "Multi-chain portfolio tracker for BTC, STX, ETH, SOL and SUI",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0d0d0d",

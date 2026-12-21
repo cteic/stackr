@@ -3,7 +3,7 @@ import { Github } from 'lucide-react';
 import Link from 'next/link';
 
 const FOOTER_LINK_CLASS =
-  'flex items-center gap-1.5 rounded-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
+  'flex min-h-6 items-center gap-1.5 rounded-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
 
 /**
  * Every page renders its own <Header /> then a <main> of whatever height its
@@ -30,7 +30,7 @@ export function Footer() {
           </Link>
         ))}
         <a
-          href="https://github.com/pete-watters/stackr"
+          href="https://github.com/cteic/stackr"
           target="_blank"
           rel="noreferrer"
           className={FOOTER_LINK_CLASS}

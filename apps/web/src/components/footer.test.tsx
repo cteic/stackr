@@ -17,7 +17,7 @@ feature('footer', () => {
     });
     then('it links out to the source repository', () => {
       const link = screen.getByRole('link', { name: /source/i });
-      expect(link.getAttribute('href')).toBe('https://github.com/pete-watters/stackr');
+      expect(link.getAttribute('href')).toBe('https://github.com/cteic/stackr');
     });
     then(
       'the source link has a focus-visible ring so keyboard users can see where they are',
