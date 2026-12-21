@@ -6,7 +6,7 @@ import type { Metadata } from 'next';
 export const metadata: Metadata = pageMetadata({
   title: 'Add a Wallet: Watch BTC, ETH, STX, SOL or SUI | Stackr',
   description:
-    'Add any Bitcoin, Ethereum, Stacks, Solana or Sui address to watch. The address is validated before it is saved, and the list stays in your browser and is never uploaded.',
+    'Add any Bitcoin, Ethereum, Stacks, Solana or Sui address to watch. The address is validated before it is saved. The list stays in your browser, never uploaded.',
   path: '/wallet/add',
 });
 

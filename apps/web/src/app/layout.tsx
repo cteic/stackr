@@ -85,7 +85,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`dark ${fontVars}`} suppressHydrationWarning>
+    <html lang="en" className={`dark theme-terminal ${fontVars}`} suppressHydrationWarning>
       <body className="flex min-h-screen flex-col">
         <JsonLd schema={organizationSchema(siteUrl)} />
         <JsonLd schema={webSiteSchema(siteUrl)} />

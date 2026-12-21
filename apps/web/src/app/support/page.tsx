@@ -8,7 +8,7 @@ import type { Metadata } from 'next';
 export const metadata: Metadata = pageMetadata({
   title: `Support | ${SITE_NAME}`,
   description:
-    'Get help with stackr.ie and the Stackr Wallet app: contact support and read answers on connecting wallets, alerts, non-custodial keys, deleting your account and recovery phrases.',
+    'Help with stackr.ie and Stackr Wallet: contact support, answers on connecting wallets, alerts, non-custodial keys, deleting your account and recovery phrases.',
   path: '/support',
 });
 

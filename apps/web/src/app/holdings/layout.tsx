@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 export const metadata: Metadata = pageMetadata({
   title: 'Holdings: Cash, Stocks and Gold Beside Your Wallets | Stackr',
   description:
-    'Hold cash, stock positions and physical gold next to your on-chain balances. Stackr totals every position in one currency, so net worth is one number, not five apps.',
+    'Cash, stock positions and physical gold next to your on-chain balances. Stackr totals every position in one currency, so net worth is one number, not five apps.',
   path: '/holdings',
 });
 

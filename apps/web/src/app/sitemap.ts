@@ -12,6 +12,7 @@ const PUBLIC_ROUTES = [
   '/holdings',
   '/holdings/add',
   '/market',
+  '/trade',
   '/stock-to-flow',
   '/collectibles',
   '/wallet/add',

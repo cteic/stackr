@@ -23,6 +23,7 @@ currency code.
 - [Holdings](https://stackr.ie/holdings): cash, stock and physical-gold positions held beside on-chain balances
 - [Add a holding](https://stackr.ie/holdings/add): record a cash, stock or gold position
 - [Markets](https://stackr.ie/market): live prices, 24-hour change and a streaming Kraken order book
+- [Trade](https://stackr.ie/trade): Hyperliquid perpetual markets with a live order book and candles; paper mode is the default and is simulated, with no real funds
 - [Bitcoin stock-to-flow](https://stackr.ie/stock-to-flow): Bitcoin price on a log scale against its stock-to-flow ratio, with STX, ETH and SOL to compare
 - [Collectibles](https://stackr.ie/collectibles): Stacks SIP-9 NFTs with media previews and floor-price estimates
 - [Add a wallet](https://stackr.ie/wallet/add): start watching a BTC, STX, ETH, SOL or SUI address
