@@ -4,8 +4,9 @@ import { RainCanvas } from '@/components/afterlight/rain-canvas';
 import { Change, CutButton, CutLink, OUTLINE_CLASS } from '@/components/tour/tour-ui';
 import { DEMO_CASH_HOLDING, DEMO_GOLD_HOLDING, DEMO_WALLETS } from '@/lib/demo-portfolio';
 import { loadDemoHoldingsAtom } from '@/lib/holdings-store';
-import { formatEuroCents, MASK, TOUR_FIXTURE } from '@/lib/tour/tour-model';
-import { tourStateAtom, tourViewAtom } from '@/lib/tour/tour-store';
+import { hideBalanceAtom } from '@/lib/settings-store';
+import { deriveTour, formatEuroCents, MASK, TOUR_FIXTURE } from '@/lib/tour/tour-model';
+import { tourStateAtom } from '@/lib/tour/tour-store';
 import { loadDemoWalletsAtom } from '@/lib/wallet-store';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import { Pause, Play, ScanEye, SquareTerminal, Wallet } from 'lucide-react';
@@ -60,7 +61,8 @@ export function AfterlightLanding() {
   const [paused, setPaused] = useState(false);
   const lensButton = useRef<HTMLButtonElement>(null);
   const [tour, dispatch] = useAtom(tourStateAtom);
-  const view = useAtomValue(tourViewAtom);
+  const hideBalance = useAtomValue(hideBalanceAtom);
+  const view = deriveTour({ ...tour, masked: tour.masked || hideBalance });
   const loadWallets = useSetAtom(loadDemoWalletsAtom);
   const loadHoldings = useSetAtom(loadDemoHoldingsAtom);
 

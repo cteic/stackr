@@ -286,6 +286,8 @@ export interface TourView {
   chartSummary: string;
   holdings: TourHolding[];
   activity: TourActivityRow[];
+  /** Every event, whatever the Activity filter says. A wallet's history reads this. */
+  allActivity: TourActivityRow[];
   answer: TourAnswer;
   receiptLabel: string;
 }
@@ -438,6 +440,7 @@ export function deriveTour(state: TourState): TourView {
       },
     ],
     activity: filtered.map((event) => activityRow(event, state)),
+    allActivity: events.map((event) => activityRow(event, state)),
     answer: buildAnswer(state, btcSats, totalCents),
     receiptLabel: state.receipt
       ? 'Undo demo deposit'
