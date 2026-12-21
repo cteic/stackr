@@ -103,11 +103,13 @@ test.describe('Afterlight first visit', () => {
     await expect(page.getByRole('button', { name: /motion/ })).toHaveCount(0);
     await page.getByRole('button', { name: /Agent lens/ }).click();
     await expect(page.getByTestId('lens-readout')).toBeVisible();
-    expect(
-      await page
-        .locator('[data-afterlight-fx]')
-        .evaluate((element) => getComputedStyle(element).animationName)
-    ).toBe('none');
+    await expect
+      .poll(() =>
+        page
+          .locator('[data-afterlight-fx]')
+          .evaluate((element) => getComputedStyle(element).animationName)
+      )
+      .toBe('none');
   });
 
   test('pausing the landing also stops the coin animation in the workspace', async ({ page }) => {
@@ -124,7 +126,9 @@ test.describe('Afterlight first visit', () => {
     await expect(page.getByText('Synthetic demo portfolio')).toBeVisible();
     const coin = page.getByRole('main').locator('.chain-coin').first();
     await expect(coin).toBeVisible();
-    expect(await coin.evaluate((element) => getComputedStyle(element).animationName)).toBe('none');
+    await expect
+      .poll(() => coin.evaluate((element) => getComputedStyle(element).animationName))
+      .toBe('none');
   });
 
   test('without a pause the coins keep their animation in Afterlight', async ({ page }) => {
@@ -133,9 +137,9 @@ test.describe('Afterlight first visit', () => {
     await page.getByRole('button', { name: 'Load demo portfolio' }).click();
     const coin = page.getByRole('main').locator('.chain-coin').first();
     await expect(coin).toBeVisible();
-    expect(await coin.evaluate((element) => getComputedStyle(element).animationName)).toBe(
-      'chain-coin-bob'
-    );
+    await expect
+      .poll(() => coin.evaluate((element) => getComputedStyle(element).animationName))
+      .toBe('chain-coin-bob');
   });
 
   test('on another theme the Reduced setting stops the coins and the default leaves them', async ({
@@ -146,9 +150,9 @@ test.describe('Afterlight first visit', () => {
     const coin = page.getByRole('main').locator('.chain-coin').first();
     await expect(coin).toBeVisible();
     await expect(page.locator('html')).toHaveClass(/theme-terminal/);
-    expect(await coin.evaluate((element) => getComputedStyle(element).animationName)).toBe(
-      'chain-coin-bob'
-    );
+    await expect
+      .poll(() => coin.evaluate((element) => getComputedStyle(element).animationName))
+      .toBe('chain-coin-bob');
 
     await page.goto('/settings');
     await page
@@ -157,7 +161,9 @@ test.describe('Afterlight first visit', () => {
       .click();
     await page.goto('/');
     await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduced');
-    expect(await coin.evaluate((element) => getComputedStyle(element).animationName)).toBe('none');
+    await expect
+      .poll(() => coin.evaluate((element) => getComputedStyle(element).animationName))
+      .toBe('none');
   });
 
   test('loading the full sample from the landing opens the workspace with its demo label', async ({
