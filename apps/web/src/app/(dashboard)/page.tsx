@@ -322,7 +322,7 @@ export default function DashboardPage() {
                 <span>Some balances or quotes are unavailable. Totals exclude missing values.</span>
                 <button
                   type="button"
-                  className="cursor-pointer font-medium text-primary underline underline-offset-4"
+                  className="afterlight-control cursor-pointer font-medium text-primary underline underline-offset-4"
                   onClick={() => {
                     if (missingPrices) void retryPrices();
                     if (missingStocks) void retryStockQuotes();
