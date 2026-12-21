@@ -124,9 +124,13 @@ export function parseKrakenOhlc(payload: unknown): Candle[] {
  * is the one still forming, so its high, low, close and volume change until
  * its interval ends.
  */
-export async function fetchOhlc(chain: Chain, interval: CandleInterval): Promise<Candle[]> {
+export async function fetchOhlc(
+  chain: Chain,
+  interval: CandleInterval,
+  signal?: AbortSignal
+): Promise<Candle[]> {
   const url = `${KRAKEN_OHLC_URL}?pair=${KRAKEN_USD_PAIR[chain]}&interval=${KRAKEN_INTERVAL_MINUTES[interval]}`;
-  const res = await safeFetch(url);
+  const res = await safeFetch(url, { signal });
 
   return parseKrakenOhlc(await res.json());
 }

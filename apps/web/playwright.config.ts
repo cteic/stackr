@@ -23,6 +23,11 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${port}`,
     trace: 'on-first-retry',
+    // The app registers a service worker that claims the page. In WebKit, a
+    // request from a page that a service worker controls skips page.route, so
+    // the mocks miss it and the test reads live data. No e2e test needs the
+    // worker, so block it in every browser.
+    serviceWorkers: 'block',
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
