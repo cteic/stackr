@@ -313,6 +313,50 @@
   outline-offset: 3px;
 }
 
+/* Landing scene. Every layer sits on one 1672 x 941 stage that is scaled to
+   cover its container and cropped once, so the lens overlay stays registered
+   to the courier at any size. */
+.theme-afterlight .afterlight-scene {
+  container-type: size;
+}
+
+.theme-afterlight .afterlight-stage {
+  --stage-w: max(100cqw, calc(100cqh * 1672 / 941));
+  --stage-h: calc(var(--stage-w) * 941 / 1672);
+  position: absolute;
+  width: var(--stage-w);
+  height: var(--stage-h);
+  left: calc((100cqw - var(--stage-w)) * var(--stage-x, 0.88));
+  top: calc((100cqh - var(--stage-h)) * var(--stage-y, 0.2));
+  background: url('/afterlight/courier.webp') center / 100% 100% no-repeat;
+}
+
+@media (max-width: 639px) {
+  .theme-afterlight .afterlight-stage {
+    --stage-x: 0.91;
+    --stage-y: 0.15;
+  }
+}
+
+.theme-afterlight .afterlight-lens-layer {
+  position: absolute;
+  left: 52.632%;
+  top: 0;
+  width: 47.368%;
+  height: 60.574%;
+  background: url('/afterlight/lens.webp') center / 100% 100% no-repeat;
+  animation: afterlight-wipe 470ms ease-out both;
+}
+
+@keyframes afterlight-wipe {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
 /* Cut-corner controls clip their own outline, so the focus ring sits inside. */
 .theme-afterlight .afterlight-cut {
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%);
@@ -323,8 +367,9 @@
   outline-offset: -6px;
 }
 
+/* Paused shows the finished still, never a frozen first frame. */
 .theme-afterlight [data-afterlight-motion='paused'] [data-afterlight-fx] {
-  animation-play-state: paused;
+  animation: none;
   transition: none;
 }
 

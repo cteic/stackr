@@ -7,6 +7,7 @@ import { TOUR_PERIOD_LABELS, TOUR_PERIODS } from '@/lib/tour/tour-model';
 import { tourStateAtom, tourViewAtom } from '@/lib/tour/tour-store';
 import { useAtom, useAtomValue } from 'jotai';
 import { ChevronRight } from 'lucide-react';
+import Image from 'next/image';
 import Link from 'next/link';
 
 export default function TourPortfolioPage() {
@@ -74,13 +75,13 @@ export default function TourPortfolioPage() {
           href="/demo/agent"
           className="afterlight-control flex min-w-0 items-stretch bg-popover transition-colors duration-150 hover:bg-secondary xl:flex-col"
         >
-          <img
+          <Image
+            unoptimized
             src="/afterlight/agent.webp"
             alt=""
             width={680}
             height={652}
             loading="lazy"
-            decoding="async"
             className="w-28 shrink-0 object-cover object-top sm:w-40 xl:aspect-[3/2] xl:w-full"
           />
           <span className="flex flex-1 items-center justify-between gap-3 p-5">

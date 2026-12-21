@@ -5,6 +5,7 @@ import { Change, OUTLINE_CLASS, PageHead, Panel, Segmented } from '@/components/
 import { formatEuroCents, TOUR_FIXTURE, tourCandles, tourDepth } from '@/lib/tour/tour-model';
 import { tourStateAtom } from '@/lib/tour/tour-store';
 import { useAtom } from 'jotai';
+import Image from 'next/image';
 import Link from 'next/link';
 
 export default function TourMarketsPage() {
@@ -71,7 +72,8 @@ export default function TourMarketsPage() {
             </dl>
           </Panel>
           <div className="flex min-w-0 items-center gap-4 border border-border bg-card p-4">
-            <img
+            <Image
+              unoptimized
               src="/afterlight/bull.svg"
               alt=""
               width={320}

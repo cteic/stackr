@@ -1,6 +1,7 @@
 'use client';
 
 import { CustomThemeStyle } from '@/components/custom-theme-style';
+import { FIRST_VISIT_THEME } from '@/lib/first-visit';
 import { ThemeProvider as NextThemesProvider } from 'next-themes';
 import type { ReactNode } from 'react';
 
@@ -8,7 +9,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   return (
     <NextThemesProvider
       attribute="class"
-      defaultTheme="terminal"
+      defaultTheme={FIRST_VISIT_THEME}
       themes={['terminal', 'kraken', 'leather', 'onyx', 'afterlight', 'custom']}
       value={{
         terminal: 'theme-terminal',

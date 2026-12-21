@@ -12,6 +12,7 @@ import {
 } from '@stackr/ui';
 import { useAtom } from 'jotai';
 import { ChevronRight, Ellipsis, Eye, EyeOff, LogOut } from 'lucide-react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
@@ -42,13 +43,14 @@ export function TourShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="theme-afterlight flex min-h-dvh flex-1 flex-col bg-background font-sans text-foreground">
-      <header className="sticky top-0 z-30 flex min-h-[62px] items-center gap-3 border-b border-border bg-card px-4 lg:min-h-[78px] lg:px-8">
+      <header className="sticky top-0 z-30 flex min-h-[62px] items-center gap-2 border-b border-border bg-card px-3 sm:gap-3 sm:px-4 lg:min-h-[78px] lg:px-8">
         <Link
           href="/demo"
           aria-label="Stackr tour, Portfolio"
           className="afterlight-control shrink-0"
         >
-          <img
+          <Image
+            unoptimized
             src="/afterlight/stackr.svg"
             alt=""
             width={155}
@@ -102,7 +104,8 @@ export function TourShell({ children }: { children: ReactNode }) {
             className="afterlight-control inline-flex min-h-11 cursor-pointer items-center gap-2 border border-input px-3 text-sm font-bold transition-colors duration-150 hover:bg-secondary"
           >
             <LogOut aria-hidden className="h-4 w-4" />
-            Exit<span className="hidden sm:inline"> tour</span>
+            <span className="max-[359px]:sr-only">Exit</span>
+            <span className="hidden sm:inline">tour</span>
           </button>
         </div>
       </header>
@@ -148,13 +151,13 @@ export function TourShell({ children }: { children: ReactNode }) {
             href="/demo/agent"
             className="afterlight-control mt-auto block bg-popover transition-colors duration-150 hover:bg-secondary"
           >
-            <img
+            <Image
+              unoptimized
               src="/afterlight/agent.webp"
               alt=""
               width={680}
               height={652}
               loading="lazy"
-              decoding="async"
               className="aspect-[7/5] w-full object-cover object-top"
             />
             <span className="block p-4">
