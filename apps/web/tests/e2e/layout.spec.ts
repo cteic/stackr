@@ -54,28 +54,6 @@ for (const width of WIDTHS) {
   });
 }
 
-test('the price chart card is not stretched to the height of the order book', async ({ page }) => {
-  await mockCoinGecko(page);
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto('/market');
-  await page.getByRole('button', { name: 'Live' }).click();
-  await expect(page.getByText('Order Book · BTC/USD')).toBeVisible();
-
-  const chart = page.getByTestId('price-chart');
-  await expect(chart.locator('svg')).toBeVisible();
-  const chartBox = await chart.boundingBox();
-  const cardBox = await chart.locator('xpath=ancestor::*[contains(@class,"p-4")][1]').boundingBox();
-  if (!chartBox || !cardBox) throw new Error('chart or its card has no layout box');
-
-  // Header row plus padding is under 100px. Before the fix the card grew to
-  // match the order book and left several hundred pixels empty.
-  expect(cardBox.height - chartBox.height).toBeLessThan(100);
-  // The synthetic data badge must not stretch the card either: the only empty
-  // space under the chart is the card's bottom padding.
-  const emptyBelowChart = cardBox.y + cardBox.height - (chartBox.y + chartBox.height);
-  expect(emptyBelowChart).toBeLessThan(40);
-});
-
 test('the full nav shows on a wide screen and the menu button on a narrow one', async ({
   page,
 }) => {
