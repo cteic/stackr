@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.4.1](https://github.com/cteic/stackr/compare/v0.4.0...v0.4.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **deps:** pin plist to a release without the parser recursion flaw ([c2eb224](https://github.com/cteic/stackr/commit/c2eb2243b9cad825f2f2d32f81a1c8b6f02cc05e))
+* **deps:** pin plist to a release without the parser recursion flaw ([664e031](https://github.com/cteic/stackr/commit/664e031eee3dd6ddbbb141752757b1768916e230))
+* **web:** per-page link previews, canonical URLs and crawler files ([9b8c1ba](https://github.com/cteic/stackr/commit/9b8c1ba366febcefa3ccffa39f25d8f855296f15))
+* **web:** stop the sign-in callback exchanging the magic-link code twice ([f2a9368](https://github.com/cteic/stackr/commit/f2a936875ab35cb033963ed6b4d4496c4ac7b7d1))
+
 ## [0.4.0](https://github.com/cteic/stackr/compare/v0.3.0...v0.4.0) (2026-12-21)
 
 
