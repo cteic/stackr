@@ -1,6 +1,7 @@
 'use client';
 
 import { btcCloses, type TourHolding } from '@/lib/tour/tour-model';
+import { useTourHistory } from '@/lib/tour/use-tour-market';
 import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 
@@ -10,6 +11,12 @@ import { Change, Coin } from './tour-ui';
 const STX_SHAPE = [122, 121, 122.3, 121, 121, 119, 118, 120, 119, 120.5, 120];
 
 export function HoldingRows({ holdings }: { holdings: readonly TourHolding[] }) {
+  // The sparklines draw the last day of real prices once they load.
+  const { history } = useTourHistory('day', true);
+  const shape = {
+    btc: history?.btcMicroEur ?? btcCloses('day'),
+    stx: history?.stxMicroEur ?? STX_SHAPE,
+  };
   return (
     <ul className="divide-y divide-border border-y border-border">
       {holdings.map((holding) => (
@@ -26,10 +33,7 @@ export function HoldingRows({ holdings }: { holdings: readonly TourHolding[] }) 
               </span>
             </span>
             <span className="ml-4 hidden items-center gap-4 md:flex">
-              <Sparkline
-                series={holding.asset === 'btc' ? btcCloses('day') : STX_SHAPE}
-                up={holding.changePercent >= 0}
-              />
+              <Sparkline series={shape[holding.asset]} up={holding.changePercent >= 0} />
               <Change percent={holding.changePercent} />
             </span>
             <span className="ml-auto min-w-0 text-right">

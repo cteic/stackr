@@ -2,17 +2,33 @@
 
 import { HoldingRows } from '@/components/tour/holding-rows';
 import { AllocationRing, ValueChart } from '@/components/tour/tour-charts';
-import { CutButton, PageHead, Panel, Segmented } from '@/components/tour/tour-ui';
-import { TOUR_PERIOD_LABELS, TOUR_PERIODS } from '@/lib/tour/tour-model';
-import { tourStateAtom, tourViewAtom } from '@/lib/tour/tour-store';
-import { useAtom, useAtomValue } from 'jotai';
+import { CutButton, FeedTag, PageHead, Panel, Segmented } from '@/components/tour/tour-ui';
+import { TOUR_PERIOD_LABELS, TOUR_PERIODS, type TourFeedStatus } from '@/lib/tour/tour-model';
+import { tourStateAtom } from '@/lib/tour/tour-store';
+import { useTourView } from '@/lib/tour/use-tour-market';
+import { useAtom } from 'jotai';
 import { ChevronRight } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 
+/** What the chart footnote says about the figures above it. */
+function valueNote(priceStatus: TourFeedStatus, historyStatus: TourFeedStatus): string {
+  if (priceStatus === 'pending') return 'Sample balances at sample prices until live prices load.';
+  if (priceStatus === 'failed') {
+    return 'Sample balances at sample prices. The live price lookup did not answer.';
+  }
+  if (historyStatus === 'live') {
+    return 'Sample balances at live EUR prices. The chart replays real prices over the range.';
+  }
+  if (historyStatus === 'failed') {
+    return 'Sample balances at live EUR prices. The chart is a sample shape: price history did not load.';
+  }
+  return 'Sample balances at live EUR prices. The chart is a sample shape until price history loads.';
+}
+
 export default function TourPortfolioPage() {
   const [state, dispatch] = useAtom(tourStateAtom);
-  const view = useAtomValue(tourViewAtom);
+  const view = useTourView({ history: true });
   const btc = view.holdings[0];
 
   return (
@@ -43,7 +59,11 @@ export default function TourPortfolioPage() {
               >
                 {view.total}
               </p>
-              <p className="afterlight-amount mt-2 text-sm text-success">{view.marketChange}</p>
+              <p
+                className={`afterlight-amount mt-2 text-sm ${view.masked || view.marketUp ? 'text-success' : 'text-destructive'}`}
+              >
+                {view.marketChange}
+              </p>
               {view.depositNote !== '' && (
                 <p
                   className="afterlight-amount mt-1 text-sm text-warning"
@@ -66,9 +86,10 @@ export default function TourPortfolioPage() {
           <div className="mt-4">
             <ValueChart series={view.seriesCents} summary={view.chartSummary} />
           </div>
-          <p className="mt-2 font-mono text-xs text-muted-foreground">
-            Sample portfolio value at fixed example prices. Not a live quote.
-          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2 font-mono text-xs text-muted-foreground">
+            <FeedTag status={view.priceStatus} subject="prices" />
+            <p data-testid="tour-value-note">{valueNote(view.priceStatus, view.historyStatus)}</p>
+          </div>
         </Panel>
 
         <Link

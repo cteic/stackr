@@ -3,10 +3,17 @@ import { expect, test, type Page } from '@playwright/test';
 import { loadDemoPortfolio, openLanding } from './fixtures/landing';
 import { STORED_THEMES, storeTheme } from './fixtures/stored-theme';
 import { storeDemoWallet } from './fixtures/stored-wallets';
+import {
+  blockTourMarket,
+  isTourMarketRequest,
+  LIVE_TOTAL,
+  serveTourMarket,
+} from './fixtures/tour-market';
 
-// The two-asset tour is a sample held in memory. It must not ask any wallet,
-// price or model endpoint for anything: not another origin, not the app's own
-// API proxies or its MCP route.
+// The two-asset tour holds sample balances in memory. The only requests it
+// may make are public market data lookups for BTC and STX prices, which carry
+// no address. It must not ask any wallet or model endpoint for anything: not
+// another origin, not the app's own API proxies or its MCP route.
 function recordDataRequests(page: Page): string[] {
   const requests: string[] = [];
   page.on('request', (request) => {
@@ -14,10 +21,18 @@ function recordDataRequests(page: Page): string[] {
     const appOrigin = new URL(page.url() === 'about:blank' ? request.url() : page.url()).origin;
     const isData =
       url.origin !== appOrigin || url.pathname.startsWith('/api/') || url.pathname === '/mcp';
-    if (isData && !url.protocol.startsWith('data')) requests.push(`${request.method()} ${url}`);
+    if (isData && !url.protocol.startsWith('data') && !isTourMarketRequest(url)) {
+      requests.push(`${request.method()} ${url}`);
+    }
   });
   return requests;
 }
+
+// Unless a test serves fixed market data, the tour's market sources fail, so
+// every figure is the labelled sample and stays the same from run to run.
+test.beforeEach(async ({ page }) => {
+  await blockTourMarket(page);
+});
 
 async function chooseAfterlight(page: Page) {
   await page.addInitScript(() => {
@@ -662,10 +677,12 @@ test.describe('Afterlight tour', () => {
     page,
   }) => {
     await page.goto('/demo/markets');
-    await expect(page.getByRole('img', { name: /Illustrative BTC\/EUR candles/ })).toBeVisible();
+    await expect(page.getByRole('img', { name: /Sample BTC\/EUR candles/ })).toBeVisible();
     await page.getByRole('button', { name: 'Depth' }).click();
     await expect(page.getByRole('img', { name: /Sample BTC\/EUR order book depth/ })).toBeVisible();
-    await expect(page.getByText('Sample order book. Not a live book.')).toBeVisible();
+    await expect(page.getByTestId('tour-chart-note')).toHaveText(
+      /^Sample order book around the current price/
+    );
 
     await page.goto('/demo/labs');
     await page.getByRole('button', { name: 'Receipt' }).click();
@@ -674,6 +691,67 @@ test.describe('Afterlight tour', () => {
       'href',
       '/labs/lightning'
     );
+  });
+});
+
+test.describe('Afterlight tour market data', () => {
+  test('with live market data, sample balances are valued at the live price on every screen', async ({
+    page,
+  }) => {
+    await serveTourMarket(page);
+    const requests = recordDataRequests(page);
+    const market: string[] = [];
+    page.on('request', (request) => {
+      const url = new URL(request.url());
+      if (isTourMarketRequest(url)) market.push(url.toString());
+    });
+
+    await page.goto('/demo');
+    await expect(total(page)).toHaveText(LIVE_TOTAL);
+    await expect(page.getByTestId('tour-value-note')).toHaveText(
+      'Sample balances at live EUR prices. The chart replays real prices over the range.'
+    );
+    await expect(page.getByTestId('feed-tag').first()).toHaveText('Live prices');
+
+    await page.getByRole('button', { name: /Simulate \+25,000 sats/ }).click();
+    await expect(total(page)).toHaveText('€137,522.50');
+    await expect(page.getByTestId('tour-deposit-note')).toHaveText(
+      '+€22.50 deposit, counted separately'
+    );
+
+    await page.goto('/demo/markets');
+    const book = page.getByRole('region', { name: 'Order book' });
+    await expect(book.getByText('€89,990.12')).toBeVisible();
+    await expect(book.getByText('€90,000.62')).toBeVisible();
+    await expect(book.getByText('€10.50')).toBeVisible();
+    await expect(
+      page.getByRole('img', { name: /BTC\/EUR candles for the last 24 hours/ })
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Depth' }).click();
+    await expect(page.getByTestId('tour-chart-note')).toHaveText(
+      'Live Kraken BTC/EUR order book, best ten levels each side.'
+    );
+    await expect(page.getByText(/Not a live/)).toHaveCount(0);
+
+    await page.goto('/demo/agent');
+    await page.getByRole('button', { name: "What's the spread?" }).click();
+    await expect(page.getByTestId('tour-answer')).toHaveText(
+      'The highest bid is €89,990.12. The lowest ask is €90,000.62. The spread is €10.50.'
+    );
+
+    expect(requests).toEqual([]);
+    expect(market.length).toBeGreaterThan(0);
+    for (const url of market) expect(url).not.toMatch(/address|wallet/i);
+  });
+
+  test('when the market lookups fail, the tour shows the sample and says so', async ({ page }) => {
+    await page.goto('/demo');
+    await expect(page.getByTestId('tour-value-note')).toHaveText(
+      'Sample balances at sample prices. The live price lookup did not answer.',
+      { timeout: 15_000 }
+    );
+    await expect(total(page)).toHaveText('€136,200');
+    await expect(page.getByTestId('feed-tag').first()).toHaveText('Sample prices');
   });
 });
 

@@ -2,19 +2,21 @@
 
 import { Eyebrow, PageHead, Panel } from '@/components/tour/tour-ui';
 import { TOUR_PROMPTS, TOUR_QUESTIONS } from '@/lib/tour/tour-model';
-import { tourStateAtom, tourViewAtom } from '@/lib/tour/tour-store';
+import { tourStateAtom } from '@/lib/tour/tour-store';
+import { useTourView } from '@/lib/tour/use-tour-market';
 import { cn } from '@stackr/ui';
-import { useAtom, useAtomValue } from 'jotai';
+import { useAtom } from 'jotai';
 
 const SOURCE_LABEL = {
   'wallet-read': 'Sample wallet reads',
   'local-activity': 'Local activity list',
   'sample-book': 'Sample order book',
+  'live-book': 'Live order book',
 } as const;
 
 export default function TourAgentPage() {
   const [state, dispatch] = useAtom(tourStateAtom);
-  const { answer } = useAtomValue(tourViewAtom);
+  const { answer } = useTourView({ book: state.question === 'spread' });
 
   return (
     <>
@@ -44,8 +46,9 @@ export default function TourAgentPage() {
             })}
           </div>
           <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-            These replies are worked out in this tab from the sample. No model is called and no
-            request leaves the page. The agent can read. It cannot move funds, sign or pay.
+            These replies are worked out in this tab from the sample balances and public market
+            data. No model is called, no wallet is read and no address is sent. The agent can read.
+            It cannot move funds, sign or pay.
           </p>
         </Panel>
         <Panel accent label="Answer">
