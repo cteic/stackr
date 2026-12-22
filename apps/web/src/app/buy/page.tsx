@@ -5,12 +5,13 @@ import { SwappedDemoCheckout } from '@/components/swapped-demo-checkout';
 import { Segmented } from '@/components/tour/tour-ui';
 import { SWAPPED_FRAME_ALLOW, SWAPPED_FRAME_ORIGINS } from '@/lib/swapped-ramp';
 import { walletsAtom } from '@/lib/wallet-store';
-import { findRampAsset, RAMP_ASSETS } from '@stackr/features/ramp';
+import { findRampAsset, parseBuyQuery, RAMP_ASSETS } from '@stackr/features/ramp';
 import { chainMeta } from '@stackr/models';
 import { Button, Callout, Card, NonCustodialNotice } from '@stackr/ui';
 import { useAtomValue } from 'jotai';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useState } from 'react';
 
 const ASSET_OPTIONS = RAMP_ASSETS.map(({ code, label }) => ({ value: code, label }));
 const DEFAULT_ASSET = RAMP_ASSETS[0];
@@ -31,17 +32,44 @@ function readCheckout(payload: unknown): Checkout | null {
   return SWAPPED_FRAME_ORIGINS.includes(new URL(url).origin) ? { mode: 'live', url } : null;
 }
 
-export default function BuyPage() {
+/** A place the purchase can be delivered: a tracked wallet, or the address a link carried. */
+interface Destination {
+  id: string;
+  label: string;
+  address: string;
+}
+
+const LINKED_DESTINATION_ID = 'linked';
+
+function BuyFlow() {
   const wallets = useAtomValue(walletsAtom);
-  const [assetCode, setAssetCode] = useState(DEFAULT_ASSET?.code ?? '');
+  // The extension and the native app open this page with ?asset=&address= for
+  // one of their own addresses. Anyone can write such a link, so it is parsed
+  // and validated, never trusted.
+  const linked = parseBuyQuery(useSearchParams());
+  const [assetCode, setAssetCode] = useState(linked.asset?.code ?? DEFAULT_ASSET?.code ?? '');
   const [chosenWalletId, setChosenWalletId] = useState<string | null>(null);
   const [checkout, setCheckout] = useState<Checkout | null>(null);
   const [failed, setFailed] = useState(false);
   const [starting, setStarting] = useState(false);
 
   const asset = findRampAsset(assetCode) ?? DEFAULT_ASSET;
-  const eligible = asset ? wallets.filter((wallet) => wallet.chain === asset.chain) : [];
-  const wallet = eligible.find(({ id }) => id === chosenWalletId) ?? eligible[0];
+  const tracked: Destination[] = asset
+    ? wallets.filter((wallet) => wallet.chain === asset.chain)
+    : [];
+  const linkedAddress = linked.asset?.chain === asset?.chain ? linked.address : undefined;
+  const linkedMatch = tracked.find(
+    ({ address }) => address.toLowerCase() === linkedAddress?.toLowerCase()
+  );
+  // A linked address the visitor does not track could be someone else's, so it
+  // is offered but never chosen for them: they must pick it themselves.
+  const untracked: Destination | undefined =
+    linkedAddress !== undefined && !linkedMatch
+      ? { id: LINKED_DESTINATION_ID, label: 'Address from your link', address: linkedAddress }
+      : undefined;
+  const eligible = untracked ? [untracked, ...tracked] : tracked;
+  const preselected = untracked ? undefined : (linkedMatch ?? tracked[0]);
+  const wallet = eligible.find(({ id }) => id === chosenWalletId) ?? preselected;
   const chainName = asset ? chainMeta[asset.chain].name : '';
 
   function chooseAsset(code: string) {
@@ -127,6 +155,13 @@ export default function BuyPage() {
             )}
           </fieldset>
 
+          {untracked && (
+            <Callout variant="warning" className="mt-4">
+              The first address came from the link that opened this page. Check it is yours before
+              you choose it. Crypto sent to the wrong address cannot be recovered.
+            </Callout>
+          )}
+
           <p className="mt-4 text-xs text-muted-foreground">
             Swapped sells the crypto, takes the payment and may ask you to verify your identity.
             Stackr sends Swapped the receiving address above and nothing else. Swapped sets the
@@ -174,5 +209,14 @@ export default function BuyPage() {
 
       <NonCustodialNotice className="mt-4" />
     </NarrowPage>
+  );
+}
+
+export default function BuyPage() {
+  // useSearchParams suspends during prerender, so the flow sits in a boundary.
+  return (
+    <Suspense>
+      <BuyFlow />
+    </Suspense>
   );
 }

@@ -103,6 +103,16 @@ export default function PrivacyPage() {
         </p>
       </LegalSection>
 
+      <LegalSection title="Buying crypto">
+        <p>
+          The Buy page opens a checkout run by Swapped. When you press Continue, Stackr sends
+          Swapped the one receiving address you picked so the purchase can be delivered to it.
+          Swapped, not Stackr, collects your payment details and any identity documents, and handles
+          them under its own privacy policy. Stackr does not see or store them, and never holds your
+          funds.
+        </p>
+      </LegalSection>
+
       <LegalSection title="Analytics">
         <p>
           Stackr uses PostHog for product analytics, and only if you opt in. There is no session

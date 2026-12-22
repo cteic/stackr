@@ -10,6 +10,11 @@ import BuyPage from './page';
 
 const { given, when, then, and } = bdd;
 
+let query = '';
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(query),
+}));
+
 vi.mock('@/components/narrow-page', () => ({
   NarrowPage: ({ children }: { children: ReactNode }) => <main>{children}</main>,
 }));
@@ -47,7 +52,10 @@ function sentBody(fetchMock: ReturnType<typeof stubRoute>): unknown {
 const pressContinue = () =>
   fireEvent.click(screen.getByRole('button', { name: 'Continue to Swapped' }));
 
-beforeEach(() => store.set(walletsAtom, []));
+beforeEach(() => {
+  query = '';
+  store.set(walletsAtom, []);
+});
 
 afterEach(() => {
   cleanup();
@@ -152,5 +160,62 @@ feature('buy page', () => {
         )
       )
     );
+  });
+
+  scenario('a link from the extension offers its address but does not choose it', async () => {
+    const linkedAddress = '0x52908400098527886e0f7030069857d2e4169ee7';
+    given('a link for ETH to an address this browser does not track', () => {
+      query = `asset=ETH_ETHEREUM&address=${linkedAddress}`;
+    });
+    const fetchMock = stubRoute(() => Response.json({ mode: 'demo' }));
+    when('the page opens', () => render(<BuyPage />));
+    then('ETH is the chosen asset and the address is listed with a warning', () => {
+      expect(screen.getByRole('button', { name: 'ETH' }).getAttribute('aria-pressed')).toBe('true');
+      expect(screen.getByText(linkedAddress)).toBeTruthy();
+      expect(screen.getByText(/Check it is yours/)).toBeTruthy();
+    });
+    and('nothing is selected, so Continue is disabled', () => {
+      expect(screen.getByRole('radio', { name: /Address from your link/ })).toHaveProperty(
+        'checked',
+        false
+      );
+      expect(screen.getByRole('button', { name: 'Continue to Swapped' })).toHaveProperty(
+        'disabled',
+        true
+      );
+    });
+    when('the visitor picks the linked address and continues', () => {
+      fireEvent.click(screen.getByRole('radio', { name: /Address from your link/ }));
+      pressContinue();
+    });
+    await screen.findByText(/No payment is taken/);
+    then('that address is the one sent', () =>
+      expect(sentBody(fetchMock)).toEqual({ asset: 'ETH_ETHEREUM', address: linkedAddress })
+    );
+  });
+
+  scenario('a link to an address already tracked selects that wallet with no warning', () => {
+    given('two tracked Bitcoin wallets and a link to the second', () => {
+      store.set(walletsAtom, [BTC_COLD, BTC_HOT]);
+      query = `asset=BTC_BITCOIN&address=${BTC_HOT.address}`;
+    });
+    when('the page opens', () => render(<BuyPage />));
+    then('the second wallet is selected and there is no warning', () => {
+      expect(screen.getByRole('radio', { name: /Hot wallet/ })).toHaveProperty('checked', true);
+      expect(screen.queryByText(/Check it is yours/)).toBeNull();
+      expect(screen.queryByRole('radio', { name: /Address from your link/ })).toBeNull();
+    });
+  });
+
+  scenario('a link with an address from the wrong chain is ignored', () => {
+    given('a link for BTC carrying an Ethereum address', () => {
+      store.set(walletsAtom, [BTC_COLD]);
+      query = 'asset=BTC_BITCOIN&address=0x52908400098527886e0f7030069857d2e4169ee7';
+    });
+    when('the page opens', () => render(<BuyPage />));
+    then('only the tracked wallet is offered', () => {
+      expect(screen.getAllByRole('radio')).toHaveLength(1);
+      expect(screen.getByRole('radio', { name: /Cold storage/ })).toHaveProperty('checked', true);
+    });
   });
 });
