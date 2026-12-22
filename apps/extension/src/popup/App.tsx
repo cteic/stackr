@@ -18,6 +18,7 @@ import { PENDING_STORAGE_KEY } from '../storage-keys.js';
 import { ExtensionActivityPanel } from './activity-panel.js';
 import { mergeChainActivity, type ActivityFilter } from './activity-view.js';
 import { ApprovalsPanel } from './approvals-panel.js';
+import { BuyLink } from './buy-link.js';
 import { errorMessage, sendPopupCommand } from './popup-client.js';
 import { SendPanel, type SendCommands } from './send-panel.js';
 import { CHAIN_COLORS, styles, truncateMiddle } from './styles.js';
@@ -558,6 +559,7 @@ function ReceiveView({ account, copied, onCopy, onBack }: ReceiveViewProps) {
           Back
         </button>
       </div>
+      <BuyLink chain={account.chain} address={account.address} />
     </div>
   );
 }

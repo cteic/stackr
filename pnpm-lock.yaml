@@ -117,6 +117,9 @@ importers:
 
   apps/extension:
     dependencies:
+      '@stackr/features':
+        specifier: workspace:*
+        version: link:../../packages/features
       '@stackr/models':
         specifier: workspace:*
         version: link:../../packages/models
