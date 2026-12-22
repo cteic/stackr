@@ -108,6 +108,86 @@ test.describe('Afterlight first visit', () => {
     await expect(total(page)).toHaveText('€136,200');
   });
 
+  test('the stored Reduced setting shows the still with no rain', async ({ page }) => {
+    await chooseAfterlight(page);
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        'stackr-settings',
+        JSON.stringify({ state: { motion: 'reduced' }, version: 3 })
+      );
+    });
+    await page.goto('/');
+    await expect(page.getByRole('link', { name: 'Motion reduced in Settings' })).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduced');
+    await expect(page.getByRole('region', { name: 'Get started' }).locator('canvas')).toHaveCount(
+      0
+    );
+    await expect(page.getByRole('button', { name: /motion/ })).toHaveCount(0);
+    await page.getByRole('button', { name: /Agent lens/ }).click();
+    await expect(page.getByTestId('lens-readout')).toBeVisible();
+    await expect
+      .poll(() =>
+        page
+          .locator('[data-afterlight-fx]')
+          .evaluate((element) => getComputedStyle(element).animationName)
+      )
+      .toBe('none');
+  });
+
+  test('pausing the landing also stops the coin animation in the workspace', async ({ page }) => {
+    await chooseAfterlight(page);
+    await page.goto('/');
+    await expect(page.getByRole('region', { name: 'Get started' }).locator('canvas')).toHaveCount(
+      1
+    );
+    await page.getByRole('button', { name: 'Pause motion' }).click();
+    await expect(page.getByRole('region', { name: 'Get started' }).locator('canvas')).toHaveCount(
+      0
+    );
+    await page.getByRole('button', { name: 'Load demo portfolio' }).click();
+    await expect(page.getByText('Synthetic demo portfolio')).toBeVisible();
+    const coin = page.getByRole('main').locator('.chain-coin').first();
+    await expect(coin).toBeVisible();
+    await expect
+      .poll(() => coin.evaluate((element) => getComputedStyle(element).animationName))
+      .toBe('none');
+  });
+
+  test('without a pause the coins keep their animation in Afterlight', async ({ page }) => {
+    await chooseAfterlight(page);
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Load demo portfolio' }).click();
+    const coin = page.getByRole('main').locator('.chain-coin').first();
+    await expect(coin).toBeVisible();
+    await expect
+      .poll(() => coin.evaluate((element) => getComputedStyle(element).animationName))
+      .toBe('chain-coin-bob');
+  });
+
+  test('on another theme the Reduced setting stops the coins and the default leaves them', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Load demo portfolio' }).click();
+    const coin = page.getByRole('main').locator('.chain-coin').first();
+    await expect(coin).toBeVisible();
+    await expect(page.locator('html')).toHaveClass(/theme-terminal/);
+    await expect
+      .poll(() => coin.evaluate((element) => getComputedStyle(element).animationName))
+      .toBe('chain-coin-bob');
+
+    await page.goto('/settings');
+    await page
+      .getByRole('group', { name: 'Motion' })
+      .getByRole('button', { name: 'Reduced' })
+      .click();
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduced');
+    await expect
+      .poll(() => coin.evaluate((element) => getComputedStyle(element).animationName))
+      .toBe('none');
+  });
+
   test('loading the full sample from the landing opens the workspace with its demo label', async ({
     page,
   }) => {

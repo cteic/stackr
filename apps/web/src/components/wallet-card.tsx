@@ -1,10 +1,12 @@
 'use client';
 
 import { ChainCoin } from '@/components/chain-coin';
+import { formatBalanceAmount } from '@/lib/btc-unit';
 import { isDemoWallet } from '@/lib/demo-portfolio';
 import { useEnsName } from '@/lib/ens-queries';
 import { isEthAddress } from '@/lib/eth-address';
 import { maskFiat } from '@/lib/mask-fiat';
+import type { BtcUnit } from '@/lib/settings-store';
 import { walletHref } from '@/lib/wallet-href';
 import { createPortfolioRowView } from '@stackr/features';
 import type { Balance, Currency, Price, Wallet } from '@stackr/models';
@@ -23,6 +25,7 @@ interface WalletCardProps {
   currency?: Currency;
   connected?: boolean;
   hideBalance?: boolean;
+  btcUnit?: BtcUnit;
 }
 
 export function WalletCard({
@@ -35,6 +38,7 @@ export function WalletCard({
   currency = 'usd',
   connected = false,
   hideBalance = false,
+  btcUnit = 'btc',
 }: WalletCardProps) {
   const view = createPortfolioRowView({
     wallet,
@@ -74,7 +78,7 @@ export function WalletCard({
           titleRight={
             isLoading ? (
               <Skeleton width={80} height="1.25em" />
-            ) : view.symbolText !== null ? (
+            ) : balance ? (
               <div className="flex items-center gap-2.5">
                 {sparklineData && sparklineData.length >= 2 && (
                   <span className="hidden sm:block" title="Asset price · 7 days">
@@ -82,7 +86,7 @@ export function WalletCard({
                   </span>
                 )}
                 <span className="font-mono text-sm tabular-nums text-foreground">
-                  {maskFiat(view.symbolText, hideBalance)}
+                  {maskFiat(formatBalanceAmount(balance, btcUnit), hideBalance)}
                 </span>
               </div>
             ) : (

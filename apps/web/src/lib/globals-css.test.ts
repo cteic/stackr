@@ -107,3 +107,36 @@ describe('apps/web/src/app/globals.css scrollbar theme tokens', () => {
     expect(tokenContrast(theme, hoverToken)).toBeGreaterThan(tokenContrast(theme, thumbToken));
   });
 });
+
+describe('motion rules', () => {
+  /** Every selector list whose rule body is exactly `animation: none;`. */
+  function stillSelectors(): string {
+    return [...css.matchAll(/([^{}]+)\{\s*animation: none;\s*(?:transition: none;\s*)?\}/g)]
+      .map((match) => (match[1] ?? '').replace(/\s+/g, ' ').trim())
+      .join(' || ');
+  }
+
+  it('lets the stored Reduced setting stop the coins in every theme', () => {
+    expect(stillSelectors()).toContain(":root[data-motion='reduced'] .chain-coin");
+  });
+
+  it('lets the stored Reduced setting stop the Afterlight scene effects', () => {
+    expect(stillSelectors()).toContain(
+      ":root[data-motion='reduced'] .theme-afterlight [data-afterlight-fx]"
+    );
+  });
+
+  it('ties the pause control to the coins only under the Afterlight class', () => {
+    const selectors = stillSelectors();
+    expect(selectors).toContain(':root[data-motion-paused].theme-afterlight .chain-coin');
+    const pausedRules = [...css.matchAll(/^[^{}\n]*data-motion-paused[^{}\n]*$/gm)].map(
+      (match) => match[0]
+    );
+    expect(pausedRules.length).toBeGreaterThan(0);
+    pausedRules.forEach((selector) => expect(selector).toContain('.theme-afterlight'));
+  });
+
+  it('leaves the default coin animation in place for every theme', () => {
+    expect(ruleBody('.chain-coin')).toContain('animation: chain-coin-bob');
+  });
+});

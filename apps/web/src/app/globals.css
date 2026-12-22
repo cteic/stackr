@@ -380,6 +380,12 @@
   }
 }
 
+:root[data-motion='reduced'] .theme-afterlight [data-afterlight-fx],
+:root[data-motion='reduced'].theme-afterlight [data-afterlight-fx] {
+  animation: none;
+  transition: none;
+}
+
 @layer base {
   *,
   *::before,
@@ -536,6 +542,32 @@
   .chain-coin:hover .chain-coin-face {
     transform: none;
   }
+}
+
+/* The stored Motion setting. `data-motion="reduced"` on the root does what the
+   system preference above does, in every theme, for anyone who chose it. */
+:root[data-motion='reduced'] .chain-coin {
+  animation: none;
+}
+:root[data-motion='reduced'] .chain-coin-face {
+  transition: none;
+}
+:root[data-motion='reduced'] .chain-coin:hover .chain-coin-face {
+  transform: none;
+}
+
+/* The landing's pause control. It stops the coins too, in Afterlight only. */
+:root[data-motion-paused].theme-afterlight .chain-coin,
+:root[data-motion-paused] .theme-afterlight .chain-coin {
+  animation: none;
+}
+:root[data-motion-paused].theme-afterlight .chain-coin-face,
+:root[data-motion-paused] .theme-afterlight .chain-coin-face {
+  transition: none;
+}
+:root[data-motion-paused].theme-afterlight .chain-coin:hover .chain-coin-face,
+:root[data-motion-paused] .theme-afterlight .chain-coin:hover .chain-coin-face {
+  transform: none;
 }
 
 @utility page-shell {

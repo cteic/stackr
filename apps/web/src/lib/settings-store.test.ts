@@ -4,9 +4,11 @@ import { beforeEach, expect, describe as feature, it as scenario } from 'vitest'
 import { bdd } from './bdd';
 import { defaultCustomTheme, THEME_SEEDS } from './custom-theme';
 import {
+  btcUnitAtom,
   currencyAtom,
   customThemeAtom,
   hideBalanceAtom,
+  motionAtom,
   rehydrateSettings,
   resetCustomThemeAtom,
   setCustomThemeBaseAtom,
@@ -206,5 +208,125 @@ feature('settings — derived atom subscriptions', () => {
     );
     when('the settings are rehydrated', () => rehydrateSettings(store));
     then('balances are shown', () => expect(store.get(hideBalanceAtom)).toBe(false));
+  });
+});
+
+feature('settings: Bitcoin unit and motion', () => {
+  beforeEach(() => {
+    localStorage.removeItem('stackr-settings');
+    rehydrateSettings(store);
+  });
+
+  scenario('a browser with nothing stored gets the defaults', () => {
+    then('Bitcoin is shown in BTC', () => expect(store.get(btcUnitAtom)).toBe('btc'));
+    then('motion follows the system', () => expect(store.get(motionAtom)).toBe('system'));
+  });
+
+  scenario('a blob written before the fields existed keeps its three fields', () => {
+    given('a version 2 blob with a currency, a theme base and a hidden flag', () =>
+      localStorage.setItem(
+        'stackr-settings',
+        JSON.stringify({
+          state: {
+            currency: 'eur',
+            customTheme: { base: 'kraken', tokens: { background: '#123456' } },
+            hideBalance: true,
+          },
+          version: 2,
+        })
+      )
+    );
+    when('the store rehydrates', () => rehydrateSettings(store));
+    then('the new fields take their defaults', () => {
+      expect(store.get(btcUnitAtom)).toBe('btc');
+      expect(store.get(motionAtom)).toBe('system');
+    });
+    then('the currency, theme and hidden flag are untouched', () => {
+      expect(store.get(currencyAtom)).toBe('eur');
+      expect(store.get(customThemeAtom).base).toBe('kraken');
+      expect(store.get(customThemeAtom).tokens.background).toBe('#123456');
+      expect(store.get(hideBalanceAtom)).toBe(true);
+    });
+    store.set(hideBalanceAtom, false);
+  });
+
+  scenario('values outside the lists fall back without resetting the rest', () => {
+    given('a blob with an unknown unit and a non-string motion', () =>
+      localStorage.setItem(
+        'stackr-settings',
+        JSON.stringify({
+          state: { currency: 'jpy', hideBalance: true, btcUnit: 'mbtc', motion: 1 },
+          version: 3,
+        })
+      )
+    );
+    when('the store rehydrates', () => rehydrateSettings(store));
+    then('both fields return to their defaults', () => {
+      expect(store.get(btcUnitAtom)).toBe('btc');
+      expect(store.get(motionAtom)).toBe('system');
+    });
+    then('the valid fields beside them survive', () => {
+      expect(store.get(currencyAtom)).toBe('jpy');
+      expect(store.get(hideBalanceAtom)).toBe(true);
+    });
+    store.set(hideBalanceAtom, false);
+  });
+
+  scenario('chosen values survive a reload', () => {
+    when('sats and reduced motion are chosen', () => {
+      store.set(btcUnitAtom, 'sats');
+      store.set(motionAtom, 'reduced');
+    });
+    then('both reach persisted storage inside the same envelope', () => {
+      const persisted: { state: { btcUnit: string; motion: string }; version: number } = JSON.parse(
+        localStorage.getItem('stackr-settings') ?? '{}'
+      );
+      expect(persisted.state.btcUnit).toBe('sats');
+      expect(persisted.state.motion).toBe('reduced');
+      expect(persisted.version).toBe(3);
+    });
+    when('memory is cleared and the blob is read back', () => {
+      const raw = localStorage.getItem('stackr-settings') ?? '';
+      store.set(btcUnitAtom, 'btc');
+      store.set(motionAtom, 'system');
+      localStorage.setItem('stackr-settings', raw);
+      rehydrateSettings(store);
+    });
+    then('the choices are restored', () => {
+      expect(store.get(btcUnitAtom)).toBe('sats');
+      expect(store.get(motionAtom)).toBe('reduced');
+    });
+  });
+
+  scenario('an older build reading the newer blob still gets its three fields', () => {
+    given('a blob written by this build with every field set', () => {
+      store.set(currencyAtom, 'eur');
+      store.set(setCustomThemeBaseAtom, 'leather');
+      store.set(hideBalanceAtom, true);
+      store.set(btcUnitAtom, 'sats');
+      store.set(motionAtom, 'reduced');
+    });
+    then('the envelope state carries the three earlier fields unchanged', () => {
+      const persisted: {
+        state: { currency: string; customTheme: { base: string }; hideBalance: boolean };
+      } = JSON.parse(localStorage.getItem('stackr-settings') ?? '{}');
+      expect(persisted.state.currency).toBe('eur');
+      expect(persisted.state.customTheme.base).toBe('leather');
+      expect(persisted.state.hideBalance).toBe(true);
+    });
+    store.set(hideBalanceAtom, false);
+  });
+
+  scenario('changing the unit does not notify a currency subscriber', () => {
+    let currencyNotifications = 0;
+    const unsubscribe = store.sub(currencyAtom, () => {
+      currencyNotifications += 1;
+    });
+    when('the unit and motion change', () => {
+      store.set(btcUnitAtom, 'sats');
+      store.set(motionAtom, 'reduced');
+    });
+    then('the currency subscriber is left alone', () => expect(currencyNotifications).toBe(0));
+    unsubscribe();
   });
 });

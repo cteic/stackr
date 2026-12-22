@@ -32,7 +32,7 @@ import {
   sumGoldValue,
   type CryptoPosition,
 } from '@/lib/portfolio-aggregation';
-import { currencyAtom, hideBalanceAtom } from '@/lib/settings-store';
+import { btcUnitAtom, currencyAtom, hideBalanceAtom } from '@/lib/settings-store';
 import { useAfterlightActive } from '@/lib/use-afterlight-active';
 import { useSyntheticPriceSeeds } from '@/lib/use-synthetic-price-seeds';
 import { connectedAddressesAtom, walletsAtom } from '@/lib/wallet-store';
@@ -69,6 +69,7 @@ export default function DashboardPage() {
   const connectedAddresses = useAtomValue(connectedAddressesAtom);
   const currency = useAtomValue(currencyAtom);
   const hideBalance = useAtomValue(hideBalanceAtom);
+  const btcUnit = useAtomValue(btcUnitAtom);
   const allHoldings = useAtomValue(holdingsAtom);
   const demoHoldingIds = useAtomValue(demoHoldingIdsAtom);
   const afterlightActive = useAfterlightActive();
@@ -432,6 +433,7 @@ export default function DashboardPage() {
                     currency={currency}
                     connected={isConnectedWallet(connectedKeys, wallet)}
                     hideBalance={hideBalance}
+                    btcUnit={btcUnit}
                   />
                 );
               })}
