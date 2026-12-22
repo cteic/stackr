@@ -35,6 +35,7 @@ vi.mock('@/components/market-chart-grid', () => ({
     syntheticBook,
     noLiveFeed,
     marketList,
+    rangeControls,
   }: {
     isCrypto: boolean;
     chart: { currency: string };
@@ -42,9 +43,11 @@ vi.mock('@/components/market-chart-grid', () => ({
     syntheticBook?: boolean;
     noLiveFeed?: boolean;
     marketList?: React.ReactNode;
+    rangeControls?: React.ReactNode;
   }) => (
     <>
       {marketList}
+      {rangeControls}
       <output aria-label="Chart currency">{chart.currency}</output>
       <output aria-label="Flags">
         {JSON.stringify({ isCrypto, syntheticChart, syntheticBook, noLiveFeed })}

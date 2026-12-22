@@ -177,10 +177,6 @@ export function formatAxisTime(ms: number, days: number): string {
   return monthYear.format(ms);
 }
 
-export function getMarketChartColumnSpan(isCrypto: boolean): string {
-  return isCrypto ? 'lg:col-span-2' : 'lg:col-span-3';
-}
-
 export function getMarketChangeClass(changePct: number): string {
   return changePct >= 0 ? 'text-success' : 'text-destructive';
 }

@@ -3,23 +3,24 @@
 import type { OrderBook } from '@stackr/models';
 import { formatUsd } from '@stackr/services';
 import { Badge, Card } from '@stackr/ui';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 interface OrderbookProps {
   orderbook: OrderBook;
   synthetic?: boolean;
   /**
-   * Fill the height it is given on a wide screen: asks and bids each take
-   * half, showing as many levels as fit around the spread.
+   * Drawn inside a cockpit module, which carries the title and badge. On a
+   * wide screen it fills the module: asks and bids each take half, showing
+   * as many levels as fit around the spread.
    */
-  fill?: boolean;
+  embedded?: boolean;
 }
 
 export function SyntheticDataBadge() {
   return <Badge variant="warning">Synthetic data</Badge>;
 }
 
-/** Levels shown on each side, and the most a filled book shows on a wide screen. */
+/** Levels shown on each side, and the most an embedded book shows on a wide screen. */
 const LEVELS = 15;
 const FILL_LEVELS = 25;
 
@@ -50,7 +51,20 @@ function EmptySide({ side }: EmptySideProps) {
   );
 }
 
-export function Orderbook({ orderbook, synthetic = false, fill = false }: OrderbookProps) {
+interface FrameProps {
+  embedded: boolean;
+  children: ReactNode;
+}
+
+/** A card of its own, or a plain box that fills the module it sits in. */
+function Frame({ embedded, children }: FrameProps) {
+  if (embedded) {
+    return <div className="xl:flex xl:h-full xl:min-h-0 xl:flex-col">{children}</div>;
+  }
+  return <Card className="overflow-hidden">{children}</Card>;
+}
+
+export function Orderbook({ orderbook, synthetic = false, embedded = false }: OrderbookProps) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const [hoveredSide, setHoveredSide] = useState<'bid' | 'ask' | null>(null);
 
@@ -59,20 +73,22 @@ export function Orderbook({ orderbook, synthetic = false, fill = false }: Orderb
     orderbook.asks[orderbook.asks.length - 1]?.cumulativeAmount ?? 0
   );
 
-  const levels = fill ? FILL_LEVELS : LEVELS;
+  const levels = embedded ? FILL_LEVELS : LEVELS;
   const displayBids = orderbook.bids.slice(0, levels);
   const displayAsks = orderbook.asks.slice(0, levels);
   const thin = isThinOrderBook(orderbook);
-  // Levels past the usual count show only where a filled book has the room.
+  // Levels past the usual count show only where an embedded book has the room.
   const extraLevel = (index: number) => (index >= LEVELS ? 'hidden xl:grid' : 'grid');
-  const half = fill ? 'xl:flex xl:min-h-0 xl:flex-1 xl:flex-col xl:overflow-hidden' : '';
+  const half = embedded ? 'xl:flex xl:min-h-0 xl:flex-1 xl:flex-col xl:overflow-hidden' : '';
 
   return (
-    <Card className={`overflow-hidden ${fill ? 'xl:flex xl:h-full xl:flex-col' : ''}`}>
-      <div className="flex items-center justify-between gap-2 p-3 text-sm font-semibold border-b">
-        <span>Order Book · {orderbook.pair}</span>
-        {synthetic && <SyntheticDataBadge />}
-      </div>
+    <Frame embedded={embedded}>
+      {!embedded && (
+        <div className="flex items-center justify-between gap-2 p-3 text-sm font-semibold border-b">
+          <span>Order Book · {orderbook.pair}</span>
+          {synthetic && <SyntheticDataBadge />}
+        </div>
+      )}
       {thin && !synthetic && (
         <div className="border-b px-3 py-2">
           <ThinOrderBookNote />
@@ -158,6 +174,6 @@ export function Orderbook({ orderbook, synthetic = false, fill = false }: Orderb
           );
         })}
       </div>
-    </Card>
+    </Frame>
   );
 }

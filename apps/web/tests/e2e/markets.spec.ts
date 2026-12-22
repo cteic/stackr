@@ -102,13 +102,11 @@ test('fills a desktop window without scrolling the page, the chart taking most o
   }));
   expect(scroll).toEqual({ vertical: 0, horizontal: 0 });
 
-  const panel = await page.getByTestId('chart-panel').boundingBox();
+  const panel = await page.locator('[data-module="price"]').boundingBox();
   if (!panel) throw new Error('chart panel has no layout box');
   expect(panel.width).toBeGreaterThan(1440 * 0.6);
-  // The chart grows with the window past the 360px it keeps on a phone.
-  const svg = await page.getByTestId('price-chart').locator('svg').first().boundingBox();
-  if (!svg) throw new Error('price chart has no layout box');
-  expect(svg.height).toBeGreaterThan(380);
+  // The price module takes two of the three rows the window is split into.
+  expect(panel.height).toBeGreaterThan(900 * 0.5);
 });
 
 test('picks an asset from the list beside the chart', async ({ page }) => {
@@ -123,6 +121,33 @@ test('picks an asset from the list beside the chart', async ({ page }) => {
     'aria-pressed',
     'true'
   );
+});
+
+test('reorders modules from the keyboard and keeps the order after a reload', async ({ page }) => {
+  await mockCoinGecko(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/market');
+  const modules = page.locator('[data-module]');
+  await expect(modules.first()).toHaveAttribute('data-module', 'price');
+
+  const later = page.getByRole('button', { name: 'Move Price chart later' });
+  await later.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status').filter({ hasText: 'moved' })).toHaveText(
+    'Price chart moved to position 2 of 5'
+  );
+  const moved = ['book', 'price', 'depth', 'candles', 'stock-to-flow'];
+  await expect
+    .poll(() => modules.evaluateAll((all) => all.map((m) => m.getAttribute('data-module'))))
+    .toEqual(moved);
+
+  await page.reload();
+  await expect
+    .poll(() => modules.evaluateAll((all) => all.map((m) => m.getAttribute('data-module'))))
+    .toEqual(moved);
+
+  await page.getByRole('button', { name: 'Reset layout' }).click();
+  await expect(modules.first()).toHaveAttribute('data-module', 'price');
 });
 
 test('stacks the panels on a phone without sideways scroll', async ({ page }) => {
@@ -201,7 +226,7 @@ test('keeps the depth scale steady as nearby book levels change', async ({ page 
   });
   await page.goto('/market');
 
-  const depth = page.getByRole('region', { name: /Depth Chart/ });
+  const depth = page.getByRole('region', { name: /Depth Chart/ }).getByTestId('depth-chart');
   const midpoint = depth.locator('line');
   await expect(midpoint).toHaveAttribute('x1', /[0-9]/);
   await expect
@@ -271,11 +296,9 @@ test('shows Heikin Ashi candles with the preset studies and zoom controls', asyn
   await mockKrakenOhlc(page);
   await page.goto('/market');
 
-  await page
-    .getByRole('group', { name: 'Chart view' })
-    .getByRole('button', { name: 'Heikin Ashi' })
-    .click();
-
+  // Every view is its own module now: the candles load when scrolled to.
+  const candles = page.getByRole('region', { name: 'Heikin Ashi' });
+  await candles.scrollIntoViewIfNeeded();
   const chart = page.getByTestId('candle-chart');
   await expect(chart.locator('svg')).toBeVisible();
   for (const pane of ['volume', 'awesome', 'rsi']) {
@@ -288,9 +311,9 @@ test('shows Heikin Ashi candles with the preset studies and zoom controls', asyn
     .poll(() => chart.locator('[data-layer="candles"] rect').count())
     .toBeGreaterThan(candleCount);
   await expect(chart.getByText('Candles are quoted in USD.')).toBeVisible();
-  // The price-line controls belong to the other view.
-  await expect(page.getByRole('group', { name: 'Chart indicators' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: '24H' })).toBeHidden();
+  // The price-line controls belong to the price module.
+  await expect(candles.getByRole('group', { name: 'Chart indicators' })).toHaveCount(0);
+  await expect(candles.getByRole('button', { name: '24H' })).toHaveCount(0);
 
   await chart.getByRole('button', { name: '4H' }).click();
   await expect(chart.locator('svg')).toBeVisible();
@@ -301,10 +324,7 @@ test('shows the stock-to-flow chart for bitcoin with its not-a-forecast note', a
   await page.route('**/api/btc-history', (route) => route.fulfill({ json: mockBtcHistory }));
   await page.goto('/market');
 
-  await page
-    .getByRole('group', { name: 'Chart view' })
-    .getByRole('button', { name: 'Stock-to-Flow' })
-    .click();
+  await page.getByRole('region', { name: 'Stock-to-Flow' }).scrollIntoViewIfNeeded();
 
   const chart = page.getByTestId('stock-to-flow-chart');
   await expect(chart.getByRole('img', { name: /stock-to-flow model/ })).toBeVisible();

@@ -1,6 +1,5 @@
 'use client';
 
-import { AlternateChart, ChartViewSwitch } from '@/components/chart-view-switch';
 import { Header } from '@/components/header';
 import { MarketChartGrid } from '@/components/market-chart-grid';
 import { MarketList } from '@/components/market-list';
@@ -16,12 +15,12 @@ import {
   isRangeAllowed,
   toDataPoints,
 } from '@/lib/chart-assets';
-import { availableChartViews, resolveChartView, type ChartView } from '@/lib/chart-views';
 import {
   generateSyntheticHistoryForPrice,
   generateSyntheticPriceHistory,
 } from '@/lib/demo-portfolio';
 import { holdingsAtom } from '@/lib/holdings-store';
+import { supportedModules, useModuleOrder } from '@/lib/market-layout';
 import { currencyAtom } from '@/lib/settings-store';
 import { useLiveOrderbookFallback } from '@/lib/use-live-orderbook-fallback';
 import { useSyntheticPriceSeeds } from '@/lib/use-synthetic-price-seeds';
@@ -67,7 +66,6 @@ export default function MarketsPage() {
   const [mode, setMode] = useState<'mock' | 'live'>('live');
   // Invented prices are only ever shown on request, never by the book fallback.
   const [syntheticPrices, setSyntheticPrices] = useState(false);
-  const [requestedView, setRequestedView] = useState<ChartView>('price');
   const [selection, setSelection] = useState<PriceStudySelection>({
     bollinger: false,
     ema: false,
@@ -80,8 +78,7 @@ export default function MarketsPage() {
 
   const selected = findAsset(options, selectedId) ?? options[0];
   const range = CHART_RANGES.find((r) => r.days === rangeDays) ?? CHART_RANGES[1];
-  // A view the new asset does not support falls back to the price line.
-  const view = resolveChartView(requestedView, selected);
+  const { order, update: setOrder, reset: resetLayout } = useModuleOrder();
 
   // Stocks are daily-only — fall back off 24H whenever a stock becomes active.
   useEffect(() => {
@@ -195,6 +192,29 @@ export default function MarketsPage() {
   const first = points[0]?.y;
   const changePct = points.length > 1 && first && last ? ((last - first) / first) * 100 : undefined;
 
+  const rangeControls = (
+    <div role="group" aria-label="Time range" className="flex flex-wrap items-center gap-1">
+      {CHART_RANGES.map((r) => {
+        const allowed = selected ? isRangeAllowed(selected, r) : true;
+        const active = r.days === rangeDays;
+        return (
+          <button
+            key={r.label}
+            onClick={() => setRangeDays(r.days)}
+            disabled={!allowed}
+            className={`rounded-md border px-2.5 py-1 text-xs transition-colors ${
+              active
+                ? 'border-primary/30 bg-primary/15 text-primary'
+                : 'border-input bg-secondary text-muted-foreground hover:text-foreground'
+            } ${allowed ? 'cursor-pointer' : 'cursor-not-allowed opacity-40'}`}
+          >
+            {r.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+
   const cryptoOptions = options.filter((option) => option.kind === 'crypto');
   const tokenizedOptions = options.filter((option) => option.kind === 'tokenized');
   const stockOptions = options.filter((option) => option.kind === 'stock');
@@ -266,30 +286,13 @@ export default function MarketsPage() {
             </dl>
           )}
           <div className="flex flex-wrap items-center gap-2 xl:ml-auto">
-            <div
-              role="group"
-              aria-label="Time range"
-              className={`flex flex-wrap items-center gap-2 ${view === 'price' ? '' : 'hidden'}`}
+            <button
+              type="button"
+              onClick={resetLayout}
+              className="cursor-pointer rounded-md border border-input bg-secondary px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
             >
-              {CHART_RANGES.map((r) => {
-                const allowed = selected ? isRangeAllowed(selected, r) : true;
-                const active = r.days === rangeDays;
-                return (
-                  <button
-                    key={r.label}
-                    onClick={() => setRangeDays(r.days)}
-                    disabled={!allowed}
-                    className={`rounded-md border px-3 py-1.5 text-xs transition-colors ${
-                      active
-                        ? 'border-primary/30 bg-primary/15 text-primary'
-                        : 'border-input bg-secondary text-muted-foreground hover:text-foreground'
-                    } ${allowed ? 'cursor-pointer' : 'cursor-not-allowed opacity-40'}`}
-                  >
-                    {r.label}
-                  </button>
-                );
-              })}
-            </div>
+              Reset layout
+            </button>
             {hasKrakenFeed && (
               <button
                 onClick={() => showSynthetic(mode === 'live')}
@@ -323,22 +326,12 @@ export default function MarketsPage() {
               onSelect={setSelectedId}
             />
           }
-          viewSwitch={
-            <ChartViewSwitch
-              views={availableChartViews(selected)}
-              view={view}
-              onChange={setRequestedView}
-            />
-          }
-          alternateChart={
-            view === 'price' ? undefined : (
-              <AlternateChart
-                view={view}
-                chain={cryptoChain}
-                tokenizedSymbol={tokenizedAsset?.symbol}
-              />
-            )
-          }
+          modules={supportedModules(selected, { hasBook: hasKrakenFeed, noLiveFeed })}
+          order={order}
+          onOrderChange={setOrder}
+          candleChain={cryptoChain}
+          candleSymbol={tokenizedAsset?.symbol}
+          rangeControls={rangeControls}
           chart={{
             isLoading: syntheticHistory ? false : activeQuery.isLoading,
             isError: syntheticHistory ? false : activeQuery.isError,

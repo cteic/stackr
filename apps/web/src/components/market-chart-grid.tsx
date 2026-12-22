@@ -1,19 +1,35 @@
 'use client';
 
+import { MarketModule } from '@/components/market-module';
 import {
   isThinOrderBook,
   Orderbook,
   SyntheticDataBadge,
   ThinOrderBookNote,
 } from '@/components/orderbook';
-import { formatAxisTime, getMarketChartColumnSpan } from '@/lib/chart-assets';
+import { formatAxisTime } from '@/lib/chart-assets';
+import { moveModule, moveModuleTo, type MarketModuleId } from '@/lib/market-layout';
 import { useElementHeight } from '@/lib/use-element-height';
+import { useInView } from '@/lib/use-in-view';
 import type { DataPoint, PriceStudies, PriceStudySelection } from '@stackr/charts/core';
 import { DepthChart, PriceChart, RSI_PANE_HEIGHT } from '@stackr/charts/react';
-import type { Currency, OrderBook } from '@stackr/models';
+import type { Chain, Currency, OrderBook } from '@stackr/models';
 import { formatFiat } from '@stackr/services';
-import { Button, Callout, Card, Skeleton } from '@stackr/ui';
+import { Button, Callout, Skeleton } from '@stackr/ui';
+import dynamic from 'next/dynamic';
 import { useState, type ReactNode } from 'react';
+
+// The candle and stock-to-flow charts load only when their module scrolls
+// into view, so they cost nothing on first load.
+const MarketCandleView = dynamic(
+  () => import('@/components/market-candle-view').then((module) => module.MarketCandleView),
+  { ssr: false, loading: () => <Skeleton width="100%" height={600} /> }
+);
+const MarketStockToFlowView = dynamic(
+  () =>
+    import('@/components/market-stock-to-flow-view').then((module) => module.MarketStockToFlowView),
+  { ssr: false, loading: () => <Skeleton width="100%" height={460} /> }
+);
 
 /** Chart heights on a phone or tablet, where the page scrolls. */
 const CHART_HEIGHT = 360;
@@ -171,7 +187,11 @@ function DepthSlot({ orderbook, pair }: DepthSlotProps) {
   const [slot, setSlot] = useState<HTMLDivElement | null>(null);
   const height = useElementHeight(slot) ?? DEPTH_HEIGHT;
   return (
-    <div ref={setSlot} className="relative h-[260px] xl:h-auto xl:min-h-0 xl:flex-1">
+    <div
+      ref={setSlot}
+      data-testid="depth-chart"
+      className="relative h-[260px] xl:h-auto xl:min-h-0 xl:flex-1"
+    >
       <div className="absolute inset-0">
         {orderbook ? (
           <DepthChart
@@ -188,10 +208,45 @@ function DepthSlot({ orderbook, pair }: DepthSlotProps) {
   );
 }
 
+interface WhenInViewProps {
+  placeholderHeight: number;
+  children: ReactNode;
+}
+
+/** Mounts its children, and so their data requests, once they near the viewport. */
+function WhenInView({ placeholderHeight, children }: WhenInViewProps) {
+  const [element, setElement] = useState<HTMLDivElement | null>(null);
+  const seen = useInView(element);
+  return (
+    <div ref={setElement}>
+      {seen ? children : <Skeleton width="100%" height={placeholderHeight} />}
+    </div>
+  );
+}
+
+export const MODULE_NAMES: Record<MarketModuleId, string> = {
+  price: 'Price chart',
+  book: 'Order book',
+  depth: 'Depth chart',
+  candles: 'Heikin Ashi',
+  'stock-to-flow': 'Stock-to-Flow',
+};
+
+/** Desktop grid spans on twelve columns. Rows are a third of the window. */
+const MODULE_SPANS: Record<MarketModuleId, string> = {
+  price: 'xl:col-span-9 xl:row-span-2',
+  book: 'xl:col-span-3 xl:row-span-3',
+  depth: 'xl:col-span-9 xl:row-span-1',
+  candles: 'xl:col-span-6 xl:row-span-3',
+  'stock-to-flow': 'xl:col-span-6 xl:row-span-3',
+};
+const SOLE_MODULE_SPAN = 'xl:col-span-12 xl:row-span-3';
+
 interface MarketChartGridProps {
   chart: ChartBodyProps;
   selection: PriceStudySelection;
   onToggle: (study: keyof PriceStudySelection) => void;
+  /** The asset has a Kraken feed, so it has a book and a depth chart. */
   isCrypto: boolean;
   assetLabel?: string;
   pair: string;
@@ -202,19 +257,26 @@ interface MarketChartGridProps {
   syntheticBook?: boolean;
   /** The asset has no known live feed, so no order book is drawn. */
   noLiveFeed?: boolean;
-  /** Buttons that pick the chart view, drawn above the chart. */
-  viewSwitch?: ReactNode;
-  /** A chart to draw in place of the price line and its indicator controls. */
-  alternateChart?: ReactNode;
+  /** The modules this asset supports. */
+  modules: ReadonlySet<MarketModuleId>;
+  /** Every module in the user's order, shown or not. */
+  order: readonly MarketModuleId[];
+  onOrderChange: (order: MarketModuleId[]) => void;
+  /** The chain or tokenized symbol the candle module charts. */
+  candleChain?: Chain;
+  candleSymbol?: string;
+  /** The price module's range buttons. */
+  rangeControls?: ReactNode;
   /** A list of assets to pick from, drawn as a left column on a wide screen. */
   marketList?: ReactNode;
 }
 
 /**
- * The trading view. Phones and tablets stack the panels and scroll the page.
- * From the xl breakpoint it fills the space it is given: assets on the left,
- * the chart and depth chart in the middle, the order book on the right, with
- * each panel scrolling on its own.
+ * The markets cockpit. Every chart the asset supports is a module, shown at
+ * once in the user's order. Phones and tablets stack the modules in one
+ * column and scroll the page. From the xl breakpoint the modules sit on a
+ * grid that fills the window and scrolls on its own, with the asset list
+ * beside it.
  */
 export function MarketChartGrid({
   chart,
@@ -227,95 +289,166 @@ export function MarketChartGrid({
   syntheticChart = false,
   syntheticBook = false,
   noLiveFeed = false,
-  viewSwitch,
-  alternateChart,
+  modules,
+  order,
+  onOrderChange,
+  candleChain,
+  candleSymbol,
+  rangeControls,
   marketList,
 }: MarketChartGridProps) {
-  // The badge sits below the header so it never pushes the view switch onto
-  // a second header row.
-  const syntheticChartBadge = syntheticChart ? <SyntheticDataBadge /> : undefined;
-  const hasSideColumn = isCrypto || noLiveFeed;
-  const desktopColumns = hasSideColumn
-    ? 'xl:grid-cols-[13rem_minmax(0,1fr)_18rem]'
-    : 'xl:grid-cols-[13rem_minmax(0,1fr)]';
-  return (
-    <div
-      data-testid="market-terminal"
-      className={`grid grid-cols-1 items-start gap-4 lg:grid-cols-3 xl:min-h-0 xl:flex-[1_1_0px] xl:grid-rows-[minmax(0,1fr)] xl:items-stretch xl:gap-1.5 ${desktopColumns}`}
-    >
-      {marketList && <div className="hidden min-h-0 xl:flex xl:flex-col">{marketList}</div>}
+  const [announcement, setAnnouncement] = useState('');
+  const visible = order.filter((id) => modules.has(id));
 
-      <div
-        className={`flex min-w-0 flex-col gap-4 xl:col-span-1 xl:min-h-0 xl:gap-1.5 ${getMarketChartColumnSpan(hasSideColumn)}`}
-      >
-        <Card data-testid="chart-panel" className="flex flex-col p-4 xl:min-h-0 xl:flex-1 xl:p-3">
-          <div className="mb-3 flex flex-wrap items-center gap-3 xl:mb-2">
-            <div className="text-sm font-semibold">{assetLabel ?? '-'}</div>
-            {viewSwitch}
-          </div>
+  function announce(next: MarketModuleId[], id: MarketModuleId) {
+    const position = next.filter((item) => modules.has(item)).indexOf(id) + 1;
+    setAnnouncement(
+      `${MODULE_NAMES[id]} moved to position ${String(position)} of ${String(visible.length)}`
+    );
+  }
 
-          {alternateChart ? (
-            <div className="xl:min-h-0 xl:flex-1 xl:overflow-y-auto">
-              {syntheticChartBadge && <div className="mb-3">{syntheticChartBadge}</div>}
-              {alternateChart}
-            </div>
-          ) : (
+  function move(id: MarketModuleId, delta: -1 | 1) {
+    const next = moveModule(order, visible, id, delta);
+    onOrderChange(next);
+    announce(next, id);
+  }
+
+  function drop(dragged: MarketModuleId, target: MarketModuleId) {
+    const next = moveModuleTo(order, visible, dragged, target);
+    onOrderChange(next);
+    announce(next, dragged);
+  }
+
+  function span(id: MarketModuleId) {
+    return visible.length === 1 ? SOLE_MODULE_SPAN : MODULE_SPANS[id];
+  }
+
+  function frame(id: MarketModuleId) {
+    return {
+      id,
+      name: MODULE_NAMES[id],
+      className: span(id),
+      position: visible.indexOf(id),
+      count: visible.length,
+      onMove: move,
+      onDrop: drop,
+    };
+  }
+
+  function renderModule(id: MarketModuleId) {
+    switch (id) {
+      case 'price':
+        return (
+          <MarketModule
+            key={id}
+            {...frame(id)}
+            title={`Price · ${assetLabel ?? '-'}`}
+            controls={rangeControls}
+            bodyClassName="flex flex-col xl:min-h-0 xl:flex-1"
+          >
             <div data-testid="price-chart" className="flex w-full flex-col xl:min-h-0 xl:flex-1">
               <StudyControls
                 selection={selection}
                 studies={chart.studies}
                 onToggle={onToggle}
                 showHistoryHint={!chart.isLoading && !chart.isError}
-                trailing={syntheticChartBadge}
+                trailing={syntheticChart ? <SyntheticDataBadge /> : undefined}
               />
               <ChartSlot {...chart} />
             </div>
-          )}
-        </Card>
-
-        {isCrypto && (
-          <Card
-            className="flex flex-col p-4 xl:h-[28%] xl:min-h-44 xl:p-3"
-            role="region"
-            aria-labelledby="depth-chart-title"
+          </MarketModule>
+        );
+      case 'book':
+        if (noLiveFeed || !isCrypto) {
+          return (
+            <MarketModule key={id} {...frame(id)} title="Order Book">
+              <p className="text-sm text-muted-foreground">No live feed for this asset</p>
+            </MarketModule>
+          );
+        }
+        return (
+          <MarketModule
+            key={id}
+            {...frame(id)}
+            title={`Order Book · ${pair}`}
+            controls={syntheticBook ? <SyntheticDataBadge /> : undefined}
+            flush={orderbook !== null}
+            bodyClassName="xl:min-h-0 xl:flex-1"
           >
-            <div className="mb-3 flex items-center justify-between gap-2 xl:mb-2">
-              <h2 id="depth-chart-title" className="text-sm font-semibold">
-                Depth Chart · {assetLabel}
-              </h2>
-              <div className="flex items-center gap-2">
+            {orderbook ? (
+              <Orderbook orderbook={orderbook} synthetic={syntheticBook} embedded />
+            ) : (
+              <Skeleton width="100%" height={340} />
+            )}
+          </MarketModule>
+        );
+      case 'depth':
+        return (
+          <MarketModule
+            key={id}
+            {...frame(id)}
+            title={`Depth Chart · ${assetLabel ?? '-'}`}
+            controls={
+              <>
                 <span className="text-xs text-muted-foreground">Prices in USD</span>
                 {syntheticBook && <SyntheticDataBadge />}
-              </div>
-            </div>
+              </>
+            }
+            bodyClassName="flex flex-col xl:min-h-0 xl:flex-1"
+          >
             {orderbook && !syntheticBook && isThinOrderBook(orderbook) && (
               <div className="mb-2">
                 <ThinOrderBookNote />
               </div>
             )}
             <DepthSlot orderbook={orderbook} pair={pair} />
-          </Card>
-        )}
+          </MarketModule>
+        );
+      case 'candles':
+        return (
+          <MarketModule
+            key={id}
+            {...frame(id)}
+            title="Heikin Ashi"
+            bodyClassName="xl:min-h-0 xl:flex-1 xl:overflow-y-auto"
+          >
+            <WhenInView placeholderHeight={600}>
+              <MarketCandleView
+                key={candleSymbol ?? candleChain}
+                chain={candleChain}
+                tokenizedSymbol={candleSymbol}
+              />
+            </WhenInView>
+          </MarketModule>
+        );
+      case 'stock-to-flow':
+        return (
+          <MarketModule
+            key={id}
+            {...frame(id)}
+            title="Stock-to-Flow"
+            bodyClassName="xl:min-h-0 xl:flex-1 xl:overflow-y-auto"
+          >
+            <WhenInView placeholderHeight={460}>
+              <MarketStockToFlowView />
+            </WhenInView>
+          </MarketModule>
+        );
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-4 xl:min-h-0 xl:flex-[1_1_0px] xl:flex-row xl:gap-1.5">
+      {marketList && <div className="hidden w-52 shrink-0 xl:flex xl:flex-col">{marketList}</div>}
+      <div
+        data-testid="market-terminal"
+        className="grid min-w-0 grid-cols-1 gap-4 xl:min-h-0 xl:flex-1 xl:auto-rows-[max(14rem,calc((100%-0.75rem)/3))] xl:grid-flow-row-dense xl:grid-cols-12 xl:gap-1.5 xl:overflow-y-auto"
+      >
+        {visible.map(renderModule)}
       </div>
-
-      {isCrypto && (
-        <div className="min-w-0 xl:min-h-0">
-          {orderbook ? (
-            <Orderbook orderbook={orderbook} synthetic={syntheticBook} fill />
-          ) : (
-            <Card className="p-4 xl:h-full">
-              <div className="mb-3 text-sm font-semibold">Order Book · {pair}</div>
-              <Skeleton width="100%" height={340} />
-            </Card>
-          )}
-        </div>
-      )}
-
-      {!isCrypto && noLiveFeed && (
-        <Card className="min-w-0 p-4">
-          <p className="text-sm text-muted-foreground">No live feed for this asset</p>
-        </Card>
-      )}
+      <p role="status" aria-live="polite" className="sr-only">
+        {announcement}
+      </p>
     </div>
   );
 }
