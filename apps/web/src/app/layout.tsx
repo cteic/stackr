@@ -7,8 +7,11 @@ import { JsonLd, organizationSchema, webSiteSchema } from '@/lib/structured-data
 import type { Metadata, Viewport } from 'next';
 import {
   Bricolage_Grotesque,
+  DM_Mono,
+  DM_Sans,
   Hanken_Grotesk,
   IBM_Plex_Mono,
+  Open_Sans,
   Schibsted_Grotesk,
   Spline_Sans_Mono,
 } from 'next/font/google';
@@ -39,12 +42,36 @@ const splineMono = Spline_Sans_Mono({
   display: 'swap',
 });
 
+const afterlightSans = DM_Sans({
+  subsets: ['latin'],
+  variable: '--font-afterlight-sans',
+  display: 'swap',
+  preload: false,
+});
+const afterlightMono = DM_Mono({
+  subsets: ['latin'],
+  weight: ['400', '500'],
+  variable: '--font-afterlight-mono',
+  display: 'swap',
+  preload: false,
+});
+const afterlightDisplay = Open_Sans({
+  subsets: ['latin'],
+  axes: ['wdth'],
+  variable: '--font-afterlight-display',
+  display: 'swap',
+  preload: false,
+});
+
 const fontVars = [
   plexMono.variable,
   schibsted.variable,
   hanken.variable,
   bricolage.variable,
   splineMono.variable,
+  afterlightSans.variable,
+  afterlightMono.variable,
+  afterlightDisplay.variable,
 ].join(' ');
 
 // The origin this build represents, resolved once (see lib/site.ts). Anything

@@ -241,6 +241,145 @@
   --font-mono: var(--font-spline-mono), ui-monospace, monospace;
 }
 
+/* E: Afterlight: blue-black canvas, Bitcoin orange, cyan signal, cut corners.
+   Declared after the other presets so a Custom theme based on it wins over
+   the pre-hydration terminal class by source order. */
+.theme-afterlight {
+  color-scheme: dark;
+  --color-background: #060a10;
+  --color-foreground: #f4f7f6;
+  --color-card: #090f16;
+  --color-card-foreground: #f4f7f6;
+  --color-popover: #0e1721;
+  --color-popover-foreground: #f4f7f6;
+  --color-primary: #ff782f;
+  --color-primary-foreground: #090c10;
+  --color-secondary: #14202d;
+  --color-secondary-foreground: #dbe4eb;
+  --color-muted: #0e1721;
+  --color-muted-foreground: #a4b1bf;
+  --color-accent: #142c38;
+  --color-accent-foreground: #e5f9ff;
+  --color-destructive: #ff5a96;
+  --color-destructive-foreground: #060a10;
+  --color-success: #63f8f2;
+  --color-success-foreground: #060a10;
+  --color-warning: #ffd075;
+  --color-warning-foreground: #060a10;
+  --color-border: #263440;
+  --color-input: #627585;
+  --color-ring: #63f8f2;
+  --color-chart-1: #ff782f;
+  --color-chart-2: #63f8f2;
+  --color-chart-3: #9d8bff;
+  --color-chart-4: #ffd075;
+  --color-chart-5: #ff5a96;
+  --color-chain-btc: #ff782f;
+  --color-chain-eth: #849eff;
+  --color-chain-stx: #9d8bff;
+  --color-chain-sol: #b97cff;
+  --color-chain-sui: #4da2ff;
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-xl: 0;
+  --font-sans: var(--font-afterlight-sans), 'DM Sans', system-ui, sans-serif;
+  --font-mono: var(--font-afterlight-mono), 'DM Mono', ui-monospace, monospace;
+  --afterlight-display: var(--font-afterlight-display), 'Open Sans', system-ui, sans-serif;
+  --afterlight-motion-press: 160ms;
+  --afterlight-motion-reveal: 250ms;
+}
+
+.theme-afterlight .afterlight-title {
+  font-family: var(--afterlight-display);
+  font-weight: 800;
+  font-stretch: 75%;
+  font-variation-settings:
+    'wdth' 75,
+    'wght' 800;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+  text-transform: uppercase;
+}
+
+.theme-afterlight .afterlight-amount {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.theme-afterlight .afterlight-control:focus-visible {
+  outline: 3px solid var(--color-ring);
+  outline-offset: 3px;
+}
+
+/* Landing scene. Every layer sits on one 1672 x 941 stage that is scaled to
+   cover its container and cropped once, so the lens overlay stays registered
+   to the courier at any size. */
+.theme-afterlight .afterlight-scene {
+  container-type: size;
+}
+
+.theme-afterlight .afterlight-stage {
+  --stage-w: max(100cqw, calc(100cqh * 1672 / 941));
+  --stage-h: calc(var(--stage-w) * 941 / 1672);
+  position: absolute;
+  width: var(--stage-w);
+  height: var(--stage-h);
+  left: calc((100cqw - var(--stage-w)) * var(--stage-x, 0.88));
+  top: calc((100cqh - var(--stage-h)) * var(--stage-y, 0.2));
+  background: url('/afterlight/courier.webp') center / 100% 100% no-repeat;
+}
+
+@media (max-width: 639px) {
+  .theme-afterlight .afterlight-stage {
+    --stage-x: 0.91;
+    --stage-y: 0.15;
+  }
+}
+
+.theme-afterlight .afterlight-lens-layer {
+  position: absolute;
+  left: 52.632%;
+  top: 0;
+  width: 47.368%;
+  height: 60.574%;
+  background: url('/afterlight/lens.webp') center / 100% 100% no-repeat;
+  animation: afterlight-wipe 470ms ease-out both;
+}
+
+@keyframes afterlight-wipe {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+/* Cut-corner controls clip their own outline, so the focus ring sits inside. */
+.theme-afterlight .afterlight-cut {
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%);
+}
+
+.theme-afterlight .afterlight-cut:focus-visible {
+  outline: 3px solid var(--color-background);
+  outline-offset: -6px;
+}
+
+/* Paused shows the finished still, never a frozen first frame. */
+.theme-afterlight [data-afterlight-motion='paused'] [data-afterlight-fx] {
+  animation: none;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-afterlight [data-afterlight-fx] {
+    animation: none;
+    transition: none;
+  }
+}
+
 @layer base {
   *,
   *::before,

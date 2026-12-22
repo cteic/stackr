@@ -21,6 +21,7 @@ const THEMES = [
   { id: 'kraken', label: 'Kraken Pro', swatch: ['#0a0c12', '#6d5efc', '#2fd18a'] },
   { id: 'leather', label: 'Leather Warm', swatch: ['#15110b', '#f7931a', '#6cc296'] },
   { id: 'onyx', label: 'Onyx Ledger', swatch: ['#08090b', '#e3b23c', '#58b58a'] },
+  { id: 'afterlight', label: 'Afterlight', swatch: ['#060a10', '#ff782f', '#63f8f2'] },
 ] as const;
 
 export function ThemePicker() {

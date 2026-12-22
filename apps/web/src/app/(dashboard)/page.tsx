@@ -33,6 +33,7 @@ import {
   type CryptoPosition,
 } from '@/lib/portfolio-aggregation';
 import { currencyAtom, hideBalanceAtom } from '@/lib/settings-store';
+import { useAfterlightActive } from '@/lib/use-afterlight-active';
 import { useSyntheticPriceSeeds } from '@/lib/use-synthetic-price-seeds';
 import { connectedAddressesAtom, walletsAtom } from '@/lib/wallet-store';
 import type { Balance, Chain } from '@stackr/models';
@@ -51,6 +52,11 @@ const LiquidationHealth = dynamic(() =>
   import('@/components/liquidation-health').then((module) => module.LiquidationHealth)
 );
 
+// Only a visitor on the Afterlight palette with nothing saved loads the landing.
+const AfterlightLanding = dynamic(() =>
+  import('@/components/afterlight/afterlight-landing').then((module) => module.AfterlightLanding)
+);
+
 const PortfolioBreakdown = dynamic(() =>
   import('@/components/portfolio-breakdown').then((module) => module.PortfolioBreakdown)
 );
@@ -65,6 +71,7 @@ export default function DashboardPage() {
   const hideBalance = useAtomValue(hideBalanceAtom);
   const allHoldings = useAtomValue(holdingsAtom);
   const demoHoldingIds = useAtomValue(demoHoldingIdsAtom);
+  const afterlightActive = useAfterlightActive();
 
   // Connected addresses that are not already watch-listed become virtual
   // wallets, so an ETH or SOL account reached through a wallet renders through
@@ -267,6 +274,17 @@ export default function DashboardPage() {
     : livePriceHistory?.map((p) => p.price);
   const hasAnything = allWallets.length > 0 || allHoldings.length > 0;
   const hasNonCryptoSummary = cashTotal > 0 || stockTotal > 0 || goldTotal > 0 || assetTotal > 0;
+
+  if (!hasAnything && afterlightActive) {
+    return (
+      <>
+        <Header />
+        <main>
+          <AfterlightLanding />
+        </main>
+      </>
+    );
+  }
 
   return (
     <>

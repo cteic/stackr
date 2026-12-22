@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 320 234" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="mkbull-steel" x2=".28" y2=".88">
+      <stop stop-color="#55727e"/><stop offset=".23" stop-color="#233649"/><stop offset=".65" stop-color="#0d131e"/><stop offset="1" stop-color="#030609"/>
+    </linearGradient>
+    <linearGradient id="mkbull-brass" x2=".16" y2=".95">
+      <stop stop-color="#fff5bf"/><stop offset=".38" stop-color="#fba340"/><stop offset=".76" stop-color="#f55c0d"/><stop offset="1" stop-color="#7e290e"/>
+    </linearGradient>
+    <radialGradient id="mkbull-glare">
+      <stop offset=".39" stop-color="#ffb400"/><stop offset=".61" stop-color="#ff6a00" stop-opacity=".54"/><stop offset="1" stop-color="#eb3200" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="mkbull-lens" cx=".42" cy=".35" r=".72">
+      <stop stop-color="#fffac2"/><stop offset=".62" stop-color="#ffc238"/><stop offset="1" stop-color="#ff6400"/>
+    </radialGradient>
+    <pattern id="mkbull-screen" patternUnits="userSpaceOnUse" width="5" height="5">
+      <path d="M0 0h5" stroke="#010408" stroke-width="2.5"/><circle cx="2.5" cy="2.5" r=".8" fill="#010408"/>
+    </pattern>
+    <g id="mkbull-side" stroke-linejoin="bevel">
+      <path d="M112 70C45 85 23 48 4 4c1 52 16 107 96 103Z" fill="url(#mkbull-steel)" stroke="#77e6e9" stroke-width="2.8"/>
+      <path d="M4 4c3 58 47 82 96 83l-7-21C47 73 24 48 4 4" fill="url(#mkbull-brass)"/>
+      <path d="M7 17Q35 78 94 72L82 83Q28 76 7 17" fill="#07101b"/>
+      <path d="M9 33Q26 86 82 89L80 102Q24 96 9 33" fill="url(#mkbull-screen)"/>
+      <path d="M16 57Q42 95 83 92L78 95Q37 90 16 57" fill="#4999ac"/>
+      <path d="M41 54 32 77M55 61 48 88M77 62 68 100" fill="none" stroke="#030508" stroke-width="5"/>
+      <path d="M63 65 56 93" stroke="#ff6a1a" stroke-width="4"/>
+      <path d="M74 102 81 62 105 53 130 74 105 109Z" fill="#040811" stroke="#407b8b" stroke-width="2"/>
+      <path d="M78 90 84 64 101 57 90 70Z" fill="#ff771b"/>
+      <path d="M91 106 64 111 33 105 43 122 67 138 89 131Z" fill="url(#mkbull-steel)" stroke="#559cae" stroke-width="2"/>
+      <path d="M45 113 68 117 86 113 74 128 65 128Z" fill="#030609"/>
+      <path d="M43 112 66 115 81 112 68 120Z" fill="#ff6915"/>
+      <path d="M160 45 131 42 100 52 81 85 83 132 96 164 112 181 121 205 138 217H160" fill="#04060a" stroke="#578699" stroke-width="2"/>
+      <path d="M109 140 115 166 130 183 122 184 96 158 85 131 86 101 95 109Z" fill="url(#mkbull-steel)"/>
+      <path d="M85 118 88 137 100 160 114 172 103 154 94 135Z" fill="#4ab7c9"/>
+      <path d="M94 133 102 145 121 151 130 174 106 154Z" fill="#2c3a49"/>
+      <path d="M95 132 103 142 122 148 129 163" fill="none" stroke="#ff7217" stroke-width="3"/>
+      <path d="M100 121 86 110 86 94 100 76 139 99 150 122 131 148 106 142Z" fill="#060911" stroke="#2f4851" stroke-width="2.5"/>
+      <circle cx="117" cy="119" r="23" fill="#381c10" stroke="#f96b16" stroke-width="2" stroke-dasharray="31 4 8 4"/>
+      <circle cx="117" cy="119" r="35" fill="url(#mkbull-glare)"/>
+      <path d="M158 46 132 42 103 52 88 73 83 96 104 88 145 113 156 128 160 121Z" fill="url(#mkbull-steel)"/>
+      <path d="M87 82 105 55 130 47 151 50 117 58Z" fill="#4e828e"/>
+      <path d="M92 73 104 54 130 44 148 46 112 53Z" fill="#b3eef0"/>
+      <path d="M89 90 101 72 119 61 127 64 149 101 151 111 103 85Z" fill="url(#mkbull-screen)"/>
+      <path d="M86 90 101 78 120 83 151 110 147 115 106 94 86 100Z" fill="#020406"/>
+      <path d="M85 93 102 81 121 87 154 115 109 93Z" fill="#ff7016"/>
+      <path d="M87 92 103 82 123 89 103 86Z" fill="#ffebb2"/>
+      <path d="M119 62 132 63 150 85 150 99 136 89 126 78 110 73Z" fill="#060912"/>
+      <path d="M113 70 127 70 143 88M127 54 138 56 149 71" fill="none" stroke="#ff7217" stroke-width="3"/>
+      <circle cx="113" cy="70" r="3.3" fill="#ff9e26"/>
+      <path d="M129 144 142 130 148 141 140 164 124 173Z" fill="url(#mkbull-steel)"/>
+      <path d="M125 171 130 146 140 138 136 147 134 159Z" fill="#487b8b"/>
+      <path d="M123 186 112 191 119 205 135 216 160 217 160 187Z" fill="#080d12" stroke="#324854" stroke-width="2"/>
+      <path d="M119 197 132 207 145 209" fill="none" stroke="#78e4ee" stroke-width="2.3"/>
+    </g>
+    <g id="mkbull-eye">
+      <circle r="18" fill="url(#mkbull-lens)" stroke="#fff9af" stroke-width="1.7"/>
+      <g transform="rotate(12)" fill="#160d05">
+        <path fill-rule="evenodd" d="M-10-10H1Q10-10 9-4Q9-1 6 0Q11 1 10 5Q10 10 2 10H-10V7H-7V-7H-10ZM-2-7V-1.6H1Q5-1.6 5-4.4T1-7ZM-2 1.5V7H1Q6 7 6 4.3T1 1.5Z"/>
+        <path d="M-5-14h2.7v5H-5zm5.4 0h2.7v5H.4zM-5 9h2.7v5H-5zm5.4 0h2.7v5H.4z"/>
+      </g>
+    </g>
+    <g id="mkbull-nose">
+      <path d="M161 162 131 161 112 174 109 188 120 199 142 201 161 196Z" fill="url(#mkbull-steel)"/>
+      <path d="M112 182 114 174 130 162 152 165 129 167Z" fill="#afeaf4"/>
+      <path d="M120 184Q118 171 132 175L145 188 139 192 127 190Z" fill="#010305" stroke="#55646a" stroke-width="1.8"/>
+      <path d="M123 183 126 177 132 178 140 187 130 182Z" fill="#ff7514"/>
+    </g>
+  </defs>
+  <path d="M156 48H164V216H156Z" fill="#060911"/>
+  <use xlink:href="#mkbull-side"/>
+  <use xlink:href="#mkbull-side" transform="translate(320 0) scale(-1 1)"/>
+  <path d="M137 44 149 36H171L183 44 171 67V99L160 123 149 99V67Z" fill="url(#mkbull-steel)" stroke="#04070a" stroke-width="3"/>
+  <path d="M143 45 151 39H169L177 45 169 43H151Z" fill="#9adce5"/>
+  <path d="M150 53H170L160 65ZM158 70H162V92L160 99 158 92Z" fill="#ff771d"/>
+  <path d="M160 125 172 111 177 128 181 159 190 167 160 179 130 167 139 159 143 128 148 111Z" fill="url(#mkbull-steel)" stroke="#030507" stroke-width="3"/>
+  <path d="M146 124 153 132 148 159 142 162ZM174 124 167 132 172 159 178 162Z" fill="#336776"/>
+  <path d="M149 135 145 158M171 135 175 158" stroke="#ffa128" stroke-width="2.2"/>
+  <use xlink:href="#mkbull-eye" x="117" y="119"/>
+  <use xlink:href="#mkbull-eye" x="203" y="119"/>
+  <use xlink:href="#mkbull-nose"/>
+  <use xlink:href="#mkbull-nose" transform="translate(320 0) scale(-1 1)"/>
+  <path d="M145 167 160 171 175 167 160 182Z" fill="#070d14"/>
+  <path d="M151 191A19 19 0 1 0 169 191" fill="none" stroke="#07070c" stroke-width="13"/>
+  <path d="M151 191A19 19 0 1 0 169 191" fill="none" stroke="url(#mkbull-brass)" stroke-width="8"/>
+  <path d="M151 191A19 19 0 0 0 143 217M177 217A19 19 0 0 0 176 198" fill="none" stroke="#ffeba8" stroke-width="2.5"/>
+</svg>
