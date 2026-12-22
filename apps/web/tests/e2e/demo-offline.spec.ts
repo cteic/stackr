@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { loadDemoPortfolio } from './fixtures/landing';
+
 // The demo portfolio is synthetic: its addresses must never be sent to a live
 // API, in a URL or in a request body.
 const DEMO_ADDRESSES = [
@@ -41,7 +43,7 @@ test('loading the demo portfolio and opening demo wallets sends no demo address 
   const leaks = recordDemoAddressRequests(page);
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'Load demo portfolio' }).click();
+  await loadDemoPortfolio(page);
   await expect(page.getByText('Synthetic demo portfolio')).toBeVisible();
   await settle(page);
 
@@ -58,6 +60,9 @@ test('loading the demo portfolio and opening demo wallets sends no demo address 
     '/wallet/sol/Demo111111111111111111111111111111111111111',
     '/tx/btc/000000000000000000000000000000000000000000000000000000000000de01',
     '/collectibles',
+    '/wallets',
+    '/activity',
+    '/agent',
     '/labs',
     '/trade',
     '/account',
@@ -71,7 +76,7 @@ test('loading the demo portfolio and opening demo wallets sends no demo address 
 
 test('the demo portfolio shows labelled demo collectibles', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Load demo portfolio' }).click();
+  await loadDemoPortfolio(page);
   await expect(page.getByText('Synthetic demo portfolio')).toBeVisible();
 
   await page.goto('/collectibles');

@@ -2,9 +2,11 @@
 
 import { ChainStatusIndicators } from '@/components/chain-status-indicators';
 import { MobileNav } from '@/components/mobile-nav';
+import { NavMoreMenu } from '@/components/nav-more-menu';
 import { ThemePicker } from '@/components/theme-picker';
 import { WalletConnectButton } from '@/components/wallet-connect-button';
-import { isNavLinkActive, NAV_LINK_CLASS } from '@/lib/nav-active';
+import { activeNavHref, NAV_LINK_CLASS } from '@/lib/nav-active';
+import { ADD_WALLET_ROUTE, BAR_NAV_ROUTES } from '@/lib/nav-routes';
 import { hideBalanceAtom, toggleHideBalanceAtom } from '@/lib/settings-store';
 import { Button } from '@stackr/ui';
 import { useAtomValue, useSetAtom } from 'jotai';
@@ -12,20 +14,11 @@ import { Eye, EyeOff } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
-const NAV_LINKS = [
-  { href: '/holdings', label: 'Holdings' },
-  { href: '/market', label: 'Markets' },
-  { href: '/trade', label: 'Trade' },
-  { href: '/stock-to-flow', label: 'Stock-to-flow' },
-  { href: '/collectibles', label: 'Collectibles' },
-  { href: '/account', label: 'Account' },
-  { href: '/settings', label: 'Settings' },
-];
-
 export function Header() {
   const hideBalance = useAtomValue(hideBalanceAtom);
   const toggleHideBalance = useSetAtom(toggleHideBalanceAtom);
   const pathname = usePathname();
+  const activeHref = activeNavHref(pathname);
 
   return (
     <header className="flex items-center flex-wrap gap-y-2 justify-between border-b px-2 py-3 sm:px-4 md:px-5">
@@ -44,14 +37,14 @@ export function Header() {
             className="border-primary/40 text-primary hover:bg-primary/10 hover:text-primary"
           >
             <Link
-              href="/wallet/add"
-              aria-current={isNavLinkActive(pathname, '/wallet/add') ? 'page' : undefined}
+              href={ADD_WALLET_ROUTE.href}
+              aria-current={activeHref === ADD_WALLET_ROUTE.href ? 'page' : undefined}
             >
-              Add Wallet
+              {ADD_WALLET_ROUTE.label}
             </Link>
           </Button>
-          {NAV_LINKS.map(({ href, label }) => {
-            const active = isNavLinkActive(pathname, href);
+          {BAR_NAV_ROUTES.map(({ href, label }) => {
+            const active = activeHref === href;
             return (
               <Link
                 key={href}
@@ -63,6 +56,7 @@ export function Header() {
               </Link>
             );
           })}
+          <NavMoreMenu activeHref={activeHref} />
         </div>
         <div className="xl:hidden">
           <MobileNav />

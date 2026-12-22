@@ -131,6 +131,17 @@ export function useActivityState(): ActivityControllerState {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
 
+/**
+ * Ask the controller to rebuild the whole feed, for a retry after an error.
+ * A failure is already in `state.status`, so the rejection is not rethrown.
+ */
+export function useRefreshActivity(): () => void {
+  const { activity } = useActivityControllers();
+  return () => {
+    void activity.refresh().catch(() => undefined);
+  };
+}
+
 /** Pin a wallet into the feed for the lifetime of the view that calls it. */
 export function useTrackWallet(): (ref: WalletRef) => void {
   return useContext(TrackWalletContext);

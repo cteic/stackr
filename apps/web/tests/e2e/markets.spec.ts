@@ -18,7 +18,8 @@ test('markets page is reachable from the nav', async ({ page }) => {
   // scrollbar against the media query, so at 1280px it shows the menu button.
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
-  await page.getByRole('link', { name: 'Markets' }).click();
+  // The first-visit landing also has an "Open markets" link, so name the nav.
+  await page.getByRole('banner').getByRole('link', { name: 'Markets', exact: true }).click();
   await expect(page).toHaveURL(/\/market/);
   await expect(page.getByRole('heading', { name: 'Markets' })).toBeVisible();
 });

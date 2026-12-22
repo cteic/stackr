@@ -19,7 +19,24 @@ import { persistedAtom } from './persisted-atom';
 // them from any older persisted blob. The migration still re-checks each
 // surviving field against its domain rules so tampered or stale localStorage
 // can't rehydrate an invalid currency or a half-formed custom theme.
-const PERSIST_VERSION = 2;
+const PERSIST_VERSION = 3;
+
+// v3 added `btcUnit` and `motion`. Both are optional on disk: a blob without
+// them, or with a value outside the lists below, reads back as the default.
+// An older build runs its own migration over a v3 blob and still finds its
+// three fields, so a rollback keeps currency, theme and the hide flag.
+export const BTC_UNITS = ['btc', 'sats'] as const;
+export type BtcUnit = (typeof BTC_UNITS)[number];
+export const MOTION_PREFERENCES = ['system', 'reduced'] as const;
+export type MotionPreference = (typeof MOTION_PREFERENCES)[number];
+
+export function isBtcUnit(value: unknown): value is BtcUnit {
+  return BTC_UNITS.some((unit) => unit === value);
+}
+
+export function isMotionPreference(value: unknown): value is MotionPreference {
+  return MOTION_PREFERENCES.some((motion) => motion === value);
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -49,10 +66,18 @@ interface PersistedSettings {
   currency: Currency;
   customTheme: CustomTheme;
   hideBalance: boolean;
+  btcUnit: BtcUnit;
+  motion: MotionPreference;
 }
 
 function defaultSettings(): PersistedSettings {
-  return { currency: 'usd', customTheme: defaultCustomTheme(), hideBalance: false };
+  return {
+    currency: 'usd',
+    customTheme: defaultCustomTheme(),
+    hideBalance: false,
+    btcUnit: 'btc',
+    motion: 'system',
+  };
 }
 
 // v2 also drops the removed `etherscanApiKey` / `alphaVantageApiKey` fields:
@@ -65,6 +90,8 @@ function migrateSettings(persisted: unknown): PersistedSettings {
     currency: currency.success ? currency.data : 'usd',
     customTheme: sanitizeCustomTheme(persisted.customTheme),
     hideBalance: persisted.hideBalance === true,
+    btcUnit: isBtcUnit(persisted.btcUnit) ? persisted.btcUnit : 'btc',
+    motion: isMotionPreference(persisted.motion) ? persisted.motion : 'system',
   };
 }
 
@@ -105,6 +132,22 @@ export const hideBalanceAtom = atom(
   (get) => get(settingsAtom).hideBalance,
   (get, set, hideBalance: boolean) => {
     set(settingsAtom, { ...get(settingsAtom), hideBalance });
+  }
+);
+
+/** How Bitcoin amounts are written. It never applies to another chain or to fiat. */
+export const btcUnitAtom = atom(
+  (get) => get(settingsAtom).btcUnit,
+  (get, set, btcUnit: BtcUnit) => {
+    set(settingsAtom, { ...get(settingsAtom), btcUnit });
+  }
+);
+
+/** `reduced` asks for stills whatever the operating system reports. */
+export const motionAtom = atom(
+  (get) => get(settingsAtom).motion,
+  (get, set, motion: MotionPreference) => {
+    set(settingsAtom, { ...get(settingsAtom), motion });
   }
 );
 
