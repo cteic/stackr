@@ -1,6 +1,11 @@
 'use client';
 
-import type { TourCandle, TourDepthLevel } from '@/lib/tour/tour-model';
+import {
+  formatEuroCents,
+  type TourBook,
+  type TourCandle,
+  type TourDepthLevel,
+} from '@/lib/tour/tour-model';
 
 function linePath(values: readonly number[], width: number, height: number, pad = 8): string {
   const low = Math.min(...values);
@@ -79,7 +84,17 @@ export function Sparkline({ series, up }: { series: readonly number[]; up: boole
   );
 }
 
-export function CandleChart({ candles }: { candles: readonly TourCandle[] }) {
+export interface CandleChartProps {
+  candles: readonly TourCandle[];
+  /** Real prices rather than the sample shape. */
+  live: boolean;
+}
+
+function euros(value: number | undefined): string {
+  return value === undefined ? '' : formatEuroCents(Math.round(value * 100));
+}
+
+export function CandleChart({ candles, live }: CandleChartProps) {
   const width = 720;
   const height = 300;
   const low = Math.min(...candles.map((candle) => candle.low));
@@ -91,7 +106,11 @@ export function CandleChart({ candles }: { candles: readonly TourCandle[] }) {
   return (
     <svg
       role="img"
-      aria-label={`Illustrative BTC/EUR candles. Opens near €${first?.open.toLocaleString('en-IE') ?? ''} and closes at €${last?.close.toLocaleString('en-IE') ?? ''}. Sample data, not a live quote.`}
+      aria-label={
+        live
+          ? `BTC/EUR candles for the last 24 hours. Opens near ${euros(first?.open)} and closes at ${euros(last?.close)}. Real prices from CoinGecko.`
+          : `Sample BTC/EUR candles. Opens near ${euros(first?.open)} and closes at ${euros(last?.close)}. Sample data, not real prices.`
+      }
       viewBox={`0 0 ${width} ${height}`}
       preserveAspectRatio="none"
       className="h-64 w-full sm:h-80"
@@ -126,11 +145,11 @@ export function CandleChart({ candles }: { candles: readonly TourCandle[] }) {
 }
 
 export interface DepthChartProps {
-  bids: readonly TourDepthLevel[];
-  asks: readonly TourDepthLevel[];
+  book: TourBook;
 }
 
-export function DepthChart({ bids, asks }: DepthChartProps) {
+export function DepthChart({ book }: DepthChartProps) {
+  const { bids, asks } = book;
   const width = 720;
   const height = 300;
   const max = Math.max(...bids.map((l) => l.cumulativeSats), ...asks.map((l) => l.cumulativeSats));
@@ -149,7 +168,7 @@ export function DepthChart({ bids, asks }: DepthChartProps) {
   return (
     <svg
       role="img"
-      aria-label="Sample BTC/EUR order book depth. Bids build to the left of €79,995 and asks to the right of €80,005. Sample data, not a live book."
+      aria-label={`${book.source === 'live' ? 'Live Kraken' : 'Sample'} BTC/EUR order book depth. Bids build to the left of ${formatEuroCents(book.bestBidCents)} and asks to the right of ${formatEuroCents(book.bestAskCents)}.${book.source === 'live' ? '' : ' Sample data, not a live book.'}`}
       viewBox={`0 0 ${width} ${height}`}
       preserveAspectRatio="none"
       className="h-64 w-full sm:h-80"

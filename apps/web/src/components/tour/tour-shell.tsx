@@ -1,8 +1,9 @@
 'use client';
 
 import { activeTourHref, TOUR_ROUTES } from '@/components/tour/tour-routes';
-import { formatEuroCents, TOUR_FIXTURE } from '@/lib/tour/tour-model';
+import { formatEuroPrice } from '@/lib/tour/tour-model';
 import { tourStateAtom } from '@/lib/tour/tour-store';
+import { useTourPrices } from '@/lib/tour/use-tour-market';
 import {
   cn,
   DropdownMenu,
@@ -17,7 +18,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
 
-import { Change } from './tour-ui';
+import { Change, FeedTag } from './tour-ui';
 
 const ICON_BUTTON =
   'afterlight-control inline-flex h-11 w-11 cursor-pointer items-center justify-center text-foreground transition-colors duration-150 hover:bg-secondary';
@@ -31,6 +32,7 @@ export function TourShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [state, dispatch] = useAtom(tourStateAtom);
+  const { prices, status: priceStatus } = useTourPrices();
   const active = activeTourHref(pathname);
   const tabs = TOUR_ROUTES.filter((route) => route.tab);
   const overflow = TOUR_ROUTES.filter((route) => !route.tab);
@@ -60,24 +62,30 @@ export function TourShell({ children }: { children: ReactNode }) {
         </Link>
         <dl
           className="ml-8 hidden items-center gap-10 font-mono text-sm xl:flex"
-          aria-label="Sample prices"
+          aria-label="Market prices"
         >
           <div className="flex items-center gap-4">
             <dt className="text-muted-foreground">BTC / EUR</dt>
             <dd className="flex items-center gap-4">
               <span className="afterlight-amount text-base">
-                {formatEuroCents(TOUR_FIXTURE.btcPriceCents)}
+                {formatEuroPrice(prices.btcMicroEur)}
               </span>
-              <Change percent={TOUR_FIXTURE.btcChangePercent} />
+              <Change percent={prices.btcChangePercent} />
             </dd>
           </div>
           <div className="flex items-center gap-4">
             <dt className="text-muted-foreground">STX / EUR</dt>
             <dd className="flex items-center gap-4">
               <span className="afterlight-amount text-base">
-                {formatEuroCents(TOUR_FIXTURE.stxPriceCents)}
+                {formatEuroPrice(prices.stxMicroEur)}
               </span>
-              <Change percent={TOUR_FIXTURE.stxChangePercent} />
+              <Change percent={prices.stxChangePercent} />
+            </dd>
+          </div>
+          <div>
+            <dt className="sr-only">Price source</dt>
+            <dd>
+              <FeedTag status={priceStatus} subject="prices" />
             </dd>
           </div>
         </dl>
@@ -109,6 +117,27 @@ export function TourShell({ children }: { children: ReactNode }) {
           </button>
         </div>
       </header>
+      {/* Below xl the header has no room for the ticker, so a slim bar keeps
+          the prices and their source on every tour screen. */}
+      <dl
+        className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border bg-card px-3 py-2 font-mono text-xs sm:px-4 lg:px-8 xl:hidden"
+        aria-label="Market prices"
+      >
+        <div className="flex items-center gap-2">
+          <dt className="text-muted-foreground">BTC</dt>
+          <dd className="afterlight-amount">{formatEuroPrice(prices.btcMicroEur)}</dd>
+        </div>
+        <div className="flex items-center gap-2">
+          <dt className="text-muted-foreground">STX</dt>
+          <dd className="afterlight-amount">{formatEuroPrice(prices.stxMicroEur)}</dd>
+        </div>
+        <div className="ml-auto">
+          <dt className="sr-only">Price source</dt>
+          <dd>
+            <FeedTag status={priceStatus} subject="prices" />
+          </dd>
+        </div>
+      </dl>
 
       <div className="flex min-w-0 flex-1">
         <nav

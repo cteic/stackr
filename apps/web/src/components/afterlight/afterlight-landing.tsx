@@ -31,7 +31,7 @@ const CHAPTERS = [
   {
     eyebrow: 'Markets',
     title: 'Read the market before you move',
-    body: 'Candles, depth and the order book for the pairs you hold. The tour uses a sample book. The live page labels its source.',
+    body: 'Candles, depth and the order book for the pairs you hold. The tour and the live page both label their source.',
     href: '/market',
     cta: 'Open markets',
     art: '/afterlight/bull.svg',
@@ -201,7 +201,7 @@ export function AfterlightLanding() {
             </Link>
           </div>
           <p className="mt-4 font-mono text-[13px] text-muted-foreground">
-            No sign-up needed. The demo is a two-asset sample at fixed prices.
+            No sign-up needed. The demo is a two-asset sample valued at live market prices.
           </p>
         </div>
 

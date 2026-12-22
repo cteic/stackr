@@ -49,6 +49,38 @@ describe('normalizeCoinGeckoPrices', () => {
 
     expect(price).toMatchObject({ chain: 'btc', usdPrice: 0, fiatPrice: 0, change24h: 0 });
   });
+
+  it('uses the change in the requested currency when CoinGecko sends it', () => {
+    const data = {
+      bitcoin: { usd: 97_000, eur: 90_000, usd_24h_change: 1.18, eur_24h_change: 1.3 },
+    };
+
+    const [price] = normalizeCoinGeckoPrices(data, ['btc'], 'eur', NOW);
+
+    expect(price?.change24h).toBe(1.3);
+    expect(price?.change24hMissing).toBeUndefined();
+  });
+
+  it('falls back to the usd change when the requested currency has none', () => {
+    const data = { bitcoin: { usd: 97_000, eur: 90_000, usd_24h_change: 1.18 } };
+
+    const [price] = normalizeCoinGeckoPrices(data, ['btc'], 'eur', NOW);
+
+    expect(price?.change24h).toBe(1.18);
+  });
+
+  it('marks a missing change, and keeps a genuine zero change unmarked', () => {
+    const data = {
+      bitcoin: { usd: 97_000, eur: 90_000 },
+      blockstack: { usd: 0.5, eur: 0.46, eur_24h_change: 0 },
+    };
+
+    const [btc, stx] = normalizeCoinGeckoPrices(data, ['btc', 'stx'], 'eur', NOW);
+
+    expect(btc).toMatchObject({ change24h: 0, change24hMissing: true });
+    expect(stx?.change24h).toBe(0);
+    expect(stx?.change24hMissing).toBeUndefined();
+  });
 });
 
 describe('normalizeMarketChart', () => {
@@ -80,6 +112,20 @@ describe('CoinGecko fetches', () => {
     const [price] = await fetchPrices(['btc']);
 
     expect(price).toMatchObject({ chain: 'btc', usdPrice: 65_000, fiatPrice: 65_000 });
+  });
+
+  it('asks for the price and the 24h change in the requested currency', async () => {
+    const fetchMock = vi.fn((_url: string) =>
+      Promise.resolve(Response.json({ bitcoin: { usd: 97_000, eur: 90_000, eur_24h_change: 1.3 } }))
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const [price] = await fetchPrices(['btc'], 'eur');
+
+    const url = new URL(String(fetchMock.mock.calls[0]?.[0]));
+    expect(url.searchParams.get('vs_currencies')).toBe('eur,usd');
+    expect(url.searchParams.get('include_24hr_change')).toBe('true');
+    expect(price?.change24h).toBe(1.3);
   });
 
   it('rejects prices when CoinGecko answers with an error status', async () => {

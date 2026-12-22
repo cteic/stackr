@@ -1,20 +1,46 @@
 'use client';
 
 import { CandleChart, DepthChart } from '@/components/tour/tour-charts';
-import { Change, OUTLINE_CLASS, PageHead, Panel, Segmented } from '@/components/tour/tour-ui';
-import { formatEuroCents, TOUR_FIXTURE, tourCandles, tourDepth } from '@/lib/tour/tour-model';
+import {
+  Change,
+  FeedTag,
+  OUTLINE_CLASS,
+  PageHead,
+  Panel,
+  Segmented,
+} from '@/components/tour/tour-ui';
+import { formatEuroCents, formatEuroPrice, type TourFeedStatus } from '@/lib/tour/tour-model';
 import { tourStateAtom } from '@/lib/tour/tour-store';
+import { useTourCandles, useTourView } from '@/lib/tour/use-tour-market';
 import { useAtom } from 'jotai';
 import Image from 'next/image';
 import Link from 'next/link';
 
+function candleNote(status: TourFeedStatus): string {
+  if (status === 'live')
+    return 'BTC/EUR over the last 24 hours, 30-minute candles from CoinGecko prices.';
+  if (status === 'failed')
+    return 'Sample candles around the current price. Price history did not load.';
+  return 'Sample candles around the current price until price history loads.';
+}
+
+function bookNote(status: TourFeedStatus): string {
+  if (status === 'live') return 'Live Kraken BTC/EUR order book, best ten levels each side.';
+  if (status === 'failed')
+    return 'Sample order book around the current price. The live book did not connect.';
+  return 'Sample order book around the current price until the live book connects.';
+}
+
 export default function TourMarketsPage() {
   const [state, dispatch] = useAtom(tourStateAtom);
-  const depth = tourDepth();
+  const view = useTourView({ book: true });
+  const { prices, book } = view;
+  const { candles, status: candleStatus } = useTourCandles(prices.btcMicroEur);
+  const chartStatus = state.marketMode === 'candles' ? candleStatus : view.bookStatus;
 
   return (
     <>
-      <PageHead eyebrow="Markets / Sample BTC-EUR" title="Markets">
+      <PageHead eyebrow="Markets / BTC-EUR" title="Markets">
         <Segmented
           label="Chart type"
           value={state.marketMode}
@@ -32,41 +58,51 @@ export default function TourMarketsPage() {
               BTC / EUR
             </h2>
             <span className="afterlight-amount text-3xl">
-              {formatEuroCents(TOUR_FIXTURE.btcPriceCents)}
+              {formatEuroPrice(prices.btcMicroEur)}
             </span>
-            <Change percent={TOUR_FIXTURE.btcChangePercent} />
+            <Change percent={prices.btcChangePercent} />
+            <FeedTag status={view.priceStatus} subject="price" />
           </div>
           {state.marketMode === 'candles' ? (
-            <CandleChart candles={tourCandles('day')} />
+            <CandleChart candles={candles} live={candleStatus === 'live'} />
           ) : (
-            <DepthChart bids={depth.bids} asks={depth.asks} />
+            <DepthChart book={book} />
           )}
-          <p className="mt-3 font-mono text-xs text-muted-foreground">
-            {state.marketMode === 'candles'
-              ? 'Illustrative 30-minute candles from sample closes. Not a live feed.'
-              : 'Sample order book. Not a live book.'}
-          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2 font-mono text-xs text-muted-foreground">
+            <FeedTag
+              status={chartStatus}
+              subject={state.marketMode === 'candles' ? 'candles' : 'book'}
+            />
+            <p data-testid="tour-chart-note">
+              {state.marketMode === 'candles'
+                ? candleNote(candleStatus)
+                : bookNote(view.bookStatus)}
+            </p>
+          </div>
         </Panel>
         <div className="flex min-w-0 flex-col gap-5">
-          <Panel label="Sample book">
-            <h2 className="mb-3 text-lg font-bold">Top of book</h2>
+          <Panel label="Order book">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-bold">Top of book</h2>
+              <FeedTag status={view.bookStatus} subject="book" />
+            </div>
             <dl className="flex flex-col gap-3 font-mono text-sm">
               <div className="flex justify-between gap-3">
                 <dt className="text-muted-foreground">Best bid</dt>
                 <dd className="afterlight-amount text-success">
-                  {formatEuroCents(TOUR_FIXTURE.bestBidCents)}
+                  {formatEuroCents(book.bestBidCents)}
                 </dd>
               </div>
               <div className="flex justify-between gap-3">
                 <dt className="text-muted-foreground">Best ask</dt>
                 <dd className="afterlight-amount text-destructive">
-                  {formatEuroCents(TOUR_FIXTURE.bestAskCents)}
+                  {formatEuroCents(book.bestAskCents)}
                 </dd>
               </div>
               <div className="flex justify-between gap-3 border-t border-border pt-3">
                 <dt className="text-muted-foreground">Spread</dt>
                 <dd className="afterlight-amount">
-                  {formatEuroCents(TOUR_FIXTURE.bestAskCents - TOUR_FIXTURE.bestBidCents)}
+                  {formatEuroCents(book.bestAskCents - book.bestBidCents)}
                 </dd>
               </div>
             </dl>

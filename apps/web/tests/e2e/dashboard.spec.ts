@@ -66,7 +66,8 @@ for (const width of [375, 768, 1440]) {
       '/wallet/btc/bc1qdemo0000000000000000000000000000000001',
       '/holdings',
       '/collectibles',
-      '/market',
+      // From the xl breakpoint Markets is a full-window cockpit, not a column.
+      ...(width < 1280 ? ['/market'] : []),
       '/labs/explain',
       '/account',
       '/settings',
