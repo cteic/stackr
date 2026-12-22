@@ -86,6 +86,59 @@ test('shows the order book and depth chart alongside the price chart', async ({ 
   await expect(page.getByText('Depth Chart ·')).toBeVisible();
 });
 
+test('fills a desktop window without scrolling the page, the chart taking most of it', async ({
+  page,
+}) => {
+  await mockCoinGecko(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/market');
+  await page.getByRole('button', { name: 'Live' }).click();
+  await expect(page.getByText('Order Book · BTC/USD')).toBeVisible();
+  await expect(page.getByTestId('price-chart').locator('svg')).toBeVisible();
+
+  const scroll = await page.evaluate(() => ({
+    vertical: document.documentElement.scrollHeight - document.documentElement.clientHeight,
+    horizontal: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  }));
+  expect(scroll).toEqual({ vertical: 0, horizontal: 0 });
+
+  const panel = await page.getByTestId('chart-panel').boundingBox();
+  if (!panel) throw new Error('chart panel has no layout box');
+  expect(panel.width).toBeGreaterThan(1440 * 0.6);
+  // The chart grows with the window past the 360px it keeps on a phone.
+  const svg = await page.getByTestId('price-chart').locator('svg').first().boundingBox();
+  if (!svg) throw new Error('price chart has no layout box');
+  expect(svg.height).toBeGreaterThan(380);
+});
+
+test('picks an asset from the list beside the chart', async ({ page }) => {
+  await mockCoinGecko(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/market');
+
+  const list = page.getByRole('region', { name: 'Crypto' });
+  await list.getByRole('button', { name: /Ethereum \(ETH\)/ }).click();
+  await expect(page.getByRole('combobox', { name: 'Asset' })).toHaveText('Ethereum (ETH)');
+  await expect(list.getByRole('button', { name: /Ethereum \(ETH\)/ })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+});
+
+test('stacks the panels on a phone without sideways scroll', async ({ page }) => {
+  await mockCoinGecko(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/market');
+  await page.getByRole('button', { name: 'Live' }).click();
+  await expect(page.getByText('Order Book · BTC/USD')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Assets' })).toBeHidden();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    )
+  ).toBe(0);
+});
+
 test('legacy /charts route redirects to the combined markets page', async ({ page }) => {
   await mockCoinGecko(page);
   await page.goto('/charts');

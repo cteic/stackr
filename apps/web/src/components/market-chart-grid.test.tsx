@@ -7,6 +7,7 @@ import { MarketChartGrid } from './market-chart-grid';
 vi.mock('@stackr/charts/react', () => ({
   PriceChart: () => <div>price chart</div>,
   DepthChart: () => <div>depth chart</div>,
+  RSI_PANE_HEIGHT: 105,
 }));
 
 const BOOK: OrderBook = {
@@ -35,7 +36,6 @@ function renderGrid(props: Partial<Parameters<typeof MarketChartGrid>[0]> = {}) 
       onToggle={() => {}}
       isCrypto
       assetLabel="Bitcoin (BTC)"
-      quoteCurrency="usd"
       pair="BTC/USD"
       orderbook={BOOK}
       {...props}
@@ -80,6 +80,21 @@ describe('MarketChartGrid synthetic labels', () => {
   it('still labels synthetic prices when an alternate chart is shown', () => {
     renderGrid({ syntheticChart: true, alternateChart: <div>candles</div> });
     expect(screen.getAllByText('Synthetic data')).toHaveLength(1);
+  });
+
+  it('draws the asset list beside the chart when one is given', () => {
+    renderGrid({ marketList: <nav aria-label="Asset list">assets</nav> });
+    const terminal = screen.getByTestId('market-terminal');
+    expect(within(terminal).getByRole('navigation', { name: 'Asset list' })).toBeTruthy();
+    expect(terminal.className).toContain('xl:grid-cols-[13rem_minmax(0,1fr)_18rem]');
+  });
+
+  it('gives the chart the order book column for an asset with no book', () => {
+    renderGrid({ isCrypto: false, orderbook: null, marketList: <div>assets</div> });
+    expect(screen.getByTestId('market-terminal').className).toContain(
+      'xl:grid-cols-[13rem_minmax(0,1fr)]'
+    );
+    expect(screen.queryByText(/Order Book/)).toBeNull();
   });
 
   it('says there is no live feed instead of drawing a book', () => {

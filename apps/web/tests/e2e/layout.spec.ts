@@ -54,9 +54,11 @@ for (const width of WIDTHS) {
   });
 }
 
+// Below the xl breakpoint the panels stack and keep their own heights. From xl
+// up the markets page is a full-window terminal, covered in markets.spec.ts.
 test('the price chart card is not stretched to the height of the order book', async ({ page }) => {
   await mockCoinGecko(page);
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.setViewportSize({ width: 1100, height: 900 });
   await page.goto('/market');
   await page.getByRole('button', { name: 'Live' }).click();
   await expect(page.getByText('Order Book · BTC/USD')).toBeVisible();

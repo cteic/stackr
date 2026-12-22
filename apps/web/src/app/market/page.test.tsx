@@ -7,7 +7,8 @@ import {
   syntheticSeedsRestoredAtom,
 } from '@/lib/use-synthetic-price-seeds';
 import type { Price } from '@stackr/models';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { formatFiat } from '@stackr/services';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { getDefaultStore } from 'jotai';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
@@ -28,25 +29,22 @@ const assetOverride = vi.hoisted(() => {
 vi.mock('@/components/header', () => ({ Header: () => null }));
 vi.mock('@/components/market-chart-grid', () => ({
   MarketChartGrid: ({
-    last,
     isCrypto,
-    quoteCurrency,
     chart,
     syntheticChart,
     syntheticBook,
     noLiveFeed,
+    marketList,
   }: {
-    last?: number;
     isCrypto: boolean;
-    quoteCurrency: string;
     chart: { currency: string };
     syntheticChart?: boolean;
     syntheticBook?: boolean;
     noLiveFeed?: boolean;
+    marketList?: React.ReactNode;
   }) => (
     <>
-      <output aria-label="Last price">{last}</output>
-      <output aria-label="Quote currency">{quoteCurrency}</output>
+      {marketList}
       <output aria-label="Chart currency">{chart.currency}</output>
       <output aria-label="Flags">
         {JSON.stringify({ isCrypto, syntheticChart, syntheticBook, noLiveFeed })}
@@ -81,6 +79,10 @@ vi.mock('@stackr/queries', () => ({
   },
 }));
 
+function lastPrice() {
+  return screen.getByTestId('last-price').textContent;
+}
+
 function flags() {
   return JSON.parse(screen.getByLabelText('Flags').textContent ?? '{}');
 }
@@ -104,11 +106,11 @@ it('keeps real prices when the order book falls back, and invents them only on r
   render(<MarketsPage />);
   act(() => vi.advanceTimersByTime(10_000));
   expect(screen.getByRole('button', { name: 'Mock' })).toBeTruthy();
-  expect(screen.getByLabelText('Last price').textContent).toBe(String(REAL_PRICE));
+  expect(lastPrice()).toBe(formatFiat(REAL_PRICE, 'usd'));
 
   fireEvent.click(screen.getByRole('button', { name: 'Mock' }));
   fireEvent.click(screen.getByRole('button', { name: 'Live' }));
-  expect(screen.getByLabelText('Last price').textContent).not.toBe(String(REAL_PRICE));
+  expect(lastPrice()).not.toBe(formatFiat(REAL_PRICE, 'usd'));
 });
 
 it('labels the book as synthetic after the live feed falls back, and the chart only on request', () => {
@@ -183,7 +185,7 @@ it('prices the synthetic chart and the mock book from the fixed table before any
   render(<MarketsPage />);
   fireEvent.click(screen.getByRole('button', { name: 'Live' }));
   const fixed = FIXED_SYNTHETIC_PRICES.btc.usdPrice;
-  expect(screen.getByLabelText('Last price').textContent).toBe(String(fixed));
+  expect(lastPrice()).toBe(formatFiat(fixed, 'usd'));
   expect(orderbookRequests.at(-1)?.midPrice).toBe(fixed);
 });
 
@@ -201,7 +203,7 @@ it('seeds the synthetic chart and the mock book from the live price once it load
   ];
   render(<MarketsPage />);
   fireEvent.click(screen.getByRole('button', { name: 'Live' }));
-  expect(screen.getByLabelText('Last price').textContent).toBe('46612.5');
+  expect(lastPrice()).toBe(formatFiat(46_612.5, 'usd'));
   expect(orderbookRequests.at(-1)?.midPrice).toBe(46_612.5);
 });
 
@@ -209,12 +211,45 @@ it('draws the synthetic chart in USD, the unit of the mock book and depth chart'
   assetOverride.options = [{ kind: 'crypto', chain: 'btc', label: 'Bitcoin (BTC)' }];
   getDefaultStore().set(currencyAtom, 'eur');
   render(<MarketsPage />);
-  expect(screen.getByLabelText('Quote currency').textContent).toBe('eur');
+  expect(lastPrice()).toBe(formatFiat(REAL_PRICE, 'eur'));
 
   fireEvent.click(screen.getByRole('button', { name: 'Live' }));
   const fixed = FIXED_SYNTHETIC_PRICES.btc.usdPrice;
-  expect(screen.getByLabelText('Quote currency').textContent).toBe('usd');
   expect(screen.getByLabelText('Chart currency').textContent).toBe('usd');
-  expect(screen.getByLabelText('Last price').textContent).toBe(String(fixed));
+  expect(lastPrice()).toBe(formatFiat(fixed, 'usd'));
   expect(orderbookRequests.at(-1)?.midPrice).toBe(fixed);
+});
+
+it('lists every asset beside the chart and switches the chart to the one clicked', () => {
+  livePrices.data = [
+    {
+      chain: 'eth',
+      usdPrice: 3_100,
+      fiatPrice: 3_100,
+      currency: 'usd',
+      change24h: -1.5,
+      updatedAt: new Date(0).toISOString(),
+    },
+  ];
+  render(<MarketsPage />);
+  const list = screen.getByRole('heading', { name: 'Assets' }).parentElement;
+  if (!list) throw new Error('asset list has no panel');
+  const bitcoin = within(list).getByRole('button', { name: /Bitcoin \(BTC\)/ });
+  expect(bitcoin.getAttribute('aria-pressed')).toBe('true');
+
+  const ethereum = within(list).getByRole('button', { name: /Ethereum \(ETH\)/ });
+  expect(ethereum.textContent).toContain(formatFiat(3_100, 'usd'));
+  expect(ethereum.textContent).toContain('-1.50%');
+  fireEvent.click(ethereum);
+  expect(ethereum.getAttribute('aria-pressed')).toBe('true');
+  expect(bitcoin.getAttribute('aria-pressed')).toBe('false');
+  expect(screen.getByRole('combobox', { name: 'Asset' }).textContent).toBe('Ethereum (ETH)');
+});
+
+it('shows the last price and its change over the chosen range in the top bar', () => {
+  render(<MarketsPage />);
+  expect(lastPrice()).toBe(formatFiat(REAL_PRICE, 'usd'));
+  expect(screen.getByText('Change over 7D')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: '30D' }));
+  expect(screen.getByText('Change over 30D')).toBeTruthy();
 });

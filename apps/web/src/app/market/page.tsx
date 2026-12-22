@@ -3,6 +3,7 @@
 import { AlternateChart, ChartViewSwitch } from '@/components/chart-view-switch';
 import { Header } from '@/components/header';
 import { MarketChartGrid } from '@/components/market-chart-grid';
+import { MarketList } from '@/components/market-list';
 import {
   appendLiveTicks,
   assetId,
@@ -11,6 +12,7 @@ import {
   CHART_RANGES,
   cryptoPair,
   findAsset,
+  getMarketChangeClass,
   isRangeAllowed,
   toDataPoints,
 } from '@/lib/chart-assets';
@@ -27,6 +29,7 @@ import { connectedAddressesAtom, walletsAtom } from '@/lib/wallet-store';
 import { calculatePriceStudies, type PriceStudySelection } from '@stackr/charts/core';
 import type { Chain } from '@stackr/models';
 import { useLiveTicks, useOrderbook, usePriceHistory, useStockPriceHistory } from '@stackr/queries';
+import { formatChange, formatFiat } from '@stackr/services';
 import {
   Select,
   SelectContent,
@@ -199,52 +202,98 @@ export default function MarketsPage() {
   return (
     <>
       <Header />
-      <main className="page-shell">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-2xl font-bold">Markets</h1>
-          <div className="flex items-center gap-2">
-            <Select
-              value={selected ? assetId(selected) : ''}
-              onValueChange={(value) => setSelectedId(value)}
-            >
-              <SelectTrigger className="h-10 w-auto gap-2 text-sm font-semibold" aria-label="Asset">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
+      <main
+        data-market-terminal
+        className="page-shell xl:flex xl:min-h-[34rem] xl:max-w-none xl:flex-1 xl:flex-col xl:gap-1.5 xl:p-1.5"
+      >
+        <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-3 xl:mb-0 xl:rounded-lg xl:border xl:bg-card xl:px-3 xl:py-2">
+          <h1 className="text-2xl font-bold xl:text-base">Markets</h1>
+          <Select
+            value={selected ? assetId(selected) : ''}
+            onValueChange={(value) => setSelectedId(value)}
+          >
+            <SelectTrigger className="h-10 w-auto gap-2 text-sm font-semibold" aria-label="Asset">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectLabel>Crypto</SelectLabel>
+                {cryptoOptions.map((option) => (
+                  <SelectItem key={assetId(option)} value={assetId(option)}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+              {tokenizedOptions.length > 0 && (
                 <SelectGroup>
-                  <SelectLabel>Crypto</SelectLabel>
-                  {cryptoOptions.map((option) => (
+                  <SelectLabel>ETFs &amp; Funds (Kraken)</SelectLabel>
+                  {tokenizedOptions.map((option) => (
                     <SelectItem key={assetId(option)} value={assetId(option)}>
                       {option.label}
                     </SelectItem>
                   ))}
                 </SelectGroup>
-                {tokenizedOptions.length > 0 && (
-                  <SelectGroup>
-                    <SelectLabel>ETFs &amp; Funds (Kraken)</SelectLabel>
-                    {tokenizedOptions.map((option) => (
-                      <SelectItem key={assetId(option)} value={assetId(option)}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                )}
-                {stockOptions.length > 0 && (
-                  <SelectGroup>
-                    <SelectLabel>Stocks</SelectLabel>
-                    {stockOptions.map((option) => (
-                      <SelectItem key={assetId(option)} value={assetId(option)}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                )}
-              </SelectContent>
-            </Select>
+              )}
+              {stockOptions.length > 0 && (
+                <SelectGroup>
+                  <SelectLabel>Stocks</SelectLabel>
+                  {stockOptions.map((option) => (
+                    <SelectItem key={assetId(option)} value={assetId(option)}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              )}
+            </SelectContent>
+          </Select>
+          {last !== undefined && (
+            <dl className="flex items-baseline gap-2">
+              <dt className="sr-only">Last price</dt>
+              <dd data-testid="last-price" className="font-mono text-lg font-semibold">
+                {formatFiat(last, quoteCurrency)}
+              </dd>
+              {changePct !== undefined && (
+                <>
+                  <dt className="sr-only">Change over {range.label}</dt>
+                  <dd className={`font-mono text-xs ${getMarketChangeClass(changePct)}`}>
+                    {formatChange(changePct)}
+                  </dd>
+                  <dd aria-hidden="true" className="text-xs text-muted-foreground">
+                    {range.label}
+                  </dd>
+                </>
+              )}
+            </dl>
+          )}
+          <div className="flex flex-wrap items-center gap-2 xl:ml-auto">
+            <div
+              role="group"
+              aria-label="Time range"
+              className={`flex flex-wrap items-center gap-2 ${view === 'price' ? '' : 'hidden'}`}
+            >
+              {CHART_RANGES.map((r) => {
+                const allowed = selected ? isRangeAllowed(selected, r) : true;
+                const active = r.days === rangeDays;
+                return (
+                  <button
+                    key={r.label}
+                    onClick={() => setRangeDays(r.days)}
+                    disabled={!allowed}
+                    className={`rounded-md border px-3 py-1.5 text-xs transition-colors ${
+                      active
+                        ? 'border-primary/30 bg-primary/15 text-primary'
+                        : 'border-input bg-secondary text-muted-foreground hover:text-foreground'
+                    } ${allowed ? 'cursor-pointer' : 'cursor-not-allowed opacity-40'}`}
+                  >
+                    {r.label}
+                  </button>
+                );
+              })}
+            </div>
             {hasKrakenFeed && (
               <button
                 onClick={() => showSynthetic(mode === 'live')}
-                className={`cursor-pointer rounded-md border px-3 py-2 text-xs transition-colors ${
+                className={`cursor-pointer rounded-md border px-3 py-1.5 text-xs transition-colors ${
                   mode === 'live'
                     ? 'border-success/30 bg-success/15 text-success'
                     : 'border-input bg-secondary text-muted-foreground'
@@ -256,42 +305,24 @@ export default function MarketsPage() {
           </div>
         </div>
 
-        <div
-          className={`mb-4 flex flex-wrap items-center gap-2 ${view === 'price' ? '' : 'hidden'}`}
-        >
-          {CHART_RANGES.map((r) => {
-            const allowed = selected ? isRangeAllowed(selected, r) : true;
-            const active = r.days === rangeDays;
-            return (
-              <button
-                key={r.label}
-                onClick={() => setRangeDays(r.days)}
-                disabled={!allowed}
-                className={`rounded-md border px-3 py-1.5 text-xs transition-colors ${
-                  active
-                    ? 'border-primary/30 bg-primary/15 text-primary'
-                    : 'border-input bg-secondary text-muted-foreground hover:text-foreground'
-                } ${allowed ? 'cursor-pointer' : 'cursor-not-allowed opacity-40'}`}
-              >
-                {r.label}
-              </button>
-            );
-          })}
-        </div>
-
         <MarketChartGrid
           isCrypto={hasKrakenFeed}
           assetLabel={selected?.label}
-          quoteCurrency={quoteCurrency}
           pair={pair}
-          last={last}
-          changePct={changePct}
           orderbook={orderbook}
           syntheticChart={syntheticHistory !== undefined}
           syntheticBook={hasKrakenFeed && bookMode === 'mock'}
           noLiveFeed={noLiveFeed}
           selection={selection}
           onToggle={toggleStudy}
+          marketList={
+            <MarketList
+              options={options}
+              selectedId={selectedKey}
+              currency={currency}
+              onSelect={setSelectedId}
+            />
+          }
           viewSwitch={
             <ChartViewSwitch
               views={availableChartViews(selected)}
