@@ -10,10 +10,10 @@ import { validateAddress, type Chain } from '@stackr/models';
  */
 export interface RampAsset {
   /** Swapped `currencyCode`, always the network-suffixed form so the network is never implied. */
-  code: string;
-  label: string;
+  readonly code: string;
+  readonly label: string;
   /** The stackr chain whose addresses can receive this asset. */
-  chain: Chain;
+  readonly chain: Chain;
 }
 
 /**
@@ -48,14 +48,18 @@ export interface BuyLink {
 
 /**
  * The /buy URL that opens the checkout for one asset and one receiving address.
- * Returns undefined when the address is not valid for the asset's chain, so a
- * caller cannot hand a user a link that the page would refuse.
+ * Returns undefined when the asset is not in the list, or the address is not
+ * valid for the listed asset's chain, so a caller cannot hand a user a link
+ * that the page would refuse. The list decides the chain, as it does when the
+ * page reads the link back, not the chain on the object passed in.
  */
 export function buildBuyUrl(siteOrigin: string, { asset, address }: BuyLink): string | undefined {
+  const listed = findRampAsset(asset.code);
+  if (!listed) return undefined;
   const trimmed = address.trim();
-  if (!validateAddress(asset.chain, trimmed).valid) return undefined;
+  if (!validateAddress(listed.chain, trimmed).valid) return undefined;
   const url = new URL(BUY_PAGE_PATH, siteOrigin);
-  url.searchParams.set(BUY_ASSET_PARAM, asset.code);
+  url.searchParams.set(BUY_ASSET_PARAM, listed.code);
   url.searchParams.set(BUY_ADDRESS_PARAM, trimmed);
   return url.toString();
 }
