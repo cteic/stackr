@@ -93,7 +93,7 @@ describe('CandleChartBody', () => {
       <CandleChartBody {...idle} interval="1h" candles={waveCandles(200)} />
     );
     const bandValues = container.querySelector(
-      '.candle-chart [data-layer="legend"] text:nth-of-type(2) > tspan:last-child'
+      '.candle-chart [data-layer="legend"] text:last-of-type > tspan:last-child'
     );
     expect(bandValues?.textContent).toMatch(/\$.*\$/);
     const timeLabels = [
@@ -102,9 +102,7 @@ describe('CandleChartBody', () => {
     expect(timeLabels.length).toBeGreaterThan(1);
     expect(new Set(timeLabels).size).toBe(timeLabels.length);
     const css = readFileSync(path.join(__dirname, '../app/globals.css'), 'utf8');
-    expect(css).toContain(
-      ".candle-chart [data-layer='legend'] text:nth-of-type(2) > tspan:last-child"
-    );
+    expect(css).toContain('text:not(:first-child):not(:has(> tspan > tspan))');
     expect(css).toContain(
       ".candle-chart [data-layer='axes'] text:not([text-anchor]) + text[text-anchor='middle']"
     );
