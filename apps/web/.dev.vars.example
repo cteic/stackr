@@ -6,6 +6,7 @@
 #   apps/web/src/app/api/hiro/[...path]/route.ts           (REST: Hiro / Stacks)
 #   apps/web/src/app/api/ordinals/[address]/route.ts       (REST: Xverse / Ordinals)
 #   apps/web/src/app/api/ordinals/[address]/utxos/route.ts (REST: ord / Xverse UTXOs)
+#   apps/web/src/app/api/ramp/swapped/route.ts             (signs the Swapped Ramp widget URL)
 #
 # Setup:
 #   1. Copy this file to `.dev.vars` (already gitignored) in apps/web/.
@@ -39,3 +40,10 @@ HIRO_API_KEY=your-hiro-key-here
 ORD_API_URL=
 ORDINALS_CONTENT_ORIGIN=
 XVERSE_API_KEY=
+# Swapped Ramp (the /buy page). Both keys come from the Swapped merchant
+# dashboard. A pk_sandbox_ key opens the sandbox widget, a pk_live_ key takes
+# real payments. Without both, /buy runs a labelled demo checkout that takes
+# no payment. The secret key signs the widget URL and must stay
+# server-only.
+SWAPPED_PUBLIC_KEY=
+SWAPPED_SECRET_KEY=

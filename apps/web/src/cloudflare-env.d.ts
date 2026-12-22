@@ -13,6 +13,8 @@ declare global {
     XVERSE_API_KEY?: string;
     ORD_API_URL?: string;
     ORDINALS_CONTENT_ORIGIN?: string;
+    SWAPPED_PUBLIC_KEY?: string;
+    SWAPPED_SECRET_KEY?: string;
     /**
      * Workers Rate Limiting binding (wrangler.jsonc `unsafe.bindings`), the
      * fleet-wide layer of the /api/* proxy rate limiting. Optional: absent

@@ -1,0 +1,202 @@
+import { createHmac } from 'node:crypto';
+import { afterEach, expect, describe as feature, it as scenario, vi } from 'vitest';
+
+import { bdd } from '../../../../lib/bdd';
+
+const { given, when, then, and } = bdd;
+
+// Outside the Workers runtime getCloudflareContext throws; the route then
+// falls back to process.env, which is the path these tests exercise.
+vi.mock('@opennextjs/cloudflare', () => ({
+  getCloudflareContext: vi.fn(() => {
+    throw new Error('not in workers runtime');
+  }),
+}));
+
+const { POST } = await import('./route');
+
+const BTC_ADDRESS = 'bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh';
+const ETH_ADDRESS = '0x52908400098527886e0f7030069857d2e4169ee7';
+const SECRET = 'sk_sandbox_route_secret';
+
+// A first-party browser fetch carries `sec-fetch-site: same-origin` and, behind
+// Cloudflare, a resolved `cf-connecting-ip`.
+function rampRequest(body: unknown, headers: Record<string, string> = {}): Request {
+  return new Request('https://stackr.ie/api/ramp/swapped', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'sec-fetch-site': 'same-origin',
+      'cf-connecting-ip': '203.0.113.20',
+      ...headers,
+    },
+    body: typeof body === 'string' ? body : JSON.stringify(body),
+  });
+}
+
+function configure() {
+  vi.stubEnv('SWAPPED_PUBLIC_KEY', 'pk_sandbox_route');
+  vi.stubEnv('SWAPPED_SECRET_KEY', SECRET);
+}
+
+async function errorOf(response: Response): Promise<unknown> {
+  const payload: unknown = await response.json();
+  return typeof payload === 'object' && payload !== null && 'error' in payload
+    ? payload.error
+    : undefined;
+}
+
+afterEach(() => vi.unstubAllEnvs());
+
+feature('POST /api/ramp/swapped', () => {
+  scenario('a tracked address gets a signed widget URL', async () => {
+    given('both Swapped keys are configured', configure);
+    const response = await when('the page asks to buy BTC to a Bitcoin address', () =>
+      POST(rampRequest({ asset: 'BTC_BITCOIN', address: BTC_ADDRESS }))
+    );
+    const payload: unknown = await response.json();
+    const url =
+      typeof payload === 'object' && payload !== null && 'url' in payload
+        ? String(payload.url)
+        : '';
+
+    then('the response is 200 and never cached', () => {
+      expect(response.status).toBe(200);
+      expect(response.headers.get('cache-control')).toBe('no-store');
+    });
+    and('the URL opens the sandbox widget for that asset and address', () => {
+      const parsed = new URL(url);
+      expect(parsed.origin).toBe('https://sandbox.swapped.com');
+      expect(parsed.searchParams.get('apiKey')).toBe('pk_sandbox_route');
+      expect(parsed.searchParams.get('currencyCode')).toBe('BTC_BITCOIN');
+      expect(parsed.searchParams.get('walletAddress')).toBe(BTC_ADDRESS);
+    });
+    and('the signature verifies against the secret key', () => {
+      const query = url.slice(url.indexOf('?'), url.indexOf('&signature='));
+      const expected = createHmac('sha256', SECRET).update(query).digest('base64');
+      expect(new URL(url).searchParams.get('signature')).toBe(expected);
+    });
+    and('the secret key is not in the response', () => expect(url).not.toContain(SECRET));
+  });
+
+  scenario('the client cannot add widget parameters of its own', async () => {
+    given('both Swapped keys are configured', configure);
+    const response = await when('the request smuggles a markup and a webhook target', () =>
+      POST(
+        rampRequest({
+          asset: 'ETH_ETHEREUM',
+          address: ETH_ADDRESS,
+          markup: '5',
+          responseUrl: 'https://evil.example/hook',
+        })
+      )
+    );
+    const payload: unknown = await response.json();
+    const url =
+      typeof payload === 'object' && payload !== null && 'url' in payload
+        ? String(payload.url)
+        : '';
+    then('only the four known parameters are signed', () =>
+      expect([...new URL(url).searchParams.keys()]).toEqual([
+        'apiKey',
+        'currencyCode',
+        'walletAddress',
+        'signature',
+      ])
+    );
+  });
+
+  scenario('without keys the route answers demo mode and signs nothing', async () => {
+    const response = await when('no Swapped keys are set', () =>
+      POST(rampRequest({ asset: 'BTC_BITCOIN', address: BTC_ADDRESS }))
+    );
+    then('it answers 200 with mode demo and no URL', async () => {
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ mode: 'demo' });
+    });
+  });
+
+  scenario('only one of the two keys is not enough to go live', async () => {
+    given('only the public key is set', () => vi.stubEnv('SWAPPED_PUBLIC_KEY', 'pk_live_only'));
+    const response = await when('a valid request arrives', () =>
+      POST(rampRequest({ asset: 'BTC_BITCOIN', address: BTC_ADDRESS }))
+    );
+    then('it stays in demo mode', async () =>
+      expect(await response.json()).toEqual({ mode: 'demo' })
+    );
+  });
+
+  scenario('demo mode still refuses a bad address', async () => {
+    const response = await when('BTC is sent to an Ethereum address with no keys set', () =>
+      POST(rampRequest({ asset: 'BTC_BITCOIN', address: ETH_ADDRESS }))
+    );
+    then('it answers 400', () => expect(response.status).toBe(400));
+  });
+
+  scenario('an asset stackr does not offer is refused', async () => {
+    given('both Swapped keys are configured', configure);
+    const response = await when('the request names an unlisted asset', () =>
+      POST(rampRequest({ asset: 'DOGE', address: BTC_ADDRESS }))
+    );
+    then('it answers 400', async () => {
+      expect(response.status).toBe(400);
+      expect(await errorOf(response)).toBe('asset not supported');
+    });
+  });
+
+  scenario('an address from the wrong chain is refused', async () => {
+    given('both Swapped keys are configured', configure);
+    const response = await when('BTC is sent to an Ethereum address', () =>
+      POST(rampRequest({ asset: 'BTC_BITCOIN', address: ETH_ADDRESS }))
+    );
+    then('it answers 400', async () => {
+      expect(response.status).toBe(400);
+      expect(await errorOf(response)).toBe('address not valid for this asset');
+    });
+  });
+
+  scenario('a malformed body is refused', async () => {
+    given('both Swapped keys are configured', configure);
+    const notJson = await when('the body is not JSON', () => POST(rampRequest('{nope')));
+    const wrongShape = await when('the body is missing the address', () =>
+      POST(rampRequest({ asset: 'BTC_BITCOIN' }))
+    );
+    const tooLarge = await when('the body is oversized', () =>
+      POST(rampRequest({ asset: 'BTC_BITCOIN', address: 'x'.repeat(2000) }))
+    );
+    then('each is rejected without signing anything', () => {
+      expect(notJson.status).toBe(400);
+      expect(wrongShape.status).toBe(400);
+      expect(tooLarge.status).toBe(413);
+    });
+  });
+
+  scenario('a cross-origin caller cannot mint signed URLs', async () => {
+    given('both Swapped keys are configured', configure);
+    const body = { asset: 'BTC_BITCOIN', address: BTC_ADDRESS };
+    const foreignOrigin = await when('another origin posts', () =>
+      POST(rampRequest(body, { origin: 'https://evil.example' }))
+    );
+    const crossSite = await when('the fetch metadata says cross-site', () =>
+      POST(rampRequest(body, { 'sec-fetch-site': 'cross-site' }))
+    );
+    then('both are refused with 403', () => {
+      expect(foreignOrigin.status).toBe(403);
+      expect(crossSite.status).toBe(403);
+    });
+  });
+
+  scenario('a caller with no client identity is refused', async () => {
+    given('both Swapped keys are configured', configure);
+    const response = await when('the request has no client IP header', () =>
+      POST(
+        new Request('https://stackr.ie/api/ramp/swapped', {
+          method: 'POST',
+          headers: { 'sec-fetch-site': 'same-origin' },
+          body: JSON.stringify({ asset: 'BTC_BITCOIN', address: BTC_ADDRESS }),
+        })
+      )
+    );
+    then('it answers 429', () => expect(response.status).toBe(429));
+  });
+});
