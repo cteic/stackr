@@ -77,7 +77,7 @@ export function MarketModule({
         dropTarget ? 'ring-2 ring-primary/60' : ''
       } ${className}`}
     >
-      <header className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-1.5">
+      <header className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-1.5 xl:flex-nowrap">
         <span
           draggable
           onDragStart={(event) => {
@@ -90,10 +90,10 @@ export function MarketModule({
         >
           <GripVertical className="h-4 w-4" />
         </span>
-        <h2 id={titleId} className="text-sm font-semibold">
+        <h2 id={titleId} className="min-w-0 truncate text-sm font-semibold">
           {title}
         </h2>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
+        <div className="ml-auto flex shrink-0 flex-wrap items-center gap-2">
           {controls}
           <div className="flex items-center">
             <button

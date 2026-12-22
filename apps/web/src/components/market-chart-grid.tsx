@@ -378,7 +378,7 @@ export function MarketChartGrid({
             {orderbook ? (
               <Orderbook orderbook={orderbook} synthetic={syntheticBook} embedded />
             ) : (
-              <Skeleton width="100%" height={340} />
+              <Skeleton width="100%" height={340} className="xl:h-full!" />
             )}
           </MarketModule>
         );
