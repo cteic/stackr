@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
-import { loadDemoPortfolio } from '../fixtures/landing';
+import { expectInteractive, loadDemoPortfolio } from '../fixtures/landing';
 import { defineStep, type StepContext } from './runner';
 
 const MOCK_ADDRESS = '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266';
@@ -328,7 +328,9 @@ defineStep(/^they follow the "([^"]+)" footer link$/, async ({ page }, name) => 
 
 defineStep(/^they open the connect modal$/, async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Connect', exact: true }).click();
+  const connect = page.getByRole('button', { name: 'Connect', exact: true });
+  await expectInteractive(connect);
+  await connect.click();
   await expect(page.getByRole('dialog', { name: 'Connect a wallet' })).toBeVisible();
 });
 
