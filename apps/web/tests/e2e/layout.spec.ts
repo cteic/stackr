@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { storeTheme } from './fixtures/stored-theme';
+
 const now = Date.now();
 const mockPrices = Array.from({ length: 24 }, (_, i) => [
   now - (23 - i) * 3_600_000,
@@ -25,7 +27,17 @@ async function horizontalOverflow(page: Page): Promise<number> {
 const WIDTHS = [375, 640, 800, 900, 1024, 1100, 1280];
 
 for (const width of WIDTHS) {
-  test(`the portfolio page does not scroll sideways at ${String(width)}px`, async ({ page }) => {
+  test(`the first-visit page does not scroll sideways at ${String(width)}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/');
+    await expect(page.getByRole('link', { name: 'Launch demo' })).toBeVisible();
+    expect(await horizontalOverflow(page)).toBe(0);
+  });
+
+  test(`the portfolio page does not scroll sideways at ${String(width)}px with a stored Terminal theme`, async ({
+    page,
+  }) => {
+    await storeTheme(page, 'terminal');
     await page.setViewportSize({ width, height: 800 });
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Portfolio' })).toBeVisible();
@@ -69,7 +81,7 @@ test('the full nav shows on a wide screen and the menu button on a narrow one', 
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Portfolio' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Get started' })).toBeVisible();
   // WebKit gives the styled scrollbar layout width and counts it against the xl
   // media query. Widen the window by the scrollbar so the page itself is 1280px
   // wide, the xl breakpoint, in every engine.

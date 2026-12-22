@@ -34,6 +34,7 @@ import {
 } from '@/lib/portfolio-aggregation';
 import { btcUnitAtom, currencyAtom, hideBalanceAtom } from '@/lib/settings-store';
 import { useAfterlightActive } from '@/lib/use-afterlight-active';
+import { useClearStoredPortfolioHint } from '@/lib/use-clear-stored-portfolio-hint';
 import { useSyntheticPriceSeeds } from '@/lib/use-synthetic-price-seeds';
 import { connectedAddressesAtom, walletsAtom } from '@/lib/wallet-store';
 import type { Balance, Chain } from '@stackr/models';
@@ -73,6 +74,8 @@ export default function DashboardPage() {
   const allHoldings = useAtomValue(holdingsAtom);
   const demoHoldingIds = useAtomValue(demoHoldingIdsAtom);
   const afterlightActive = useAfterlightActive();
+
+  useClearStoredPortfolioHint();
 
   // Connected addresses that are not already watch-listed become virtual
   // wallets, so an ETH or SOL account reached through a wallet renders through
@@ -280,7 +283,7 @@ export default function DashboardPage() {
     return (
       <>
         <Header />
-        <main>
+        <main data-afterlight-only>
           <AfterlightLanding />
         </main>
       </>
@@ -316,7 +319,7 @@ export default function DashboardPage() {
                 <span>Some balances or quotes are unavailable. Totals exclude missing values.</span>
                 <button
                   type="button"
-                  className="cursor-pointer font-medium text-primary underline underline-offset-4"
+                  className="afterlight-control cursor-pointer font-medium text-primary underline underline-offset-4"
                   onClick={() => {
                     if (missingPrices) void retryPrices();
                     if (missingStocks) void retryStockQuotes();

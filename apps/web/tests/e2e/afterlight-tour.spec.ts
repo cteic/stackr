@@ -1,5 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { loadDemoPortfolio, openLanding } from './fixtures/landing';
+import { STORED_THEMES, storeTheme } from './fixtures/stored-theme';
+import { storeDemoWallet } from './fixtures/stored-wallets';
+
 // The two-asset tour is a sample held in memory. It must not ask any wallet,
 // price or model endpoint for anything: not another origin, not the app's own
 // API proxies or its MCP route.
@@ -43,12 +47,95 @@ function appStorage(page: Page): Promise<string> {
 }
 
 test.describe('Afterlight first visit', () => {
-  test('a visitor with nothing stored still gets the shipped first-run hero', async ({ page }) => {
+  test('a visitor with nothing stored gets Afterlight and its landing', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1, name: 'Portfolio' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Launch demo' })).toHaveCount(0);
-    await expect(page.locator('html')).toHaveClass(/theme-terminal/);
+    await expect(page.locator('html')).toHaveClass(/theme-afterlight/);
+    await expect(page.locator('html')).not.toHaveClass(/theme-terminal/);
+    await expect(
+      page.getByRole('heading', { level: 1 }).getByAltText('Stack sats. Stay human.')
+    ).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Launch demo' })).toHaveAttribute('href', '/demo');
+    // The default is not a choice, so nothing is written for it.
+    expect(await page.evaluate(() => localStorage.getItem('theme'))).toBeNull();
   });
+
+  test('the server sends the Afterlight class, so a page without scripts is not Terminal', async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const page = await context.newPage();
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveClass(/theme-afterlight/);
+    await expect(page.locator('html')).not.toHaveClass(/theme-terminal/);
+    await expect(page.getByRole('link', { name: 'Launch demo' })).toBeVisible();
+    await context.close();
+  });
+
+  test('before the app hydrates, a first visit is already Afterlight', async ({ page }) => {
+    // Only the inline theme script runs: every script file is refused, so
+    // React never hydrates and the page stays as first painted.
+    await page.route('**/*', (route) =>
+      route.request().resourceType() === 'script' ? route.abort() : route.continue()
+    );
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveClass(/theme-afterlight/);
+    await expect(page.locator('html')).not.toHaveClass(/theme-terminal/);
+    await expect(page.getByRole('link', { name: 'Launch demo' })).toBeVisible();
+  });
+
+  test('before the app hydrates, a stored Terminal theme shows no Afterlight landing', async ({
+    page,
+  }) => {
+    await storeTheme(page, 'terminal');
+    await page.route('**/*', (route) =>
+      route.request().resourceType() === 'script' ? route.abort() : route.continue()
+    );
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveClass(/theme-terminal/);
+    await expect(page.locator('html')).not.toHaveClass(/theme-afterlight/);
+    await expect(page.getByRole('link', { name: 'Launch demo' })).toBeHidden();
+  });
+
+  test('before the app hydrates, a visitor who tracks a wallet is not shown the landing', async ({
+    page,
+  }) => {
+    await storeDemoWallet(page);
+    await page.route('**/*', (route) =>
+      route.request().resourceType() === 'script' ? route.abort() : route.continue()
+    );
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveClass(/theme-afterlight/);
+    await expect(page.getByRole('link', { name: 'Launch demo' })).toBeHidden();
+  });
+
+  test('once the app has mounted, the first-paint mark is gone and removing the wallet shows the landing', async ({
+    page,
+  }) => {
+    await storeDemoWallet(page);
+    await page.goto('/');
+    await expect(page.getByText('Synthetic demo portfolio')).toBeVisible();
+    await page.getByRole('button', { name: 'Remove demo portfolio' }).click();
+    await expect(page.getByRole('link', { name: 'Launch demo' })).toBeVisible();
+  });
+
+  for (const theme of STORED_THEMES) {
+    test(`a stored ${theme} theme survives a reload untouched`, async ({ page }) => {
+      await storeTheme(page, theme);
+      await page.goto('/');
+      const expectedClass = theme === 'custom' ? 'theme-terminal' : `theme-${theme}`;
+      await expect(page.locator('html')).toHaveClass(new RegExp(expectedClass));
+      await page.reload();
+      await expect(page.locator('html')).toHaveClass(new RegExp(expectedClass));
+      expect(await page.evaluate(() => localStorage.getItem('theme'))).toBe(theme);
+      if (theme === 'afterlight') {
+        await expect(page.getByRole('link', { name: 'Launch demo' })).toBeVisible();
+      } else {
+        await expect(page.locator('html')).not.toHaveClass(/theme-afterlight/);
+        await expect(page.getByRole('heading', { level: 1, name: 'Portfolio' })).toBeVisible();
+        await expect(page.getByRole('link', { name: 'Launch demo' })).toHaveCount(0);
+      }
+    });
+  }
 
   test('with Afterlight chosen, the empty dashboard is the landing page', async ({ page }) => {
     await chooseAfterlight(page);
@@ -72,7 +159,7 @@ test.describe('Afterlight first visit', () => {
   test('the lens is a local toggle that Escape dismisses and the mask covers', async ({ page }) => {
     await chooseAfterlight(page);
     const requests = recordDataRequests(page);
-    await page.goto('/');
+    await openLanding(page);
     await page.waitForLoadState('networkidle');
     requests.length = 0;
 
@@ -98,7 +185,7 @@ test.describe('Afterlight first visit', () => {
   test('the landing works with motion paused and with reduced motion', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await chooseAfterlight(page);
-    await page.goto('/');
+    await openLanding(page);
     await page.getByRole('button', { name: 'Pause motion' }).click();
     await expect(page.getByRole('button', { name: 'Play motion' })).toBeVisible();
     await page.getByRole('button', { name: /Agent lens/ }).click();
@@ -116,7 +203,7 @@ test.describe('Afterlight first visit', () => {
         JSON.stringify({ state: { motion: 'reduced' }, version: 3 })
       );
     });
-    await page.goto('/');
+    await openLanding(page);
     await expect(page.getByRole('link', { name: 'Motion reduced in Settings' })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduced');
     await expect(page.getByRole('region', { name: 'Get started' }).locator('canvas')).toHaveCount(
@@ -136,7 +223,7 @@ test.describe('Afterlight first visit', () => {
 
   test('pausing the landing also stops the coin animation in the workspace', async ({ page }) => {
     await chooseAfterlight(page);
-    await page.goto('/');
+    await openLanding(page);
     await expect(page.getByRole('region', { name: 'Get started' }).locator('canvas')).toHaveCount(
       1
     );
@@ -144,7 +231,7 @@ test.describe('Afterlight first visit', () => {
     await expect(page.getByRole('region', { name: 'Get started' }).locator('canvas')).toHaveCount(
       0
     );
-    await page.getByRole('button', { name: 'Load demo portfolio' }).click();
+    await loadDemoPortfolio(page);
     await expect(page.getByText('Synthetic demo portfolio')).toBeVisible();
     const coin = page.getByRole('main').locator('.chain-coin').first();
     await expect(coin).toBeVisible();
@@ -155,8 +242,8 @@ test.describe('Afterlight first visit', () => {
 
   test('without a pause the coins keep their animation in Afterlight', async ({ page }) => {
     await chooseAfterlight(page);
-    await page.goto('/');
-    await page.getByRole('button', { name: 'Load demo portfolio' }).click();
+    await openLanding(page);
+    await loadDemoPortfolio(page);
     const coin = page.getByRole('main').locator('.chain-coin').first();
     await expect(coin).toBeVisible();
     await expect
@@ -167,8 +254,9 @@ test.describe('Afterlight first visit', () => {
   test('on another theme the Reduced setting stops the coins and the default leaves them', async ({
     page,
   }) => {
+    await storeTheme(page, 'terminal');
     await page.goto('/');
-    await page.getByRole('button', { name: 'Load demo portfolio' }).click();
+    await loadDemoPortfolio(page);
     const coin = page.getByRole('main').locator('.chain-coin').first();
     await expect(coin).toBeVisible();
     await expect(page.locator('html')).toHaveClass(/theme-terminal/);
@@ -192,11 +280,240 @@ test.describe('Afterlight first visit', () => {
     page,
   }) => {
     await chooseAfterlight(page);
-    await page.goto('/');
-    await page.getByRole('button', { name: 'Load demo portfolio' }).click();
+    await openLanding(page);
+    await loadDemoPortfolio(page);
     await expect(page.getByText('Synthetic demo portfolio')).toBeVisible();
     await expect(page.getByRole('heading', { level: 1, name: 'Portfolio' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Launch demo' })).toHaveCount(0);
+  });
+});
+
+/** What a visitor could see between activating "Launch demo" and the tour. */
+interface LaunchTrace {
+  /** When the link was activated, in page milliseconds. */
+  activatedAt: number | null;
+  /** When the browser first asked for `/demo` after that, in page milliseconds. */
+  requestedAt: number | null;
+  /** The scene had an animation running while the address was still `/`. */
+  animatedOnLanding: boolean;
+  /** The scene was painted partly faded while the address was still `/`. */
+  fadedOnLanding: boolean;
+}
+
+const LAUNCH_TRACE_KEY = 'launch-trace';
+
+function scene(page: Page) {
+  return page.getByRole('img', { name: /^A courier with long locs/ });
+}
+
+/**
+ * Watches the rendered scene and the address from inside the page, so nothing
+ * is missed between two test steps. The trace is kept in session storage, so
+ * it outlives a full page navigation in the tab.
+ */
+async function traceLaunch(page: Page) {
+  await scene(page).evaluate((stage, key) => {
+    const trace: LaunchTrace = {
+      activatedAt: null,
+      requestedAt: null,
+      animatedOnLanding: false,
+      fadedOnLanding: false,
+    };
+    function save() {
+      sessionStorage.setItem(key, JSON.stringify(trace));
+    }
+    function onActivate() {
+      if (trace.activatedAt !== null) return;
+      trace.activatedAt = performance.now();
+      save();
+    }
+    document.addEventListener('click', onActivate, true);
+    document.addEventListener('auxclick', onActivate, true);
+    // A request's entry carries the moment it was sent, on the same clock as
+    // the activation, so the wait is measured without the server's own time.
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        if (trace.activatedAt === null || trace.requestedAt !== null) continue;
+        if (entry.startTime < trace.activatedAt) continue;
+        if (new URL(entry.name).pathname !== '/demo') continue;
+        trace.requestedAt = entry.startTime;
+        save();
+      }
+    }).observe({ type: 'resource' });
+    setInterval(() => {
+      if (location.pathname !== '/' || !stage.isConnected) return;
+      const animated = stage.getAnimations().length > 0;
+      const faded = Number(getComputedStyle(stage).opacity) < 1;
+      if ((!animated || trace.animatedOnLanding) && (!faded || trace.fadedOnLanding)) return;
+      trace.animatedOnLanding = trace.animatedOnLanding || animated;
+      trace.fadedOnLanding = trace.fadedOnLanding || faded;
+      save();
+    }, 5);
+    save();
+  }, LAUNCH_TRACE_KEY);
+}
+
+function isLaunchTrace(value: unknown): value is LaunchTrace {
+  if (typeof value !== 'object' || value === null) return false;
+  const isTime = (time: unknown) => time === null || typeof time === 'number';
+  return (
+    'activatedAt' in value &&
+    isTime(value.activatedAt) &&
+    'requestedAt' in value &&
+    isTime(value.requestedAt) &&
+    'animatedOnLanding' in value &&
+    typeof value.animatedOnLanding === 'boolean' &&
+    'fadedOnLanding' in value &&
+    typeof value.fadedOnLanding === 'boolean'
+  );
+}
+
+async function launchTrace(page: Page): Promise<LaunchTrace> {
+  const raw = await page.evaluate((key) => sessionStorage.getItem(key), LAUNCH_TRACE_KEY);
+  const parsed: unknown = JSON.parse(raw ?? 'null');
+  if (!isLaunchTrace(parsed)) throw new Error(`no launch trace was recorded: ${raw}`);
+  return parsed;
+}
+
+/** Milliseconds from activating the link to the browser asking for `/demo`. */
+async function launchWait(page: Page): Promise<number> {
+  await expect.poll(async () => (await launchTrace(page)).requestedAt).not.toBeNull();
+  const trace = await launchTrace(page);
+  if (trace.activatedAt === null || trace.requestedAt === null) {
+    throw new Error('the launch was never activated');
+  }
+  return trace.requestedAt - trace.activatedAt;
+}
+
+/** The scene never animated or faded on the landing after the activation. */
+async function expectNoTransition(page: Page) {
+  const trace = await launchTrace(page);
+  expect(trace.animatedOnLanding).toBe(false);
+  expect(trace.fadedOnLanding).toBe(false);
+}
+
+// The transition holds the route change for 450ms, and for 600ms when the
+// animation never reports its end. A launch that skips it must leave sooner
+// than the transition would allow, and one that falls back within a second.
+const NO_TRANSITION_LIMIT_MS = 300;
+const TRANSITION_HOLD_MS = 400;
+const FALLBACK_HOLD_MS = 550;
+const FALLBACK_LIMIT_MS = 1000;
+
+test.describe('Afterlight launch transition', () => {
+  test('with motion on, Launch demo plays the transition and then opens the tour', async ({
+    page,
+  }) => {
+    await openLanding(page);
+    const launch = page.getByRole('link', { name: 'Launch demo' });
+    await expect(page.getByRole('button', { name: 'Pause motion' })).toBeVisible();
+    await traceLaunch(page);
+    await launch.click();
+    await expect(page).toHaveURL(/\/demo$/);
+    await expect(total(page)).toHaveText('€136,200');
+    expect(await launchWait(page)).toBeGreaterThanOrEqual(TRANSITION_HOLD_MS);
+    const trace = await launchTrace(page);
+    expect(trace.animatedOnLanding).toBe(true);
+    expect(trace.fadedOnLanding).toBe(true);
+  });
+
+  test('the route still changes when the animation never reports its end', async ({ page }) => {
+    await openLanding(page);
+    await expect(page.getByRole('button', { name: 'Pause motion' })).toBeVisible();
+    await page.addStyleTag({
+      content: '.afterlight-stage, .afterlight-launch-copy { animation: none !important; }',
+    });
+    await traceLaunch(page);
+    await page.getByRole('link', { name: 'Launch demo' }).click();
+    await expect(page).toHaveURL(/\/demo$/);
+    const wait = await launchWait(page);
+    // The click was held for the whole fallback, and the wait still ended.
+    expect(wait).toBeGreaterThanOrEqual(FALLBACK_HOLD_MS);
+    expect(wait).toBeLessThanOrEqual(FALLBACK_LIMIT_MS);
+  });
+
+  test('with motion paused, Launch demo opens the tour with no transition', async ({ page }) => {
+    await openLanding(page);
+    await page.getByRole('button', { name: 'Pause motion' }).click();
+    await traceLaunch(page);
+    await page.getByRole('link', { name: 'Launch demo' }).click();
+    await expect(page).toHaveURL(/\/demo$/);
+    await expect(total(page)).toHaveText('€136,200');
+    expect(await launchWait(page)).toBeLessThan(NO_TRANSITION_LIMIT_MS);
+    await expectNoTransition(page);
+  });
+
+  test('with the stored Reduced setting, Launch demo opens the tour with no transition', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        'stackr-settings',
+        JSON.stringify({ state: { motion: 'reduced' }, version: 3 })
+      );
+    });
+    await openLanding(page);
+    await expect(page.getByRole('link', { name: 'Motion reduced in Settings' })).toBeVisible();
+    await traceLaunch(page);
+    await page.getByRole('link', { name: 'Launch demo' }).click();
+    await expect(page).toHaveURL(/\/demo$/);
+    expect(await launchWait(page)).toBeLessThan(NO_TRANSITION_LIMIT_MS);
+    await expectNoTransition(page);
+  });
+
+  test('when the system asks for reduced motion, Launch demo opens the tour with no transition', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openLanding(page);
+    await expect(page.getByRole('button', { name: /motion/ })).toBeVisible();
+    await traceLaunch(page);
+    await page.getByRole('link', { name: 'Launch demo' }).click();
+    await expect(page).toHaveURL(/\/demo$/);
+    expect(await launchWait(page)).toBeLessThan(NO_TRANSITION_LIMIT_MS);
+    await expectNoTransition(page);
+  });
+
+  test('the keyboard activates Launch demo as a plain link', async ({ page }) => {
+    await openLanding(page);
+    await expect(page.getByRole('button', { name: 'Pause motion' })).toBeVisible();
+    await traceLaunch(page);
+    await page.getByRole('link', { name: 'Launch demo' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/demo$/);
+    expect(await launchWait(page)).toBeLessThan(NO_TRANSITION_LIMIT_MS);
+    await expectNoTransition(page);
+  });
+
+  test('a modifier click opens the tour in a new tab and leaves the landing as it was', async ({
+    page,
+    context,
+  }) => {
+    await openLanding(page);
+    await expect(page.getByRole('button', { name: 'Pause motion' })).toBeVisible();
+    await traceLaunch(page);
+    const opened = context.waitForEvent('page');
+    await page.getByRole('link', { name: 'Launch demo' }).click({ modifiers: ['ControlOrMeta'] });
+    const tab = await opened;
+    await expect(tab).toHaveURL(/\/demo$/);
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole('link', { name: 'Launch demo' })).toBeVisible();
+    // The landing is watched past the transition's limit: it never starts.
+    await page.waitForTimeout(800);
+    await expectNoTransition(page);
+    await expect(scene(page)).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
+  });
+
+  test('a middle click does not start the transition on the landing', async ({ page }) => {
+    await openLanding(page);
+    await expect(page.getByRole('button', { name: 'Pause motion' })).toBeVisible();
+    await traceLaunch(page);
+    await page.getByRole('link', { name: 'Launch demo' }).click({ button: 'middle' });
+    // Where a middle click leads is the browser's choice. What must hold is
+    // that the landing did not start its transition, so wait past its limit.
+    await page.waitForTimeout(800);
+    await expectNoTransition(page);
   });
 });
 
@@ -291,8 +608,10 @@ test.describe('Afterlight tour', () => {
   });
 
   test('exit resets the tour and leaves the stored theme and workspace alone', async ({ page }) => {
+    await storeTheme(page, 'terminal');
     await page.goto('/');
     const themeBefore = await page.evaluate(() => localStorage.getItem('theme'));
+    expect(themeBefore).toBe('terminal');
     await page.goto('/demo');
     await page.getByRole('button', { name: 'Simulate +25,000 sats' }).click();
     await expect(total(page)).toHaveText('€136,220');

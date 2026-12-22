@@ -2,7 +2,13 @@
 
 import { cn } from '@stackr/ui';
 import Link from 'next/link';
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type {
+  ButtonHTMLAttributes,
+  KeyboardEventHandler,
+  MouseEventHandler,
+  PointerEventHandler,
+  ReactNode,
+} from 'react';
 
 const CUT_CLASS =
   'afterlight-cut inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 bg-primary px-6 text-sm font-bold text-primary-foreground transition-colors duration-150 hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60';
@@ -16,11 +22,29 @@ export interface CutLinkProps {
   children: ReactNode;
   className?: string;
   prefetch?: boolean;
+  onClick?: MouseEventHandler<HTMLAnchorElement>;
+  onKeyDown?: KeyboardEventHandler<HTMLAnchorElement>;
+  onPointerDown?: PointerEventHandler<HTMLAnchorElement>;
 }
 
-export function CutLink({ href, children, className, prefetch }: CutLinkProps) {
+export function CutLink({
+  href,
+  children,
+  className,
+  prefetch,
+  onClick,
+  onKeyDown,
+  onPointerDown,
+}: CutLinkProps) {
   return (
-    <Link href={href} prefetch={prefetch} className={cn(CUT_CLASS, className)}>
+    <Link
+      href={href}
+      prefetch={prefetch}
+      onClick={onClick}
+      onKeyDown={onKeyDown}
+      onPointerDown={onPointerDown}
+      className={cn(CUT_CLASS, className)}
+    >
       {children}
     </Link>
   );

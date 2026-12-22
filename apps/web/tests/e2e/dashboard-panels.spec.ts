@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
 
 test('loads the optional portfolio panels when a Stacks watch address exists', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Portfolio' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Get started' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Collectibles' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Liquidation health' })).toHaveCount(0);
 

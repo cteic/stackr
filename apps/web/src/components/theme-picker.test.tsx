@@ -72,13 +72,54 @@ feature('theme picker: Afterlight preset', () => {
     });
   });
 
-  scenario('a first visit with nothing stored still gets the shipped default', async () => {
+  scenario('a first visit with nothing stored gets Afterlight', async () => {
     given('the rendered theme picker with empty storage', () => renderPicker());
-    await then('the Terminal class is applied, not Afterlight', async () => {
+    await then('the Afterlight class is applied, not Terminal', async () => {
       await waitFor(() =>
-        expect(document.documentElement.classList.contains('theme-terminal')).toBe(true)
+        expect(document.documentElement.classList.contains('theme-afterlight')).toBe(true)
       );
-      expect(document.documentElement.classList.contains('theme-afterlight')).toBe(false);
+      expect(document.documentElement.classList.contains('theme-terminal')).toBe(false);
     });
+    then('the default is not written to storage as if it were a choice', () =>
+      expect(localStorage.getItem('theme')).toBeNull()
+    );
   });
+});
+
+const STORED_CLASSES = [
+  { id: 'terminal', className: 'theme-terminal' },
+  { id: 'kraken', className: 'theme-kraken' },
+  { id: 'leather', className: 'theme-leather' },
+  { id: 'onyx', className: 'theme-onyx' },
+  { id: 'afterlight', className: 'theme-afterlight' },
+  // Custom paints the Terminal canvas and overlays its own tokens.
+  { id: 'custom', className: 'theme-terminal' },
+] as const;
+
+feature('theme provider: a stored theme outlives the first-visit default', () => {
+  for (const { id, className } of STORED_CLASSES) {
+    scenario(`a stored ${id} theme is applied and left untouched across a reload`, async () => {
+      given(`a visitor who stored ${id} earlier`, () => localStorage.setItem('theme', id));
+      when('the app mounts', () => renderPicker());
+      await then('the root carries the class of the stored theme', async () => {
+        await waitFor(() =>
+          expect(document.documentElement.classList.contains(className)).toBe(true)
+        );
+        if (className !== 'theme-afterlight') {
+          expect(document.documentElement.classList.contains('theme-afterlight')).toBe(false);
+        }
+      });
+      then('the stored value is unchanged', () => expect(localStorage.getItem('theme')).toBe(id));
+      when('the app is torn down and mounted again, as a reload does', () => {
+        cleanup();
+        renderPicker();
+      });
+      await then('the same theme is applied and still stored', async () => {
+        await waitFor(() =>
+          expect(document.documentElement.classList.contains(className)).toBe(true)
+        );
+        expect(localStorage.getItem('theme')).toBe(id);
+      });
+    });
+  }
 });

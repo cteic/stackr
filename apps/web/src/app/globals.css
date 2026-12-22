@@ -313,6 +313,29 @@
   outline-offset: 3px;
 }
 
+/* The same controls on the other themes. Without this they fall back to the
+   browser's thin default ring, which is hard to see on these dark canvases. */
+:root:not(.theme-afterlight) .afterlight-control:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+/* Kraken's violet is a fill colour. As text on the tinted pressed state it
+   sits under 4.5:1, so a pressed control there uses the foreground colour
+   and keeps the violet border and tint as the pressed signal. */
+.theme-kraken .afterlight-control[aria-pressed='true'] {
+  color: var(--color-foreground);
+}
+
+/* The server renders the landing for a first visit. A visitor who stored
+   another theme gets that theme's class before hydration, and one who tracks
+   a wallet or holding gets a mark from the first-paint script. Either keeps
+   the landing out of the first paint until React swaps in their own page. */
+:root:not(.theme-afterlight) [data-afterlight-only],
+:root[data-stored-portfolio] [data-afterlight-only] {
+  display: none;
+}
+
 /* Landing scene. Every layer sits on one 1672 x 941 stage that is scaled to
    cover its container and cropped once, so the lens overlay stays registered
    to the courier at any size. */
@@ -355,6 +378,45 @@
   to {
     clip-path: inset(0);
   }
+}
+
+/* Launch transition. The scene pushes in toward the courier and fades while
+   the copy drops away, then the route changes. It only runs when the landing
+   sets the attribute, which it never does with motion paused or reduced. */
+.theme-afterlight [data-afterlight-launch] .afterlight-stage {
+  transform-origin: 72% 34%;
+  animation: afterlight-tunnel 450ms cubic-bezier(0.55, 0, 0.9, 0.5) both;
+}
+
+.theme-afterlight [data-afterlight-launch] .afterlight-launch-copy {
+  animation: afterlight-launch-copy 300ms ease-in both;
+}
+
+@keyframes afterlight-tunnel {
+  to {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
+@keyframes afterlight-launch-copy {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-afterlight [data-afterlight-launch] .afterlight-stage,
+  .theme-afterlight [data-afterlight-launch] .afterlight-launch-copy {
+    animation: none;
+  }
+}
+
+:root[data-motion='reduced'].theme-afterlight [data-afterlight-launch] .afterlight-stage,
+:root[data-motion='reduced'].theme-afterlight [data-afterlight-launch] .afterlight-launch-copy,
+:root[data-motion-paused].theme-afterlight [data-afterlight-launch] .afterlight-stage,
+:root[data-motion-paused].theme-afterlight [data-afterlight-launch] .afterlight-launch-copy {
+  animation: none;
 }
 
 /* Cut-corner controls clip their own outline, so the focus ring sits inside. */
