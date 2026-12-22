@@ -55,6 +55,26 @@ describe('buy links', () => {
     ).toBeUndefined();
   });
 
+  it('refuses to build a link for an asset that is not in the list', () => {
+    expect(
+      buildBuyUrl('https://stackr.ie', {
+        asset: { code: 'DOGE_DOGECOIN', label: 'DOGE', chain: 'btc' },
+        address: BTC_ADDRESS,
+      })
+    ).toBeUndefined();
+  });
+
+  it('checks the address against the listed chain, not the chain passed in', () => {
+    // A descriptor that claims BTC is an Ethereum asset. The page would read the
+    // link as BTC and drop the address, so no link is built.
+    expect(
+      buildBuyUrl('https://stackr.ie', {
+        asset: { code: 'BTC_BITCOIN', label: 'BTC', chain: 'eth' },
+        address: ETH_ADDRESS,
+      })
+    ).toBeUndefined();
+  });
+
   it('keeps the asset but drops an address that is not valid for it', () => {
     const params = new URLSearchParams({ asset: 'BTC_BITCOIN', address: ETH_ADDRESS });
     expect(parseBuyQuery(params)).toEqual({ asset: asset('BTC_BITCOIN') });
