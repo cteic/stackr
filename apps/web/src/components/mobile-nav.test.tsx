@@ -66,4 +66,79 @@ feature('mobile nav', () => {
       );
     });
   });
+
+  scenario('keeps the less frequent destinations reachable under a More label', async () => {
+    usePathnameMock.mockReturnValue('/');
+    given('the open mobile nav', async () => {
+      render(<MobileNav />);
+      fireEvent.keyDown(screen.getByLabelText('Open menu'), { key: 'Enter' });
+      await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Holdings' })).toBeTruthy());
+    });
+    then('Stock-to-flow and Account sit under More', () => {
+      expect(screen.getByText('More')).toBeTruthy();
+      expect(screen.getByRole('menuitem', { name: 'Stock-to-flow' })).toBeTruthy();
+      expect(screen.getByRole('menuitem', { name: 'Account' })).toBeTruthy();
+    });
+  });
+
+  scenario('the add wallet page marks Add Wallet and nothing else', async () => {
+    usePathnameMock.mockReturnValue('/wallet/add');
+    given('the mobile nav is open on the add wallet page', async () => {
+      render(<MobileNav />);
+      fireEvent.keyDown(screen.getByLabelText('Open menu'), { key: 'Enter' });
+      await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Holdings' })).toBeTruthy());
+    });
+    then('exactly one item is current and it is Add Wallet', () => {
+      const current = screen
+        .getAllByRole('menuitem')
+        .filter((item) => item.getAttribute('aria-current') === 'page');
+      expect(current).toHaveLength(1);
+      expect(current[0]?.textContent).toBe('Add Wallet');
+    });
+  });
+
+  scenario('offers the wallet list and the activity page', async () => {
+    usePathnameMock.mockReturnValue('/');
+    given('the open mobile nav', async () => {
+      render(<MobileNav />);
+      fireEvent.keyDown(screen.getByLabelText('Open menu'), { key: 'Enter' });
+      await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Wallets' })).toBeTruthy());
+    });
+    then('Activity is offered beside Wallets', () => {
+      expect(screen.getByRole('menuitem', { name: 'Activity' })).toBeTruthy();
+    });
+    then('Agent is offered and links to the page, not the endpoint', () => {
+      expect(screen.getByRole('menuitem', { name: 'Agent' }).getAttribute('href')).toBe('/agent');
+    });
+  });
+
+  scenario('a wallet detail page marks Wallets and nothing else', async () => {
+    usePathnameMock.mockReturnValue('/wallet/btc/bc1qsample');
+    given('the mobile nav is open on a wallet detail page', async () => {
+      render(<MobileNav />);
+      fireEvent.keyDown(screen.getByLabelText('Open menu'), { key: 'Enter' });
+      await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Wallets' })).toBeTruthy());
+    });
+    then('exactly one item is current and it is Wallets', () => {
+      const current = screen
+        .getAllByRole('menuitem')
+        .filter((item) => item.getAttribute('aria-current') === 'page');
+      expect(current).toHaveLength(1);
+      expect(current[0]?.textContent).toBe('Wallets');
+    });
+  });
+
+  scenario('a transaction page marks Activity', async () => {
+    usePathnameMock.mockReturnValue('/tx/btc/540dc188');
+    given('the mobile nav is open on a transaction page', async () => {
+      render(<MobileNav />);
+      fireEvent.keyDown(screen.getByLabelText('Open menu'), { key: 'Enter' });
+      await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Activity' })).toBeTruthy());
+    });
+    then('Activity is the current page', () => {
+      expect(screen.getByRole('menuitem', { name: 'Activity' }).getAttribute('aria-current')).toBe(
+        'page'
+      );
+    });
+  });
 });

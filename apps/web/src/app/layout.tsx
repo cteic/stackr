@@ -1,14 +1,19 @@
 import { Footer } from '@/components/footer';
 import { ServiceWorkerRegistrar } from '@/components/service-worker-registrar';
 import { WebMcpRegistrar } from '@/components/web-mcp-registrar';
+import { FIRST_VISIT_THEME } from '@/lib/first-visit';
 import { Providers } from '@/lib/providers';
 import { isProductionSiteUrl, resolveSiteUrl, SITE_DESCRIPTION, SITE_NAME } from '@/lib/site';
+import { STORED_PORTFOLIO_SCRIPT } from '@/lib/stored-portfolio-hint';
 import { JsonLd, organizationSchema, webSiteSchema } from '@/lib/structured-data';
 import type { Metadata, Viewport } from 'next';
 import {
   Bricolage_Grotesque,
+  DM_Mono,
+  DM_Sans,
   Hanken_Grotesk,
   IBM_Plex_Mono,
+  Open_Sans,
   Schibsted_Grotesk,
   Spline_Sans_Mono,
 } from 'next/font/google';
@@ -39,12 +44,36 @@ const splineMono = Spline_Sans_Mono({
   display: 'swap',
 });
 
+const afterlightSans = DM_Sans({
+  subsets: ['latin'],
+  variable: '--font-afterlight-sans',
+  display: 'swap',
+  preload: false,
+});
+const afterlightMono = DM_Mono({
+  subsets: ['latin'],
+  weight: ['400', '500'],
+  variable: '--font-afterlight-mono',
+  display: 'swap',
+  preload: false,
+});
+const afterlightDisplay = Open_Sans({
+  subsets: ['latin'],
+  axes: ['wdth'],
+  variable: '--font-afterlight-display',
+  display: 'swap',
+  preload: false,
+});
+
 const fontVars = [
   plexMono.variable,
   schibsted.variable,
   hanken.variable,
   bricolage.variable,
   splineMono.variable,
+  afterlightSans.variable,
+  afterlightMono.variable,
+  afterlightDisplay.variable,
 ].join(' ');
 
 // The origin this build represents, resolved once (see lib/site.ts). Anything
@@ -85,8 +114,13 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`dark theme-terminal ${fontVars}`} suppressHydrationWarning>
+    <html
+      lang="en"
+      className={`dark theme-${FIRST_VISIT_THEME} ${fontVars}`}
+      suppressHydrationWarning
+    >
       <body className="flex min-h-screen flex-col">
+        <script dangerouslySetInnerHTML={{ __html: STORED_PORTFOLIO_SCRIPT }} />
         <JsonLd schema={organizationSchema(siteUrl)} />
         <JsonLd schema={webSiteSchema(siteUrl)} />
         <ServiceWorkerRegistrar />

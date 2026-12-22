@@ -1,5 +1,5 @@
-import { DEMO_BTC_ADDRESS } from '@/lib/demo-portfolio';
-import { hideBalanceAtom } from '@/lib/settings-store';
+import { DEMO_BTC_ADDRESS, DEMO_STX_ADDRESS } from '@/lib/demo-portfolio';
+import { btcUnitAtom, hideBalanceAtom } from '@/lib/settings-store';
 import { walletsAtom } from '@/lib/wallet-store';
 import type * as QueriesModule from '@stackr/queries';
 import { cleanup, render, screen } from '@testing-library/react';
@@ -41,6 +41,7 @@ vi.mock('@stackr/queries', async () => {
 afterEach(() => {
   cleanup();
   store.set(hideBalanceAtom, false);
+  store.set(btcUnitAtom, 'btc');
   store.set(walletsAtom, []);
 });
 
@@ -94,5 +95,30 @@ describe('WalletDetailView header', () => {
     const heading = screen.getByRole('heading', { level: 1, name: 'Cold storage' });
     const edit = screen.getByRole('button', { name: 'Edit wallet label' });
     expect(edit.parentElement).toBe(heading.parentElement);
+  });
+});
+
+describe('WalletDetailView Bitcoin unit', () => {
+  it('shows a Bitcoin balance in sats when that unit is chosen', () => {
+    store.set(btcUnitAtom, 'sats');
+    render(<WalletDetailView chain="btc" address={DEMO_BTC_ADDRESS} />);
+
+    expect(screen.getByText('142,500,000 sats')).toBeTruthy();
+    expect(screen.queryByText('1.42500000 BTC')).toBeNull();
+  });
+
+  it('removes the sat amount when balances are hidden', () => {
+    store.set(btcUnitAtom, 'sats');
+    store.set(hideBalanceAtom, true);
+    render(<WalletDetailView chain="btc" address={DEMO_BTC_ADDRESS} />);
+
+    expect(screen.queryByText('142,500,000 sats')).toBeNull();
+  });
+
+  it('leaves a Stacks balance in STX', () => {
+    store.set(btcUnitAtom, 'sats');
+    render(<WalletDetailView chain="stx" address={DEMO_STX_ADDRESS} />);
+
+    expect(screen.getByText('18,500.00 STX')).toBeTruthy();
   });
 });

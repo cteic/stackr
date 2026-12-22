@@ -10,13 +10,14 @@
  * document root, which win over the class-based token values by specificity.
  */
 
-export type BaseThemeId = 'terminal' | 'kraken' | 'leather' | 'onyx';
+export type BaseThemeId = 'terminal' | 'kraken' | 'leather' | 'onyx' | 'afterlight';
 
 export const BASE_THEMES: ReadonlyArray<{ id: BaseThemeId; label: string }> = [
   { id: 'terminal', label: 'Terminal' },
   { id: 'kraken', label: 'Kraken Pro' },
   { id: 'leather', label: 'Leather Warm' },
   { id: 'onyx', label: 'Onyx Ledger' },
+  { id: 'afterlight', label: 'Afterlight' },
 ];
 
 /**
@@ -116,6 +117,21 @@ export const THEME_SEEDS: Record<BaseThemeId, CustomThemeTokens> = {
     chart3: '#58b58a',
     chart4: '#849eff',
     chart5: '#b97cff',
+  },
+  afterlight: {
+    background: '#060a10',
+    foreground: '#f4f7f6',
+    card: '#090f16',
+    primary: '#ff782f',
+    success: '#63f8f2',
+    warning: '#ffd075',
+    destructive: '#ff5a96',
+    border: '#263440',
+    chart1: '#ff782f',
+    chart2: '#63f8f2',
+    chart3: '#9d8bff',
+    chart4: '#ffd075',
+    chart5: '#ff5a96',
   },
 };
 

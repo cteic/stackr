@@ -3,6 +3,7 @@
 import { Header } from '@/components/header';
 import { TokenPositions } from '@/components/token-positions';
 import { TransactionList } from '@/components/transaction-list';
+import { formatBalanceAmount } from '@/lib/btc-unit';
 import { useActivityState, useTrackWallet } from '@/lib/controllers/activity-controller-provider';
 import {
   getDemoBalance,
@@ -11,7 +12,7 @@ import {
   isDemoAddress,
 } from '@/lib/demo-portfolio';
 import { maskFiat } from '@/lib/mask-fiat';
-import { currencyAtom, hideBalanceAtom } from '@/lib/settings-store';
+import { btcUnitAtom, currencyAtom, hideBalanceAtom } from '@/lib/settings-store';
 import { useSyntheticPriceSeeds } from '@/lib/use-synthetic-price-seeds';
 import { removeWalletAtom, updateLabelAtom, walletsAtom } from '@/lib/wallet-store';
 import { track } from '@stackr/analytics';
@@ -19,7 +20,7 @@ import { selectActivityByWallet } from '@stackr/controllers';
 import { chainMeta, ChainSchema, validateAddress } from '@stackr/models';
 import type { Chain } from '@stackr/models';
 import { useBalance, usePrices } from '@stackr/queries';
-import { formatCoinAmount, formatFiat, supportsTokenPositions } from '@stackr/services';
+import { formatFiat, supportsTokenPositions } from '@stackr/services';
 import {
   AddressDisplayer,
   Button,
@@ -68,6 +69,7 @@ export function WalletDetailView({
   const updateLabel = useSetAtom(updateLabelAtom);
   const currency = useAtomValue(currencyAtom);
   const hideBalance = useAtomValue(hideBalanceAtom);
+  const btcUnit = useAtomValue(btcUnitAtom);
   const isDemo = chainResult.success && isDemoAddress(chain, address);
   const {
     data: liveBalance,
@@ -203,7 +205,7 @@ export function WalletDetailView({
           ) : balance ? (
             <>
               <div className="break-all text-2xl font-mono font-bold tabular-nums">
-                {maskFiat(`${formatCoinAmount(balance.balance)} ${meta.symbol}`, hideBalance)}
+                {maskFiat(formatBalanceAmount(balance, btcUnit), hideBalance)}
               </div>
               {fiatValue !== undefined && (
                 <div className="mt-1 text-sm tabular-nums text-muted-foreground">
