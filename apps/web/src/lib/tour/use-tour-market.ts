@@ -87,28 +87,42 @@ export function useTourCandles(btcMicroEur: number): {
   };
 }
 
+/** A live book with no update for this long is no longer called live. */
+export const STALE_BOOK_MS = 30_000;
+/** How often the hook checks whether the live book has gone quiet. */
+const STALE_CHECK_MS = 1_000;
+
 /**
  * The live Kraken BTC/EUR book while `enabled`. It uses the same socket and
  * the same give-up timer as the live markets page, but never the random
  * stand-in book that page offers: the tour has its own labelled sample.
+ *
+ * The book counts as live only while updates keep arriving. No first book
+ * within the give-up delay, or no update for {@link STALE_BOOK_MS}, shows the
+ * sample instead. The socket stays open, so a later update restores live.
  */
 export function useTourBook(enabled: boolean): { book: TourBook | null; status: TourFeedStatus } {
   const [book, setBook] = useState<TourBook | null>(null);
   const [failed, setFailed] = useState(false);
-  const active = enabled && !failed;
+  const [stale, setStale] = useState(false);
 
   useEffect(() => {
-    if (!active) return;
+    if (!enabled) return;
     let latest: TourBook | null = null;
     let published = false;
+    let updatedAt = 0;
     const flush = () => {
-      if (latest) setBook(latest);
+      if (!latest) return;
+      setBook(latest);
+      setStale(false);
+      setFailed(false);
       latest = null;
     };
     const socket = createKrakenOrderBookWs(BOOK_PAIR, (next) => {
       const parsed = bookFromOrderBook(next);
       if (!parsed) return;
       latest = parsed;
+      updatedAt = Date.now();
       // The first book shows at once; later ones wait for the timer.
       if (!published) {
         published = true;
@@ -116,17 +130,24 @@ export function useTourBook(enabled: boolean): { book: TourBook | null; status: 
       }
     });
     const timer = setInterval(flush, BOOK_INTERVAL_MS);
+    const staleCheck = setInterval(() => {
+      if (published && Date.now() - updatedAt > STALE_BOOK_MS) setStale(true);
+    }, STALE_CHECK_MS);
     return () => {
       clearInterval(timer);
+      clearInterval(staleCheck);
       socket.close();
       setBook(null);
+      setStale(false);
+      setFailed(false);
     };
-  }, [active]);
+  }, [enabled]);
 
   const giveUp = useCallback(() => setFailed(true), []);
-  useLiveOrderbookFallback(active, book !== null, giveUp);
+  useLiveOrderbookFallback(enabled, book !== null, giveUp);
 
-  return { book: enabled ? book : null, status: feedStatus(book !== null, failed) };
+  const fresh = enabled && !stale ? book : null;
+  return { book: fresh, status: feedStatus(fresh !== null, failed || stale) };
 }
 
 export interface TourViewOptions {

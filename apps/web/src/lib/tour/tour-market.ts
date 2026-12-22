@@ -32,6 +32,27 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
+/**
+ * The highest price per coin the tour accepts, in euros. Anything above is a
+ * broken answer, and staying under it keeps every micro-euro price, and every
+ * value in cents, a safe integer.
+ */
+export const MAX_PRICE_EUR = 1_000_000_000;
+
+/** A positive euro price that converts to a safe integer of micro-euros. */
+function isPrice(value: unknown): value is number {
+  return (
+    isPositive(value) &&
+    value <= MAX_PRICE_EUR &&
+    Number.isSafeInteger(Math.round(value * MICRO_EUR_PER_EUR))
+  );
+}
+
+/** A positive BTC size that converts to a safe integer of sats. */
+function isSize(value: unknown): value is number {
+  return isPositive(value) && Number.isSafeInteger(Math.round(value * SATS_PER_BTC));
+}
+
 function toMicroEur(euros: number): number {
   return Math.round(euros * MICRO_EUR_PER_EUR);
 }
@@ -44,15 +65,19 @@ interface Quote {
 function findQuote(quotes: readonly unknown[], chain: 'btc' | 'stx'): Quote | null {
   for (const quote of quotes) {
     if (!isRecord(quote) || quote.chain !== chain || quote.currency !== 'eur') continue;
-    const { fiatPrice, change24h } = quote;
-    if (isPositive(fiatPrice) && isFiniteNumber(change24h)) return { fiatPrice, change24h };
+    const { fiatPrice, usdPrice, change24h } = quote;
+    // When the source has no euro figure it repeats the dollar one under a
+    // euro label. A euro price equal to the dollar price is that fallback.
+    if (fiatPrice === usdPrice) continue;
+    if (isPrice(fiatPrice) && isFiniteNumber(change24h)) return { fiatPrice, change24h };
   }
   return null;
 }
 
 /**
  * Live EUR prices for BTC and STX from a price lookup, or null when either
- * coin is missing, zero or not a number. Both or neither: a total that mixes
+ * coin is missing, zero, absurdly large, not a number, or a dollar figure
+ * standing in for a missing euro one. Both or neither: a total that mixes
  * one live price with one sample price would match no real moment.
  */
 export function pricesFromQuotes(quotes: unknown): TourPrices | null {
@@ -80,7 +105,7 @@ function pricePoints(value: unknown): PricePoint[] | null {
   for (const point of value) {
     if (!isRecord(point)) return null;
     const { timestamp, price } = point;
-    if (!isFiniteNumber(timestamp) || !isPositive(price)) return null;
+    if (!isFiniteNumber(timestamp) || !isPrice(price)) return null;
     points.push({ timestamp, price });
   }
   return points.sort((a, b) => a.timestamp - b.timestamp);
@@ -157,7 +182,7 @@ function depthLevels(side: unknown): TourDepthLevel[] | null {
   for (const order of side.slice(0, TOUR_BOOK_LEVELS)) {
     if (!isRecord(order)) return null;
     const { price, cumulativeAmount } = order;
-    if (!isPositive(price) || !isPositive(cumulativeAmount)) return null;
+    if (!isPrice(price) || !isSize(cumulativeAmount)) return null;
     levels.push({
       priceCents: Math.round(price * 100),
       cumulativeSats: Math.round(cumulativeAmount * SATS_PER_BTC),

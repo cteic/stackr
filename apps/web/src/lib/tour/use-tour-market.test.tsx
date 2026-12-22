@@ -1,9 +1,9 @@
 import type { Chain, Currency, Price } from '@stackr/models';
-import { cleanup, renderHook } from '@testing-library/react';
+import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { SAMPLE_PRICES } from './tour-model';
-import { useTourPrices, useTourView } from './use-tour-market';
+import { STALE_BOOK_MS, useTourBook, useTourPrices, useTourView } from './use-tour-market';
 
 const lookup = vi.hoisted(() => {
   const state: {
@@ -22,12 +22,27 @@ vi.mock('@stackr/queries', () => ({
   usePriceHistory: () => ({ data: undefined, isError: false }),
 }));
 
+const sockets = vi.hoisted(() => {
+  const opened: Array<{ pair: string; send: (book: unknown) => void; closed: boolean }> = [];
+  return { opened };
+});
+
 vi.mock('@stackr/services', () => ({
-  createKrakenOrderBookWs: () => ({ close: () => undefined }),
+  createKrakenOrderBookWs: (pair: string, onUpdate: (book: unknown) => void) => {
+    const socket = { pair, send: onUpdate, closed: false };
+    sockets.opened.push(socket);
+    return {
+      close: () => {
+        socket.closed = true;
+      },
+    };
+  },
 }));
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
+  sockets.opened.length = 0;
   lookup.data = undefined;
   lookup.isError = false;
   lookup.requests.length = 0;
@@ -36,7 +51,7 @@ afterEach(() => {
 function price(chain: Chain, fiatPrice: number): Price {
   return {
     chain,
-    usdPrice: fiatPrice,
+    usdPrice: fiatPrice * 1.08,
     fiatPrice,
     currency: 'eur',
     change24h: 3,
@@ -74,4 +89,78 @@ it('treats an answer with a zero price as a failed lookup, not a live one', () =
   lookup.data = [price('btc', 0), price('stx', 0.5)];
   const { result } = renderHook(() => useTourPrices());
   expect(result.current).toEqual({ prices: SAMPLE_PRICES, status: 'failed' });
+});
+
+it('shows the sample instead of crashing when a quote is absurd', () => {
+  lookup.data = [price('btc', 1e305), price('stx', 0.5)];
+  const { result } = renderHook(() => useTourView());
+  expect(result.current.priceStatus).toBe('failed');
+  expect(result.current.total).toBe('€136,200');
+});
+
+function liveBook(bid: number) {
+  return {
+    bids: [{ price: bid, amount: 1, cumulativeAmount: 1 }],
+    asks: [{ price: bid + 10, amount: 1, cumulativeAmount: 1 }],
+    pair: 'BTC/EUR',
+  };
+}
+
+it('opens no socket when the book is not wanted', () => {
+  renderHook(() => useTourBook(false));
+  expect(sockets.opened).toHaveLength(0);
+});
+
+it('opens one BTC/EUR socket per mount and closes it on unmount', () => {
+  const { rerender, unmount } = renderHook(() => useTourBook(true));
+  rerender();
+  rerender();
+  expect(sockets.opened).toHaveLength(1);
+  expect(sockets.opened[0]?.pair).toBe('BTC/EUR');
+  expect(sockets.opened[0]?.closed).toBe(false);
+  unmount();
+  expect(sockets.opened[0]?.closed).toBe(true);
+});
+
+it('closes the socket when the book stops being wanted', () => {
+  const { rerender } = renderHook(({ on }) => useTourBook(on), { initialProps: { on: true } });
+  rerender({ on: false });
+  expect(sockets.opened[0]?.closed).toBe(true);
+  expect(sockets.opened).toHaveLength(1);
+});
+
+it('stops calling a quiet book live, and a later update restores it', () => {
+  vi.useFakeTimers();
+  const { result } = renderHook(() => useTourBook(true));
+  const socket = sockets.opened[0];
+  act(() => socket?.send(liveBook(90_000)));
+  expect(result.current.status).toBe('live');
+  expect(result.current.book?.bestBidCents).toBe(9_000_000);
+
+  act(() => {
+    vi.advanceTimersByTime(STALE_BOOK_MS + 2_000);
+  });
+  expect(result.current.status).toBe('failed');
+  expect(result.current.book).toBeNull();
+
+  act(() => {
+    socket?.send(liveBook(91_000));
+    vi.advanceTimersByTime(1_000);
+  });
+  expect(result.current.status).toBe('live');
+  expect(result.current.book?.bestBidCents).toBe(9_100_000);
+});
+
+it('keeps a book that updates within the window live', () => {
+  vi.useFakeTimers();
+  const { result } = renderHook(() => useTourBook(true));
+  const socket = sockets.opened[0];
+  act(() => socket?.send(liveBook(90_000)));
+  for (let step = 0; step < 4; step += 1) {
+    act(() => {
+      vi.advanceTimersByTime(STALE_BOOK_MS / 2);
+      socket?.send(liveBook(90_000 + step));
+    });
+  }
+  expect(result.current.status).toBe('live');
 });

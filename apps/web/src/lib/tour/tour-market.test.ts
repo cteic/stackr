@@ -5,6 +5,7 @@ import {
   bookFromOrderBook,
   candlesFromPoints,
   historyFromPoints,
+  MAX_PRICE_EUR,
   pricesFromQuotes,
   TOUR_BOOK_LEVELS,
 } from './tour-market';
@@ -46,6 +47,15 @@ feature('Tour market data: price quotes', () => {
     and('a quote in another currency is not taken for euros', () => {
       expect(pricesFromQuotes([quote('btc', 95_000, 1, 'usd'), quote('stx', 0.5)])).toBeNull();
     });
+    and('an absurd price is refused instead of overflowing a total', () => {
+      expect(pricesFromQuotes([quote('btc', 1e305), quote('stx', 0.5)])).toBeNull();
+      expect(pricesFromQuotes([quote('btc', MAX_PRICE_EUR * 2), quote('stx', 0.5)])).toBeNull();
+      expect(pricesFromQuotes([quote('btc', MAX_PRICE_EUR), quote('stx', 0.5)])).not.toBeNull();
+    });
+    and('a dollar price standing in for a missing euro price is not live', () => {
+      const fallback = { ...quote('btc', 97_000), usdPrice: 97_000 };
+      expect(pricesFromQuotes([fallback, quote('stx', 0.5)])).toBeNull();
+    });
     and('a missing change is invalid too', () => {
       expect(pricesFromQuotes([quote('btc', 90_000, null), quote('stx', 0.5)])).toBeNull();
     });
@@ -71,6 +81,9 @@ feature('Tour market data: price history', () => {
       expect(historyFromPoints(btc.slice(0, 1), stx, 3)).toBeNull();
       expect(historyFromPoints([{ timestamp: 'a', price: 1 }, ...btc], stx, 3)).toBeNull();
       expect(historyFromPoints(btc, [...stx, { timestamp: 9, price: 0 }], 3)).toBeNull();
+    });
+    and('one absurd point refuses the whole history', () => {
+      expect(historyFromPoints([...btc, { timestamp: 5 * hour, price: 1e305 }], stx, 3)).toBeNull();
     });
     and('histories that do not overlap are refused', () => {
       const later = stx.map((point) => ({ ...point, timestamp: point.timestamp + 100 * hour }));
@@ -136,6 +149,15 @@ feature('Tour market data: the live book', () => {
       expect(bookFromOrderBook({ bids: [], asks: side([90_000]) })).toBeNull();
       expect(bookFromOrderBook({ bids: [{ price: 'x' }], asks: side([90_000]) })).toBeNull();
       expect(bookFromOrderBook({ bids: side([90_001]), asks: side([90_000]) })).toBeNull();
+    });
+    and('an absurd price or size at any level refuses the book', () => {
+      expect(bookFromOrderBook({ bids: side([89_000, 1e305]), asks: side([90_000]) })).toBeNull();
+      expect(
+        bookFromOrderBook({
+          bids: [{ price: 89_000, amount: 1, cumulativeAmount: 1e300 }],
+          asks: side([90_000]),
+        })
+      ).toBeNull();
     });
   });
 });
