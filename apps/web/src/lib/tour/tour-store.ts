@@ -1,7 +1,6 @@
-import { atom } from 'jotai';
 import { atomWithReducer } from 'jotai/utils';
 
-import { deriveTour, INITIAL_TOUR_STATE, tourReducer } from './tour-model';
+import { INITIAL_TOUR_STATE, tourReducer } from './tour-model';
 
 /**
  * In-memory tour state, shared by the landing previews and every `/demo`
@@ -10,5 +9,3 @@ import { deriveTour, INITIAL_TOUR_STATE, tourReducer } from './tour-model';
  * wallet list, holdings, query cache or activity controller.
  */
 export const tourStateAtom = atomWithReducer(INITIAL_TOUR_STATE, tourReducer);
-
-export const tourViewAtom = atom((get) => deriveTour(get(tourStateAtom)));
