@@ -9,6 +9,9 @@
 
 export const SATS_PER_BTC = 100_000_000;
 export const MICRO_PER_STX = 1_000_000;
+/** Prices are held in micro-euros so a coin worth less than a euro keeps its precision. */
+export const MICRO_EUR_PER_EUR = 1_000_000;
+const MICRO_EUR_PER_CENT = 10_000;
 
 export const TOUR_FIXTURE = {
   currency: 'EUR',
@@ -22,6 +25,61 @@ export const TOUR_FIXTURE = {
   bestBidCents: 7_999_500,
   bestAskCents: 8_000_500,
 } as const;
+
+/** Where a market figure came from: a public market source, or the built-in sample. */
+export type TourSource = 'live' | 'sample';
+
+/** `pending` until a live source first answers, `failed` when it gave up. */
+export type TourFeedStatus = 'live' | 'pending' | 'failed';
+
+/** EUR prices for the two coins. Holdings stay the sample amounts whatever the source. */
+export interface TourPrices {
+  btcMicroEur: number;
+  stxMicroEur: number;
+  btcChangePercent: number;
+  stxChangePercent: number;
+  source: TourSource;
+}
+
+export const SAMPLE_PRICES: TourPrices = {
+  btcMicroEur: TOUR_FIXTURE.btcPriceCents * MICRO_EUR_PER_CENT,
+  stxMicroEur: TOUR_FIXTURE.stxPriceCents * MICRO_EUR_PER_CENT,
+  btcChangePercent: TOUR_FIXTURE.btcChangePercent,
+  stxChangePercent: TOUR_FIXTURE.stxChangePercent,
+  source: 'sample',
+};
+
+/** BTC and STX prices at the same sample times, oldest first, in micro-euros. */
+export interface TourPriceHistory {
+  btcMicroEur: readonly number[];
+  stxMicroEur: readonly number[];
+}
+
+export interface TourDepthLevel {
+  priceCents: number;
+  /** Cumulative size in sats at or better than this price. */
+  cumulativeSats: number;
+}
+
+export interface TourBook {
+  bestBidCents: number;
+  bestAskCents: number;
+  /** Best level first. */
+  bids: TourDepthLevel[];
+  asks: TourDepthLevel[];
+  source: TourSource;
+}
+
+/** The public market data behind the tour. Anything missing falls back to the sample. */
+export interface TourMarket {
+  prices: TourPrices;
+  /** Real prices over the selected range, or null for the sample shape. */
+  history: TourPriceHistory | null;
+  /** The live book, or null for a sample book around the BTC price. */
+  book: TourBook | null;
+}
+
+export const SAMPLE_MARKET: TourMarket = { prices: SAMPLE_PRICES, history: null, book: null };
 
 export const TOUR_UNITS = ['btc', 'sats'] as const;
 export type TourUnit = (typeof TOUR_UNITS)[number];
@@ -138,9 +196,32 @@ export function formatStx(micro: number): string {
   return `${group(Math.floor(micro / MICRO_PER_STX))} STX`;
 }
 
-/** Value in cents of an integer quantity at an integer price, without floats. */
-function valueCents(quantity: number, priceCents: number, unitsPerCoin: number): number {
-  return Number((BigInt(quantity) * BigInt(priceCents)) / BigInt(unitsPerCoin));
+/** Price in micro-euros to text: cents from €10 up, up to four decimals below. */
+export function formatEuroPrice(microEur: number): string {
+  if (microEur >= 10 * MICRO_EUR_PER_EUR) {
+    return formatEuroCents(Math.round(microEur / MICRO_EUR_PER_CENT));
+  }
+  const hundredths = Math.round(microEur / 100);
+  const euros = Math.floor(hundredths / 10_000);
+  const fraction = String(hundredths % 10_000)
+    .padStart(4, '0')
+    .replace(/0{1,2}$/, '');
+  return `€${group(euros)}.${fraction}`;
+}
+
+/**
+ * Value in cents of an integer quantity at an integer micro-euro price,
+ * rounded half up in integer arithmetic so no float touches a total.
+ */
+export function valueCents(quantity: number, priceMicroEur: number, unitsPerCoin: number): number {
+  const numerator = BigInt(quantity) * BigInt(priceMicroEur);
+  const denominator = BigInt(unitsPerCoin) * BigInt(MICRO_EUR_PER_CENT);
+  const two = BigInt(2);
+  return Number((numerator * two + denominator) / (denominator * two));
+}
+
+export function priceCents(microEur: number): number {
+  return Math.round(microEur / MICRO_EUR_PER_CENT);
 }
 
 /* ----------------------------------------------------------------- history */
@@ -176,18 +257,44 @@ export function btcCloses(period: TourPeriod): readonly number[] {
   return BTC_CLOSES[period];
 }
 
-/** Portfolio value in cents at each sample of the range, at the opening balance. */
-function marketSeriesCents(period: TourPeriod): number[] {
+/** How many points the chart draws for each range, live or sample. */
+export function tourSampleCount(period: TourPeriod): number {
+  return BTC_CLOSES[period].length;
+}
+
+/** The last BTC sample close, the price every sample shape is scaled to end at. */
+const SAMPLE_BTC_CLOSE = 80_000;
+
+/**
+ * Portfolio value in cents at each sample of the range, at the opening
+ * balance. Real history prices each step when there is one; otherwise the
+ * sample shape is scaled to end at the current prices. Either way the last
+ * step is the current prices, so the chart ends on the total.
+ */
+function marketSeriesCents(
+  period: TourPeriod,
+  prices: TourPrices,
+  history: TourPriceHistory | null
+): number[] {
+  const value = (btcMicroEur: number, stxMicroEur: number) =>
+    valueCents(TOUR_FIXTURE.btcSats, btcMicroEur, SATS_PER_BTC) +
+    valueCents(TOUR_FIXTURE.stxMicro, stxMicroEur, MICRO_PER_STX);
+  const now = value(prices.btcMicroEur, prices.stxMicroEur);
+  if (history && history.btcMicroEur.length >= 2) {
+    const steps = history.btcMicroEur
+      .slice(0, -1)
+      .map((btc, index) => value(btc, history.stxMicroEur[index] ?? prices.stxMicroEur));
+    return [...steps, now];
+  }
   const closes = BTC_CLOSES[period];
-  const open = STX_OPEN_CENTS[period];
+  const stxOpen = (STX_OPEN_CENTS[period] * prices.stxMicroEur) / TOUR_FIXTURE.stxPriceCents;
   const last = closes.length - 1;
-  return closes.map((close, index) => {
-    const stxPrice = open + ((TOUR_FIXTURE.stxPriceCents - open) * index) / last;
-    return Math.round(
-      (close * 100 * TOUR_FIXTURE.btcSats) / SATS_PER_BTC +
-        (stxPrice * TOUR_FIXTURE.stxMicro) / MICRO_PER_STX
-    );
+  const steps = closes.slice(0, -1).map((close, index) => {
+    const btc = Math.round((close * prices.btcMicroEur) / SAMPLE_BTC_CLOSE);
+    const stx = Math.round(stxOpen + ((prices.stxMicroEur - stxOpen) * index) / last);
+    return value(btc, stx);
   });
+  return [...steps, now];
 }
 
 /* ---------------------------------------------------------------- activity */
@@ -268,7 +375,7 @@ export interface TourAnswer {
   /** Where the answer came from, in words. */
   basis: string;
   /** What kind of source backs it. */
-  source: 'wallet-read' | 'local-activity' | 'sample-book';
+  source: 'wallet-read' | 'local-activity' | 'sample-book' | 'live-book';
   inspectLabel: string;
   payload: string;
 }
@@ -280,6 +387,8 @@ export interface TourView {
   total: string;
   /** Market movement over the range at the opening balance. Never includes a deposit. */
   marketChange: string;
+  /** True when the market moved the value up or not at all over the range. */
+  marketUp: boolean;
   /** The deposit as its own cash flow, present only after the receipt. */
   depositNote: string;
   seriesCents: number[];
@@ -290,6 +399,12 @@ export interface TourView {
   allActivity: TourActivityRow[];
   answer: TourAnswer;
   receiptLabel: string;
+  /** The prices every figure above uses. */
+  prices: TourPrices;
+  /** Whether the chart steps are real prices or the sample shape. */
+  historySource: TourSource;
+  /** The book the spread answer reads: live, or a sample around the BTC price. */
+  book: TourBook;
 }
 
 export const TOUR_PROMPTS: Record<TourQuestion, string> = {
@@ -302,13 +417,13 @@ function share(partCents: number, totalCents: number): number {
   return totalCents === 0 ? 0 : Math.round((partCents * 10_000) / totalCents);
 }
 
-function activityRow(event: TourActivity, state: TourState): TourActivityRow {
+function activityRow(event: TourActivity, state: TourState, prices: TourPrices): TourActivityRow {
   const sign = event.direction === 'in' ? '+' : '−';
   const isBtc = event.asset === 'btc';
   const quantity = isBtc ? formatBitcoin(event.quantity, state.unit) : formatStx(event.quantity);
   const cents = isBtc
-    ? valueCents(event.quantity, TOUR_FIXTURE.btcPriceCents, SATS_PER_BTC)
-    : valueCents(event.quantity, TOUR_FIXTURE.stxPriceCents, MICRO_PER_STX);
+    ? valueCents(event.quantity, prices.btcMicroEur, SATS_PER_BTC)
+    : valueCents(event.quantity, prices.stxMicroEur, MICRO_PER_STX);
   return {
     ...event,
     title: event.direction === 'in' ? 'Received' : 'Sent',
@@ -317,22 +432,33 @@ function activityRow(event: TourActivity, state: TourState): TourActivityRow {
   };
 }
 
-function buildAnswer(state: TourState, btcSats: number, totalCents: number): TourAnswer {
+function buildAnswer(
+  state: TourState,
+  btcSats: number,
+  totalCents: number,
+  prices: TourPrices,
+  book: TourBook
+): TourAnswer {
   const prompt = TOUR_PROMPTS[state.question];
+  const priceWords = prices.source === 'live' ? 'live' : 'sample';
   if (state.question === 'spread') {
-    const spread = TOUR_FIXTURE.bestAskCents - TOUR_FIXTURE.bestBidCents;
+    const spread = book.bestAskCents - book.bestBidCents;
+    const live = book.source === 'live';
     return {
       question: 'spread',
       prompt,
-      text: `The highest bid is ${formatEuroCents(TOUR_FIXTURE.bestBidCents)}. The lowest ask is ${formatEuroCents(TOUR_FIXTURE.bestAskCents)}. The spread is ${formatEuroCents(spread)}.`,
-      basis: 'Based on the sample BTC/EUR order book. These are public market figures, not yours.',
-      source: 'sample-book',
-      inspectLabel: 'Inspect the demo source',
+      text: `The highest bid is ${formatEuroCents(book.bestBidCents)}. The lowest ask is ${formatEuroCents(book.bestAskCents)}. The spread is ${formatEuroCents(spread)}.`,
+      basis: live
+        ? 'Based on the live Kraken BTC/EUR order book. These are public market figures, not yours.'
+        : 'Based on a sample BTC/EUR order book around the current price. These are public market figures, not yours.',
+      source: live ? 'live-book' : 'sample-book',
+      inspectLabel: live ? 'Inspect the market source' : 'Inspect the demo source',
       payload: JSON.stringify(
         {
-          source: 'demo.depth',
-          bid: TOUR_FIXTURE.bestBidCents / 100,
-          ask: TOUR_FIXTURE.bestAskCents / 100,
+          source: live ? 'kraken.book' : 'demo.depth',
+          pair: 'BTC/EUR',
+          bid: book.bestBidCents / 100,
+          ask: book.bestAskCents / 100,
         },
         null,
         2
@@ -356,7 +482,7 @@ function buildAnswer(state: TourState, btcSats: number, totalCents: number): Tou
       question: 'deposit',
       prompt,
       text: state.receipt
-        ? `You received ${formatBitcoin(TOUR_FIXTURE.receiptSats, state.unit)}. That is a deposit of ${formatEuroCents(valueCents(TOUR_FIXTURE.receiptSats, TOUR_FIXTURE.btcPriceCents, SATS_PER_BTC))} at the sample price, not a market gain.`
+        ? `You received ${formatBitcoin(TOUR_FIXTURE.receiptSats, state.unit)}. That is a deposit of ${formatEuroCents(valueCents(TOUR_FIXTURE.receiptSats, prices.btcMicroEur, SATS_PER_BTC))} at the ${priceWords} price, not a market gain.`
         : 'No deposits in the last 30 days. Simulate one in Portfolio to see it here.',
       basis: 'Based on the local activity list. No agent request was sent.',
       source: 'local-activity',
@@ -367,8 +493,8 @@ function buildAnswer(state: TourState, btcSats: number, totalCents: number): Tou
   return {
     question: 'holdings',
     prompt,
-    text: `Your demo wallets hold ${formatBitcoin(btcSats, state.unit)} and ${formatStx(TOUR_FIXTURE.stxMicro)}. Together they are worth ${formatEuroCents(totalCents)} at the sample prices.`,
-    basis: 'Based on two sample wallet reads, one per chain, and sample EUR prices.',
+    text: `Your demo wallets hold ${formatBitcoin(btcSats, state.unit)} and ${formatStx(TOUR_FIXTURE.stxMicro)}. Together they are worth ${formatEuroCents(totalCents)} at ${priceWords} prices.`,
+    basis: `Based on two sample wallet reads, one per chain, and ${priceWords} EUR prices.`,
     source: 'wallet-read',
     inspectLabel: 'Inspect the read request',
     payload: JSON.stringify(
@@ -382,15 +508,22 @@ function buildAnswer(state: TourState, btcSats: number, totalCents: number): Tou
   };
 }
 
-export function deriveTour(state: TourState): TourView {
+/**
+ * Every figure on every tour screen, from the visitor's choices and one set
+ * of market data. The market defaults to the sample, so the model stays a
+ * pure function that any caller can run without a network.
+ */
+export function deriveTour(state: TourState, marketData: TourMarket = SAMPLE_MARKET): TourView {
+  const { prices, history } = marketData;
+  const book = marketData.book ?? sampleBook(prices.btcMicroEur);
   const btcSats = TOUR_FIXTURE.btcSats + (state.receipt ? TOUR_FIXTURE.receiptSats : 0);
-  const btcCents = valueCents(btcSats, TOUR_FIXTURE.btcPriceCents, SATS_PER_BTC);
-  const stxCents = valueCents(TOUR_FIXTURE.stxMicro, TOUR_FIXTURE.stxPriceCents, MICRO_PER_STX);
+  const btcCents = valueCents(btcSats, prices.btcMicroEur, SATS_PER_BTC);
+  const stxCents = valueCents(TOUR_FIXTURE.stxMicro, prices.stxMicroEur, MICRO_PER_STX);
   const totalCents = btcCents + stxCents;
   const depositCents =
-    btcCents - valueCents(TOUR_FIXTURE.btcSats, TOUR_FIXTURE.btcPriceCents, SATS_PER_BTC);
+    btcCents - valueCents(TOUR_FIXTURE.btcSats, prices.btcMicroEur, SATS_PER_BTC);
 
-  const market = marketSeriesCents(state.period);
+  const market = marketSeriesCents(state.period, prices, history);
   const open = market[0] ?? 0;
   const close = market[market.length - 1] ?? 0;
   const marketDelta = close - open;
@@ -410,6 +543,7 @@ export function deriveTour(state: TourState): TourView {
     marketChange: state.masked
       ? 'Balances hidden'
       : `${marketDelta >= 0 ? '+' : ''}${formatEuroCents(marketDelta)} (${marketDelta >= 0 ? '+' : ''}${percent.toFixed(2)}%) market · ${rangeLabel}`,
+    marketUp: marketDelta >= 0,
     depositNote: !state.receipt
       ? ''
       : state.masked
@@ -426,7 +560,7 @@ export function deriveTour(state: TourState): TourView {
         ticker: 'BTC',
         amount: state.masked ? MASK : formatBitcoin(btcSats, state.unit),
         fiat: state.masked ? 'Hidden' : formatEuroCents(btcCents),
-        changePercent: TOUR_FIXTURE.btcChangePercent,
+        changePercent: prices.btcChangePercent,
         shareBps: share(btcCents, totalCents),
       },
       {
@@ -435,16 +569,19 @@ export function deriveTour(state: TourState): TourView {
         ticker: 'STX',
         amount: state.masked ? MASK : formatStx(TOUR_FIXTURE.stxMicro),
         fiat: state.masked ? 'Hidden' : formatEuroCents(stxCents),
-        changePercent: TOUR_FIXTURE.stxChangePercent,
+        changePercent: prices.stxChangePercent,
         shareBps: share(stxCents, totalCents),
       },
     ],
-    activity: filtered.map((event) => activityRow(event, state)),
-    allActivity: events.map((event) => activityRow(event, state)),
-    answer: buildAnswer(state, btcSats, totalCents),
+    activity: filtered.map((event) => activityRow(event, state, prices)),
+    allActivity: events.map((event) => activityRow(event, state, prices)),
+    answer: buildAnswer(state, btcSats, totalCents, prices, book),
     receiptLabel: state.receipt
       ? 'Undo demo deposit'
       : `Simulate +${group(TOUR_FIXTURE.receiptSats)} sats`,
+    prices,
+    historySource: history ? 'live' : 'sample',
+    book,
   };
 }
 
@@ -457,34 +594,59 @@ export interface TourCandle {
   close: number;
 }
 
-/** Illustrative BTC/EUR candles built from consecutive sample closes. */
-export function tourCandles(period: TourPeriod): TourCandle[] {
-  const closes = BTC_CLOSES[period];
+/**
+ * Illustrative BTC/EUR candles built from consecutive sample closes, scaled
+ * so the last close is the BTC price in use. At the sample price this is the
+ * original shape ending at €80,000.
+ */
+export function tourCandles(
+  period: TourPeriod,
+  btcMicroEur: number = SAMPLE_PRICES.btcMicroEur
+): TourCandle[] {
+  const scale = btcMicroEur / (SAMPLE_BTC_CLOSE * MICRO_EUR_PER_EUR);
+  const closes = BTC_CLOSES[period].map((close) => close * scale);
   return closes.slice(1).map((close, index) => {
     const open = closes[index] ?? close;
-    const wick = 40 + ((index * 37) % 90);
+    const wick = (40 + ((index * 37) % 90)) * scale;
     return { open, close, high: Math.max(open, close) + wick, low: Math.min(open, close) - wick };
   });
 }
 
-export interface TourDepthLevel {
-  priceCents: number;
-  /** Cumulative size in sats at or better than this price. */
-  cumulativeSats: number;
-}
+/** The sample bid and ask sit this many cents either side of the price (€5). */
+const SAMPLE_HALF_SPREAD_CENTS = TOUR_FIXTURE.btcPriceCents - TOUR_FIXTURE.bestBidCents;
 
-/** A fixed sample order book around the €79,995 bid and €80,005 ask. */
-export function tourDepth(): { bids: TourDepthLevel[]; asks: TourDepthLevel[] } {
+/**
+ * A sample order book around a BTC price, in cents. At the sample price the
+ * bid is €79,995 and the ask €80,005.
+ */
+export function tourDepth(btcPriceCents: number = TOUR_FIXTURE.btcPriceCents): {
+  bids: TourDepthLevel[];
+  asks: TourDepthLevel[];
+} {
   const sizes = [18, 31, 22, 47, 39, 64, 52, 88, 71, 120];
+  const bestBid = btcPriceCents - SAMPLE_HALF_SPREAD_CENTS;
+  const bestAsk = btcPriceCents + SAMPLE_HALF_SPREAD_CENTS;
   let bidTotal = 0;
   let askTotal = 0;
   const bids = sizes.map((size, index) => {
     bidTotal += size * 1_000_000;
-    return { priceCents: TOUR_FIXTURE.bestBidCents - index * 2_500, cumulativeSats: bidTotal };
+    return { priceCents: bestBid - index * 2_500, cumulativeSats: bidTotal };
   });
   const asks = sizes.map((size, index) => {
     askTotal += (size + 6) * 1_000_000;
-    return { priceCents: TOUR_FIXTURE.bestAskCents + index * 2_500, cumulativeSats: askTotal };
+    return { priceCents: bestAsk + index * 2_500, cumulativeSats: askTotal };
   });
   return { bids, asks };
+}
+
+/** The sample book as a {@link TourBook}, for when the live book is pending or failed. */
+export function sampleBook(btcMicroEur: number): TourBook {
+  const { bids, asks } = tourDepth(priceCents(btcMicroEur));
+  return {
+    bestBidCents: bids[0]?.priceCents ?? 0,
+    bestAskCents: asks[0]?.priceCents ?? 0,
+    bids,
+    asks,
+    source: 'sample',
+  };
 }
