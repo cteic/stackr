@@ -71,3 +71,20 @@ export function parseBuyQuery(params: URLSearchParams): Partial<BuyLink> {
   const address = params.get(BUY_ADDRESS_PARAM)?.trim() ?? '';
   return validateAddress(asset.chain, address).valid ? { asset, address } : { asset };
 }
+
+/** Where the checkout lives. The extension and the native app link here. */
+export const STACKR_SITE_ORIGIN = 'https://stackr.ie';
+
+/**
+ * The /buy link a "Buy" button beside a receive address opens: the chain's
+ * native coin, delivered to that address. Undefined when Swapped does not sell
+ * on the chain, so the caller shows no button.
+ */
+export function buyUrlForChain(
+  chain: Chain,
+  address: string,
+  siteOrigin: string = STACKR_SITE_ORIGIN
+): string | undefined {
+  const asset = defaultRampAssetForChain(chain);
+  return asset ? buildBuyUrl(siteOrigin, { asset, address }) : undefined;
+}

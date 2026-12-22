@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   buildBuyUrl,
+  buyUrlForChain,
   defaultRampAssetForChain,
   findRampAsset,
   parseBuyQuery,
@@ -63,5 +64,22 @@ describe('buy links', () => {
   it('ignores an address when the asset is unknown or missing', () => {
     expect(parseBuyQuery(new URLSearchParams({ asset: 'DOGE', address: BTC_ADDRESS }))).toEqual({});
     expect(parseBuyQuery(new URLSearchParams({ address: BTC_ADDRESS }))).toEqual({});
+  });
+});
+
+describe('buy link for a receive address', () => {
+  it('links to the chain native coin on stackr.ie', () => {
+    expect(buyUrlForChain('eth', ETH_ADDRESS)).toBe(
+      `https://stackr.ie/buy?asset=ETH_ETHEREUM&address=${ETH_ADDRESS}`
+    );
+  });
+
+  it('has no link on a chain Swapped does not sell', () => {
+    expect(buyUrlForChain('stx', 'SP2J6ZY48GV1EZ5V2V5RB9MP66SW86PYKKNRV9EJ7')).toBeUndefined();
+    expect(buyUrlForChain('sui', `0x${'a'.repeat(64)}`)).toBeUndefined();
+  });
+
+  it('has no link when the address does not belong to the chain', () => {
+    expect(buyUrlForChain('btc', ETH_ADDRESS)).toBeUndefined();
   });
 });
