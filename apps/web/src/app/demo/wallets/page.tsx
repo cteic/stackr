@@ -2,12 +2,11 @@
 
 import { HoldingRows } from '@/components/tour/holding-rows';
 import { OUTLINE_CLASS, PageHead, Panel } from '@/components/tour/tour-ui';
-import { tourViewAtom } from '@/lib/tour/tour-store';
-import { useAtomValue } from 'jotai';
+import { useTourView } from '@/lib/tour/use-tour-market';
 import Link from 'next/link';
 
 export default function TourWalletsPage() {
-  const view = useAtomValue(tourViewAtom);
+  const view = useTourView();
   return (
     <>
       <PageHead eyebrow="Wallets / Watch only" title="Wallets" />

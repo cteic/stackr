@@ -5,11 +5,19 @@ import {
   deriveTour,
   formatBtcFromSats,
   formatEuroCents,
+  formatEuroPrice,
   INITIAL_TOUR_STATE,
   MASK,
+  SAMPLE_MARKET,
+  SAMPLE_PRICES,
+  sampleBook,
+  tourCandles,
   tourDepth,
   tourReducer,
+  valueCents,
   type TourAction,
+  type TourBook,
+  type TourMarket,
   type TourState,
 } from './tour-model';
 
@@ -206,6 +214,189 @@ feature('Afterlight tour: integer formatting', () => {
       expect(formatEuroCents(13_620_000)).toBe('€136,200');
       expect(formatEuroCents(240_875)).toBe('€2,408.75');
       expect(formatEuroCents(-5)).toBe('−€0.05');
+    });
+  });
+});
+
+/** BTC at €90,000.00 and STX at €0.5123, as a price lookup would report them. */
+const LIVE: TourMarket = {
+  prices: {
+    btcMicroEur: 90_000_000_000,
+    stxMicroEur: 512_300,
+    btcChangePercent: 1.5,
+    stxChangePercent: -2.25,
+    source: 'live',
+  },
+  history: null,
+  book: null,
+};
+
+feature('Afterlight tour: sample balances at live prices', () => {
+  scenario('every figure is the sample amount at the supplied price', () => {
+    const view = deriveTour(INITIAL_TOUR_STATE, LIVE);
+    then('1.425 BTC at €90,000 and 18,500 STX at €0.5123 total €137,727.55', () => {
+      expect(view.holdings.map((h) => [h.amount, h.fiat])).toEqual([
+        ['1.425 BTC', '€128,250'],
+        ['18,500 STX', '€9,477.55'],
+      ]);
+      expect(view.totalCents).toBe(12_825_000 + 947_755);
+      expect(view.total).toBe('€137,727.55');
+    });
+    and('the 24h change is the quote change, not the sample one', () => {
+      expect(view.holdings.map((h) => h.changePercent)).toEqual([1.5, -2.25]);
+    });
+    and('the holdings answer says the prices are live', () => {
+      expect(view.answer.text).toContain('worth €137,727.55 at live prices');
+      expect(view.answer.basis).toContain('live EUR prices');
+    });
+  });
+
+  scenario('the receipt and the activity values use the same price', () => {
+    const state = run([
+      { type: 'receipt/simulate' },
+      { type: 'question/set', question: 'deposit' },
+    ]);
+    const view = deriveTour(state, LIVE);
+    then('25,000 sats at €90,000 is €22.50 on every screen', () => {
+      expect(view.depositNote).toBe('+€22.50 deposit, counted separately');
+      expect(view.activity[0]?.fiat).toBe('+€22.50');
+      expect(view.answer.text).toContain('deposit of €22.50 at the live price');
+      expect(view.total).toBe('€137,750.05');
+    });
+  });
+
+  scenario('the receipt is valued once, so every screen quotes the same cents', () => {
+    // At €90,001.07 the whole balance and the opening balance round so that
+    // their difference is €22.51, while 25,000 sats alone is worth €22.50.
+    const market: TourMarket = {
+      ...LIVE,
+      prices: { ...LIVE.prices, btcMicroEur: 90_001_070_000 },
+    };
+    const state = run([
+      { type: 'receipt/simulate' },
+      { type: 'question/set', question: 'deposit' },
+    ]);
+    const view = deriveTour(state, market);
+    const opening = deriveTour(INITIAL_TOUR_STATE, market);
+    then('the note, the activity row, the answer and the total move all say €22.50', () => {
+      expect(view.depositNote).toBe('+€22.50 deposit, counted separately');
+      expect(view.activity[0]?.fiat).toBe('+€22.50');
+      expect(view.answer.text).toContain('deposit of €22.50');
+      expect(view.totalCents - opening.totalCents).toBe(2_250);
+    });
+  });
+
+  scenario('the chart ends on the total whatever the price', () => {
+    const view = deriveTour(INITIAL_TOUR_STATE, LIVE);
+    then('the last chart point is the total', () => {
+      expect(view.seriesCents.at(-1)).toBe(view.totalCents);
+      expect(view.historySource).toBe('sample');
+    });
+  });
+
+  scenario('a real history prices each chart step', () => {
+    const market: TourMarket = {
+      ...LIVE,
+      // The last history step is replaced by the current prices.
+      history: {
+        btcMicroEur: [80_000_000_000, 85_000_000_000, 89_000_000_000],
+        stxMicroEur: [500_000, 510_000, 520_000],
+      },
+    };
+    const view = deriveTour(INITIAL_TOUR_STATE, market);
+    then('each step is the opening balance at that moment, and the last is now', () => {
+      expect(view.seriesCents).toEqual([
+        11_400_000 + 925_000,
+        12_112_500 + 943_500,
+        view.totalCents,
+      ]);
+      expect(view.historySource).toBe('live');
+    });
+    and('the market change compares the first step with now', () => {
+      const delta = view.totalCents - (11_400_000 + 925_000);
+      expect(view.marketChange).toContain(`+${formatEuroCents(delta)}`);
+      expect(view.marketUp).toBe(true);
+    });
+  });
+
+  scenario('no market data means the sample, figure for figure', () => {
+    then('the default market is the sample market', () => {
+      expect(deriveTour(INITIAL_TOUR_STATE)).toEqual(deriveTour(INITIAL_TOUR_STATE, SAMPLE_MARKET));
+      expect(deriveTour(INITIAL_TOUR_STATE).prices).toBe(SAMPLE_PRICES);
+      expect(deriveTour(INITIAL_TOUR_STATE).total).toBe('€136,200');
+    });
+  });
+});
+
+feature('Afterlight tour: integer money at any price', () => {
+  scenario('values round half up in integer arithmetic', () => {
+    then('a third of a cent rounds down and a half rounds up', () => {
+      expect(valueCents(1, 3_333, 1)).toBe(0);
+      expect(valueCents(1, 5_000, 1)).toBe(1);
+      expect(valueCents(1, 15_000, 1)).toBe(2);
+    });
+    and('large balances at large prices do not drift', () => {
+      expect(valueCents(2_100_000_000_000_000, 123_456_789_012, 100_000_000)).toBe(
+        259_259_256_925_200
+      );
+      expect(valueCents(3, 100_000, 1)).toBe(30);
+    });
+  });
+  scenario('prices keep sub-cent precision below €10', () => {
+    then('STX shows up to four decimals and BTC shows cents', () => {
+      expect(formatEuroPrice(512_300)).toBe('€0.5123');
+      expect(formatEuroPrice(1_200_000)).toBe('€1.20');
+      expect(formatEuroPrice(345_000)).toBe('€0.345');
+      expect(formatEuroPrice(90_123_456_789)).toBe('€90,123.46');
+      expect(formatEuroPrice(80_000_000_000)).toBe('€80,000');
+    });
+  });
+});
+
+feature('Afterlight tour: the book and candles follow the price', () => {
+  scenario('the sample book sits €5 either side of the price in use', () => {
+    const book = sampleBook(LIVE.prices.btcMicroEur);
+    then('bid €89,995, ask €90,005, spread €10', () => {
+      expect(book.bestBidCents).toBe(8_999_500);
+      expect(book.bestAskCents).toBe(9_000_500);
+      expect(book.source).toBe('sample');
+      const answer = deriveTour({ ...INITIAL_TOUR_STATE, question: 'spread' }, LIVE).answer;
+      expect(answer.text).toBe(
+        'The highest bid is €89,995. The lowest ask is €90,005. The spread is €10.'
+      );
+      expect(answer.source).toBe('sample-book');
+    });
+    and('at the sample price it is the original book', () => {
+      expect(sampleBook(SAMPLE_PRICES.btcMicroEur).bids).toEqual(tourDepth().bids);
+      expect(tourDepth().bids[0]?.priceCents).toBe(7_999_500);
+    });
+  });
+
+  scenario('a live book answers the spread question', () => {
+    const live: TourBook = {
+      bestBidCents: 8_999_012,
+      bestAskCents: 9_000_062,
+      bids: [{ priceCents: 8_999_012, cumulativeSats: 50_000_000 }],
+      asks: [{ priceCents: 9_000_062, cumulativeSats: 20_000_000 }],
+      source: 'live',
+    };
+    const view = deriveTour({ ...INITIAL_TOUR_STATE, question: 'spread' }, { ...LIVE, book: live });
+    then('the answer quotes the live top of book and names Kraken', () => {
+      expect(view.answer.text).toBe(
+        'The highest bid is €89,990.12. The lowest ask is €90,000.62. The spread is €10.50.'
+      );
+      expect(view.answer.source).toBe('live-book');
+      expect(view.answer.basis).toContain('live Kraken BTC/EUR order book');
+      expect(view.book).toBe(live);
+    });
+  });
+
+  scenario('sample candles end on the price in use', () => {
+    then('the last close is the BTC price and the shape scales with it', () => {
+      expect(tourCandles('day').at(-1)?.close).toBe(80_000);
+      expect(tourCandles('day', LIVE.prices.btcMicroEur).at(-1)?.close).toBeCloseTo(90_000, 6);
+      const first = tourCandles('day', LIVE.prices.btcMicroEur)[0];
+      expect(first?.open).toBeCloseTo(78_050 * 1.125, 6);
     });
   });
 });
