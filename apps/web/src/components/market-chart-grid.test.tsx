@@ -1,13 +1,26 @@
+import { DEFAULT_MODULE_ORDER, supportedModules, type MarketModuleId } from '@/lib/market-layout';
 import type { OrderBook } from '@stackr/models';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { MarketChartGrid } from './market-chart-grid';
+import { MarketChartGrid, moduleSpan } from './market-chart-grid';
 
 vi.mock('@stackr/charts/react', () => ({
   PriceChart: () => <div>price chart</div>,
   DepthChart: () => <div>depth chart</div>,
+  RSI_PANE_HEIGHT: 105,
 }));
+vi.mock('next/dynamic', () => ({
+  default: () =>
+    function LazyChart() {
+      return <div>lazy chart</div>;
+    },
+}));
+
+const BTC_MODULES = supportedModules(
+  { kind: 'crypto', chain: 'btc', label: 'Bitcoin (BTC)' },
+  { hasBook: true, noLiveFeed: false }
+);
 
 const BOOK: OrderBook = {
   pair: 'BTC/USD',
@@ -35,9 +48,11 @@ function renderGrid(props: Partial<Parameters<typeof MarketChartGrid>[0]> = {}) 
       onToggle={() => {}}
       isCrypto
       assetLabel="Bitcoin (BTC)"
-      quoteCurrency="usd"
       pair="BTC/USD"
       orderbook={BOOK}
+      modules={BTC_MODULES}
+      order={DEFAULT_MODULE_ORDER}
+      onOrderChange={() => {}}
       {...props}
     />
   );
@@ -77,15 +92,33 @@ describe('MarketChartGrid synthetic labels', () => {
     expect(within(indicatorRow).getByText('Synthetic data')).toBeTruthy();
   });
 
-  it('still labels synthetic prices when an alternate chart is shown', () => {
-    renderGrid({ syntheticChart: true, alternateChart: <div>candles</div> });
+  it('labels only the price module when prices are synthetic, not the candles', () => {
+    renderGrid({ syntheticChart: true });
+    const candles = screen.getByRole('region', { name: 'Heikin Ashi' });
+    expect(within(candles).queryByText('Synthetic data')).toBeNull();
     expect(screen.getAllByText('Synthetic data')).toHaveLength(1);
   });
 
   it('says there is no live feed instead of drawing a book', () => {
-    renderGrid({ isCrypto: false, noLiveFeed: true, orderbook: null });
+    renderGrid({
+      isCrypto: false,
+      noLiveFeed: true,
+      orderbook: null,
+      modules: supportedModules(
+        {
+          kind: 'tokenized',
+          symbol: 'ZZZQx',
+          label: 'ZZZQx',
+          wsPair: 'ZZZQx/USD',
+          midPrice: null,
+          liveFeed: false,
+        },
+        { hasBook: false, noLiveFeed: true }
+      ),
+    });
     expect(screen.getByText('No live feed for this asset')).toBeTruthy();
-    expect(screen.queryByText(/Order Book/)).toBeNull();
+    expect(screen.queryByText('Price (USD)')).toBeNull();
+    expect(screen.queryByRole('region', { name: /Depth Chart/ })).toBeNull();
   });
 });
 
@@ -122,5 +155,120 @@ describe('MarketChartGrid thin live book', () => {
     cleanup();
     renderGrid({ orderbook: thinBook, syntheticBook: true });
     expect(screen.queryByText(note)).toBeNull();
+  });
+});
+
+function moduleNames() {
+  const modules = screen.getByTestId('market-terminal').querySelectorAll('[data-module]');
+  return Array.from(modules, (element) => element.getAttribute('data-module'));
+}
+
+describe('MarketChartGrid modules', () => {
+  it('shows every module bitcoin supports, at once, in the given order', () => {
+    renderGrid();
+    expect(moduleNames()).toEqual(['price', 'book', 'depth', 'candles', 'stock-to-flow']);
+    expect(screen.queryByRole('group', { name: 'Chart view' })).toBeNull();
+    for (const name of [/Price/, /Order Book/, /Depth Chart/, 'Heikin Ashi', 'Stock-to-Flow'])
+      expect(screen.getByRole('region', { name })).toBeTruthy();
+  });
+
+  it('shows a stock its price module alone', () => {
+    renderGrid({
+      isCrypto: false,
+      orderbook: null,
+      modules: supportedModules(
+        { kind: 'stock', symbol: 'AAPL', label: 'AAPL' },
+        { hasBook: false, noLiveFeed: false }
+      ),
+    });
+    expect(moduleNames()).toEqual(['price']);
+  });
+
+  it('moves a module with the keyboard buttons and announces where it went', () => {
+    const onOrderChange = vi.fn();
+    renderGrid({ onOrderChange });
+    expect(screen.getByRole('button', { name: 'Move Price chart earlier' })).toHaveProperty(
+      'disabled',
+      true
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Move Price chart later' }));
+    expect(onOrderChange).toHaveBeenCalledWith([
+      'book',
+      'price',
+      'depth',
+      'candles',
+      'stock-to-flow',
+    ]);
+    expect(screen.getByRole('status').textContent).toBe('Price chart moved to position 2 of 5');
+  });
+
+  it('skips modules the asset does not show when moving', () => {
+    const onOrderChange = vi.fn();
+    renderGrid({
+      onOrderChange,
+      modules: supportedModules(
+        { kind: 'crypto', chain: 'eth', label: 'Ethereum (ETH)' },
+        { hasBook: true, noLiveFeed: false }
+      ),
+      order: ['price', 'stock-to-flow', 'book', 'depth', 'candles'],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Move Price chart later' }));
+    expect(onOrderChange).toHaveBeenCalledWith([
+      'book',
+      'stock-to-flow',
+      'price',
+      'depth',
+      'candles',
+    ]);
+  });
+});
+
+describe('MarketChartGrid no-op moves', () => {
+  it('neither saves nor announces a module dropped on itself', () => {
+    const onOrderChange = vi.fn();
+    renderGrid({ onOrderChange });
+    const price = screen.getByRole('region', { name: /Price/ });
+    fireEvent.drop(price, {
+      dataTransfer: { getData: () => 'price', types: ['application/x-stackr-module'] },
+    });
+    expect(onOrderChange).not.toHaveBeenCalled();
+    expect(screen.getByRole('status').textContent).toBe('');
+  });
+  it('saves and announces a drop that changes the order', () => {
+    const onOrderChange = vi.fn();
+    renderGrid({ onOrderChange });
+    fireEvent.drop(screen.getByRole('region', { name: /Price/ }), {
+      dataTransfer: { getData: () => 'depth', types: ['application/x-stackr-module'] },
+    });
+    expect(onOrderChange).toHaveBeenCalledWith([
+      'depth',
+      'price',
+      'book',
+      'candles',
+      'stock-to-flow',
+    ]);
+    expect(screen.getByRole('status').textContent).toBe('Depth chart moved to position 1 of 5');
+  });
+});
+
+describe('moduleSpan', () => {
+  const sets: Record<string, MarketModuleId[]> = {
+    stock: ['price'],
+    'no feed': ['price', 'book', 'candles'],
+    'crypto or fund': ['price', 'book', 'depth', 'candles'],
+    bitcoin: ['price', 'book', 'depth', 'candles', 'stock-to-flow'],
+  };
+
+  function area(id: MarketModuleId, shown: ReadonlySet<MarketModuleId>) {
+    const span = moduleSpan(id, shown);
+    const cols = Number(/col-span-(\d+)/.exec(span)?.[1]);
+    const rows = Number(/row-span-(\d+)/.exec(span)?.[1]);
+    return cols * rows;
+  }
+
+  it.each(Object.entries(sets))('fills whole rows for a %s', (_, ids) => {
+    const shown = new Set(ids);
+    const cells = ids.reduce((total, id) => total + area(id, shown), 0);
+    expect(cells % 12).toBe(0);
   });
 });
