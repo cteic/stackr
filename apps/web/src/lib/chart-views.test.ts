@@ -7,7 +7,6 @@ import {
   formatCandleAxisTime,
   formatCrosshairTime,
   hasEnoughCandleHistory,
-  resolveChartView,
 } from './chart-views';
 
 // Pin a zone behind UTC before the formatters in chart-views are built, so a
@@ -50,18 +49,6 @@ describe('availableChartViews', () => {
   it('offers only the price line for stocks and for no asset', () => {
     expect(ids(stock)).toEqual(['price']);
     expect(ids(undefined)).toEqual(['price']);
-  });
-});
-
-describe('resolveChartView', () => {
-  it('keeps a view the asset supports', () => {
-    expect(resolveChartView('stock-to-flow', btc)).toBe('stock-to-flow');
-    expect(resolveChartView('candles', eth)).toBe('candles');
-  });
-
-  it('falls back to the price line when the asset does not support the view', () => {
-    expect(resolveChartView('stock-to-flow', eth)).toBe('price');
-    expect(resolveChartView('candles', stock)).toBe('price');
   });
 });
 

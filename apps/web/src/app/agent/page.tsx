@@ -22,6 +22,7 @@ const SOURCE_LABEL: Record<TourAnswer['source'], string> = {
   'wallet-read': 'Sample wallet reads',
   'local-activity': 'Sample activity list',
   'sample-book': 'Sample order book',
+  'live-book': 'Live order book',
 };
 
 const LIMITS = [

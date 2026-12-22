@@ -3,16 +3,26 @@
 import type { OrderBook } from '@stackr/models';
 import { formatUsd } from '@stackr/services';
 import { Badge, Card } from '@stackr/ui';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 interface OrderbookProps {
   orderbook: OrderBook;
   synthetic?: boolean;
+  /**
+   * Drawn inside a cockpit module, which carries the title and badge. On a
+   * wide screen it fills the module: asks and bids each take half, showing
+   * as many levels as fit around the spread.
+   */
+  embedded?: boolean;
 }
 
 export function SyntheticDataBadge() {
   return <Badge variant="warning">Synthetic data</Badge>;
 }
+
+/** Levels shown on each side, and the most an embedded book shows on a wide screen. */
+const LEVELS = 15;
+const FILL_LEVELS = 25;
 
 /** Fewer resting levels than this on either side reads as a thin book. */
 const THIN_BOOK_LEVELS = 3;
@@ -41,7 +51,20 @@ function EmptySide({ side }: EmptySideProps) {
   );
 }
 
-export function Orderbook({ orderbook, synthetic = false }: OrderbookProps) {
+interface FrameProps {
+  embedded: boolean;
+  children: ReactNode;
+}
+
+/** A card of its own, or a plain box that fills the module it sits in. */
+function Frame({ embedded, children }: FrameProps) {
+  if (embedded) {
+    return <div className="xl:flex xl:h-full xl:min-h-0 xl:flex-col">{children}</div>;
+  }
+  return <Card className="overflow-hidden">{children}</Card>;
+}
+
+export function Orderbook({ orderbook, synthetic = false, embedded = false }: OrderbookProps) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const [hoveredSide, setHoveredSide] = useState<'bid' | 'ask' | null>(null);
 
@@ -50,29 +73,42 @@ export function Orderbook({ orderbook, synthetic = false }: OrderbookProps) {
     orderbook.asks[orderbook.asks.length - 1]?.cumulativeAmount ?? 0
   );
 
-  const displayBids = orderbook.bids.slice(0, 15);
-  const displayAsks = orderbook.asks.slice(0, 15);
+  const levels = embedded ? FILL_LEVELS : LEVELS;
+  const displayBids = orderbook.bids.slice(0, levels);
+  const displayAsks = orderbook.asks.slice(0, levels);
   const thin = isThinOrderBook(orderbook);
+  // Levels past the usual count show only where an embedded book has the room.
+  const extraLevel = (index: number) => (index >= LEVELS ? 'hidden xl:grid' : 'grid');
+  const half = embedded ? 'xl:flex xl:min-h-0 xl:flex-1 xl:flex-col xl:overflow-hidden' : '';
 
   return (
-    <Card className="overflow-hidden">
-      <div className="flex items-center justify-between gap-2 p-3 text-sm font-semibold border-b">
-        <span>Order Book · {orderbook.pair}</span>
-        {synthetic && <SyntheticDataBadge />}
-      </div>
+    <Frame embedded={embedded}>
+      {!embedded && (
+        <div className="flex items-center justify-between gap-2 p-3 text-sm font-semibold border-b">
+          <span>Order Book · {orderbook.pair}</span>
+          {synthetic && <SyntheticDataBadge />}
+        </div>
+      )}
+      {/* In a module the badge sits under the title bar, which is too narrow for both. */}
+      {embedded && synthetic && (
+        <div className="border-b px-3 py-1.5">
+          <SyntheticDataBadge />
+        </div>
+      )}
       {thin && !synthetic && (
         <div className="border-b px-3 py-2">
           <ThinOrderBookNote />
         </div>
       )}
 
+      <div className="grid grid-cols-3 px-3 py-1 text-xs text-muted-foreground border-b">
+        <span>Price (USD)</span>
+        <span className="text-right">Amount</span>
+        <span className="text-right">Total</span>
+      </div>
+
       {/* Asks (reversed so lowest ask is at bottom) */}
-      <div>
-        <div className="grid grid-cols-3 px-3 py-1 text-xs text-muted-foreground border-b">
-          <span>Price (USD)</span>
-          <span className="text-right">Amount</span>
-          <span className="text-right">Total</span>
-        </div>
+      <div className={`${half} xl:justify-end`}>
         {displayAsks.length === 0 && <EmptySide side="ask" />}
         {[...displayAsks].reverse().map((order, i) => {
           const fillPct = (order.cumulativeAmount / maxCumulative) * 100;
@@ -80,7 +116,7 @@ export function Orderbook({ orderbook, synthetic = false }: OrderbookProps) {
           return (
             <div
               key={`ask-${i}`}
-              className={`grid grid-cols-3 px-3 py-0.5 relative cursor-pointer font-mono text-xs transition-colors ${isHovered ? 'bg-destructive/8' : ''}`}
+              className={`${extraLevel(displayAsks.length - 1 - i)} shrink-0 grid-cols-3 px-3 py-0.5 relative cursor-pointer font-mono text-xs transition-colors ${isHovered ? 'bg-destructive/8' : ''}`}
               onMouseEnter={() => {
                 setHoveredIndex(i);
                 setHoveredSide('ask');
@@ -115,7 +151,7 @@ export function Orderbook({ orderbook, synthetic = false }: OrderbookProps) {
       )}
 
       {/* Bids */}
-      <div>
+      <div className={half}>
         {displayBids.length === 0 && <EmptySide side="bid" />}
         {displayBids.map((order, i) => {
           const fillPct = (order.cumulativeAmount / maxCumulative) * 100;
@@ -123,7 +159,7 @@ export function Orderbook({ orderbook, synthetic = false }: OrderbookProps) {
           return (
             <div
               key={`bid-${i}`}
-              className={`grid grid-cols-3 px-3 py-0.5 relative cursor-pointer font-mono text-xs transition-colors ${isHovered ? 'bg-success/8' : ''}`}
+              className={`${extraLevel(i)} shrink-0 grid-cols-3 px-3 py-0.5 relative cursor-pointer font-mono text-xs transition-colors ${isHovered ? 'bg-success/8' : ''}`}
               onMouseEnter={() => {
                 setHoveredIndex(i);
                 setHoveredSide('bid');
@@ -144,6 +180,6 @@ export function Orderbook({ orderbook, synthetic = false }: OrderbookProps) {
           );
         })}
       </div>
-    </Card>
+    </Frame>
   );
 }

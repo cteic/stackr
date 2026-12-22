@@ -25,11 +25,6 @@ export function availableChartViews(asset: ChartAsset | undefined): ChartViewOpt
   return asset.chain === 'btc' ? [PRICE, CANDLES, STOCK_TO_FLOW] : [PRICE, CANDLES];
 }
 
-/** The requested view when the asset supports it, otherwise the price line. */
-export function resolveChartView(view: ChartView, asset: ChartAsset | undefined): ChartView {
-  return availableChartViews(asset).some((option) => option.id === view) ? view : 'price';
-}
-
 export interface CandleIntervalOption {
   value: CandleInterval;
   label: string;

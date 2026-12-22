@@ -1,13 +1,14 @@
 'use client';
 
 import { Coin, PageHead, Panel, Segmented } from '@/components/tour/tour-ui';
-import { tourStateAtom, tourViewAtom } from '@/lib/tour/tour-store';
-import { useAtom, useAtomValue } from 'jotai';
+import { tourStateAtom } from '@/lib/tour/tour-store';
+import { useTourView } from '@/lib/tour/use-tour-market';
+import { useAtom } from 'jotai';
 import { ArrowDownLeft, ArrowUpRight } from 'lucide-react';
 
 export default function TourActivityPage() {
   const [state, dispatch] = useAtom(tourStateAtom);
-  const view = useAtomValue(tourViewAtom);
+  const view = useTourView();
 
   return (
     <>

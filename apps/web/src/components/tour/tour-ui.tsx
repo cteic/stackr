@@ -1,5 +1,6 @@
 'use client';
 
+import type { TourFeedStatus } from '@/lib/tour/tour-model';
 import { cn } from '@stackr/ui';
 import Link from 'next/link';
 import type {
@@ -150,8 +151,9 @@ export function PageHead({ eyebrow, title, children }: PageHeadProps) {
   );
 }
 
-/** A signed percentage that never relies on colour alone. */
-export function Change({ percent }: { percent: number }) {
+/** A signed percentage that never relies on colour alone. Nothing when unknown. */
+export function Change({ percent }: { percent: number | null }) {
+  if (percent === null) return null;
   const up = percent >= 0;
   return (
     <span className={cn('afterlight-amount text-sm', up ? 'text-success' : 'text-destructive')}>
@@ -173,6 +175,31 @@ export function Coin({ asset, size = 40 }: { asset: 'btc' | 'stx'; size?: number
       )}
     >
       {asset === 'btc' ? '₿' : 'S'}
+    </span>
+  );
+}
+
+export interface FeedTagProps {
+  status: TourFeedStatus;
+  /** What the figures beside the tag are, such as "prices" or "order book". */
+  subject: string;
+}
+
+/** Says whether the figures beside it are live market data or the built-in sample. */
+export function FeedTag({ status, subject }: FeedTagProps) {
+  const live = status === 'live';
+  return (
+    <span
+      data-testid="feed-tag"
+      data-status={status}
+      title={status === 'failed' ? 'The live source did not answer' : undefined}
+      className={cn(
+        'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border border-current px-2 py-0.5 font-mono text-xs uppercase tracking-wide',
+        live ? 'text-success' : 'text-warning'
+      )}
+    >
+      <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-current" />
+      {live ? `Live ${subject}` : `Sample ${subject}`}
     </span>
   );
 }
