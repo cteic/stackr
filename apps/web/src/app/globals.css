@@ -417,9 +417,21 @@
   .candle-chart [data-layer='legend'] text:first-child > tspan:not(:first-child) {
     display: none;
   }
+  /* A narrow chart puts the OHLC readout on a row of its own. Only that row
+     nests one tspan in another, which is how it is told apart from the band
+     line. Hide it, and move the band line up into the row it leaves. */
+  .candle-chart [data-layer='legend'] text:not(:first-child):has(> tspan > tspan) {
+    display: none;
+  }
+  .candle-chart [data-layer='legend'] text:not(:first-child):has(> tspan > tspan) + text {
+    transform: translateY(-18px);
+  }
   /* The band line keeps its label and middle value; the upper and lower values
      would run into the price axis, and the crosshair still shows them. */
-  .candle-chart [data-layer='legend'] text:nth-of-type(2) > tspan:last-child {
+  .candle-chart
+    [data-layer='legend']
+    text:not(:first-child):not(:has(> tspan > tspan))
+    > tspan:last-child {
     display: none;
   }
   .candle-chart [data-layer='legend'] text {

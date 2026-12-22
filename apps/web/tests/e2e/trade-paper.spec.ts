@@ -235,10 +235,17 @@ test('paper tables and the candle legend stay readable at 375px', async ({ page 
   // The band legend stops short of the price axis, and the time axis shows
   // fewer labels with no day repeated.
   const chart = page.locator('.candle-chart').first();
-  const legendRight = await chart
-    .locator('[data-layer="legend"] text')
-    .nth(1)
-    .evaluate((node) => node.getBoundingClientRect().right);
+  const legendRows = chart.locator('[data-layer="legend"] text');
+  await expect(legendRows).toHaveCount(3);
+  await expect(legendRows.nth(1)).toBeHidden();
+  const bandLegend = legendRows.last();
+  await expect(bandLegend).toBeVisible();
+  const legendRight = await bandLegend.evaluate((node) => node.getBoundingClientRect().right);
+  // The band line moves up into the row the hidden readout leaves.
+  const titleTop = await legendRows.first().evaluate((node) => node.getBoundingClientRect().top);
+  const bandTop = await bandLegend.evaluate((node) => node.getBoundingClientRect().top);
+  expect(bandTop - titleTop).toBeGreaterThan(10);
+  expect(bandTop - titleTop).toBeLessThan(26);
   const axisLeft = await chart
     .locator('[data-layer="axes"] text:not([text-anchor])')
     .first()
