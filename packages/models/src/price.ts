@@ -9,6 +9,8 @@ export const PriceSchema = z.object({
   fiatPrice: z.number(),
   currency: CurrencySchema,
   change24h: z.number(),
+  /** True when the source gave no 24h change and `change24h` is a stand-in 0. */
+  change24hMissing: z.boolean().optional(),
   updatedAt: z.string().datetime(),
 });
 
