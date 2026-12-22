@@ -210,15 +210,17 @@ function DepthSlot({ orderbook, pair }: DepthSlotProps) {
 
 interface WhenInViewProps {
   placeholderHeight: number;
+  /** Lets the wrapper pass a filling height down to a chart that grows. */
+  className?: string;
   children: ReactNode;
 }
 
 /** Mounts its children, and so their data requests, once they near the viewport. */
-function WhenInView({ placeholderHeight, children }: WhenInViewProps) {
+function WhenInView({ placeholderHeight, className, children }: WhenInViewProps) {
   const [element, setElement] = useState<HTMLDivElement | null>(null);
   const seen = useInView(element);
   return (
-    <div ref={setElement}>
+    <div ref={setElement} className={className}>
       {seen ? children : <Skeleton width="100%" height={placeholderHeight} />}
     </div>
   );
@@ -232,26 +234,36 @@ export const MODULE_NAMES: Record<MarketModuleId, string> = {
   'stock-to-flow': 'Stock-to-Flow',
 };
 
+/** The module that fills the window beside the side column: candles when the asset has them. */
+export function heroModule(shown: ReadonlySet<MarketModuleId>): MarketModuleId {
+  return shown.has('candles') ? 'candles' : 'price';
+}
+
+const FULL_WIDTH = 'xl:col-span-2';
+const MAIN_COLUMN = 'xl:col-start-1';
+const SIDE_COLUMN = 'xl:col-start-2';
+
 /**
- * Desktop grid spans on twelve columns, rows a third of the window. A module
- * widens or grows to fill the room a missing neighbour would have used, so
- * every set of modules an asset can have fills its rows.
+ * Desktop grid spans. The grid has two columns, a main one that takes every
+ * spare pixel and a slim fixed one, and rows a third of the window. The hero
+ * chart fills the main column for the whole window height. The order book and
+ * the depth chart stack in the side column, pinned there so a reorder cannot
+ * stretch them across the page. Every other module runs the full width below.
  */
 export function moduleSpan(id: MarketModuleId, shown: ReadonlySet<MarketModuleId>): string {
+  if (id === heroModule(shown)) {
+    return `${shown.has('book') ? MAIN_COLUMN : FULL_WIDTH} xl:row-span-3`;
+  }
   switch (id) {
-    case 'price':
-      if (shown.has('depth')) return 'xl:col-span-9 xl:row-span-2';
-      return shown.has('book') ? 'xl:col-span-9 xl:row-span-3' : 'xl:col-span-12 xl:row-span-3';
     case 'book':
-      return 'xl:col-span-3 xl:row-span-3';
+      return `${SIDE_COLUMN} ${shown.has('depth') ? 'xl:row-span-2' : 'xl:row-span-3'}`;
     case 'depth':
-      return 'xl:col-span-9 xl:row-span-1';
+      return `${SIDE_COLUMN} xl:row-span-1`;
+    case 'price':
+      return `${FULL_WIDTH} xl:row-span-2`;
     case 'candles':
-      return shown.has('stock-to-flow')
-        ? 'xl:col-span-6 xl:row-span-3'
-        : 'xl:col-span-12 xl:row-span-3';
     case 'stock-to-flow':
-      return shown.has('candles') ? 'xl:col-span-6 xl:row-span-3' : 'xl:col-span-12 xl:row-span-3';
+      return `${FULL_WIDTH} xl:row-span-3`;
   }
 }
 
@@ -288,8 +300,9 @@ interface MarketChartGridProps {
  * The markets cockpit. Every chart the asset supports is a module, shown at
  * once in the user's order. Phones and tablets stack the modules in one
  * column and scroll the page. From the xl breakpoint the modules sit on a
- * grid that fills the window and scrolls on its own, with the asset list
- * beside it.
+ * grid that fills the window and scrolls on its own: the hero chart grows
+ * with the window, the order book and depth chart keep a slim column on the
+ * right, and the asset list sits on the left.
  */
 export function MarketChartGrid({
   chart,
@@ -443,9 +456,9 @@ export function MarketChartGrid({
             key={id}
             {...frame(id)}
             title="Heikin Ashi"
-            bodyClassName="xl:min-h-0 xl:flex-1 xl:overflow-y-auto"
+            bodyClassName="flex flex-col xl:min-h-0 xl:flex-1"
           >
-            <WhenInView placeholderHeight={600}>
+            <WhenInView placeholderHeight={600} className="flex flex-col xl:min-h-0 xl:flex-1">
               <MarketCandleView
                 key={candleSymbol ?? candleChain}
                 chain={candleChain}
@@ -476,7 +489,7 @@ export function MarketChartGrid({
       <div
         ref={gridRef}
         data-testid="market-terminal"
-        className="grid min-w-0 grid-cols-1 gap-4 xl:min-h-0 xl:flex-1 xl:auto-rows-[max(14rem,calc((100%-0.75rem)/3))] xl:grid-flow-row-dense xl:grid-cols-12 xl:gap-1.5 xl:overflow-y-auto"
+        className="grid min-w-0 grid-cols-1 gap-4 xl:min-h-0 xl:flex-1 xl:auto-rows-[max(14rem,calc((100%-0.75rem)/3))] xl:grid-flow-row-dense xl:grid-cols-[minmax(0,1fr)_20rem] xl:gap-1.5 xl:overflow-y-auto"
       >
         {visible.map(renderModule)}
       </div>

@@ -25,8 +25,8 @@ describe('parseModuleOrder', () => {
     expect(parseModuleOrder(['book', 'chat', 'book', 7, 'price'])).toEqual([
       'book',
       'price',
-      'depth',
       'candles',
+      'depth',
       'stock-to-flow',
     ]);
   });
@@ -97,7 +97,7 @@ describe('moving modules', () => {
   });
 
   it('leaves the order alone for a move past either end', () => {
-    expect(moveModule(DEFAULT_MODULE_ORDER, DEFAULT_MODULE_ORDER, 'price', -1)).toEqual(
+    expect(moveModule(DEFAULT_MODULE_ORDER, DEFAULT_MODULE_ORDER, 'candles', -1)).toEqual(
       DEFAULT_MODULE_ORDER
     );
   });

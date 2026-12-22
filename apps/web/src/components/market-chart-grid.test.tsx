@@ -3,7 +3,7 @@ import type { OrderBook } from '@stackr/models';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { MarketChartGrid, moduleSpan } from './market-chart-grid';
+import { heroModule, MarketChartGrid, moduleSpan } from './market-chart-grid';
 
 vi.mock('@stackr/charts/react', () => ({
   PriceChart: () => <div>price chart</div>,
@@ -166,7 +166,7 @@ function moduleNames() {
 describe('MarketChartGrid modules', () => {
   it('shows every module bitcoin supports, at once, in the given order', () => {
     renderGrid();
-    expect(moduleNames()).toEqual(['price', 'book', 'depth', 'candles', 'stock-to-flow']);
+    expect(moduleNames()).toEqual(['candles', 'book', 'depth', 'price', 'stock-to-flow']);
     expect(screen.queryByRole('group', { name: 'Chart view' })).toBeNull();
     for (const name of [/Price/, /Order Book/, /Depth Chart/, 'Heikin Ashi', 'Stock-to-Flow'])
       expect(screen.getByRole('region', { name })).toBeTruthy();
@@ -187,19 +187,19 @@ describe('MarketChartGrid modules', () => {
   it('moves a module with the keyboard buttons and announces where it went', () => {
     const onOrderChange = vi.fn();
     renderGrid({ onOrderChange });
-    expect(screen.getByRole('button', { name: 'Move Price chart earlier' })).toHaveProperty(
+    expect(screen.getByRole('button', { name: 'Move Heikin Ashi earlier' })).toHaveProperty(
       'disabled',
       true
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Move Price chart later' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Move Heikin Ashi later' }));
     expect(onOrderChange).toHaveBeenCalledWith([
       'book',
-      'price',
-      'depth',
       'candles',
+      'depth',
+      'price',
       'stock-to-flow',
     ]);
-    expect(screen.getByRole('status').textContent).toBe('Price chart moved to position 2 of 5');
+    expect(screen.getByRole('status').textContent).toBe('Heikin Ashi moved to position 2 of 5');
   });
 
   it('skips modules the asset does not show when moving', () => {
@@ -241,13 +241,13 @@ describe('MarketChartGrid no-op moves', () => {
       dataTransfer: { getData: () => 'depth', types: ['application/x-stackr-module'] },
     });
     expect(onOrderChange).toHaveBeenCalledWith([
-      'depth',
-      'price',
-      'book',
       'candles',
+      'book',
+      'price',
+      'depth',
       'stock-to-flow',
     ]);
-    expect(screen.getByRole('status').textContent).toBe('Depth chart moved to position 1 of 5');
+    expect(screen.getByRole('status').textContent).toBe('Depth chart moved to position 4 of 5');
   });
 });
 
@@ -259,16 +259,45 @@ describe('moduleSpan', () => {
     bitcoin: ['price', 'book', 'depth', 'candles', 'stock-to-flow'],
   };
 
-  function area(id: MarketModuleId, shown: ReadonlySet<MarketModuleId>) {
-    const span = moduleSpan(id, shown);
-    const cols = Number(/col-span-(\d+)/.exec(span)?.[1]);
-    const rows = Number(/row-span-(\d+)/.exec(span)?.[1]);
-    return cols * rows;
+  function rows(id: MarketModuleId, shown: ReadonlySet<MarketModuleId>) {
+    return Number(/row-span-(\d+)/.exec(moduleSpan(id, shown))?.[1]);
   }
 
-  it.each(Object.entries(sets))('fills whole rows for a %s', (_, ids) => {
+  it('makes the candle chart the hero when the asset has one, else the price line', () => {
+    expect(heroModule(new Set(sets.bitcoin))).toBe('candles');
+    expect(heroModule(new Set(sets.stock))).toBe('price');
+  });
+
+  it.each(Object.entries(sets))('gives the hero the whole window height for a %s', (_, ids) => {
     const shown = new Set(ids);
-    const cells = ids.reduce((total, id) => total + area(id, shown), 0);
-    expect(cells % 12).toBe(0);
+    expect(rows(heroModule(shown), shown)).toBe(3);
+  });
+
+  it('pins the hero to the main column and the book and depth to the slim one', () => {
+    const shown = new Set(sets.bitcoin);
+    expect(moduleSpan('candles', shown)).toContain('xl:col-start-1');
+    expect(moduleSpan('book', shown)).toContain('xl:col-start-2');
+    expect(moduleSpan('depth', shown)).toContain('xl:col-start-2');
+  });
+
+  it('stacks the book and depth chart to exactly the hero height', () => {
+    const shown = new Set(sets.bitcoin);
+    expect(rows('book', shown) + rows('depth', shown)).toBe(rows('candles', shown));
+  });
+
+  it('lets the book take the whole side column when there is no depth chart', () => {
+    const shown = new Set(sets['no feed']);
+    expect(rows('book', shown)).toBe(3);
+  });
+
+  it('runs the hero the full width when the asset has no order book', () => {
+    const shown = new Set(sets.stock);
+    expect(moduleSpan('price', shown)).toContain('xl:col-span-2');
+  });
+
+  it('runs the price line and the models the full width below the hero', () => {
+    const shown = new Set(sets.bitcoin);
+    expect(moduleSpan('price', shown)).toContain('xl:col-span-2');
+    expect(moduleSpan('stock-to-flow', shown)).toContain('xl:col-span-2');
   });
 });

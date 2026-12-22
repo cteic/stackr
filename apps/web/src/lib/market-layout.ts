@@ -6,16 +6,21 @@ import { availableChartViews } from './chart-views';
 /** The panels of the markets cockpit, each drawn as its own module. */
 export type MarketModuleId = 'price' | 'book' | 'depth' | 'candles' | 'stock-to-flow';
 
-/** Reads like a trading desk: the price chart first, the book beside it. */
+/**
+ * Reads like a trading desk: the candle chart first, with the book and the
+ * depth chart in a slim column beside it. The price line and the models follow.
+ */
 export const DEFAULT_MODULE_ORDER: readonly MarketModuleId[] = [
-  'price',
+  'candles',
   'book',
   'depth',
-  'candles',
+  'price',
   'stock-to-flow',
 ];
 
-export const MODULE_ORDER_STORAGE_KEY = 'stackr.market-layout.v1';
+// v2: the default order changed with the trading layout. An order saved under
+// v1 put the price line first, which would push the candle chart off screen.
+export const MODULE_ORDER_STORAGE_KEY = 'stackr.market-layout.v2';
 
 export function isMarketModuleId(value: unknown): value is MarketModuleId {
   return DEFAULT_MODULE_ORDER.some((id) => id === value);

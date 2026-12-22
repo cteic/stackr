@@ -97,15 +97,16 @@ test('shows the order book and depth chart alongside the price chart', async ({ 
   await expect(page.getByText('Depth Chart ·')).toBeVisible();
 });
 
-test('fills a desktop window without scrolling the page, the chart taking most of it', async ({
+test('fills a desktop window without scrolling the page, the candle chart taking most of it', async ({
   page,
 }) => {
   await mockCoinGecko(page);
+  await mockKrakenOhlc(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/market');
   await page.getByRole('button', { name: 'Live' }).click();
   await expect(page.getByText('Order Book · BTC/USD')).toBeVisible();
-  await expect(page.getByTestId('price-chart').locator('svg')).toBeVisible();
+  await expect(page.getByTestId('candle-chart').locator('svg').first()).toBeVisible();
 
   const scroll = await page.evaluate(() => ({
     vertical: document.documentElement.scrollHeight - document.documentElement.clientHeight,
@@ -113,11 +114,67 @@ test('fills a desktop window without scrolling the page, the chart taking most o
   }));
   expect(scroll).toEqual({ vertical: 0, horizontal: 0 });
 
-  const panel = await page.locator('[data-module="price"]').boundingBox();
+  const panel = await page.locator('[data-module="candles"]').boundingBox();
   if (!panel) throw new Error('chart panel has no layout box');
-  expect(panel.width).toBeGreaterThan(1440 * 0.6);
-  // The price module takes two of the three rows the window is split into.
-  expect(panel.height).toBeGreaterThan(900 * 0.5);
+  expect(panel.width).toBeGreaterThan(1440 * 0.55);
+  // The candle module takes all three rows the window is split into.
+  expect(panel.height).toBeGreaterThan(900 * 0.7);
+});
+
+test('stacks a slim order book over the depth chart to the right of the candles', async ({
+  page,
+}) => {
+  await mockCoinGecko(page);
+  await mockKrakenOhlc(page);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto('/market');
+  await page.getByRole('button', { name: 'Live' }).click();
+  await expect(page.getByText('Order Book · BTC/USD')).toBeVisible();
+
+  const candles = await page.locator('[data-module="candles"]').boundingBox();
+  const book = await page.locator('[data-module="book"]').boundingBox();
+  const depth = await page.locator('[data-module="depth"]').boundingBox();
+  if (!candles || !book || !depth) throw new Error('a module has no layout box');
+
+  // The side column is 20rem wide whatever the window width.
+  expect(book.width).toBeCloseTo(320, 0);
+  expect(depth.width).toBeCloseTo(320, 0);
+  expect(book.x).toBeGreaterThanOrEqual(candles.x + candles.width);
+  expect(depth.x).toBeCloseTo(book.x, 0);
+  expect(depth.y).toBeGreaterThanOrEqual(book.y + book.height);
+  // Together they are as tall as the chart beside them, and reach the window's right edge.
+  expect(depth.y + depth.height).toBeCloseTo(candles.y + candles.height, 0);
+  expect(book.x + book.width).toBeGreaterThan(1920 - 16);
+});
+
+test('the candle chart grows with the window and the side column stays slim', async ({ page }) => {
+  await mockCoinGecko(page);
+  await mockKrakenOhlc(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/market');
+  const chart = page.locator('.candle-chart');
+  await expect(chart.locator('svg').first()).toBeVisible();
+  const small = await chart.boundingBox();
+
+  await page.setViewportSize({ width: 2400, height: 1300 });
+  await expect
+    .poll(async () => (await chart.boundingBox())?.height ?? 0)
+    .toBeGreaterThan((small?.height ?? 0) + 300);
+  const large = await chart.boundingBox();
+  expect(large?.width ?? 0).toBeGreaterThan((small?.width ?? 0) + 800);
+  expect((await page.locator('[data-module="book"]').boundingBox())?.width).toBeCloseTo(320, 0);
+});
+
+test('uses the full window width below the desktop breakpoint too', async ({ page }) => {
+  await mockCoinGecko(page);
+  await page.setViewportSize({ width: 1200, height: 900 });
+  await page.goto('/market');
+  // Measured against the page, not the viewport: WebKit takes its scrollbar out of the width.
+  const pageWidth = await page.evaluate(() => document.documentElement.clientWidth);
+  const main = await page.locator('main[data-market-terminal]').boundingBox();
+  expect(main?.width).toBeCloseTo(pageWidth, 0);
+  const price = await page.locator('[data-module="price"]').boundingBox();
+  expect(price?.width ?? 0).toBeGreaterThan(pageWidth - 48);
 });
 
 test('picks an asset from the list beside the chart', async ({ page }) => {
@@ -142,15 +199,15 @@ test('reorders modules from the keyboard and keeps the order after a reload', as
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/market');
   const modules = page.locator('[data-module]');
-  await expect(modules.first()).toHaveAttribute('data-module', 'price');
+  await expect(modules.first()).toHaveAttribute('data-module', 'candles');
 
-  const later = page.getByRole('button', { name: 'Move Price chart later' });
+  const later = page.getByRole('button', { name: 'Move Heikin Ashi later' });
   await later.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('status').filter({ hasText: 'moved' })).toHaveText(
-    'Price chart moved to position 2 of 5'
+    'Heikin Ashi moved to position 2 of 5'
   );
-  const moved = ['book', 'price', 'depth', 'candles', 'stock-to-flow'];
+  const moved = ['book', 'candles', 'depth', 'price', 'stock-to-flow'];
   await expect
     .poll(() => modules.evaluateAll((all) => all.map((m) => m.getAttribute('data-module'))))
     .toEqual(moved);
@@ -160,10 +217,10 @@ test('reorders modules from the keyboard and keeps the order after a reload', as
 
   // Back to the top: "earlier" turns disabled, so focus goes to "later".
   await page.keyboard.press('Shift+Tab');
-  const earlier = page.getByRole('button', { name: 'Move Price chart earlier' });
+  const earlier = page.getByRole('button', { name: 'Move Heikin Ashi earlier' });
   await expect(earlier).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(modules.first()).toHaveAttribute('data-module', 'price');
+  await expect(modules.first()).toHaveAttribute('data-module', 'candles');
   await expect(earlier).toBeDisabled();
   await expect(later).toBeFocused();
 
@@ -185,7 +242,7 @@ test('reorders modules from the keyboard and keeps the order after a reload', as
     .toEqual(moved);
 
   await page.getByRole('button', { name: 'Reset layout' }).click();
-  await expect(modules.first()).toHaveAttribute('data-module', 'price');
+  await expect(modules.first()).toHaveAttribute('data-module', 'candles');
 });
 
 test('keeps every module and the footer reachable in a short desktop window', async ({ page }) => {
