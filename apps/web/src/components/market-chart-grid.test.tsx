@@ -1,9 +1,9 @@
-import { DEFAULT_MODULE_ORDER, supportedModules } from '@/lib/market-layout';
+import { DEFAULT_MODULE_ORDER, supportedModules, type MarketModuleId } from '@/lib/market-layout';
 import type { OrderBook } from '@stackr/models';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { MarketChartGrid } from './market-chart-grid';
+import { MarketChartGrid, moduleSpan } from './market-chart-grid';
 
 vi.mock('@stackr/charts/react', () => ({
   PriceChart: () => <div>price chart</div>,
@@ -220,5 +220,55 @@ describe('MarketChartGrid modules', () => {
       'depth',
       'candles',
     ]);
+  });
+});
+
+describe('MarketChartGrid no-op moves', () => {
+  it('neither saves nor announces a module dropped on itself', () => {
+    const onOrderChange = vi.fn();
+    renderGrid({ onOrderChange });
+    const price = screen.getByRole('region', { name: /Price/ });
+    fireEvent.drop(price, {
+      dataTransfer: { getData: () => 'price', types: ['application/x-stackr-module'] },
+    });
+    expect(onOrderChange).not.toHaveBeenCalled();
+    expect(screen.getByRole('status').textContent).toBe('');
+  });
+  it('saves and announces a drop that changes the order', () => {
+    const onOrderChange = vi.fn();
+    renderGrid({ onOrderChange });
+    fireEvent.drop(screen.getByRole('region', { name: /Price/ }), {
+      dataTransfer: { getData: () => 'depth', types: ['application/x-stackr-module'] },
+    });
+    expect(onOrderChange).toHaveBeenCalledWith([
+      'depth',
+      'price',
+      'book',
+      'candles',
+      'stock-to-flow',
+    ]);
+    expect(screen.getByRole('status').textContent).toBe('Depth chart moved to position 1 of 5');
+  });
+});
+
+describe('moduleSpan', () => {
+  const sets: Record<string, MarketModuleId[]> = {
+    stock: ['price'],
+    'no feed': ['price', 'book', 'candles'],
+    'crypto or fund': ['price', 'book', 'depth', 'candles'],
+    bitcoin: ['price', 'book', 'depth', 'candles', 'stock-to-flow'],
+  };
+
+  function area(id: MarketModuleId, shown: ReadonlySet<MarketModuleId>) {
+    const span = moduleSpan(id, shown);
+    const cols = Number(/col-span-(\d+)/.exec(span)?.[1]);
+    const rows = Number(/row-span-(\d+)/.exec(span)?.[1]);
+    return cols * rows;
+  }
+
+  it.each(Object.entries(sets))('fills whole rows for a %s', (_, ids) => {
+    const shown = new Set(ids);
+    const cells = ids.reduce((total, id) => total + area(id, shown), 0);
+    expect(cells % 12).toBe(0);
   });
 });

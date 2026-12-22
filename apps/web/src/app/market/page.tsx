@@ -23,6 +23,7 @@ import { holdingsAtom } from '@/lib/holdings-store';
 import { supportedModules, useModuleOrder } from '@/lib/market-layout';
 import { currencyAtom } from '@/lib/settings-store';
 import { useLiveOrderbookFallback } from '@/lib/use-live-orderbook-fallback';
+import { useMediaQuery } from '@/lib/use-media-query';
 import { useSyntheticPriceSeeds } from '@/lib/use-synthetic-price-seeds';
 import { connectedAddressesAtom, walletsAtom } from '@/lib/wallet-store';
 import { calculatePriceStudies, type PriceStudySelection } from '@stackr/charts/core';
@@ -79,6 +80,9 @@ export default function MarketsPage() {
   const selected = findAsset(options, selectedId) ?? options[0];
   const range = CHART_RANGES.find((r) => r.days === rangeDays) ?? CHART_RANGES[1];
   const { order, update: setOrder, reset: resetLayout } = useModuleOrder();
+  // The asset rail shows from the xl breakpoint only. Below it the rail is not
+  // mounted at all, so its quote request never runs on a phone.
+  const showAssetRail = useMediaQuery('(min-width: 80rem)');
 
   // Stocks are daily-only — fall back off 24H whenever a stock becomes active.
   useEffect(() => {
@@ -319,12 +323,14 @@ export default function MarketsPage() {
           selection={selection}
           onToggle={toggleStudy}
           marketList={
-            <MarketList
-              options={options}
-              selectedId={selectedKey}
-              currency={currency}
-              onSelect={setSelectedId}
-            />
+            showAssetRail ? (
+              <MarketList
+                options={options}
+                selectedId={selectedKey}
+                currency={currency}
+                onSelect={setSelectedId}
+              />
+            ) : undefined
           }
           modules={supportedModules(selected, { hasBook: hasKrakenFeed, noLiveFeed })}
           order={order}

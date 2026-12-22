@@ -66,7 +66,12 @@ export function MarketModule({
         event.dataTransfer.dropEffect = 'move';
         setDropTarget(true);
       }}
-      onDragLeave={() => setDropTarget(false)}
+      onDragLeave={(event) => {
+        // Crossing into a child fires a leave on the module; keep the mark.
+        const next = event.relatedTarget;
+        if (next instanceof Node && event.currentTarget.contains(next)) return;
+        setDropTarget(false);
+      }}
       onDrop={(event) => {
         setDropTarget(false);
         const dragged = event.dataTransfer.getData(MODULE_DRAG_TYPE);
@@ -100,6 +105,7 @@ export function MarketModule({
               type="button"
               className={MOVE_BUTTON_CLASS}
               aria-label={`Move ${name} earlier`}
+              data-move="-1"
               disabled={position === 0}
               onClick={() => onMove(id, -1)}
             >
@@ -109,6 +115,7 @@ export function MarketModule({
               type="button"
               className={MOVE_BUTTON_CLASS}
               aria-label={`Move ${name} later`}
+              data-move="1"
               disabled={position === count - 1}
               onClick={() => onMove(id, 1)}
             >

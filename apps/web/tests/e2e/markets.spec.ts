@@ -7,9 +7,20 @@ const mockPrices = Array.from({ length: 24 }, (_, i) => [
   50_000 + i * 100,
 ]);
 
+// The batched quote the asset rail asks for, in CoinGecko's simple/price shape.
+const mockQuotes = {
+  bitcoin: { usd: 52_300, usd_24h_change: 1.5 },
+  ethereum: { usd: 2_500, usd_24h_change: -2 },
+  blockstack: { usd: 0.5, usd_24h_change: 0.4 },
+  solana: { usd: 140, usd_24h_change: 3 },
+  sui: { usd: 1.2, usd_24h_change: -1 },
+};
+
 async function mockCoinGecko(page: Page) {
   await page.route('**/api.coingecko.com/**', (route) =>
-    route.fulfill({ json: { prices: mockPrices } })
+    route.fulfill({
+      json: route.request().url().includes('/simple/price') ? mockQuotes : { prices: mockPrices },
+    })
   );
 }
 
@@ -115,6 +126,9 @@ test('picks an asset from the list beside the chart', async ({ page }) => {
   await page.goto('/market');
 
   const list = page.getByRole('region', { name: 'Crypto' });
+  const bitcoin = list.getByRole('button', { name: /Bitcoin \(BTC\)/ });
+  await expect(bitcoin).toContainText('$52,300.00');
+  await expect(bitcoin).toContainText('+1.50%');
   await list.getByRole('button', { name: /Ethereum \(ETH\)/ }).click();
   await expect(page.getByRole('combobox', { name: 'Asset' })).toHaveText('Ethereum (ETH)');
   await expect(list.getByRole('button', { name: /Ethereum \(ETH\)/ })).toHaveAttribute(
@@ -141,6 +155,30 @@ test('reorders modules from the keyboard and keeps the order after a reload', as
     .poll(() => modules.evaluateAll((all) => all.map((m) => m.getAttribute('data-module'))))
     .toEqual(moved);
 
+  // Focus stays on the pressed button, though its module moved in the page.
+  await expect(later).toBeFocused();
+
+  // Back to the top: "earlier" turns disabled, so focus goes to "later".
+  await page.keyboard.press('Shift+Tab');
+  const earlier = page.getByRole('button', { name: 'Move Price chart earlier' });
+  await expect(earlier).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(modules.first()).toHaveAttribute('data-module', 'price');
+  await expect(earlier).toBeDisabled();
+  await expect(later).toBeFocused();
+
+  // A module moving earlier, past the one before it, keeps focus too.
+  const flowEarlier = page.getByRole('button', { name: 'Move Stock-to-Flow earlier' });
+  await flowEarlier.focus();
+  await page.keyboard.press('Enter');
+  await expect(modules.nth(3)).toHaveAttribute('data-module', 'stock-to-flow');
+  await expect(flowEarlier).toBeFocused();
+
+  // Back to the saved order from the first move, then reload.
+  await page.getByRole('button', { name: 'Reset layout' }).click();
+  await later.focus();
+  await page.keyboard.press('Enter');
+  await expect(later).toBeFocused();
   await page.reload();
   await expect
     .poll(() => modules.evaluateAll((all) => all.map((m) => m.getAttribute('data-module'))))
@@ -148,6 +186,43 @@ test('reorders modules from the keyboard and keeps the order after a reload', as
 
   await page.getByRole('button', { name: 'Reset layout' }).click();
   await expect(modules.first()).toHaveAttribute('data-module', 'price');
+});
+
+test('keeps every module and the footer reachable in a short desktop window', async ({ page }) => {
+  await mockCoinGecko(page);
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.goto('/market');
+  await page.getByRole('button', { name: 'Live' }).click();
+  const grid = page.getByTestId('market-terminal');
+  const modules = page.locator('[data-module]');
+  await expect(modules).toHaveCount(5);
+
+  const edges: ScrollLogicalPosition[] = ['start', 'end'];
+  for (const panel of await modules.all()) {
+    // Each edge of each module can be scrolled into the window, inside the grid.
+    for (const block of edges) {
+      const fits = await panel.evaluate((element, edge) => {
+        element.scrollIntoView({ block: edge });
+        const box = element.getBoundingClientRect();
+        const area = element.closest('[data-testid="market-terminal"]')?.getBoundingClientRect();
+        if (!area) return false;
+        const shown = edge === 'start' ? box.top : box.bottom;
+        return (
+          shown >= Math.max(0, area.top) - 1 && shown <= Math.min(innerHeight, area.bottom) + 1
+        );
+      }, block);
+      expect(fits, `${String(await panel.getAttribute('data-module'))} ${block}`).toBe(true);
+    }
+  }
+  await expect(grid).toBeVisible();
+
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(page.getByRole('contentinfo')).toBeInViewport();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    )
+  ).toBe(0);
 });
 
 test('stacks the panels on a phone without sideways scroll', async ({ page }) => {

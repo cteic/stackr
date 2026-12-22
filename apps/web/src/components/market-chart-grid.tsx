@@ -8,7 +8,7 @@ import {
   ThinOrderBookNote,
 } from '@/components/orderbook';
 import { formatAxisTime } from '@/lib/chart-assets';
-import { moveModule, moveModuleTo, type MarketModuleId } from '@/lib/market-layout';
+import { moveModule, moveModuleTo, sameOrder, type MarketModuleId } from '@/lib/market-layout';
 import { useElementHeight } from '@/lib/use-element-height';
 import { useInView } from '@/lib/use-in-view';
 import type { DataPoint, PriceStudies, PriceStudySelection } from '@stackr/charts/core';
@@ -17,7 +17,7 @@ import type { Chain, Currency, OrderBook } from '@stackr/models';
 import { formatFiat } from '@stackr/services';
 import { Button, Callout, Skeleton } from '@stackr/ui';
 import dynamic from 'next/dynamic';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 // The candle and stock-to-flow charts load only when their module scrolls
 // into view, so they cost nothing on first load.
@@ -232,15 +232,28 @@ export const MODULE_NAMES: Record<MarketModuleId, string> = {
   'stock-to-flow': 'Stock-to-Flow',
 };
 
-/** Desktop grid spans on twelve columns. Rows are a third of the window. */
-const MODULE_SPANS: Record<MarketModuleId, string> = {
-  price: 'xl:col-span-9 xl:row-span-2',
-  book: 'xl:col-span-3 xl:row-span-3',
-  depth: 'xl:col-span-9 xl:row-span-1',
-  candles: 'xl:col-span-6 xl:row-span-3',
-  'stock-to-flow': 'xl:col-span-6 xl:row-span-3',
-};
-const SOLE_MODULE_SPAN = 'xl:col-span-12 xl:row-span-3';
+/**
+ * Desktop grid spans on twelve columns, rows a third of the window. A module
+ * widens or grows to fill the room a missing neighbour would have used, so
+ * every set of modules an asset can have fills its rows.
+ */
+export function moduleSpan(id: MarketModuleId, shown: ReadonlySet<MarketModuleId>): string {
+  switch (id) {
+    case 'price':
+      if (shown.has('depth')) return 'xl:col-span-9 xl:row-span-2';
+      return shown.has('book') ? 'xl:col-span-9 xl:row-span-3' : 'xl:col-span-12 xl:row-span-3';
+    case 'book':
+      return 'xl:col-span-3 xl:row-span-3';
+    case 'depth':
+      return 'xl:col-span-9 xl:row-span-1';
+    case 'candles':
+      return shown.has('stock-to-flow')
+        ? 'xl:col-span-6 xl:row-span-3'
+        : 'xl:col-span-12 xl:row-span-3';
+    case 'stock-to-flow':
+      return shown.has('candles') ? 'xl:col-span-6 xl:row-span-3' : 'xl:col-span-12 xl:row-span-3';
+  }
+}
 
 interface MarketChartGridProps {
   chart: ChartBodyProps;
@@ -299,6 +312,24 @@ export function MarketChartGrid({
 }: MarketChartGridProps) {
   const [announcement, setAnnouncement] = useState('');
   const visible = order.filter((id) => modules.has(id));
+  const gridRef = useRef<HTMLDivElement>(null);
+  // The move button to focus once a keyboard move has re-rendered. Moving a
+  // module moves its DOM node, and at either end the pressed button turns
+  // disabled; both would otherwise drop focus to the page.
+  const [refocus, setRefocus] = useState<{ id: MarketModuleId; delta: -1 | 1 } | null>(null);
+
+  useEffect(() => {
+    if (!refocus) return;
+    const section = gridRef.current?.querySelector(`[data-module="${refocus.id}"]`);
+    const buttons = section?.querySelectorAll<HTMLButtonElement>('button[data-move]');
+    const pressed = Array.from(buttons ?? []).find(
+      (button) => button.dataset.move === String(refocus.delta)
+    );
+    const sibling = Array.from(buttons ?? []).find((button) => button !== pressed);
+    const target = pressed && !pressed.disabled ? pressed : sibling;
+    target?.focus();
+    setRefocus(null);
+  }, [refocus, order]);
 
   function announce(next: MarketModuleId[], id: MarketModuleId) {
     const position = next.filter((item) => modules.has(item)).indexOf(id) + 1;
@@ -309,18 +340,21 @@ export function MarketChartGrid({
 
   function move(id: MarketModuleId, delta: -1 | 1) {
     const next = moveModule(order, visible, id, delta);
+    if (sameOrder(next, order)) return;
     onOrderChange(next);
     announce(next, id);
+    setRefocus({ id, delta });
   }
 
   function drop(dragged: MarketModuleId, target: MarketModuleId) {
     const next = moveModuleTo(order, visible, dragged, target);
+    if (sameOrder(next, order)) return;
     onOrderChange(next);
     announce(next, dragged);
   }
 
   function span(id: MarketModuleId) {
-    return visible.length === 1 ? SOLE_MODULE_SPAN : MODULE_SPANS[id];
+    return moduleSpan(id, modules);
   }
 
   function frame(id: MarketModuleId) {
@@ -371,7 +405,6 @@ export function MarketChartGrid({
             key={id}
             {...frame(id)}
             title={`Order Book · ${pair}`}
-            controls={syntheticBook ? <SyntheticDataBadge /> : undefined}
             flush={orderbook !== null}
             bodyClassName="xl:min-h-0 xl:flex-1"
           >
@@ -441,6 +474,7 @@ export function MarketChartGrid({
     <div className="flex flex-col gap-4 xl:min-h-0 xl:flex-[1_1_0px] xl:flex-row xl:gap-1.5">
       {marketList && <div className="hidden w-52 shrink-0 xl:flex xl:flex-col">{marketList}</div>}
       <div
+        ref={gridRef}
         data-testid="market-terminal"
         className="grid min-w-0 grid-cols-1 gap-4 xl:min-h-0 xl:flex-1 xl:auto-rows-[max(14rem,calc((100%-0.75rem)/3))] xl:grid-flow-row-dense xl:grid-cols-12 xl:gap-1.5 xl:overflow-y-auto"
       >

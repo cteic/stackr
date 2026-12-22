@@ -89,6 +89,12 @@ export function Orderbook({ orderbook, synthetic = false, embedded = false }: Or
           {synthetic && <SyntheticDataBadge />}
         </div>
       )}
+      {/* In a module the badge sits under the title bar, which is too narrow for both. */}
+      {embedded && synthetic && (
+        <div className="border-b px-3 py-1.5">
+          <SyntheticDataBadge />
+        </div>
+      )}
       {thin && !synthetic && (
         <div className="border-b px-3 py-2">
           <ThinOrderBookNote />

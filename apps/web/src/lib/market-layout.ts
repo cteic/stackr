@@ -94,6 +94,10 @@ function mergeVisible(
   return order.map((id) => (shown.has(id) ? (visibleNext[next++] ?? id) : id));
 }
 
+export function sameOrder(a: readonly MarketModuleId[], b: readonly MarketModuleId[]): boolean {
+  return a.length === b.length && a.every((id, index) => id === b[index]);
+}
+
 /** Swap a shown module with its shown neighbour, `delta` places away. */
 export function moveModule(
   order: readonly MarketModuleId[],

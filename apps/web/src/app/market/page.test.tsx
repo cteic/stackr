@@ -20,6 +20,7 @@ const stockSymbols = vi.hoisted((): string[] => []);
 const orderbookRequests = vi.hoisted((): { pair: string; midPrice?: number }[] => []);
 
 const livePrices = vi.hoisted((): { data: Price[] | undefined } => ({ data: undefined }));
+const priceRequests = vi.hoisted((): { chains: string[]; currency?: string }[] => []);
 
 const assetOverride = vi.hoisted(() => {
   const state: { options: ChartAssetsModule.ChartAsset[] | null } = { options: null };
@@ -64,7 +65,10 @@ vi.mock('@/lib/chart-assets', async (importOriginal) => {
   };
 });
 vi.mock('@stackr/queries', () => ({
-  usePrices: () => livePrices,
+  usePrices: (chains: string[], currency?: string) => {
+    priceRequests.push({ chains, currency });
+    return livePrices;
+  },
   useLiveTicks: () => [],
   useOrderbook: (options: { pair: string; midPrice?: number }) => {
     orderbookRequests.push(options);
@@ -93,6 +97,8 @@ function flags() {
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
+  priceRequests.length = 0;
   vi.useRealTimers();
   assetOverride.options = null;
   stockSymbols.length = 0;
@@ -223,7 +229,26 @@ it('draws the synthetic chart in USD, the unit of the mock book and depth chart'
   expect(orderbookRequests.at(-1)?.midPrice).toBe(fixed);
 });
 
+/** Report every media query as matching, as on a wide screen. */
+function wideScreen() {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: true,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+}
+
+it('does not mount the asset rail or request its quotes on a narrow screen', () => {
+  getDefaultStore().set(currencyAtom, 'eur');
+  render(<MarketsPage />);
+  expect(screen.queryByRole('heading', { name: 'Assets' })).toBeNull();
+  // The synthetic seeds ask in USD; only the rail asks in the display currency.
+  expect(priceRequests.some((request) => request.currency === 'eur')).toBe(false);
+});
+
 it('lists every asset beside the chart and switches the chart to the one clicked', () => {
+  wideScreen();
   livePrices.data = [
     {
       chain: 'eth',
