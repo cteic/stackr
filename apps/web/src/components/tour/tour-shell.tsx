@@ -117,6 +117,27 @@ export function TourShell({ children }: { children: ReactNode }) {
           </button>
         </div>
       </header>
+      {/* Below xl the header has no room for the ticker, so a slim bar keeps
+          the prices and their source on every tour screen. */}
+      <dl
+        className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border bg-card px-3 py-2 font-mono text-xs sm:px-4 lg:px-8 xl:hidden"
+        aria-label="Market prices"
+      >
+        <div className="flex items-center gap-2">
+          <dt className="text-muted-foreground">BTC</dt>
+          <dd className="afterlight-amount">{formatEuroPrice(prices.btcMicroEur)}</dd>
+        </div>
+        <div className="flex items-center gap-2">
+          <dt className="text-muted-foreground">STX</dt>
+          <dd className="afterlight-amount">{formatEuroPrice(prices.stxMicroEur)}</dd>
+        </div>
+        <div className="ml-auto">
+          <dt className="sr-only">Price source</dt>
+          <dd>
+            <FeedTag status={priceStatus} subject="prices" />
+          </dd>
+        </div>
+      </dl>
 
       <div className="flex min-w-0 flex-1">
         <nav

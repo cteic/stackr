@@ -56,6 +56,19 @@ feature('Tour market data: price quotes', () => {
       const fallback = { ...quote('btc', 97_000), usdPrice: 97_000 };
       expect(pricesFromQuotes([fallback, quote('stx', 0.5)])).toBeNull();
     });
+    and('a change the source never sent is not shown as a live 0%', () => {
+      const missing = { ...quote('btc', 90_000, 0), change24hMissing: true };
+      const prices = pricesFromQuotes([missing, quote('stx', 0.5, -2)]);
+      expect(prices?.source).toBe('live');
+      expect(prices?.btcMicroEur).toBe(90_000_000_000);
+      expect(prices?.btcChangePercent).toBeNull();
+      expect(prices?.stxChangePercent).toBe(-2);
+    });
+    and('a genuine zero change is still live', () => {
+      expect(pricesFromQuotes([quote('btc', 90_000, 0), quote('stx', 0.5)])?.btcChangePercent).toBe(
+        0
+      );
+    });
     and('a missing change is invalid too', () => {
       expect(pricesFromQuotes([quote('btc', 90_000, null), quote('stx', 0.5)])).toBeNull();
     });

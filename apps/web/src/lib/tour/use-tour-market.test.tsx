@@ -3,14 +3,23 @@ import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { SAMPLE_PRICES } from './tour-model';
-import { STALE_BOOK_MS, useTourBook, useTourPrices, useTourView } from './use-tour-market';
+import {
+  STALE_BOOK_MS,
+  useTourBook,
+  useTourCandles,
+  useTourHistory,
+  useTourPrices,
+  useTourView,
+} from './use-tour-market';
 
 const lookup = vi.hoisted(() => {
   const state: {
     data: unknown;
     isError: boolean;
     requests: Array<{ chains: Chain[]; currency: Currency }>;
-  } = { data: undefined, isError: false, requests: [] };
+    history: Record<string, unknown>;
+    historyError: boolean;
+  } = { data: undefined, isError: false, requests: [], history: {}, historyError: false };
   return state;
 });
 
@@ -19,7 +28,10 @@ vi.mock('@stackr/queries', () => ({
     lookup.requests.push({ chains, currency });
     return { data: lookup.data, isError: lookup.isError };
   },
-  usePriceHistory: () => ({ data: undefined, isError: false }),
+  usePriceHistory: (chain: Chain) => ({
+    data: lookup.history[chain],
+    isError: lookup.historyError,
+  }),
 }));
 
 const sockets = vi.hoisted(() => {
@@ -45,6 +57,8 @@ afterEach(() => {
   sockets.opened.length = 0;
   lookup.data = undefined;
   lookup.isError = false;
+  lookup.history = {};
+  lookup.historyError = false;
   lookup.requests.length = 0;
 });
 
@@ -163,4 +177,52 @@ it('keeps a book that updates within the window live', () => {
     });
   }
   expect(result.current.status).toBe('live');
+});
+
+function points(last: number) {
+  return Array.from({ length: 13 }, (_, step) => ({
+    timestamp: step * 5 * 60_000,
+    price: last * (0.99 + step / 1200),
+  }));
+}
+
+it('drops live prices when a background refetch fails, and restores them on success', () => {
+  lookup.data = [price('btc', 90_000), price('stx', 0.5)];
+  const { result, rerender } = renderHook(() => useTourPrices());
+  expect(result.current.status).toBe('live');
+
+  // A failed refetch keeps the old data in the query, with isError set.
+  lookup.isError = true;
+  rerender();
+  expect(result.current).toEqual({ prices: SAMPLE_PRICES, status: 'failed' });
+
+  lookup.isError = false;
+  rerender();
+  expect(result.current.status).toBe('live');
+});
+
+it('drops live history and candles when a background refetch fails', () => {
+  lookup.history = { btc: points(90_000), stx: points(0.5) };
+  const history = renderHook(() => useTourHistory('day', true));
+  const candles = renderHook(() => useTourCandles(90_000_000_000));
+  expect(history.result.current.status).toBe('live');
+  expect(candles.result.current.status).toBe('live');
+
+  lookup.historyError = true;
+  history.rerender();
+  candles.rerender();
+  expect(history.result.current).toEqual({ history: null, status: 'failed' });
+  expect(candles.result.current.status).toBe('failed');
+  expect(candles.result.current.candles.at(-1)?.close).toBeCloseTo(90_000, 6);
+});
+
+it('keeps a live price but shows no change when the source sent none', () => {
+  lookup.data = [
+    { ...price('btc', 90_000), change24h: 0, change24hMissing: true },
+    price('stx', 0.5),
+  ];
+  const { result } = renderHook(() => useTourView());
+  expect(result.current.priceStatus).toBe('live');
+  expect(result.current.total).toBe('€137,500');
+  expect(result.current.holdings.map((holding) => holding.changePercent)).toEqual([null, 3]);
 });

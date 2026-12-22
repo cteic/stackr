@@ -36,8 +36,9 @@ export type TourFeedStatus = 'live' | 'pending' | 'failed';
 export interface TourPrices {
   btcMicroEur: number;
   stxMicroEur: number;
-  btcChangePercent: number;
-  stxChangePercent: number;
+  /** 24h change in percent, or null when the source sent none. */
+  btcChangePercent: number | null;
+  stxChangePercent: number | null;
   source: TourSource;
 }
 
@@ -220,6 +221,11 @@ export function valueCents(quantity: number, priceMicroEur: number, unitsPerCoin
   return Number((numerator * two + denominator) / (denominator * two));
 }
 
+/** The simulated receipt's value at the BTC price in use. */
+export function receiptCents(prices: TourPrices): number {
+  return valueCents(TOUR_FIXTURE.receiptSats, prices.btcMicroEur, SATS_PER_BTC);
+}
+
 export function priceCents(microEur: number): number {
   return Math.round(microEur / MICRO_EUR_PER_CENT);
 }
@@ -357,7 +363,8 @@ export interface TourHolding {
   /** Empty when masked, so no hidden amount reaches the page. */
   amount: string;
   fiat: string;
-  changePercent: number;
+  /** Null when the price source sent no 24h change. */
+  changePercent: number | null;
   /** Share of the total in basis points (8370 is 83.70%). */
   shareBps: number;
 }
@@ -482,7 +489,7 @@ function buildAnswer(
       question: 'deposit',
       prompt,
       text: state.receipt
-        ? `You received ${formatBitcoin(TOUR_FIXTURE.receiptSats, state.unit)}. That is a deposit of ${formatEuroCents(valueCents(TOUR_FIXTURE.receiptSats, prices.btcMicroEur, SATS_PER_BTC))} at the ${priceWords} price, not a market gain.`
+        ? `You received ${formatBitcoin(TOUR_FIXTURE.receiptSats, state.unit)}. That is a deposit of ${formatEuroCents(receiptCents(prices))} at the ${priceWords} price, not a market gain.`
         : 'No deposits in the last 30 days. Simulate one in Portfolio to see it here.',
       basis: 'Based on the local activity list. No agent request was sent.',
       source: 'local-activity',
@@ -517,11 +524,13 @@ export function deriveTour(state: TourState, marketData: TourMarket = SAMPLE_MAR
   const { prices, history } = marketData;
   const book = marketData.book ?? sampleBook(prices.btcMicroEur);
   const btcSats = TOUR_FIXTURE.btcSats + (state.receipt ? TOUR_FIXTURE.receiptSats : 0);
-  const btcCents = valueCents(btcSats, prices.btcMicroEur, SATS_PER_BTC);
+  // The receipt is valued once and added, so the deposit note, the activity
+  // row and the agent answer all quote the same cents as the total moves by.
+  const depositCents = state.receipt ? receiptCents(prices) : 0;
+  const btcCents =
+    valueCents(TOUR_FIXTURE.btcSats, prices.btcMicroEur, SATS_PER_BTC) + depositCents;
   const stxCents = valueCents(TOUR_FIXTURE.stxMicro, prices.stxMicroEur, MICRO_PER_STX);
   const totalCents = btcCents + stxCents;
-  const depositCents =
-    btcCents - valueCents(TOUR_FIXTURE.btcSats, prices.btcMicroEur, SATS_PER_BTC);
 
   const market = marketSeriesCents(state.period, prices, history);
   const open = market[0] ?? 0;

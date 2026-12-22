@@ -695,6 +695,26 @@ test.describe('Afterlight tour', () => {
 });
 
 test.describe('Afterlight tour market data', () => {
+  test('only the exact market lookups the tour sends are exempt from the request check', () => {
+    const base = 'https://api.coingecko.com/api/v3';
+    const allowed = [
+      `${base}/simple/price?ids=bitcoin,blockstack&vs_currencies=eur,usd&include_24hr_change=true`,
+      `${base}/coins/bitcoin/market_chart?vs_currency=eur&days=1`,
+      `${base}/coins/blockstack/market_chart?vs_currency=eur&days=30`,
+    ];
+    const refused = [
+      `${base}/simple/price?ids=bitcoin,ethereum&vs_currencies=eur,usd&include_24hr_change=true`,
+      `${base}/simple/price?ids=bitcoin,blockstack&vs_currencies=eur,usd&include_24hr_change=true&address=bc1q`,
+      `${base}/simple/price?ids=bitcoin,blockstack&vs_currencies=usd&include_24hr_change=true`,
+      `${base}/coins/ethereum/market_chart?vs_currency=eur&days=1`,
+      `${base}/coins/bitcoin/market_chart?vs_currency=eur&days=1&wallet=x`,
+      `${base}/coins/bitcoin/market_chart?vs_currency=eur&days=1&days=7`,
+      `http://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=eur&days=1`,
+    ];
+    for (const url of allowed) expect(isTourMarketRequest(new URL(url)), url).toBe(true);
+    for (const url of refused) expect(isTourMarketRequest(new URL(url)), url).toBe(false);
+  });
+
   test('with live market data, sample balances are valued at the live price on every screen', async ({
     page,
   }) => {

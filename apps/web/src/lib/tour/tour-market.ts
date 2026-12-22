@@ -59,7 +59,8 @@ function toMicroEur(euros: number): number {
 
 interface Quote {
   fiatPrice: number;
-  change24h: number;
+  /** Null when the source sent no change: the price is live, the change unknown. */
+  change24h: number | null;
 }
 
 function findQuote(quotes: readonly unknown[], chain: 'btc' | 'stx'): Quote | null {
@@ -69,7 +70,11 @@ function findQuote(quotes: readonly unknown[], chain: 'btc' | 'stx'): Quote | nu
     // When the source has no euro figure it repeats the dollar one under a
     // euro label. A euro price equal to the dollar price is that fallback.
     if (fiatPrice === usdPrice) continue;
-    if (isPrice(fiatPrice) && isFiniteNumber(change24h)) return { fiatPrice, change24h };
+    if (!isPrice(fiatPrice)) continue;
+    // A change the source never sent arrives as 0 with a marker. It is shown
+    // as no change at all, never as a live 0%. A real 0 has no marker.
+    if (quote.change24hMissing === true) return { fiatPrice, change24h: null };
+    if (isFiniteNumber(change24h)) return { fiatPrice, change24h };
   }
   return null;
 }
@@ -77,7 +82,8 @@ function findQuote(quotes: readonly unknown[], chain: 'btc' | 'stx'): Quote | nu
 /**
  * Live EUR prices for BTC and STX from a price lookup, or null when either
  * coin is missing, zero, absurdly large, not a number, or a dollar figure
- * standing in for a missing euro one. Both or neither: a total that mixes
+ * standing in for a missing euro one. A missing 24h change keeps the price
+ * live and leaves the change null. Both or neither: a total that mixes
  * one live price with one sample price would match no real moment.
  */
 export function pricesFromQuotes(quotes: unknown): TourPrices | null {

@@ -13,11 +13,32 @@ export const LIVE_TOTAL = '€137,500';
 export const LIVE_BID = 89_990.12;
 export const LIVE_ASK = 90_000.62;
 
-/** True for a request the tour may make: a price or history lookup for BTC or STX. */
+function hasExactParams(url: URL, expected: Record<string, readonly string[]>): boolean {
+  const keys = [...url.searchParams.keys()];
+  if (keys.length !== Object.keys(expected).length) return false;
+  return keys.every((key) => {
+    const allowed = expected[key];
+    const values = url.searchParams.getAll(key);
+    return allowed !== undefined && values.length === 1 && allowed.includes(values[0] ?? '');
+  });
+}
+
+/**
+ * True only for the exact lookups the tour sends: BTC and STX prices with
+ * their 24h change in EUR, or a 1, 7 or 30 day EUR history for one of them.
+ * Another coin, another currency or any extra parameter is not exempt.
+ */
 export function isTourMarketRequest(url: URL): boolean {
-  if (url.hostname !== 'api.coingecko.com') return false;
-  if (url.pathname === '/api/v3/simple/price') return true;
-  return /^\/api\/v3\/coins\/(bitcoin|blockstack)\/market_chart$/.test(url.pathname);
+  if (url.protocol !== 'https:' || url.hostname !== 'api.coingecko.com') return false;
+  if (url.pathname === '/api/v3/simple/price') {
+    return hasExactParams(url, {
+      ids: ['bitcoin,blockstack'],
+      vs_currencies: ['eur,usd'],
+      include_24hr_change: ['true'],
+    });
+  }
+  if (!/^\/api\/v3\/coins\/(bitcoin|blockstack)\/market_chart$/.test(url.pathname)) return false;
+  return hasExactParams(url, { vs_currency: ['eur'], days: ['1', '7', '30'] });
 }
 
 /** The price lookup and the book both fail: the tour must show its labelled sample. */

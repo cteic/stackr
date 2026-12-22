@@ -265,6 +265,27 @@ feature('Afterlight tour: sample balances at live prices', () => {
     });
   });
 
+  scenario('the receipt is valued once, so every screen quotes the same cents', () => {
+    // At €90,001.07 the whole balance and the opening balance round so that
+    // their difference is €22.51, while 25,000 sats alone is worth €22.50.
+    const market: TourMarket = {
+      ...LIVE,
+      prices: { ...LIVE.prices, btcMicroEur: 90_001_070_000 },
+    };
+    const state = run([
+      { type: 'receipt/simulate' },
+      { type: 'question/set', question: 'deposit' },
+    ]);
+    const view = deriveTour(state, market);
+    const opening = deriveTour(INITIAL_TOUR_STATE, market);
+    then('the note, the activity row, the answer and the total move all say €22.50', () => {
+      expect(view.depositNote).toBe('+€22.50 deposit, counted separately');
+      expect(view.activity[0]?.fiat).toBe('+€22.50');
+      expect(view.answer.text).toContain('deposit of €22.50');
+      expect(view.totalCents - opening.totalCents).toBe(2_250);
+    });
+  });
+
   scenario('the chart ends on the total whatever the price', () => {
     const view = deriveTour(INITIAL_TOUR_STATE, LIVE);
     then('the last chart point is the total', () => {

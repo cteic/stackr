@@ -42,6 +42,16 @@ const BOOK_PAIR = 'BTC/EUR';
 const BOOK_INTERVAL_MS = 500;
 const CANDLE_MS = 30 * 60 * 1000;
 
+/**
+ * A query in error is never live, even if it still holds data from an earlier
+ * success: a failed background refetch means that data is no longer being
+ * kept current, so the screen shows the labelled sample until a refetch
+ * succeeds again.
+ */
+function currentData<T>(query: { data?: T; isError: boolean }): T | undefined {
+  return query.isError ? undefined : query.data;
+}
+
 function feedStatus(live: boolean, failed: boolean): TourFeedStatus {
   if (live) return 'live';
   return failed ? 'failed' : 'pending';
@@ -49,7 +59,8 @@ function feedStatus(live: boolean, failed: boolean): TourFeedStatus {
 
 export function useTourPrices(): { prices: TourPrices; status: TourFeedStatus } {
   const query = usePrices(TOUR_CHAINS, 'eur');
-  const live = useMemo(() => pricesFromQuotes(query.data), [query.data]);
+  const data = currentData(query);
+  const live = useMemo(() => pricesFromQuotes(data), [data]);
   return {
     prices: live ?? SAMPLE_PRICES,
     status: feedStatus(live !== null, query.isError || query.data !== undefined),
@@ -66,9 +77,11 @@ export function useTourHistory(
   const days = PERIOD_DAYS[period];
   const btc = usePriceHistory('btc', days, 'eur', { enabled });
   const stx = usePriceHistory('stx', days, 'eur', { enabled });
+  const btcData = currentData(btc);
+  const stxData = currentData(stx);
   const history = useMemo(
-    () => historyFromPoints(btc.data, stx.data, tourSampleCount(period)),
-    [btc.data, stx.data, period]
+    () => historyFromPoints(btcData, stxData, tourSampleCount(period)),
+    [btcData, stxData, period]
   );
   const settled = btc.isError || stx.isError || (btc.data !== undefined && stx.data !== undefined);
   return { history, status: feedStatus(history !== null, settled) };
@@ -80,7 +93,8 @@ export function useTourCandles(btcMicroEur: number): {
   status: TourFeedStatus;
 } {
   const query = usePriceHistory('btc', PERIOD_DAYS.day, 'eur');
-  const live = useMemo(() => candlesFromPoints(query.data, CANDLE_MS), [query.data]);
+  const data = currentData(query);
+  const live = useMemo(() => candlesFromPoints(data, CANDLE_MS), [data]);
   return {
     candles: live ?? tourCandles('day', btcMicroEur),
     status: feedStatus(live !== null, query.isError || query.data !== undefined),

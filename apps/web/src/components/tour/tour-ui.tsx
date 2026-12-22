@@ -151,8 +151,9 @@ export function PageHead({ eyebrow, title, children }: PageHeadProps) {
   );
 }
 
-/** A signed percentage that never relies on colour alone. */
-export function Change({ percent }: { percent: number }) {
+/** A signed percentage that never relies on colour alone. Nothing when unknown. */
+export function Change({ percent }: { percent: number | null }) {
+  if (percent === null) return null;
   const up = percent >= 0;
   return (
     <span className={cn('afterlight-amount text-sm', up ? 'text-success' : 'text-destructive')}>
