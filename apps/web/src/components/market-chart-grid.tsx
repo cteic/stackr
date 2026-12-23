@@ -8,7 +8,14 @@ import {
   ThinOrderBookNote,
 } from '@/components/orderbook';
 import { formatAxisTime } from '@/lib/chart-assets';
-import { moveModule, moveModuleTo, sameOrder, type MarketModuleId } from '@/lib/market-layout';
+import {
+  moduleLayout,
+  moveModule,
+  moveModuleTo,
+  sameOrder,
+  type MarketModuleId,
+  type ModulePlacement,
+} from '@/lib/market-layout';
 import { useElementHeight } from '@/lib/use-element-height';
 import { useInView } from '@/lib/use-in-view';
 import type { DataPoint, PriceStudies, PriceStudySelection } from '@stackr/charts/core';
@@ -232,27 +239,67 @@ export const MODULE_NAMES: Record<MarketModuleId, string> = {
   'stock-to-flow': 'Stock-to-Flow',
 };
 
-/**
- * Desktop grid spans on twelve columns, rows a third of the window. A module
- * widens or grows to fill the room a missing neighbour would have used, so
- * every set of modules an asset can have fills its rows.
- */
-export function moduleSpan(id: MarketModuleId, shown: ReadonlySet<MarketModuleId>): string {
-  switch (id) {
-    case 'price':
-      if (shown.has('depth')) return 'xl:col-span-9 xl:row-span-2';
-      return shown.has('book') ? 'xl:col-span-9 xl:row-span-3' : 'xl:col-span-12 xl:row-span-3';
-    case 'book':
-      return 'xl:col-span-3 xl:row-span-3';
-    case 'depth':
-      return 'xl:col-span-9 xl:row-span-1';
-    case 'candles':
-      return shown.has('stock-to-flow')
-        ? 'xl:col-span-6 xl:row-span-3'
-        : 'xl:col-span-12 xl:row-span-3';
-    case 'stock-to-flow':
-      return shown.has('candles') ? 'xl:col-span-6 xl:row-span-3' : 'xl:col-span-12 xl:row-span-3';
-  }
+// Literal class names, so the stylesheet carries every placement a layout
+// can produce. Index 0 is unused: grid lines count from 1.
+const COLUMN_START = [
+  '',
+  'xl:col-start-1',
+  'xl:col-start-2',
+  'xl:col-start-3',
+  'xl:col-start-4',
+  'xl:col-start-5',
+  'xl:col-start-6',
+  'xl:col-start-7',
+  'xl:col-start-8',
+  'xl:col-start-9',
+  'xl:col-start-10',
+  'xl:col-start-11',
+  'xl:col-start-12',
+];
+const COLUMN_SPAN = [
+  '',
+  'xl:col-span-1',
+  'xl:col-span-2',
+  'xl:col-span-3',
+  'xl:col-span-4',
+  'xl:col-span-5',
+  'xl:col-span-6',
+  'xl:col-span-7',
+  'xl:col-span-8',
+  'xl:col-span-9',
+  'xl:col-span-10',
+  'xl:col-span-11',
+  'xl:col-span-12',
+];
+const ROW_START = [
+  '',
+  'xl:row-start-1',
+  'xl:row-start-2',
+  'xl:row-start-3',
+  'xl:row-start-4',
+  'xl:row-start-5',
+  'xl:row-start-6',
+  'xl:row-start-7',
+  'xl:row-start-8',
+  'xl:row-start-9',
+  'xl:row-start-10',
+  'xl:row-start-11',
+  'xl:row-start-12',
+  'xl:row-start-13',
+];
+const ROW_SPAN = ['', 'xl:row-span-1', 'xl:row-span-2', 'xl:row-span-3'];
+
+/** The desktop grid classes for one placement from `moduleLayout`. */
+export function placementClass(place: ModulePlacement | undefined): string {
+  if (!place) return '';
+  return [
+    COLUMN_START[place.column],
+    COLUMN_SPAN[place.columnSpan],
+    ROW_START[place.row],
+    ROW_SPAN[place.rowSpan],
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 interface MarketChartGridProps {
@@ -312,6 +359,9 @@ export function MarketChartGrid({
 }: MarketChartGridProps) {
   const [announcement, setAnnouncement] = useState('');
   const visible = order.filter((id) => modules.has(id));
+  // Explicit desktop placements from the order, so the grid shows modules in
+  // the order the user saved instead of packing them into earlier gaps.
+  const layout = moduleLayout(visible);
   const gridRef = useRef<HTMLDivElement>(null);
   // The move button to focus once a keyboard move has re-rendered. Moving a
   // module moves its DOM node, and at either end the pressed button turns
@@ -353,15 +403,11 @@ export function MarketChartGrid({
     announce(next, dragged);
   }
 
-  function span(id: MarketModuleId) {
-    return moduleSpan(id, modules);
-  }
-
   function frame(id: MarketModuleId) {
     return {
       id,
       name: MODULE_NAMES[id],
-      className: span(id),
+      className: placementClass(layout.get(id)),
       position: visible.indexOf(id),
       count: visible.length,
       onMove: move,
@@ -476,7 +522,7 @@ export function MarketChartGrid({
       <div
         ref={gridRef}
         data-testid="market-terminal"
-        className="grid min-w-0 grid-cols-1 gap-4 xl:min-h-0 xl:flex-1 xl:auto-rows-[max(14rem,calc((100%-0.75rem)/3))] xl:grid-flow-row-dense xl:grid-cols-12 xl:gap-1.5 xl:overflow-y-auto"
+        className="grid min-w-0 grid-cols-1 gap-4 xl:min-h-0 xl:flex-1 xl:auto-rows-[max(14rem,calc((100%-0.75rem)/3))] xl:grid-cols-12 xl:gap-1.5 xl:overflow-y-auto"
       >
         {visible.map(renderModule)}
       </div>

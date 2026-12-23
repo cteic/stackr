@@ -1,9 +1,14 @@
-import { DEFAULT_MODULE_ORDER, supportedModules, type MarketModuleId } from '@/lib/market-layout';
+import {
+  DEFAULT_MODULE_ORDER,
+  moduleLayout,
+  supportedModules,
+  type MarketModuleId,
+} from '@/lib/market-layout';
 import type { OrderBook } from '@stackr/models';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { MarketChartGrid, moduleSpan } from './market-chart-grid';
+import { MarketChartGrid, placementClass } from './market-chart-grid';
 
 vi.mock('@stackr/charts/react', () => ({
   PriceChart: () => <div>price chart</div>,
@@ -251,24 +256,36 @@ describe('MarketChartGrid no-op moves', () => {
   });
 });
 
-describe('moduleSpan', () => {
-  const sets: Record<string, MarketModuleId[]> = {
-    stock: ['price'],
-    'no feed': ['price', 'book', 'candles'],
-    'crypto or fund': ['price', 'book', 'depth', 'candles'],
-    bitcoin: ['price', 'book', 'depth', 'candles', 'stock-to-flow'],
-  };
+describe('placementClass', () => {
+  it('places each module on the desktop grid from the layout', () => {
+    expect(placementClass({ column: 10, columnSpan: 3, row: 1, rowSpan: 3 })).toBe(
+      'xl:col-start-10 xl:col-span-3 xl:row-start-1 xl:row-span-3'
+    );
+  });
 
-  function area(id: MarketModuleId, shown: ReadonlySet<MarketModuleId>) {
-    const span = moduleSpan(id, shown);
-    const cols = Number(/col-span-(\d+)/.exec(span)?.[1]);
-    const rows = Number(/row-span-(\d+)/.exec(span)?.[1]);
-    return cols * rows;
-  }
+  it('has a class for every placement the layout can produce', () => {
+    for (const order of permutationsOf([...DEFAULT_MODULE_ORDER])) {
+      for (const place of moduleLayout(order).values()) {
+        expect(placementClass(place).split(' ')).toHaveLength(4);
+      }
+    }
+  });
 
-  it.each(Object.entries(sets))('fills whole rows for a %s', (_, ids) => {
-    const shown = new Set(ids);
-    const cells = ids.reduce((total, id) => total + area(id, shown), 0);
-    expect(cells % 12).toBe(0);
+  it('renders the moved order book in its new place', () => {
+    const book = () => screen.getByRole('region', { name: /Order Book/ });
+    renderGrid();
+    const before = book().className;
+    expect(before).toContain('xl:col-start-10 xl:col-span-3 xl:row-start-1 xl:row-span-3');
+    cleanup();
+    renderGrid({ order: ['price', 'depth', 'book', 'candles', 'stock-to-flow'] });
+    expect(book().className).not.toBe(before);
+    expect(book().className).toContain('xl:col-start-1 xl:col-span-3 xl:row-start-4');
   });
 });
+
+function permutationsOf(ids: MarketModuleId[]): MarketModuleId[][] {
+  if (ids.length <= 1) return [ids];
+  return ids.flatMap((id, index) =>
+    permutationsOf([...ids.slice(0, index), ...ids.slice(index + 1)]).map((rest) => [id, ...rest])
+  );
+}
