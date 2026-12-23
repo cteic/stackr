@@ -15,8 +15,11 @@
   // workers.dev host off, and preview links follow that default unless this is
   // set. Cloudflare builds each PR branch as a new version, and with this on,
   // that version gets its own workers.dev URL, posted on the PR. The link is
-  // public and runs with the production bindings and secrets. robots-txt.ts
-  // already marks any host but stackr.ie as not indexable.
+  // public and runs with the production bindings and secrets. For any host but
+  // stackr.ie, robots-txt.ts serves `Disallow: /`. That stops compliant
+  // crawlers fetching preview pages. It does not stop a search engine listing
+  // a preview URL that is linked from elsewhere, without its content. Only a
+  // sign-in in front of the preview, such as Cloudflare Access, prevents that.
   "preview_urls": true,
   // Fleet-wide per-client rate limiting for the /api/* proxies (Workers Rate
   // Limiting binding — "unsafe" is Cloudflare's namespace for beta bindings,
