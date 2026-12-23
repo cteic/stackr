@@ -101,6 +101,7 @@ overrides:
   picomatch@<2.3.2: 2.3.2
   picomatch@>=4.0.0 <4.0.4: 4.0.4
   es-toolkit@>=1.26.0 <1.53.1: ^1.53.1
+  react-native-svg>css-select: ^7.0.0
 
 # Baseline allowlist for the CI `pnpm audit --prod --audit-level high` gate.
 # Each entry is a high or critical advisory with no fix reachable from our direct
@@ -117,14 +118,6 @@ auditConfig:
     # and overriding to zod 4 would hand v4 to code written for the v3 API.
     # Remove once @reown/appkit-wallet moves to a patched zod.
     - GHSA-mrhx-c7xc-m3w5
-    # domutils CPU exhaustion in removeSubsets() and getFeed(), fixed only in
-    # domutils 4.1.0. Checked 2026-12-23: the flagged copy is domutils 3.2.2 via
-    # css-select 5.2.2, used by react-native-svg in the mobile app only. The
-    # latest react-native-svg (15.16.2) still asks for css-select ^5. No 3.x
-    # domutils has the fix, and domutils 4 needs domhandler 6, which css-select 5
-    # was not written for. Remove once react-native-svg moves to css-select 7.
-    - GHSA-42h4-gpjh-8xhf
-    - GHSA-67qx-9g9r-35qr
 
 packageExtensions:
   next:
