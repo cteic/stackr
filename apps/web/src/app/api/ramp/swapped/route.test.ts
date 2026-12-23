@@ -246,6 +246,49 @@ feature('POST /api/ramp/swapped', () => {
     });
   });
 
+  scenario('a Solana base58 string that is not a 32-byte key is refused', async () => {
+    given('both Swapped keys are configured', configure);
+    const sol = await when('SOL is sent to 44 z characters', () =>
+      POST(rampRequest({ asset: 'SOL_SOLANA', address: 'z'.repeat(44) }))
+    );
+    const usdc = await when('USDC on Solana is sent to 44 z characters', () =>
+      POST(rampRequest({ asset: 'USDC_SOLANA', address: 'z'.repeat(44) }))
+    );
+    await then('both answer 400', async () => {
+      expect(sol.status).toBe(400);
+      expect(await errorOf(sol)).toBe('address not valid for this asset');
+      expect(usdc.status).toBe(400);
+      expect(await errorOf(usdc)).toBe('address not valid for this asset');
+    });
+  });
+
+  scenario('a Bitcoin address with a bad checksum is refused', async () => {
+    given('both Swapped keys are configured', configure);
+    const response = await when('the last character of a bech32 address is changed', () =>
+      POST(rampRequest({ asset: 'BTC_BITCOIN', address: `${BTC_ADDRESS.slice(0, -1)}g` }))
+    );
+    await then('it answers 400', async () => {
+      expect(response.status).toBe(400);
+      expect(await errorOf(response)).toBe('address not valid for this asset');
+    });
+  });
+
+  scenario('a real Solana address still gets a signed URL', async () => {
+    given('both Swapped keys are configured', configure);
+    const response = await when('the page asks to buy USDC to a Solana address', () =>
+      POST(
+        rampRequest({
+          asset: 'USDC_SOLANA',
+          address: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+        })
+      )
+    );
+    await then('it answers 200 in live mode', async () => {
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ mode: 'live' });
+    });
+  });
+
   scenario('a cross-origin caller cannot mint signed URLs', async () => {
     given('both Swapped keys are configured', configure);
     const body = { asset: 'BTC_BITCOIN', address: BTC_ADDRESS };

@@ -355,9 +355,15 @@ importers:
       '@cteic/charts':
         specifier: ^1.3.0
         version: 1.3.0(react@19.3.1)
+      '@noble/hashes':
+        specifier: ^1.8.0
+        version: 1.8.0
       '@rainbow-me/rainbowkit':
         specifier: ^2.2.4
         version: 2.2.11(@tanstack/react-query@5.108.4(@types/react@19.2.14)(react@19.3.1))(@types/react@19.2.14)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@5.9.3)(viem@2.58.8(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10)(zod@4.6.7))(wagmi@2.19.5(a9345d50f9c217a062ddb451f83d677c))
+      '@scure/base':
+        specifier: ^1.2.6
+        version: 1.2.6
       '@solana/wallet-adapter-base':
         specifier: ^0.9.28
         version: 0.9.28(@solana/web3.js@1.99.0(bufferutil@4.1.0)(typescript@5.9.3)(utf-8-validate@5.0.10))

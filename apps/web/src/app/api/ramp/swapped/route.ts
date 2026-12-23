@@ -1,7 +1,7 @@
+import { isStrictlyValidAddress } from '@/lib/strict-address';
 import { signRampUrl } from '@/lib/swapped-sign';
 import { getCloudflareContext } from '@opennextjs/cloudflare';
 import { findRampAsset } from '@stackr/features/ramp';
-import { validateAddress } from '@stackr/models';
 import { z } from 'zod';
 
 import { checkProxyRateLimit } from '../../proxy-limit';
@@ -154,7 +154,7 @@ export async function POST(request: Request): Promise<Response> {
     return routeError(400, 'asset not supported');
   }
   const address = parsed.data.address.trim();
-  if (!validateAddress(asset.chain, address).valid) {
+  if (!isStrictlyValidAddress(asset.chain, address)) {
     return routeError(400, 'address not valid for this asset');
   }
 
