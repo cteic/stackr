@@ -43,7 +43,7 @@ export const SUPPORT_FAQ: readonly FaqEntry[] = [
   {
     question: 'What does non-custodial mean?',
     answer:
-      'Stackr Wallet creates your keys on your phone and keeps them in the device’s hardware-backed secure storage (the Secure Enclave and Keychain on iPhone, the Keystore on Android). They never leave the device and are never sent to Stackr, so nobody at Stackr can access, move, freeze or recover your funds. Your recovery phrase is the only backup: write it down and keep it offline.',
+      'Stackr Wallet creates your keys on your phone and keeps them in the device’s secure storage (the Keychain on iPhone, the Keystore on Android). They never leave the device and are never sent to Stackr, so nobody at Stackr can access, move, freeze or recover your funds. Your recovery phrase is the only backup: write it down and keep it offline.',
   },
   {
     question: 'How do I delete my account?',

@@ -43,10 +43,10 @@ export default function PrivacyPage() {
 
       <LegalSection title="Private keys and recovery phrases">
         <p>
-          Stackr Wallet generates your keys on your device and stores them in its hardware-backed
-          secure storage: the Secure Enclave and Keychain on iPhone, the Keystore on Android. Keys
-          and recovery phrases are never transmitted to Stackr&apos;s servers, never written to
-          analytics or logs, and Stackr cannot read, move or recover them.
+          Stackr Wallet generates your keys on your device and stores them in its secure storage:
+          the Keychain on iPhone, the Keystore on Android. Keys and recovery phrases are never
+          transmitted to Stackr&apos;s servers, never written to analytics or logs, and Stackr
+          cannot read, move or recover them.
         </p>
         <p>
           The web app at stackr.ie is watch-only. It reads public addresses and never asks for a key
