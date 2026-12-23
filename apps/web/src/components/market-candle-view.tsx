@@ -52,11 +52,11 @@ export function CandleChartBody({
   height = CHART_HEIGHT,
 }: CandleChartBodyProps) {
   if (isLoading) {
-    return <Skeleton width="100%" height="100%" />;
+    return <Skeleton width="100%" height={height} />;
   }
   if (isError) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 px-4">
+      <div className="flex flex-col items-center justify-center gap-3 px-4" style={{ height }}>
         <Callout variant="error" className="w-full">
           Couldn&apos;t load candles. The data source failed to respond.
         </Callout>
@@ -68,7 +68,10 @@ export function CandleChartBody({
   }
   if (!hasEnoughCandleHistory(candles.length)) {
     return (
-      <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+      <div
+        className="flex items-center justify-center text-sm text-muted-foreground"
+        style={{ height }}
+      >
         Not enough candle history for this interval.
       </div>
     );

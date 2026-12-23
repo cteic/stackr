@@ -46,6 +46,19 @@ describe('CandleChartBody', () => {
     title: 'BTC/USD · Heikin Ashi',
   };
 
+  it('keeps the chart height while loading, on an error and with too little history', () => {
+    const loading = render(<CandleChartBody {...idle} isLoading candles={[]} />);
+    expect(loading.container.firstElementChild?.getAttribute('style')).toContain('height: 600px');
+    loading.unmount();
+
+    const failed = render(<CandleChartBody {...idle} isError candles={[]} />);
+    expect(failed.container.firstElementChild?.getAttribute('style')).toContain('height: 600px');
+    failed.unmount();
+
+    const short = render(<CandleChartBody {...idle} candles={[]} height={420} />);
+    expect(short.container.firstElementChild?.getAttribute('style')).toContain('height: 420px');
+  });
+
   it('draws the latest 120 candles with bands, volume, awesome and RSI panes', () => {
     const { container } = render(<CandleChartBody {...idle} candles={waveCandles(200)} />);
     expect(container.querySelectorAll('[data-layer="candles"] rect')).toHaveLength(120);
