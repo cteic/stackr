@@ -55,6 +55,25 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllEnvs());
 
+/** A body that streams `chunks` chunks of `chunkBytes` bytes, counting how many were pulled. */
+function countingStream(chunks: number, chunkBytes: number) {
+  const counter = { pulled: 0, cancelled: false };
+  const stream = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (counter.pulled >= chunks) {
+        controller.close();
+        return;
+      }
+      counter.pulled += 1;
+      controller.enqueue(new Uint8Array(chunkBytes).fill(0x20));
+    },
+    cancel() {
+      counter.cancelled = true;
+    },
+  });
+  return { stream, counter };
+}
+
 feature('POST /api/ramp/swapped', () => {
   scenario('a tracked address gets a signed widget URL', async () => {
     given('both Swapped keys are configured', configure);
@@ -175,6 +194,55 @@ feature('POST /api/ramp/swapped', () => {
       expect(notJson.status).toBe(400);
       expect(wrongShape.status).toBe(400);
       expect(tooLarge.status).toBe(413);
+    });
+  });
+
+  scenario('the size cap counts UTF-8 bytes, not characters', async () => {
+    given('both Swapped keys are configured', configure);
+    const body = JSON.stringify({
+      asset: 'BTC_BITCOIN',
+      address: BTC_ADDRESS,
+      extra: 'é'.repeat(500),
+    });
+    and('the body is under 1 KB in characters but over it in bytes', () => {
+      expect(body.length).toBeLessThanOrEqual(1024);
+      expect(new TextEncoder().encode(body).byteLength).toBeGreaterThan(1024);
+    });
+    const response = await when('the multibyte body is posted', () => POST(rampRequest(body)));
+    then('it answers 413', () => expect(response.status).toBe(413));
+  });
+
+  scenario('a declared Content-Length over the cap is refused before reading', async () => {
+    given('both Swapped keys are configured', configure);
+    const response = await when('a small valid body claims to be 5000 bytes', () =>
+      POST(
+        rampRequest({ asset: 'BTC_BITCOIN', address: BTC_ADDRESS }, { 'content-length': '5000' })
+      )
+    );
+    then('it answers 413', () => expect(response.status).toBe(413));
+  });
+
+  scenario('an oversized streamed body is cancelled, not buffered whole', async () => {
+    given('both Swapped keys are configured', configure);
+    const { stream, counter } = countingStream(100, 512);
+    // Node needs `duplex: 'half'` for a stream body; the DOM RequestInit type does not list it.
+    const init = {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'sec-fetch-site': 'same-origin',
+        'cf-connecting-ip': '203.0.113.20',
+      },
+      body: stream,
+      duplex: 'half',
+    };
+    const response = await when('a 50 KB body streams in with no Content-Length', () =>
+      POST(new Request('https://stackr.ie/api/ramp/swapped', init))
+    );
+    then('it answers 413', () => expect(response.status).toBe(413));
+    and('it stopped reading soon after the cap', () => {
+      expect(counter.cancelled).toBe(true);
+      expect(counter.pulled).toBeLessThan(10);
     });
   });
 

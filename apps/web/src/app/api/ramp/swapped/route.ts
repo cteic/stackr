@@ -41,6 +41,53 @@ function routeError(status: number, message: string): Response {
   );
 }
 
+interface BoundedBody {
+  text: string;
+  tooLarge: boolean;
+}
+
+/**
+ * Read the request body as UTF-8, counting bytes as they arrive. A declared
+ * `Content-Length` over the cap is refused before any read, and the stream is
+ * cancelled as soon as the count passes the cap, so an oversized body is never
+ * buffered whole. Throws when the body cannot be read or is not valid UTF-8.
+ */
+async function readBoundedBody(request: Request, maxBytes: number): Promise<BoundedBody> {
+  const declared = Number(request.headers.get('content-length') ?? '0');
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    return { text: '', tooLarge: true };
+  }
+  if (!request.body) {
+    return { text: '', tooLarge: false };
+  }
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel();
+        return { text: '', tooLarge: true };
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const merged = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { text: new TextDecoder('utf-8', { fatal: true }).decode(merged), tooLarge: false };
+}
+
 interface SwappedKeys {
   publicKey: string;
   secretKey: string;
@@ -80,15 +127,16 @@ export async function POST(request: Request): Promise<Response> {
     return routeError(429, 'rate limit exceeded');
   }
 
-  let raw: string;
+  let body: BoundedBody;
   try {
-    raw = await request.text();
+    body = await readBoundedBody(request, MAX_BODY_BYTES);
   } catch {
     return routeError(400, 'invalid request');
   }
-  if (raw.length > MAX_BODY_BYTES) {
+  if (body.tooLarge) {
     return routeError(413, 'request too large');
   }
+  const raw = body.text;
 
   let json: unknown;
   try {
