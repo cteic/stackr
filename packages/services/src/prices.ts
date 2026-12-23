@@ -43,12 +43,15 @@ export function normalizeCoinGeckoPrices(
     // The change in the requested currency, so a EUR price sits beside EUR
     // movement; USD only when that currency's change is absent.
     const change = entry?.[`${currency}_24h_change`] ?? entry?.usd_24h_change;
+    const fiat = entry?.[currency];
+    const fiatFromUsd = fiat === undefined && currency !== 'usd' && entry?.usd !== undefined;
 
     return {
       chain,
       usdPrice: entry?.usd ?? 0,
-      fiatPrice: entry?.[currency] ?? entry?.usd ?? 0,
+      fiatPrice: fiat ?? entry?.usd ?? 0,
       currency,
+      ...(fiatFromUsd ? { fiatPriceMissing: true } : {}),
       change24h: change ?? 0,
       ...(change === undefined ? { change24hMissing: true } : {}),
       updatedAt: now,

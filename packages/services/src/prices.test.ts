@@ -44,6 +44,25 @@ describe('normalizeCoinGeckoPrices', () => {
     expect(price).toMatchObject({ chain: 'sol', usdPrice: 150, fiatPrice: 150, currency: 'gbp' });
   });
 
+  it('marks a usd stand-in for a missing fiat price, and keeps a real equal price unmarked', () => {
+    const data = {
+      solana: { usd: 150, usd_24h_change: 0 },
+      sui: { usd: 2, gbp: 2, usd_24h_change: 0 },
+    };
+
+    const [sol, sui] = normalizeCoinGeckoPrices(data, ['sol', 'sui'], 'gbp', NOW);
+
+    expect(sol?.fiatPriceMissing).toBe(true);
+    expect(sui).toMatchObject({ usdPrice: 2, fiatPrice: 2 });
+    expect(sui?.fiatPriceMissing).toBeUndefined();
+  });
+
+  it('never marks a usd request, whose fiat price is the usd price', () => {
+    const [price] = normalizeCoinGeckoPrices({ bitcoin: { usd: 97_000 } }, ['btc'], 'usd', NOW);
+
+    expect(price?.fiatPriceMissing).toBeUndefined();
+  });
+
   it('degrades a missing chain to zeros rather than throwing', () => {
     const [price] = normalizeCoinGeckoPrices({}, ['btc'], 'usd', NOW);
 
