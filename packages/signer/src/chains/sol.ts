@@ -8,6 +8,7 @@ import type {
   SignTransactionResult,
   SolTransactionPayload,
 } from '../payloads.js';
+import { isSolTransactionMessage } from '../sol-message-shape.js';
 
 /**
  * Solana. The address IS the base58 ed25519 public key. Transactions are
@@ -46,7 +47,16 @@ export function solPublicParts(privateKey: Uint8Array): { address: string; publi
 }
 
 export function signSolMessage(privateKey: Uint8Array, message: string): SignMessageResult {
-  const signature = ed25519.sign(utf8ToBytes(message), privateKey);
+  const messageBytes = utf8ToBytes(message);
+  // Solana signs a message and a transaction the same way, so a message that
+  // reads as a transaction would be a transaction signature nobody was shown.
+  if (isSolTransactionMessage(messageBytes)) {
+    throw new SignerError(
+      signerErrorCodes.invalidMessage,
+      'This Solana message has the layout of a transaction, so it cannot be signed as a message'
+    );
+  }
+  const signature = ed25519.sign(messageBytes, privateKey);
   return {
     signature: base58.encode(signature),
     publicKey: bytesToHex(ed25519.getPublicKey(privateKey)),

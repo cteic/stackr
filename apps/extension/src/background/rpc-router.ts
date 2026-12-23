@@ -1,8 +1,11 @@
+import { unconfiguredUtxoAssetIndexer, type BtcUtxoAssetIndexer } from '@stackr/services';
 import {
   describeBtcPsbt,
+  describeEthTypedData,
   describeSolTransaction,
   describeStxTransaction,
   EthTypedDataPayloadSchema,
+  listBtcPsbtOwnInputs,
   SolTransactionPayloadSchema,
   type SignerChain,
   type StackrSigner,
@@ -20,6 +23,7 @@ import {
 import { INPAGE_REQUEST_TIMEOUT_MS } from '../inpage/bridge.js';
 import { ProviderRpcError, RPC_ERROR_CODES } from '../rpc-errors.js';
 import { PENDING_STORAGE_KEY } from '../storage-keys.js';
+import { checkPsbtOwnInputs } from './psbt-asset-check.js';
 import { splitSignerWarnings } from './signer-warnings.js';
 
 /**
@@ -340,6 +344,8 @@ export function createRpcRouter(deps: {
   /** Called when a site loses chains, so its open tabs can be told. */
   onGrantsRemoved?: (origin: string, chains: SignerChain[]) => void;
   requestTtlMs?: number;
+  /** Checks the wallet's own PSBT inputs for inscriptions and runes. Leave out for none. */
+  btcIndexer?: BtcUtxoAssetIndexer;
 }): RpcRouter {
   let grants: Grants = {};
   const pending = new Map<string, QueuedEntry>();
@@ -415,6 +421,34 @@ export function createRpcRouter(deps: {
       );
     }
     return address;
+  }
+
+  /**
+   * What a PSBT prompt shows: the description, then the wallet's warnings
+   * about any of its own coins the transaction spends. Throws when a coin
+   * cannot be checked, so the request is never queued.
+   */
+  async function describeDappPsbt(
+    psbtBase64: string,
+    signAtIndex: number[] | undefined
+  ): Promise<{ payloadDisplay: string; warnings: string[] }> {
+    const { publicKey, address } = await deps.signer.getAccount('btc', 0);
+    const described = splitSignerWarnings(
+      describeBtcPsbt(
+        psbtBase64,
+        publicKey,
+        signAtIndex !== undefined ? { signAtIndex } : undefined
+      )
+    );
+    const assetWarnings = await checkPsbtOwnInputs({
+      ownInputs: listBtcPsbtOwnInputs(psbtBase64, publicKey),
+      address,
+      indexer: deps.btcIndexer ?? unconfiguredUtxoAssetIndexer,
+    });
+    return {
+      payloadDisplay: described.payloadDisplay,
+      warnings: [...described.warnings, ...assetWarnings],
+    };
   }
 
   function settle(id: string): QueuedEntry | undefined {
@@ -767,14 +801,7 @@ export function createRpcRouter(deps: {
           const psbtBase64 = extractPsbtBase64(rec);
           if (psbtBase64 === '') throw new Error('signPsbt requires psbtBase64 or hex');
           const signAtIndex = parseSignAtIndex(rec.signAtIndex, method);
-          const { publicKey } = await deps.signer.getAccount('btc', 0);
-          const { payloadDisplay, warnings } = splitSignerWarnings(
-            describeBtcPsbt(
-              psbtBase64,
-              publicKey,
-              signAtIndex !== undefined ? { signAtIndex } : undefined
-            )
-          );
+          const { payloadDisplay, warnings } = await describeDappPsbt(psbtBase64, signAtIndex);
           return enqueue(
             {
               origin,
@@ -806,14 +833,7 @@ export function createRpcRouter(deps: {
             throw new Error(`Unsupported leather_signPsbt network: ${String(rec.network)}`);
           }
           const signAtIndex = parseSignAtIndex(rec.signAtIndex, method);
-          const { publicKey } = await deps.signer.getAccount('btc', 0);
-          const { payloadDisplay, warnings } = splitSignerWarnings(
-            describeBtcPsbt(
-              psbtBase64,
-              publicKey,
-              signAtIndex !== undefined ? { signAtIndex } : undefined
-            )
-          );
+          const { payloadDisplay, warnings } = await describeDappPsbt(psbtBase64, signAtIndex);
           return enqueue(
             {
               origin,
@@ -903,19 +923,18 @@ export function createRpcRouter(deps: {
             typeof rawData === 'string' ? parseJsonText(rawData) : rawData;
           const typedData = EthTypedDataPayloadSchema.parse(parsedJson);
           const account = await requireOwnEthAccount(arr[0]);
+          // The prompt shows, and the signer gets, only what the signature covers.
+          const { display, warnings, signable } = describeEthTypedData(typedData, account);
           return enqueue(
             {
               origin,
               chain: 'eth',
               method,
-              summary: `Sign typed data (${typedData.primaryType})`,
-              payloadDisplay: JSON.stringify(
-                { account, domain: typedData.domain, message: typedData.message },
-                (_key, value: unknown) => (typeof value === 'bigint' ? value.toString() : value),
-                2
-              ),
+              summary: 'Sign Ethereum typed data (EIP-712)',
+              payloadDisplay: display,
+              warnings,
             },
-            async () => (await deps.signer.signTypedData('eth', 0, typedData)).signature
+            async () => (await deps.signer.signTypedData('eth', 0, signable)).signature
           );
         }
 

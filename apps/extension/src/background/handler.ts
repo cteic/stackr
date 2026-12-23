@@ -178,6 +178,7 @@ export function createBackground(deps: BackgroundDeps): Background {
     isUnlocked,
     storage: { local: chromeApi.storage.local, session: chromeApi.storage.session },
     trustStoredGrants: localRestricted,
+    btcIndexer: deps.sendNetwork?.btcIndexer,
     onGrantsRemoved: (origin, chains) => {
       void notifySite(origin, { event: 'grantsRemoved', chains });
     },

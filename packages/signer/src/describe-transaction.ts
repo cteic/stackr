@@ -10,6 +10,7 @@ import {
 } from '@stacks/transactions';
 
 import { SignerError, signerErrorCodes } from './errors.js';
+import { escapeSiteText, quoteSiteSource } from './site-text.js';
 
 /**
  * Plain-text summaries of the exact bytes a signer is about to sign, for an
@@ -107,6 +108,52 @@ export function describeBtcPsbt(
   }
 }
 
+export interface BtcPsbtOwnInput {
+  /** Position of the input in the transaction. */
+  index: number;
+  /** `<txid>:<vout>` of the coin the input spends, lowercase. */
+  outpoint: string;
+  amountSats: bigint;
+}
+
+/**
+ * The inputs of a PSBT that spend this wallet's own coins, so the caller can
+ * check each coin for an inscription or rune before it asks for a signature.
+ * Fails closed like `describeBtcPsbt`: an input with no value or no outpoint
+ * throws.
+ */
+export function listBtcPsbtOwnInputs(
+  psbtBase64: string,
+  ownXOnlyPublicKeyHex: string
+): BtcPsbtOwnInput[] {
+  try {
+    const transaction = btc.Transaction.fromPSBT(base64.decode(psbtBase64), {
+      allowUnknownOutputs: true,
+    });
+    const ownScript = hex.encode(btc.p2tr(hex.decode(ownXOnlyPublicKeyHex)).script);
+    const own: BtcPsbtOwnInput[] = [];
+    for (let index = 0; index < transaction.inputsLength; index += 1) {
+      const input = transaction.getInput(index);
+      const prevout = inputPrevout(input);
+      if (prevout === undefined || input.txid === undefined || input.index === undefined) {
+        throw new Error('input incomplete');
+      }
+      if (hex.encode(prevout.script) !== ownScript) continue;
+      own.push({
+        index,
+        outpoint: `${hex.encode(input.txid)}:${input.index}`,
+        amountSats: prevout.amount,
+      });
+    }
+    return own;
+  } catch {
+    throw new SignerError(
+      signerErrorCodes.invalidPayload,
+      'This Bitcoin transaction cannot be shown in full, so it cannot be approved'
+    );
+  }
+}
+
 const STX_MAINNET_TRANSACTION_VERSION = 0x00;
 const STX_TESTNET_TRANSACTION_VERSION = 0x80;
 
@@ -131,18 +178,26 @@ export function describeStxTransaction(transactionHex: string): string {
         lines.push(
           `Send ${formatUnits(payload.amount, 6, 'STX')} to ${cvToString(payload.recipient)}`
         );
-        if (payload.memo.content !== '') lines.push(`Memo: ${payload.memo.content}`);
+        if (payload.memo.content !== '') {
+          lines.push(`Memo: ${escapeSiteText(payload.memo.content)}`);
+        }
         break;
       case PayloadType.ContractCall:
         lines.push(
-          `Call ${addressToString(payload.contractAddress)}.${payload.contractName.content}`,
-          `Function: ${payload.functionName.content}`,
-          ...payload.functionArgs.map((arg, index) => `Argument ${index + 1}: ${cvToString(arg)}`)
+          `Call ${addressToString(payload.contractAddress)}.${escapeSiteText(payload.contractName.content)}`,
+          `Function: ${escapeSiteText(payload.functionName.content)}`,
+          ...payload.functionArgs.map(
+            (arg, index) => `Argument ${index + 1}: ${escapeSiteText(cvToString(arg))}`
+          )
         );
         break;
       case PayloadType.SmartContract:
       case PayloadType.VersionedSmartContract:
-        lines.push(`Deploy contract ${payload.contractName.content}`, payload.codeBody.content);
+        lines.push(
+          `Deploy contract ${escapeSiteText(payload.contractName.content)}`,
+          'Contract source:',
+          ...quoteSiteSource(payload.codeBody.content)
+        );
         break;
       default:
         throw new Error('unsupported payload');
@@ -151,8 +206,10 @@ export function describeStxTransaction(transactionHex: string): string {
     if (payload.payloadType !== PayloadType.TokenTransfer) {
       for (const wire of transaction.postConditions.values) {
         lines.push(
-          `Post-condition: ${JSON.stringify(wireToPostCondition(wire), (_key, value: unknown) =>
-            typeof value === 'bigint' ? value.toString() : value
+          `Post-condition: ${escapeSiteText(
+            JSON.stringify(wireToPostCondition(wire), (_key, value: unknown) =>
+              typeof value === 'bigint' ? value.toString() : value
+            )
           )}`
         );
       }
@@ -327,7 +384,7 @@ function describeSolInstruction(
 
   if (programId === SOL_MEMO_PROGRAM_V1 || programId === SOL_MEMO_PROGRAM_V2) {
     const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(data);
-    return `Memo: ${text}`;
+    return `Memo: ${escapeSiteText(text)}`;
   }
 
   const dataHex = hex.encode(data);

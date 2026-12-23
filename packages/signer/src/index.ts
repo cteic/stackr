@@ -41,7 +41,16 @@ export {
   describeBtcPsbt,
   describeSolTransaction,
   describeStxTransaction,
+  listBtcPsbtOwnInputs,
+  type BtcPsbtOwnInput,
 } from './describe-transaction.js';
+export {
+  describeEthTypedData,
+  ETH_TYPED_DATA_WARNINGS,
+  unknownChainWarning,
+  type EthTypedDataDescription,
+} from './describe-typed-data.js';
+export { escapeSiteText } from './site-text.js';
 export {
   BTC_RBF_SEQUENCE,
   buildUnsignedBtcPsbt,
