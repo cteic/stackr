@@ -28,6 +28,12 @@ describe('extension manifest', () => {
     expect(manifest.permissions).not.toContain('tabs');
   });
 
+  it('asks only for the permissions the code uses', () => {
+    expect([...manifest.permissions].sort()).toEqual(['alarms', 'storage']);
+    expect(manifest).not.toHaveProperty('host_permissions');
+    expect(manifest).not.toHaveProperty('optional_permissions');
+  });
+
   it.each([false, true])('exposes no web-accessible file to sites (dev build: %s)', (dev) => {
     expect(buildManifest(manifest, { dev })).not.toHaveProperty('web_accessible_resources');
   });
