@@ -8,9 +8,22 @@ import {
   ThinOrderBookNote,
 } from '@/components/orderbook';
 import { formatAxisTime } from '@/lib/chart-assets';
-import { moveModule, moveModuleTo, sameOrder, type MarketModuleId } from '@/lib/market-layout';
+import {
+  groupOf,
+  moduleGroup,
+  moduleLayout,
+  moveModule,
+  moveModuleInGroup,
+  moveModuleTo,
+  moveModuleToInGroup,
+  sameOrder,
+  type MarketModuleId,
+  type ModuleGroup,
+  type ModulePlacement,
+} from '@/lib/market-layout';
 import { useElementHeight } from '@/lib/use-element-height';
 import { useInView } from '@/lib/use-in-view';
+import { useMediaQuery } from '@/lib/use-media-query';
 import type { DataPoint, PriceStudies, PriceStudySelection } from '@stackr/charts/core';
 import { DepthChart, PriceChart, RSI_PANE_HEIGHT } from '@stackr/charts/react';
 import type { Chain, Currency, OrderBook } from '@stackr/models';
@@ -234,38 +247,42 @@ export const MODULE_NAMES: Record<MarketModuleId, string> = {
   'stock-to-flow': 'Stock-to-Flow',
 };
 
-/** The module that fills the window beside the side column: candles when the asset has them. */
-export function heroModule(shown: ReadonlySet<MarketModuleId>): MarketModuleId {
-  return shown.has('candles') ? 'candles' : 'price';
+// Literal class names, so the stylesheet carries every placement a layout
+// can produce. Index 0 is unused: grid lines count from 1.
+const COLUMN_START = ['', 'xl:col-start-1', 'xl:col-start-2'];
+const COLUMN_SPAN = ['', 'xl:col-span-1', 'xl:col-span-2'];
+const ROW_START = [
+  '',
+  'xl:row-start-1',
+  'xl:row-start-2',
+  'xl:row-start-3',
+  'xl:row-start-4',
+  'xl:row-start-5',
+  'xl:row-start-6',
+  'xl:row-start-7',
+];
+const ROW_SPAN = ['', 'xl:row-span-1', 'xl:row-span-2', 'xl:row-span-3'];
+
+/** The desktop grid classes for one placement from `moduleLayout`. */
+export function placementClass(place: ModulePlacement | undefined): string {
+  if (!place) return '';
+  return [
+    COLUMN_START[place.column],
+    COLUMN_SPAN[place.columnSpan],
+    ROW_START[place.row],
+    ROW_SPAN[place.rowSpan],
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
-const FULL_WIDTH = 'xl:col-span-2';
-const MAIN_COLUMN = 'xl:col-start-1';
-const SIDE_COLUMN = 'xl:col-start-2';
+/** The xl breakpoint, where the modules leave the single column for the grid. */
+const DESKTOP_QUERY = '(min-width: 80rem)';
 
-/**
- * Desktop grid spans. The grid has two columns, a main one that takes every
- * spare pixel and a slim fixed one, and rows a third of the window. The hero
- * chart fills the main column for the whole window height. The order book and
- * the depth chart stack in the side column, pinned there so a reorder cannot
- * stretch them across the page. Every other module runs the full width below.
- */
-export function moduleSpan(id: MarketModuleId, shown: ReadonlySet<MarketModuleId>): string {
-  if (id === heroModule(shown)) {
-    return `${shown.has('book') ? MAIN_COLUMN : FULL_WIDTH} xl:row-span-3`;
-  }
-  switch (id) {
-    case 'book':
-      return `${SIDE_COLUMN} ${shown.has('depth') ? 'xl:row-span-2' : 'xl:row-span-3'}`;
-    case 'depth':
-      return `${SIDE_COLUMN} xl:row-span-1`;
-    case 'price':
-      return `${FULL_WIDTH} xl:row-span-2`;
-    case 'candles':
-    case 'stock-to-flow':
-      return `${FULL_WIDTH} xl:row-span-3`;
-  }
-}
+const GROUP_NAMES: Record<ModuleGroup, string> = {
+  main: 'among the charts',
+  side: 'in the side column',
+};
 
 interface MarketChartGridProps {
   chart: ChartBodyProps;
@@ -325,6 +342,13 @@ export function MarketChartGrid({
 }: MarketChartGridProps) {
   const [announcement, setAnnouncement] = useState('');
   const visible = order.filter((id) => modules.has(id));
+  // Explicit desktop placements from the order, so the grid shows modules in
+  // the order the user saved instead of packing them into earlier gaps.
+  const layout = moduleLayout(visible);
+  // On the desktop grid the book and depth chart are pinned to the side
+  // column, so a move stays inside its group: a move across groups would
+  // change the saved order and nothing on screen. One column moves freely.
+  const grouped = useMediaQuery(DESKTOP_QUERY);
   const gridRef = useRef<HTMLDivElement>(null);
   // The move button to focus once a keyboard move has re-rendered. Moving a
   // module moves its DOM node, and at either end the pressed button turns
@@ -344,15 +368,23 @@ export function MarketChartGrid({
     setRefocus(null);
   }, [refocus, order]);
 
+  /** The shown modules a move of `id` reorders among. */
+  function scope(id: MarketModuleId): MarketModuleId[] {
+    return grouped ? groupOf(visible, id) : visible;
+  }
+
   function announce(next: MarketModuleId[], id: MarketModuleId) {
-    const position = next.filter((item) => modules.has(item)).indexOf(id) + 1;
-    setAnnouncement(
-      `${MODULE_NAMES[id]} moved to position ${String(position)} of ${String(visible.length)}`
-    );
+    const shown = next.filter((item) => modules.has(item));
+    const among = grouped ? groupOf(shown, id) : shown;
+    const where = `position ${String(among.indexOf(id) + 1)} of ${String(among.length)}`;
+    const group = grouped ? ` ${GROUP_NAMES[moduleGroup(id)]}` : '';
+    setAnnouncement(`${MODULE_NAMES[id]} moved to ${where}${group}`);
   }
 
   function move(id: MarketModuleId, delta: -1 | 1) {
-    const next = moveModule(order, visible, id, delta);
+    const next = grouped
+      ? moveModuleInGroup(order, visible, id, delta)
+      : moveModule(order, visible, id, delta);
     if (sameOrder(next, order)) return;
     onOrderChange(next);
     announce(next, id);
@@ -360,23 +392,22 @@ export function MarketChartGrid({
   }
 
   function drop(dragged: MarketModuleId, target: MarketModuleId) {
-    const next = moveModuleTo(order, visible, dragged, target);
+    const next = grouped
+      ? moveModuleToInGroup(order, visible, dragged, target)
+      : moveModuleTo(order, visible, dragged, target);
     if (sameOrder(next, order)) return;
     onOrderChange(next);
     announce(next, dragged);
-  }
-
-  function span(id: MarketModuleId) {
-    return moduleSpan(id, modules);
   }
 
   function frame(id: MarketModuleId) {
     return {
       id,
       name: MODULE_NAMES[id],
-      className: span(id),
-      position: visible.indexOf(id),
-      count: visible.length,
+      className: placementClass(layout.get(id)),
+      position: scope(id).indexOf(id),
+      count: scope(id).length,
+      dragGroup: grouped ? moduleGroup(id) : 'all',
       onMove: move,
       onDrop: drop,
     };
@@ -489,7 +520,7 @@ export function MarketChartGrid({
       <div
         ref={gridRef}
         data-testid="market-terminal"
-        className="grid min-w-0 grid-cols-1 gap-4 xl:min-h-0 xl:flex-1 xl:auto-rows-[max(14rem,calc((100%-0.75rem)/3))] xl:grid-flow-row-dense xl:grid-cols-[minmax(0,1fr)_20rem] xl:gap-1.5 xl:overflow-y-auto"
+        className="grid min-w-0 grid-cols-1 gap-4 xl:min-h-0 xl:flex-1 xl:auto-rows-[max(14rem,calc((100%-0.75rem)/3))] xl:grid-cols-[minmax(0,1fr)_20rem] xl:gap-1.5 xl:overflow-y-auto"
       >
         {visible.map(renderModule)}
       </div>

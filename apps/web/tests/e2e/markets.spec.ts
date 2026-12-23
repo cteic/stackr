@@ -201,16 +201,27 @@ test('reorders modules from the keyboard and keeps the order after a reload', as
   const modules = page.locator('[data-module]');
   await expect(modules.first()).toHaveAttribute('data-module', 'candles');
 
+  // On a desktop a chart moves among the charts, so the next chart takes the
+  // hero's place and the book and depth chart stay in the side column.
+  const candles = page.locator('[data-module="candles"]');
+  const candlesBefore = await candles.boundingBox();
+  expect(candlesBefore).not.toBeNull();
   const later = page.getByRole('button', { name: 'Move Heikin Ashi later' });
   await later.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('status').filter({ hasText: 'moved' })).toHaveText(
-    'Heikin Ashi moved to position 2 of 5'
+    'Heikin Ashi moved to position 2 of 3 among the charts'
   );
-  const moved = ['book', 'candles', 'depth', 'price', 'stock-to-flow'];
+  const moved = ['price', 'book', 'depth', 'candles', 'stock-to-flow'];
   await expect
     .poll(() => modules.evaluateAll((all) => all.map((m) => m.getAttribute('data-module'))))
     .toEqual(moved);
+  await expect
+    .poll(async () => {
+      const box = await candles.boundingBox();
+      return box !== null && candlesBefore !== null && box.y > candlesBefore.y + 1;
+    })
+    .toBe(true);
 
   // Focus stays on the pressed button, though its module moved in the page.
   await expect(later).toBeFocused();
@@ -243,6 +254,31 @@ test('reorders modules from the keyboard and keeps the order after a reload', as
 
   await page.getByRole('button', { name: 'Reset layout' }).click();
   await expect(modules.first()).toHaveAttribute('data-module', 'candles');
+
+  // The book moves inside the side column: the depth chart takes the top.
+  const book = page.locator('[data-module="book"]');
+  const depth = page.locator('[data-module="depth"]');
+  const bookBefore = await book.boundingBox();
+  expect(bookBefore).not.toBeNull();
+  await expect(page.getByRole('button', { name: 'Move Order book earlier' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Move Order book later' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status').filter({ hasText: 'moved' })).toHaveText(
+    'Order book moved to position 2 of 2 in the side column'
+  );
+  await expect
+    .poll(async () => {
+      const box = await book.boundingBox();
+      return box !== null && bookBefore !== null && Math.abs(box.y - bookBefore.y) > 1;
+    })
+    .toBe(true);
+  const bookAfter = await book.boundingBox();
+  const depthAfter = await depth.boundingBox();
+  expect(bookAfter?.x).toBeCloseTo(bookBefore?.x ?? 0, 0);
+  expect(bookAfter && depthAfter && bookAfter.y >= depthAfter.y + depthAfter.height).toBe(true);
+
+  await page.getByRole('button', { name: 'Reset layout' }).click();
+  await expect.poll(async () => (await book.boundingBox())?.y).toBe(bookBefore?.y);
 });
 
 test('keeps every module and the footer reachable in a short desktop window', async ({ page }) => {
@@ -284,16 +320,66 @@ test('keeps every module and the footer reachable in a short desktop window', as
 
 test('stacks the panels on a phone without sideways scroll', async ({ page }) => {
   await mockCoinGecko(page);
+  await mockKrakenOhlc(page);
+  await page.route('**/api/btc-history', (route) => route.fulfill({ json: mockBtcHistory }));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/market');
   await page.getByRole('button', { name: 'Live' }).click();
   await expect(page.getByText('Order Book · BTC/USD')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Assets' })).toBeHidden();
+
+  // Every module bitcoin supports is on the phone, one under the other.
+  const modules = page.locator('[data-module]');
+  await expect
+    .poll(() => modules.evaluateAll((all) => all.map((m) => m.getAttribute('data-module'))))
+    .toEqual(['candles', 'book', 'depth', 'price', 'stock-to-flow']);
+  const boxes = await modules.evaluateAll((all) =>
+    all.map((m) => {
+      const box = m.getBoundingClientRect();
+      return { top: box.top + window.scrollY, bottom: box.bottom + window.scrollY };
+    })
+  );
+  for (let index = 1; index < boxes.length; index++) {
+    const previous = boxes[index - 1];
+    const current = boxes[index];
+    expect(previous && current && current.top >= previous.bottom - 1, `module ${index}`).toBe(true);
+  }
+
+  // The lazy modules load their charts once scrolled to.
+  await page.getByRole('region', { name: 'Heikin Ashi' }).scrollIntoViewIfNeeded();
+  await expect(page.getByTestId('candle-chart').locator('svg').first()).toBeVisible();
+  await page.getByRole('region', { name: 'Stock-to-Flow' }).scrollIntoViewIfNeeded();
+  await expect(
+    page.getByTestId('stock-to-flow-chart').getByRole('img', { name: /stock-to-flow model/ })
+  ).toBeVisible();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth
     )
   ).toBe(0);
+});
+
+test('moves a module past any other on a phone, where the modules share one column', async ({
+  page,
+}) => {
+  await mockCoinGecko(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/market');
+  const modules = page.locator('[data-module]');
+  await expect(modules.first()).toHaveAttribute('data-module', 'candles');
+
+  // On a desktop the book is first in the side column and cannot move earlier.
+  const earlier = page.getByRole('button', { name: 'Move Order book earlier' });
+  await expect(earlier).toBeEnabled();
+  await earlier.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status').filter({ hasText: 'moved' })).toHaveText(
+    'Order book moved to position 1 of 5'
+  );
+  await expect(modules.first()).toHaveAttribute('data-module', 'book');
+  const book = await modules.nth(0).boundingBox();
+  const candles = await modules.nth(1).boundingBox();
+  expect(book && candles && candles.y >= book.y + book.height - 1).toBe(true);
 });
 
 test('legacy /charts route redirects to the combined markets page', async ({ page }) => {

@@ -133,6 +133,130 @@ export function moveModuleTo(
   return mergeVisible(order, visibleNext);
 }
 
+/** Where a module sits on the desktop grid, in grid lines and spans. */
+export interface ModulePlacement {
+  column: number;
+  columnSpan: number;
+  row: number;
+  rowSpan: number;
+}
+
+/**
+ * The desktop grid has two columns: a main one that takes every spare pixel
+ * and a slim fixed one on the right. Rows are a third of the window.
+ */
+export const GRID_COLUMNS = 2;
+const MAIN_COLUMN = 1;
+const SIDE_COLUMN = 2;
+/** The hero chart, and the side column beside it, fill the window. */
+const HERO_ROWS = 3;
+
+/**
+ * The two groups of the desktop cockpit. The order book and the depth chart
+ * share the slim side column; the charts share the main one. A desktop move
+ * stays inside its group, so every move changes what the user sees.
+ */
+export type ModuleGroup = 'main' | 'side';
+
+export function moduleGroup(id: MarketModuleId): ModuleGroup {
+  return id === 'book' || id === 'depth' ? 'side' : 'main';
+}
+
+/** The shown modules of the group `id` belongs to, in the saved order. */
+export function groupOf(visible: readonly MarketModuleId[], id: MarketModuleId): MarketModuleId[] {
+  const group = moduleGroup(id);
+  return visible.filter((item) => moduleGroup(item) === group);
+}
+
+/**
+ * Rows a module takes below the hero, full width. In the side column the
+ * first module takes its rows here and the last one takes what is left.
+ */
+const MODULE_ROWS: Record<MarketModuleId, number> = {
+  price: 2,
+  book: 2,
+  depth: 1,
+  candles: 3,
+  'stock-to-flow': 3,
+};
+
+/**
+ * The module that fills the main column for the window's height: the first
+ * shown chart in the saved order. With the default order that is the candle
+ * chart, and the price line for an asset with no candles.
+ */
+export function heroModule(visible: readonly MarketModuleId[]): MarketModuleId | undefined {
+  return visible.find((id) => moduleGroup(id) === 'main');
+}
+
+/**
+ * Desktop placements for the shown modules in the user's order. The hero
+ * fills the main column for three rows, or the full width when the side
+ * column is empty. The order book and the depth chart stack beside it in
+ * their saved order, together as tall as the hero. The other charts run the
+ * full width below the hero, in their saved order.
+ */
+export function moduleLayout(
+  visible: readonly MarketModuleId[]
+): ReadonlyMap<MarketModuleId, ModulePlacement> {
+  const placements = new Map<MarketModuleId, ModulePlacement>();
+  const side = visible.filter((id) => moduleGroup(id) === 'side');
+  const [hero, ...below] = visible.filter((id) => moduleGroup(id) === 'main');
+  let row = 1;
+  if (hero) {
+    placements.set(hero, {
+      column: MAIN_COLUMN,
+      columnSpan: side.length > 0 ? 1 : GRID_COLUMNS,
+      row,
+      rowSpan: HERO_ROWS,
+    });
+    let sideRow = row;
+    side.forEach((id, index) => {
+      const rowSpan = index === side.length - 1 ? HERO_ROWS + 1 - sideRow : MODULE_ROWS[id];
+      placements.set(id, { column: SIDE_COLUMN, columnSpan: 1, row: sideRow, rowSpan });
+      sideRow += rowSpan;
+    });
+    row += HERO_ROWS;
+  } else {
+    below.unshift(...side);
+  }
+  for (const id of below) {
+    placements.set(id, {
+      column: MAIN_COLUMN,
+      columnSpan: GRID_COLUMNS,
+      row,
+      rowSpan: MODULE_ROWS[id],
+    });
+    row += MODULE_ROWS[id];
+  }
+  return placements;
+}
+
+/** Swap a shown module with its shown neighbour in the same group. */
+export function moveModuleInGroup(
+  order: readonly MarketModuleId[],
+  visible: readonly MarketModuleId[],
+  id: MarketModuleId,
+  delta: -1 | 1
+): MarketModuleId[] {
+  return moveModule(order, groupOf(visible, id), id, delta);
+}
+
+/**
+ * Put a dragged module in the place of a module of its own group. A drop on
+ * the other group leaves the order alone: the side column is pinned, so the
+ * move could not show.
+ */
+export function moveModuleToInGroup(
+  order: readonly MarketModuleId[],
+  visible: readonly MarketModuleId[],
+  id: MarketModuleId,
+  target: MarketModuleId
+): MarketModuleId[] {
+  if (moduleGroup(id) !== moduleGroup(target)) return [...order];
+  return moveModuleTo(order, groupOf(visible, id), id, target);
+}
+
 /**
  * The cockpit's module order. The server and the first client render use the
  * default; the saved order is applied after mount, so hydration matches.

@@ -21,7 +21,10 @@ export interface CryptoAggregate {
   cryptoTotal: number;
   /** Per-chain fiat value, only chains with a positive value, value-descending. */
   perChain: ChainValue[];
-  /** Value-weighted 24h change across priced positions, or undefined if none. */
+  /**
+   * Value-weighted 24h change across priced positions, or undefined if none,
+   * or if any held position's change is missing.
+   */
   weightedChange?: number;
 }
 
@@ -39,6 +42,7 @@ export function aggregateCryptoPositions(
   const byChain = new Map<Chain, number>();
   let cryptoTotal = 0;
   let changeNumerator = 0;
+  let changeMissing = false;
 
   for (const { chain, quantity } of positions) {
     const price = priceMap.get(chain);
@@ -46,6 +50,7 @@ export function aggregateCryptoPositions(
     const value = quantity * price.fiatPrice;
     cryptoTotal += value;
     changeNumerator += price.change24h * value;
+    if (price.change24hMissing === true && value > 0) changeMissing = true;
     byChain.set(chain, (byChain.get(chain) ?? 0) + value);
   }
 
@@ -57,7 +62,7 @@ export function aggregateCryptoPositions(
   return {
     cryptoTotal,
     perChain,
-    weightedChange: cryptoTotal > 0 ? changeNumerator / cryptoTotal : undefined,
+    weightedChange: cryptoTotal > 0 && !changeMissing ? changeNumerator / cryptoTotal : undefined,
   };
 }
 

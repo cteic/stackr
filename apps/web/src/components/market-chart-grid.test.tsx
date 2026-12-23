@@ -1,9 +1,14 @@
-import { DEFAULT_MODULE_ORDER, supportedModules, type MarketModuleId } from '@/lib/market-layout';
+import {
+  DEFAULT_MODULE_ORDER,
+  moduleLayout,
+  supportedModules,
+  type MarketModuleId,
+} from '@/lib/market-layout';
 import type { OrderBook } from '@stackr/models';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { heroModule, MarketChartGrid, moduleSpan } from './market-chart-grid';
+import { MarketChartGrid, placementClass } from './market-chart-grid';
 
 vi.mock('@stackr/charts/react', () => ({
   PriceChart: () => <div>price chart</div>,
@@ -251,53 +256,140 @@ describe('MarketChartGrid no-op moves', () => {
   });
 });
 
-describe('moduleSpan', () => {
-  const sets: Record<string, MarketModuleId[]> = {
-    stock: ['price'],
-    'no feed': ['price', 'book', 'candles'],
-    'crypto or fund': ['price', 'book', 'depth', 'candles'],
-    bitcoin: ['price', 'book', 'depth', 'candles', 'stock-to-flow'],
-  };
+/** Makes the window match the xl breakpoint for the rest of the test. */
+function asDesktop() {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query === '(min-width: 80rem)',
+    media: query,
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  }));
+}
 
-  function rows(id: MarketModuleId, shown: ReadonlySet<MarketModuleId>) {
-    return Number(/row-span-(\d+)/.exec(moduleSpan(id, shown))?.[1]);
-  }
+describe('MarketChartGrid moves on a desktop', () => {
+  afterEach(() => vi.unstubAllGlobals());
 
-  it('makes the candle chart the hero when the asset has one, else the price line', () => {
-    expect(heroModule(new Set(sets.bitcoin))).toBe('candles');
-    expect(heroModule(new Set(sets.stock))).toBe('price');
+  it('moves a chart among the charts only, so the hero changes', () => {
+    asDesktop();
+    const onOrderChange = vi.fn();
+    renderGrid({ onOrderChange });
+    fireEvent.click(screen.getByRole('button', { name: 'Move Heikin Ashi later' }));
+    expect(onOrderChange).toHaveBeenCalledWith([
+      'price',
+      'book',
+      'depth',
+      'candles',
+      'stock-to-flow',
+    ]);
+    expect(screen.getByRole('status').textContent).toBe(
+      'Heikin Ashi moved to position 2 of 3 among the charts'
+    );
   });
 
-  it.each(Object.entries(sets))('gives the hero the whole window height for a %s', (_, ids) => {
-    const shown = new Set(ids);
-    expect(rows(heroModule(shown), shown)).toBe(3);
+  it('swaps the book and the depth chart inside the side column', () => {
+    asDesktop();
+    const onOrderChange = vi.fn();
+    renderGrid({ onOrderChange });
+    fireEvent.click(screen.getByRole('button', { name: 'Move Order book later' }));
+    expect(onOrderChange).toHaveBeenCalledWith([
+      'candles',
+      'depth',
+      'book',
+      'price',
+      'stock-to-flow',
+    ]);
+    expect(screen.getByRole('status').textContent).toBe(
+      'Order book moved to position 2 of 2 in the side column'
+    );
   });
 
-  it('pins the hero to the main column and the book and depth to the slim one', () => {
-    const shown = new Set(sets.bitcoin);
-    expect(moduleSpan('candles', shown)).toContain('xl:col-start-1');
-    expect(moduleSpan('book', shown)).toContain('xl:col-start-2');
-    expect(moduleSpan('depth', shown)).toContain('xl:col-start-2');
+  it('disables a move with no neighbour in the group', () => {
+    asDesktop();
+    renderGrid();
+    const disabled = (name: string) =>
+      screen.getByRole('button', { name }).hasAttribute('disabled');
+    expect(disabled('Move Order book earlier')).toBe(true);
+    expect(disabled('Move Order book later')).toBe(false);
+    expect(disabled('Move Depth chart earlier')).toBe(false);
+    expect(disabled('Move Depth chart later')).toBe(true);
+    expect(disabled('Move Price chart earlier')).toBe(false);
+    expect(disabled('Move Stock-to-Flow later')).toBe(true);
   });
 
-  it('stacks the book and depth chart to exactly the hero height', () => {
-    const shown = new Set(sets.bitcoin);
-    expect(rows('book', shown) + rows('depth', shown)).toBe(rows('candles', shown));
+  it('ignores a drop on a module of the other group', () => {
+    asDesktop();
+    const onOrderChange = vi.fn();
+    renderGrid({ onOrderChange });
+    fireEvent.drop(screen.getByRole('region', { name: /Price/ }), {
+      dataTransfer: { getData: () => 'depth', types: ['application/x-stackr-module'] },
+    });
+    expect(onOrderChange).not.toHaveBeenCalled();
   });
 
-  it('lets the book take the whole side column when there is no depth chart', () => {
-    const shown = new Set(sets['no feed']);
-    expect(rows('book', shown)).toBe(3);
+  it('shows no drop target for a drag from the other group', () => {
+    asDesktop();
+    renderGrid();
+    const price = screen.getByRole('region', { name: /Price/ });
+    fireEvent.dragOver(price, {
+      dataTransfer: { types: ['application/x-stackr-module', 'application/x-stackr-module-side'] },
+    });
+    expect(price.className).not.toContain('ring-2');
+    fireEvent.dragOver(price, {
+      dataTransfer: { types: ['application/x-stackr-module', 'application/x-stackr-module-main'] },
+    });
+    expect(price.className).toContain('ring-2');
   });
 
-  it('runs the hero the full width when the asset has no order book', () => {
-    const shown = new Set(sets.stock);
-    expect(moduleSpan('price', shown)).toContain('xl:col-span-2');
-  });
-
-  it('runs the price line and the models the full width below the hero', () => {
-    const shown = new Set(sets.bitcoin);
-    expect(moduleSpan('price', shown)).toContain('xl:col-span-2');
-    expect(moduleSpan('stock-to-flow', shown)).toContain('xl:col-span-2');
+  it('reorders a drop on a module of the same group', () => {
+    asDesktop();
+    const onOrderChange = vi.fn();
+    renderGrid({ onOrderChange });
+    fireEvent.drop(screen.getByRole('region', { name: /Stock-to-Flow/ }), {
+      dataTransfer: { getData: () => 'candles', types: ['application/x-stackr-module'] },
+    });
+    expect(onOrderChange).toHaveBeenCalledWith([
+      'price',
+      'book',
+      'depth',
+      'stock-to-flow',
+      'candles',
+    ]);
   });
 });
+
+describe('placementClass', () => {
+  it('places each module on the desktop grid from the layout', () => {
+    expect(placementClass({ column: 2, columnSpan: 1, row: 1, rowSpan: 2 })).toBe(
+      'xl:col-start-2 xl:col-span-1 xl:row-start-1 xl:row-span-2'
+    );
+  });
+
+  it('has a class for every placement the layout can produce', () => {
+    for (const order of permutationsOf([...DEFAULT_MODULE_ORDER])) {
+      for (const place of moduleLayout(order).values()) {
+        expect(placementClass(place).split(' ')).toHaveLength(4);
+      }
+    }
+  });
+
+  it('renders the swapped order book in its new place', () => {
+    const book = () => screen.getByRole('region', { name: /Order Book/ });
+    renderGrid();
+    const before = book().className;
+    expect(before).toContain('xl:col-start-2 xl:col-span-1 xl:row-start-1 xl:row-span-2');
+    cleanup();
+    renderGrid({ order: ['candles', 'depth', 'book', 'price', 'stock-to-flow'] });
+    expect(book().className).toContain('xl:col-start-2 xl:col-span-1 xl:row-start-2 xl:row-span-2');
+  });
+});
+
+function permutationsOf(ids: MarketModuleId[]): MarketModuleId[][] {
+  if (ids.length <= 1) return [ids];
+  return ids.flatMap((id, index) =>
+    permutationsOf([...ids.slice(0, index), ...ids.slice(index + 1)]).map((rest) => [id, ...rest])
+  );
+}

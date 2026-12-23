@@ -15,6 +15,10 @@
       "types": "./dist/safety/index.d.ts",
       "import": "./dist/safety/index.js"
     },
+    "./ramp": {
+      "types": "./dist/ramp/index.d.ts",
+      "import": "./dist/ramp/index.js"
+    },
     "./explain": {
       "types": "./dist/explain/index.d.ts",
       "import": "./dist/explain/index.js"

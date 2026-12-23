@@ -7,6 +7,15 @@ import { useId, useState, type DragEvent, type ReactNode } from 'react';
 /** The drag payload type, so a drop from outside the cockpit is ignored. */
 export const MODULE_DRAG_TYPE = 'application/x-stackr-module';
 
+/**
+ * A second drag type naming the dragged module's group. A drag's data cannot
+ * be read until the drop, but its types can, so a module of another group can
+ * refuse the drag and show no drop target.
+ */
+export function moduleDragGroupType(group: string): string {
+  return `${MODULE_DRAG_TYPE}-${group}`;
+}
+
 interface MarketModuleProps {
   id: MarketModuleId;
   title: ReactNode;
@@ -20,6 +29,9 @@ interface MarketModuleProps {
   bodyClassName?: string;
   /** The body has no padding of its own, for content with its own insets. */
   flush?: boolean;
+  /** Modules accept a drag only from their own group. */
+  dragGroup: string;
+  /** The module's place among the modules it can move between. */
   position: number;
   count: number;
   onMove: (id: MarketModuleId, delta: -1 | 1) => void;
@@ -43,6 +55,7 @@ export function MarketModule({
   className = '',
   bodyClassName = '',
   flush = false,
+  dragGroup,
   position,
   count,
   onMove,
@@ -53,7 +66,7 @@ export function MarketModule({
   const [dropTarget, setDropTarget] = useState(false);
 
   function acceptsDrag(event: DragEvent) {
-    return event.dataTransfer.types.includes(MODULE_DRAG_TYPE);
+    return event.dataTransfer.types.includes(moduleDragGroupType(dragGroup));
   }
 
   return (
@@ -87,6 +100,7 @@ export function MarketModule({
           draggable
           onDragStart={(event) => {
             event.dataTransfer.setData(MODULE_DRAG_TYPE, id);
+            event.dataTransfer.setData(moduleDragGroupType(dragGroup), id);
             event.dataTransfer.effectAllowed = 'move';
           }}
           title={`Drag to move ${name}`}

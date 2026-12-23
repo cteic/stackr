@@ -53,8 +53,14 @@ feature('Tour market data: price quotes', () => {
       expect(pricesFromQuotes([quote('btc', MAX_PRICE_EUR), quote('stx', 0.5)])).not.toBeNull();
     });
     and('a dollar price standing in for a missing euro price is not live', () => {
-      const fallback = { ...quote('btc', 97_000), usdPrice: 97_000 };
+      const fallback = { ...quote('btc', 97_000), usdPrice: 97_000, fiatPriceMissing: true };
       expect(pricesFromQuotes([fallback, quote('stx', 0.5)])).toBeNull();
+    });
+    and('a genuine euro price equal to the dollar price stays live', () => {
+      const equal = { ...quote('btc', 97_000), usdPrice: 97_000 };
+      const prices = pricesFromQuotes([equal, quote('stx', 0.5)]);
+      expect(prices?.source).toBe('live');
+      expect(prices?.btcMicroEur).toBe(97_000_000_000);
     });
     and('a change the source never sent is not shown as a live 0%', () => {
       const missing = { ...quote('btc', 90_000, 0), change24hMissing: true };

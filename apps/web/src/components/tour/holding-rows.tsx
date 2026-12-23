@@ -38,7 +38,7 @@ export function HoldingRows({ holdings }: { holdings: readonly TourHolding[] }) 
                 </span>
               </span>
               <span className="ml-4 hidden items-center gap-4 md:flex">
-                <Sparkline series={shape[holding.asset]} up={(holding.changePercent ?? 0) >= 0} />
+                <Sparkline series={shape[holding.asset]} changePercent={holding.changePercent} />
                 <Change percent={holding.changePercent} />
               </span>
               <span className="ml-auto min-w-0 text-right">
