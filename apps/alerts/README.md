@@ -20,6 +20,15 @@ rollout to validate new Stacks watch addresses. Existing malformed addresses
 are counted as failures and do not consume position claim slots. The 0004
 constraint does not revalidate existing rows.
 
+Apply `0006_push_endpoint_and_row_caps.sql` before or with the Worker release
+that checks push endpoints. It limits a push endpoint to `https` on a browser
+vendor's push service and caps rows per user: 100 watched wallets, 600 alert
+subscriptions and 10 push subscriptions. The Worker holds the same host list in
+`src/webpush/endpoint.ts` and makes no request to any other endpoint, so the two
+can ship in either order. The constraint does not revalidate existing rows, and
+the caps apply to new inserts only. `supabase/tests/push_endpoint_and_row_caps.sql`
+covers both on a clean local database.
+
 ## First deploy
 
 ```bash

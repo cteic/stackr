@@ -1,10 +1,13 @@
 import { WalletLinkSession, type LinkTransport } from '@stackr/wallet-link';
+import * as LocalAuthentication from 'expo-local-authentication';
 import { useSyncExternalStore } from 'react';
+import { Platform } from 'react-native';
 
+import { authenticateForReveal } from './device-auth';
 import { readLinkConfig } from './link-config';
 import { createLinkSessionStore, type LinkSessionState } from './link-session-store';
 import { createLinkSignBridge, type LinkSignBridge } from './link-sign-bridge';
-import { executeSign } from './link-signing';
+import { executeSignWithDeviceAuth } from './link-signing';
 import { getSigner } from './local-wallet-singleton';
 
 /**
@@ -14,7 +17,15 @@ import { getSigner } from './local-wallet-singleton';
  * stays out of the startup path.
  */
 
-const bridge: LinkSignBridge = createLinkSignBridge((request) => executeSign(getSigner(), request));
+const SIGN_AUTH_PROMPT = 'Confirm it is you to sign';
+
+const bridge: LinkSignBridge = createLinkSignBridge((request) =>
+  executeSignWithDeviceAuth({
+    signer: getSigner(),
+    request,
+    authenticate: () => authenticateForReveal(LocalAuthentication, Platform.OS, SIGN_AUTH_PROMPT),
+  })
+);
 
 export function getLinkSignBridge(): LinkSignBridge {
   return bridge;

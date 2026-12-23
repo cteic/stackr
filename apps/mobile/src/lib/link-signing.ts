@@ -1,6 +1,7 @@
 import type { SignResult, WalletSignRequest } from '@stackr/wallet-link';
 
 import type { Signer } from './contracts/signer';
+import type { RevealAuthResult } from './device-auth';
 
 /**
  * Executes an approved Stackr Link sign request against the on-device signer.
@@ -53,6 +54,33 @@ export async function executeSign(signer: Signer, request: WalletSignRequest): P
     // Never leak signer internals into the channel.
     return { status: 'rejected', reason: 'signer error' };
   }
+}
+
+/**
+ * Sign an approved Stackr Link request only after the device passcode or
+ * biometric check passes, the same gate Send and the phrase reveal use. A tap
+ * on Approve is not enough: the phone may be unlocked in someone else's hand.
+ * A failed check, or a device with no lock to check against, signs nothing
+ * and tells the paired side why.
+ */
+export async function executeSignWithDeviceAuth(params: {
+  signer: Signer;
+  request: WalletSignRequest;
+  authenticate: () => Promise<RevealAuthResult>;
+}): Promise<SignResult> {
+  let auth: RevealAuthResult;
+  try {
+    auth = await params.authenticate();
+  } catch {
+    auth = 'failed';
+  }
+  if (auth === 'unavailable') {
+    return { status: 'rejected', reason: 'a device passcode or biometric lock is needed to sign' };
+  }
+  if (auth !== 'passed') {
+    return { status: 'rejected', reason: 'device authentication was not confirmed' };
+  }
+  return executeSign(params.signer, params.request);
 }
 
 const DISPLAY_LIMIT = 2_000;

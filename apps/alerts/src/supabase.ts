@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import type { AlertState, RiskBand } from './types.js';
 import { RiskBandSchema } from './types.js';
+import { MAX_PUSH_SUBSCRIPTIONS_PER_USER } from './webpush/endpoint.js';
 
 /**
  * Service-role access to the Supabase REST interface. The service-role key
@@ -183,13 +184,21 @@ export async function fetchPushSubscriptions(
   const data = await request(
     config,
     'GET',
-    `push_subscriptions?select=id,user_id,endpoint,p256dh,auth_key&platform=eq.web&${filter}`
+    `push_subscriptions?select=id,user_id,endpoint,p256dh,auth_key&platform=eq.web&${filter}&order=created_at.desc`
   );
-  const rows = parseRows(data, PushSubscriptionRowSchema, 'push_subscriptions', (row) => {
+  const parsed = parseRows(data, PushSubscriptionRowSchema, 'push_subscriptions', (row) => {
     const owner = PushSubscriptionOwnerSchema.safeParse(row);
     if (owner.success) {
       rejectedUserIds.add(owner.data.user_id);
     }
+  });
+  // One user's rows cannot take more than their share of a sweep's deliveries:
+  // the newest few are used and the rest are left alone.
+  const perUser = new Map<string, number>();
+  const rows = parsed.filter((row) => {
+    const used = perUser.get(row.user_id) ?? 0;
+    perUser.set(row.user_id, used + 1);
+    return used < MAX_PUSH_SUBSCRIPTIONS_PER_USER;
   });
   return { rows, rejectedUserIds };
 }
