@@ -171,7 +171,7 @@ function moduleNames() {
 describe('MarketChartGrid modules', () => {
   it('shows every module bitcoin supports, at once, in the given order', () => {
     renderGrid();
-    expect(moduleNames()).toEqual(['price', 'book', 'depth', 'candles', 'stock-to-flow']);
+    expect(moduleNames()).toEqual(['candles', 'book', 'depth', 'price', 'stock-to-flow']);
     expect(screen.queryByRole('group', { name: 'Chart view' })).toBeNull();
     for (const name of [/Price/, /Order Book/, /Depth Chart/, 'Heikin Ashi', 'Stock-to-Flow'])
       expect(screen.getByRole('region', { name })).toBeTruthy();
@@ -192,19 +192,19 @@ describe('MarketChartGrid modules', () => {
   it('moves a module with the keyboard buttons and announces where it went', () => {
     const onOrderChange = vi.fn();
     renderGrid({ onOrderChange });
-    expect(screen.getByRole('button', { name: 'Move Price chart earlier' })).toHaveProperty(
+    expect(screen.getByRole('button', { name: 'Move Heikin Ashi earlier' })).toHaveProperty(
       'disabled',
       true
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Move Price chart later' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Move Heikin Ashi later' }));
     expect(onOrderChange).toHaveBeenCalledWith([
       'book',
-      'price',
-      'depth',
       'candles',
+      'depth',
+      'price',
       'stock-to-flow',
     ]);
-    expect(screen.getByRole('status').textContent).toBe('Price chart moved to position 2 of 5');
+    expect(screen.getByRole('status').textContent).toBe('Heikin Ashi moved to position 2 of 5');
   });
 
   it('skips modules the asset does not show when moving', () => {
@@ -246,20 +246,125 @@ describe('MarketChartGrid no-op moves', () => {
       dataTransfer: { getData: () => 'depth', types: ['application/x-stackr-module'] },
     });
     expect(onOrderChange).toHaveBeenCalledWith([
+      'candles',
+      'book',
+      'price',
       'depth',
+      'stock-to-flow',
+    ]);
+    expect(screen.getByRole('status').textContent).toBe('Depth chart moved to position 4 of 5');
+  });
+});
+
+/** Makes the window match the xl breakpoint for the rest of the test. */
+function asDesktop() {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query === '(min-width: 80rem)',
+    media: query,
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  }));
+}
+
+describe('MarketChartGrid moves on a desktop', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('moves a chart among the charts only, so the hero changes', () => {
+    asDesktop();
+    const onOrderChange = vi.fn();
+    renderGrid({ onOrderChange });
+    fireEvent.click(screen.getByRole('button', { name: 'Move Heikin Ashi later' }));
+    expect(onOrderChange).toHaveBeenCalledWith([
       'price',
       'book',
+      'depth',
       'candles',
       'stock-to-flow',
     ]);
-    expect(screen.getByRole('status').textContent).toBe('Depth chart moved to position 1 of 5');
+    expect(screen.getByRole('status').textContent).toBe(
+      'Heikin Ashi moved to position 2 of 3 among the charts'
+    );
+  });
+
+  it('swaps the book and the depth chart inside the side column', () => {
+    asDesktop();
+    const onOrderChange = vi.fn();
+    renderGrid({ onOrderChange });
+    fireEvent.click(screen.getByRole('button', { name: 'Move Order book later' }));
+    expect(onOrderChange).toHaveBeenCalledWith([
+      'candles',
+      'depth',
+      'book',
+      'price',
+      'stock-to-flow',
+    ]);
+    expect(screen.getByRole('status').textContent).toBe(
+      'Order book moved to position 2 of 2 in the side column'
+    );
+  });
+
+  it('disables a move with no neighbour in the group', () => {
+    asDesktop();
+    renderGrid();
+    const disabled = (name: string) =>
+      screen.getByRole('button', { name }).hasAttribute('disabled');
+    expect(disabled('Move Order book earlier')).toBe(true);
+    expect(disabled('Move Order book later')).toBe(false);
+    expect(disabled('Move Depth chart earlier')).toBe(false);
+    expect(disabled('Move Depth chart later')).toBe(true);
+    expect(disabled('Move Price chart earlier')).toBe(false);
+    expect(disabled('Move Stock-to-Flow later')).toBe(true);
+  });
+
+  it('ignores a drop on a module of the other group', () => {
+    asDesktop();
+    const onOrderChange = vi.fn();
+    renderGrid({ onOrderChange });
+    fireEvent.drop(screen.getByRole('region', { name: /Price/ }), {
+      dataTransfer: { getData: () => 'depth', types: ['application/x-stackr-module'] },
+    });
+    expect(onOrderChange).not.toHaveBeenCalled();
+  });
+
+  it('shows no drop target for a drag from the other group', () => {
+    asDesktop();
+    renderGrid();
+    const price = screen.getByRole('region', { name: /Price/ });
+    fireEvent.dragOver(price, {
+      dataTransfer: { types: ['application/x-stackr-module', 'application/x-stackr-module-side'] },
+    });
+    expect(price.className).not.toContain('ring-2');
+    fireEvent.dragOver(price, {
+      dataTransfer: { types: ['application/x-stackr-module', 'application/x-stackr-module-main'] },
+    });
+    expect(price.className).toContain('ring-2');
+  });
+
+  it('reorders a drop on a module of the same group', () => {
+    asDesktop();
+    const onOrderChange = vi.fn();
+    renderGrid({ onOrderChange });
+    fireEvent.drop(screen.getByRole('region', { name: /Stock-to-Flow/ }), {
+      dataTransfer: { getData: () => 'candles', types: ['application/x-stackr-module'] },
+    });
+    expect(onOrderChange).toHaveBeenCalledWith([
+      'price',
+      'book',
+      'depth',
+      'stock-to-flow',
+      'candles',
+    ]);
   });
 });
 
 describe('placementClass', () => {
   it('places each module on the desktop grid from the layout', () => {
-    expect(placementClass({ column: 10, columnSpan: 3, row: 1, rowSpan: 3 })).toBe(
-      'xl:col-start-10 xl:col-span-3 xl:row-start-1 xl:row-span-3'
+    expect(placementClass({ column: 2, columnSpan: 1, row: 1, rowSpan: 2 })).toBe(
+      'xl:col-start-2 xl:col-span-1 xl:row-start-1 xl:row-span-2'
     );
   });
 
@@ -271,15 +376,14 @@ describe('placementClass', () => {
     }
   });
 
-  it('renders the moved order book in its new place', () => {
+  it('renders the swapped order book in its new place', () => {
     const book = () => screen.getByRole('region', { name: /Order Book/ });
     renderGrid();
     const before = book().className;
-    expect(before).toContain('xl:col-start-10 xl:col-span-3 xl:row-start-1 xl:row-span-3');
+    expect(before).toContain('xl:col-start-2 xl:col-span-1 xl:row-start-1 xl:row-span-2');
     cleanup();
-    renderGrid({ order: ['price', 'depth', 'book', 'candles', 'stock-to-flow'] });
-    expect(book().className).not.toBe(before);
-    expect(book().className).toContain('xl:col-start-1 xl:col-span-3 xl:row-start-4');
+    renderGrid({ order: ['candles', 'depth', 'book', 'price', 'stock-to-flow'] });
+    expect(book().className).toContain('xl:col-start-2 xl:col-span-1 xl:row-start-2 xl:row-span-2');
   });
 });
 

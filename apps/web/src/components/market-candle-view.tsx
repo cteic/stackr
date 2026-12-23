@@ -9,6 +9,7 @@ import {
   tokenizedCandleChartTitle,
   VISIBLE_CANDLES,
 } from '@/lib/chart-views';
+import { useElementHeight } from '@/lib/use-element-height';
 import type { Candle, CandleInterval, Chain } from '@stackr/models';
 import { useOhlc, useTokenizedOhlc } from '@stackr/queries';
 import { formatFiat } from '@stackr/services';
@@ -17,7 +18,10 @@ import { useState } from 'react';
 
 import { TradingChart } from '@cteic/charts/react';
 
+/** The chart's height where the page scrolls, and until its slot is measured. */
 const CHART_HEIGHT = 600;
+/** A short desktop window never squeezes the chart and its three panes below this. */
+const MIN_CHART_HEIGHT = 360;
 /** Up and down follow the theme's semantic colours, like the change figures beside the chart. */
 const RISING_COLOR = 'var(--color-success)';
 const FALLING_COLOR = 'var(--color-destructive)';
@@ -34,6 +38,8 @@ interface CandleChartBodyProps {
   candles: Candle[];
   interval: CandleInterval;
   title: string;
+  /** The chart's drawn height in pixels. */
+  height?: number;
 }
 
 export function CandleChartBody({
@@ -43,13 +49,14 @@ export function CandleChartBody({
   candles,
   interval,
   title,
+  height = CHART_HEIGHT,
 }: CandleChartBodyProps) {
   if (isLoading) {
-    return <Skeleton width="100%" height={CHART_HEIGHT} />;
+    return <Skeleton width="100%" height={height} />;
   }
   if (isError) {
     return (
-      <div className="flex h-[600px] flex-col items-center justify-center gap-3 px-4">
+      <div className="flex flex-col items-center justify-center gap-3 px-4" style={{ height }}>
         <Callout variant="error" className="w-full">
           Couldn&apos;t load candles. The data source failed to respond.
         </Callout>
@@ -61,7 +68,10 @@ export function CandleChartBody({
   }
   if (!hasEnoughCandleHistory(candles.length)) {
     return (
-      <div className="flex h-[600px] items-center justify-center text-sm text-muted-foreground">
+      <div
+        className="flex items-center justify-center text-sm text-muted-foreground"
+        style={{ height }}
+      >
         Not enough candle history for this interval.
       </div>
     );
@@ -75,7 +85,7 @@ export function CandleChartBody({
       title={title}
       initialVisibleCount={VISIBLE_CANDLES}
       paneHeight={PANE_HEIGHT}
-      height={CHART_HEIGHT}
+      height={height}
       formatValue={formatUsd}
       formatTime={(ms) => formatCandleAxisTime(ms, interval)}
       formatCrosshairTime={formatCrosshairTime}
@@ -102,6 +112,9 @@ interface MarketCandleViewProps {
  * Heikin Ashi candles with Bollinger Bands, Volume, Awesome Oscillator and
  * RSI 14, powered by Kraken's public USD OHLC feed for both native chains and
  * Kraken tokenized equities/ETFs.
+ *
+ * On a wide screen the chart fills whatever height its module has and is
+ * redrawn as the window grows. Elsewhere it keeps a fixed height.
  */
 export function MarketCandleView({ chain, tokenizedSymbol }: MarketCandleViewProps) {
   const [interval, setInterval] = useState<CandleInterval>('1d');
@@ -117,19 +130,32 @@ export function MarketCandleView({ chain, tokenizedSymbol }: MarketCandleViewPro
     ? tokenizedCandleChartTitle(tokenizedSymbol)
     : candleChartTitle(chain ?? 'btc');
 
+  const [slot, setSlot] = useState<HTMLDivElement | null>(null);
+  const measured = useElementHeight(slot);
+  const height = Math.max(MIN_CHART_HEIGHT, measured ?? CHART_HEIGHT);
+
   return (
-    <div data-testid="candle-chart" className="w-full">
+    <div data-testid="candle-chart" className="flex w-full flex-col xl:min-h-0 xl:flex-1">
       <CandleIntervalControls interval={interval} onChange={setInterval} />
-      <CandleChartBody
-        isLoading={query.isLoading}
-        isError={query.isError}
-        onRetry={() => {
-          void query.refetch();
-        }}
-        candles={query.data ?? []}
-        interval={interval}
-        title={title}
-      />
+      <div
+        ref={setSlot}
+        data-testid="candle-chart-slot"
+        className="relative h-[600px] xl:h-auto xl:min-h-[360px] xl:flex-1"
+      >
+        <div className="absolute inset-0">
+          <CandleChartBody
+            isLoading={query.isLoading}
+            isError={query.isError}
+            onRetry={() => {
+              void query.refetch();
+            }}
+            candles={query.data ?? []}
+            interval={interval}
+            title={title}
+            height={height}
+          />
+        </div>
+      </div>
       <ChartHelp />
     </div>
   );

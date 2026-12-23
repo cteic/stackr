@@ -4,10 +4,14 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   DEFAULT_MODULE_ORDER,
   GRID_COLUMNS,
+  heroModule,
   MODULE_ORDER_STORAGE_KEY,
+  moduleGroup,
   moduleLayout,
   moveModule,
+  moveModuleInGroup,
   moveModuleTo,
+  moveModuleToInGroup,
   parseModuleOrder,
   readModuleOrder,
   supportedModules,
@@ -27,8 +31,8 @@ describe('parseModuleOrder', () => {
     expect(parseModuleOrder(['book', 'chat', 'book', 7, 'price'])).toEqual([
       'book',
       'price',
-      'depth',
       'candles',
+      'depth',
       'stock-to-flow',
     ]);
   });
@@ -99,7 +103,7 @@ describe('moving modules', () => {
   });
 
   it('leaves the order alone for a move past either end', () => {
-    expect(moveModule(DEFAULT_MODULE_ORDER, DEFAULT_MODULE_ORDER, 'price', -1)).toEqual(
+    expect(moveModule(DEFAULT_MODULE_ORDER, DEFAULT_MODULE_ORDER, 'candles', -1)).toEqual(
       DEFAULT_MODULE_ORDER
     );
   });
@@ -120,14 +124,66 @@ describe('moduleLayout', () => {
     );
   }
 
-  it('keeps the default desktop layout: price large, book beside it, depth under price', () => {
-    const layout = moduleLayout(DEFAULT_MODULE_ORDER);
+  const MAIN = { column: 1, columnSpan: 1 };
+  const SIDE = { column: 2, columnSpan: 1 };
+  const FULL = { column: 1, columnSpan: 2 };
+
+  it('makes the candles the hero, with the book over the depth chart beside them', () => {
+    expect(Object.fromEntries(moduleLayout(DEFAULT_MODULE_ORDER))).toEqual({
+      candles: { ...MAIN, row: 1, rowSpan: 3 },
+      book: { ...SIDE, row: 1, rowSpan: 2 },
+      depth: { ...SIDE, row: 3, rowSpan: 1 },
+      price: { ...FULL, row: 4, rowSpan: 2 },
+      'stock-to-flow': { ...FULL, row: 6, rowSpan: 3 },
+    });
+  });
+
+  it('makes the first chart in the saved order the hero and runs the rest below', () => {
+    const layout = moduleLayout(['price', 'book', 'depth', 'stock-to-flow', 'candles']);
     expect(Object.fromEntries(layout)).toEqual({
-      price: { column: 1, columnSpan: 9, row: 1, rowSpan: 2 },
-      book: { column: 10, columnSpan: 3, row: 1, rowSpan: 3 },
-      depth: { column: 1, columnSpan: 9, row: 3, rowSpan: 1 },
-      candles: { column: 1, columnSpan: 6, row: 4, rowSpan: 3 },
-      'stock-to-flow': { column: 7, columnSpan: 6, row: 4, rowSpan: 3 },
+      price: { ...MAIN, row: 1, rowSpan: 3 },
+      book: { ...SIDE, row: 1, rowSpan: 2 },
+      depth: { ...SIDE, row: 3, rowSpan: 1 },
+      'stock-to-flow': { ...FULL, row: 4, rowSpan: 3 },
+      candles: { ...FULL, row: 7, rowSpan: 3 },
+    });
+  });
+
+  it('puts the depth chart on top when it comes before the book', () => {
+    const layout = moduleLayout(['candles', 'depth', 'book', 'price', 'stock-to-flow']);
+    expect(layout.get('depth')).toEqual({ ...SIDE, row: 1, rowSpan: 1 });
+    expect(layout.get('book')).toEqual({ ...SIDE, row: 2, rowSpan: 2 });
+    expect(layout.get('candles')).toEqual({ ...MAIN, row: 1, rowSpan: 3 });
+  });
+
+  it('keeps the side column pinned wherever the book and depth chart sit in the order', () => {
+    const layout = moduleLayout(['price', 'stock-to-flow', 'candles', 'depth', 'book']);
+    expect(layout.get('depth')).toEqual({ ...SIDE, row: 1, rowSpan: 1 });
+    expect(layout.get('book')).toEqual({ ...SIDE, row: 2, rowSpan: 2 });
+    expect(layout.get('price')).toEqual({ ...MAIN, row: 1, rowSpan: 3 });
+  });
+
+  it('runs the hero the full width when there is no book', () => {
+    expect(Object.fromEntries(moduleLayout(['candles', 'price']))).toEqual({
+      candles: { ...FULL, row: 1, rowSpan: 3 },
+      price: { ...FULL, row: 4, rowSpan: 2 },
+    });
+  });
+
+  it('gives a lone book the whole side column', () => {
+    const layout = moduleLayout(['candles', 'book', 'price']);
+    expect(layout.get('book')).toEqual({ ...SIDE, row: 1, rowSpan: 3 });
+  });
+
+  it('makes the price line the hero for an asset with no candles', () => {
+    const order = ['book', 'depth', 'price'] satisfies MarketModuleId[];
+    expect(heroModule(order)).toBe('price');
+    expect(moduleLayout(order).get('price')).toEqual({ ...MAIN, row: 1, rowSpan: 3 });
+  });
+
+  it('gives a lone module the whole window', () => {
+    expect(Object.fromEntries(moduleLayout(['price']))).toEqual({
+      price: { ...FULL, row: 1, rowSpan: 3 },
     });
   });
 
@@ -155,25 +211,97 @@ describe('moduleLayout', () => {
     }
   );
 
-  it.each(Object.entries(sets))('reads in the saved order, in every order, for a %s', (_, ids) => {
-    for (const order of permutations(ids)) {
-      const layout = moduleLayout(order);
-      const reading = [...order].sort((a, b) => {
-        const first = layout.get(a);
-        const second = layout.get(b);
-        if (!first || !second) throw new Error('a module has no place');
-        return first.row - second.row || first.column - second.column;
-      });
-      expect(reading).toEqual(order);
+  it.each(Object.entries(sets))(
+    'reads each group in the saved order, in every order, for a %s',
+    (_, ids) => {
+      for (const order of permutations(ids)) {
+        const layout = moduleLayout(order);
+        for (const group of ['main', 'side']) {
+          const members = order.filter((id) => moduleGroup(id) === group);
+          const reading = [...members].sort((a, b) => {
+            const first = layout.get(a);
+            const second = layout.get(b);
+            if (!first || !second) throw new Error('a module has no place');
+            return first.row - second.row || first.column - second.column;
+          });
+          expect(reading).toEqual(members);
+        }
+      }
     }
+  );
+
+  it.each(Object.entries(sets))(
+    'changes the screen with every move a desktop allows, in every order, for a %s',
+    (_, ids) => {
+      const deltas: (-1 | 1)[] = [-1, 1];
+      for (const order of permutations(ids)) {
+        const before = JSON.stringify([...moduleLayout(order)]);
+        for (const id of order) {
+          for (const delta of deltas) {
+            const next = moveModuleInGroup(order, order, id, delta);
+            if (next.join() === order.join()) continue;
+            expect(
+              JSON.stringify([...moduleLayout(next)]),
+              `${order.join()} ${id} ${delta}`
+            ).not.toBe(before);
+          }
+        }
+      }
+    }
+  );
+});
+
+describe('moving within a group', () => {
+  it('swaps the hero with the next chart, skipping the side column', () => {
+    expect(moveModuleInGroup(DEFAULT_MODULE_ORDER, DEFAULT_MODULE_ORDER, 'candles', 1)).toEqual([
+      'price',
+      'book',
+      'depth',
+      'candles',
+      'stock-to-flow',
+    ]);
   });
 
-  it('moves the order book on screen when it moves later from the default', () => {
-    const before = moduleLayout(DEFAULT_MODULE_ORDER).get('book');
-    const after = moduleLayout(moveModule(DEFAULT_MODULE_ORDER, DEFAULT_MODULE_ORDER, 'book', 1));
-    expect(after.get('book')).not.toEqual(before);
-    expect(after.get('price')).toEqual({ column: 1, columnSpan: 12, row: 1, rowSpan: 2 });
-    expect(after.get('depth')).toEqual({ column: 1, columnSpan: 12, row: 3, rowSpan: 1 });
-    expect(after.get('book')).toEqual({ column: 1, columnSpan: 3, row: 4, rowSpan: 3 });
+  it('swaps the book and the depth chart', () => {
+    expect(moveModuleInGroup(DEFAULT_MODULE_ORDER, DEFAULT_MODULE_ORDER, 'book', 1)).toEqual([
+      'candles',
+      'depth',
+      'book',
+      'price',
+      'stock-to-flow',
+    ]);
+  });
+
+  it('leaves the order alone with no neighbour in the group', () => {
+    expect(moveModuleInGroup(DEFAULT_MODULE_ORDER, DEFAULT_MODULE_ORDER, 'depth', 1)).toEqual(
+      DEFAULT_MODULE_ORDER
+    );
+    expect(moveModuleInGroup(DEFAULT_MODULE_ORDER, DEFAULT_MODULE_ORDER, 'book', -1)).toEqual(
+      DEFAULT_MODULE_ORDER
+    );
+  });
+
+  it('skips hidden modules of the group', () => {
+    const order = ['candles', 'book', 'depth', 'stock-to-flow', 'price'] satisfies MarketModuleId[];
+    const visible = ['candles', 'book', 'depth', 'price'] satisfies MarketModuleId[];
+    expect(moveModuleInGroup(order, visible, 'candles', 1)).toEqual([
+      'price',
+      'book',
+      'depth',
+      'stock-to-flow',
+      'candles',
+    ]);
+  });
+
+  it('drops a module onto one of its own group', () => {
+    expect(
+      moveModuleToInGroup(DEFAULT_MODULE_ORDER, DEFAULT_MODULE_ORDER, 'stock-to-flow', 'candles')
+    ).toEqual(['stock-to-flow', 'book', 'depth', 'candles', 'price']);
+  });
+
+  it('ignores a drop onto the other group', () => {
+    expect(
+      moveModuleToInGroup(DEFAULT_MODULE_ORDER, DEFAULT_MODULE_ORDER, 'book', 'candles')
+    ).toEqual(DEFAULT_MODULE_ORDER);
   });
 });

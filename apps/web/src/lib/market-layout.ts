@@ -6,16 +6,21 @@ import { availableChartViews } from './chart-views';
 /** The panels of the markets cockpit, each drawn as its own module. */
 export type MarketModuleId = 'price' | 'book' | 'depth' | 'candles' | 'stock-to-flow';
 
-/** Reads like a trading desk: the price chart first, the book beside it. */
+/**
+ * Reads like a trading desk: the candle chart first, with the book and the
+ * depth chart in a slim column beside it. The price line and the models follow.
+ */
 export const DEFAULT_MODULE_ORDER: readonly MarketModuleId[] = [
-  'price',
+  'candles',
   'book',
   'depth',
-  'candles',
+  'price',
   'stock-to-flow',
 ];
 
-export const MODULE_ORDER_STORAGE_KEY = 'stackr.market-layout.v1';
+// v2: the default order changed with the trading layout. An order saved under
+// v1 put the price line first, which would push the candle chart off screen.
+export const MODULE_ORDER_STORAGE_KEY = 'stackr.market-layout.v2';
 
 export function isMarketModuleId(value: unknown): value is MarketModuleId {
   return DEFAULT_MODULE_ORDER.some((id) => id === value);
@@ -136,89 +141,120 @@ export interface ModulePlacement {
   rowSpan: number;
 }
 
-/** The desktop grid is twelve columns; a band of modules is three rows tall. */
-export const GRID_COLUMNS = 12;
-const BAND_ROWS = 3;
+/**
+ * The desktop grid has two columns: a main one that takes every spare pixel
+ * and a slim fixed one on the right. Rows are a third of the window.
+ */
+export const GRID_COLUMNS = 2;
+const MAIN_COLUMN = 1;
+const SIDE_COLUMN = 2;
+/** The hero chart, and the side column beside it, fill the window. */
+const HERO_ROWS = 3;
 
-const NATURAL_WIDTH: Record<MarketModuleId, number> = {
-  price: 9,
-  book: 3,
-  depth: 9,
-  candles: 6,
-  'stock-to-flow': 6,
+/**
+ * The two groups of the desktop cockpit. The order book and the depth chart
+ * share the slim side column; the charts share the main one. A desktop move
+ * stays inside its group, so every move changes what the user sees.
+ */
+export type ModuleGroup = 'main' | 'side';
+
+export function moduleGroup(id: MarketModuleId): ModuleGroup {
+  return id === 'book' || id === 'depth' ? 'side' : 'main';
+}
+
+/** The shown modules of the group `id` belongs to, in the saved order. */
+export function groupOf(visible: readonly MarketModuleId[], id: MarketModuleId): MarketModuleId[] {
+  const group = moduleGroup(id);
+  return visible.filter((item) => moduleGroup(item) === group);
+}
+
+/**
+ * Rows a module takes below the hero, full width. In the side column the
+ * first module takes its rows here and the last one takes what is left.
+ */
+const MODULE_ROWS: Record<MarketModuleId, number> = {
+  price: 2,
+  book: 2,
+  depth: 1,
+  candles: 3,
+  'stock-to-flow': 3,
 };
 
-/** Which module in a band widens to fill the columns its neighbours leave. */
-const STRETCH_ORDER: readonly MarketModuleId[] = [
-  'price',
-  'candles',
-  'stock-to-flow',
-  'depth',
-  'book',
-];
-
-interface Band {
-  ids: MarketModuleId[];
-  /** The depth chart sits under the price chart, which closes the band. */
-  stacked: boolean;
-}
-
 /**
- * Split the shown modules, in order, into bands that fit across the grid. A
- * depth chart that follows the price chart in the same band goes under it,
- * and nothing follows it in that band, so the band still reads in order.
+ * The module that fills the main column for the window's height: the first
+ * shown chart in the saved order. With the default order that is the candle
+ * chart, and the price line for an asset with no candles.
  */
-function bands(visible: readonly MarketModuleId[]): Band[] {
-  const result: Band[] = [];
-  let current: Band | null = null;
-  let width = 0;
-  for (const id of visible) {
-    if (current && !current.stacked && id === 'depth' && current.ids.includes('price')) {
-      current.ids.push(id);
-      current.stacked = true;
-      continue;
-    }
-    if (!current || current.stacked || width + NATURAL_WIDTH[id] > GRID_COLUMNS) {
-      current = { ids: [], stacked: false };
-      result.push(current);
-      width = 0;
-    }
-    current.ids.push(id);
-    width += NATURAL_WIDTH[id];
-  }
-  return result;
+export function heroModule(visible: readonly MarketModuleId[]): MarketModuleId | undefined {
+  return visible.find((id) => moduleGroup(id) === 'main');
 }
 
 /**
- * Desktop placements for the shown modules in the user's order. Bands fill
- * the grid top to bottom and each band fills its row left to right, so the
- * modules read in the saved order and leave no empty cells. The default
- * order puts the price chart large, the book beside it at full height and
- * the depth chart under the price chart.
+ * Desktop placements for the shown modules in the user's order. The hero
+ * fills the main column for three rows, or the full width when the side
+ * column is empty. The order book and the depth chart stack beside it in
+ * their saved order, together as tall as the hero. The other charts run the
+ * full width below the hero, in their saved order.
  */
 export function moduleLayout(
   visible: readonly MarketModuleId[]
 ): ReadonlyMap<MarketModuleId, ModulePlacement> {
   const placements = new Map<MarketModuleId, ModulePlacement>();
+  const side = visible.filter((id) => moduleGroup(id) === 'side');
+  const [hero, ...below] = visible.filter((id) => moduleGroup(id) === 'main');
   let row = 1;
-  for (const band of bands(visible)) {
-    const across = band.ids.filter((id) => !(band.stacked && id === 'depth'));
-    const used = across.reduce((sum, id) => sum + NATURAL_WIDTH[id], 0);
-    const stretch = STRETCH_ORDER.find((id) => across.includes(id));
-    const height = across.length === 1 && across[0] === 'depth' ? 1 : BAND_ROWS;
-    let column = 1;
-    for (const id of across) {
-      const columnSpan = NATURAL_WIDTH[id] + (id === stretch ? GRID_COLUMNS - used : 0);
-      const underPrice = id === 'price' && band.stacked;
-      placements.set(id, { column, columnSpan, row, rowSpan: underPrice ? height - 1 : height });
-      if (underPrice) {
-        placements.set('depth', { column, columnSpan, row: row + height - 1, rowSpan: 1 });
-      }
-      column += columnSpan;
-    }
-    row += height;
+  if (hero) {
+    placements.set(hero, {
+      column: MAIN_COLUMN,
+      columnSpan: side.length > 0 ? 1 : GRID_COLUMNS,
+      row,
+      rowSpan: HERO_ROWS,
+    });
+    let sideRow = row;
+    side.forEach((id, index) => {
+      const rowSpan = index === side.length - 1 ? HERO_ROWS + 1 - sideRow : MODULE_ROWS[id];
+      placements.set(id, { column: SIDE_COLUMN, columnSpan: 1, row: sideRow, rowSpan });
+      sideRow += rowSpan;
+    });
+    row += HERO_ROWS;
+  } else {
+    below.unshift(...side);
+  }
+  for (const id of below) {
+    placements.set(id, {
+      column: MAIN_COLUMN,
+      columnSpan: GRID_COLUMNS,
+      row,
+      rowSpan: MODULE_ROWS[id],
+    });
+    row += MODULE_ROWS[id];
   }
   return placements;
+}
+
+/** Swap a shown module with its shown neighbour in the same group. */
+export function moveModuleInGroup(
+  order: readonly MarketModuleId[],
+  visible: readonly MarketModuleId[],
+  id: MarketModuleId,
+  delta: -1 | 1
+): MarketModuleId[] {
+  return moveModule(order, groupOf(visible, id), id, delta);
+}
+
+/**
+ * Put a dragged module in the place of a module of its own group. A drop on
+ * the other group leaves the order alone: the side column is pinned, so the
+ * move could not show.
+ */
+export function moveModuleToInGroup(
+  order: readonly MarketModuleId[],
+  visible: readonly MarketModuleId[],
+  id: MarketModuleId,
+  target: MarketModuleId
+): MarketModuleId[] {
+  if (moduleGroup(id) !== moduleGroup(target)) return [...order];
+  return moveModuleTo(order, groupOf(visible, id), id, target);
 }
 
 /**

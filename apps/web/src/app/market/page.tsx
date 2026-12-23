@@ -228,7 +228,7 @@ export default function MarketsPage() {
       <Header />
       <main
         data-market-terminal
-        className="page-shell xl:flex xl:min-h-[34rem] xl:max-w-none xl:flex-1 xl:flex-col xl:gap-1.5 xl:p-1.5"
+        className="page-shell max-w-none xl:flex xl:min-h-[34rem] xl:flex-1 xl:flex-col xl:gap-1.5 xl:p-1.5"
       >
         <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-3 xl:mb-0 xl:rounded-lg xl:border xl:bg-card xl:px-3 xl:py-2">
           <h1 className="text-2xl font-bold xl:text-base">Markets</h1>
