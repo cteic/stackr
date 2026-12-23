@@ -1,7 +1,7 @@
 import type { Balance, Price, Wallet } from '@stackr/models';
 import { describe, expect, it } from 'vitest';
 
-import { createPortfolioRowView } from './create-portfolio-row-view.js';
+import { createPortfolioRowView, type PortfolioRowSettings } from './create-portfolio-row-view.js';
 
 const wallet: Wallet = {
   id: '11111111-1111-1111-1111-111111111111',
@@ -96,6 +96,28 @@ describe('createPortfolioRowView', () => {
 
     expect(view.changeText).toBe('-3.75%');
     expect(view.changeDirection).toBe('negative');
+  });
+
+  it('shows no change when the source sent none, and keeps a real zero', () => {
+    const settings: PortfolioRowSettings = { currency: 'usd', hideBalance: false };
+    const missing = createPortfolioRowView({
+      wallet,
+      balance,
+      price: { ...price, change24h: 0, change24hMissing: true },
+      settings,
+    });
+    const zero = createPortfolioRowView({
+      wallet,
+      balance,
+      price: { ...price, change24h: 0 },
+      settings,
+    });
+
+    expect(missing.fiatText).not.toBeNull();
+    expect(missing.changeText).toBeNull();
+    expect(missing.changeDirection).toBeNull();
+    expect(zero.changeText).toBe('+0.00%');
+    expect(zero.changeDirection).toBe('positive');
   });
 
   it('returns null fiat and change when there is no price yet', () => {
