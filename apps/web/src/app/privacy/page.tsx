@@ -105,11 +105,13 @@ export default function PrivacyPage() {
 
       <LegalSection title="Buying crypto">
         <p>
-          The Buy page opens a checkout run by Swapped. When you press Continue, Stackr sends
-          Swapped the one receiving address you picked so the purchase can be delivered to it.
-          Swapped, not Stackr, collects your payment details and any identity documents, and handles
-          them under its own privacy policy. Stackr does not see or store them, and never holds your
-          funds.
+          Where card purchases are switched on, the Buy page opens a checkout run by Swapped. When
+          you press Continue, Stackr sends Swapped the one receiving address you picked so the
+          purchase can be delivered to it. Where they are not switched on, Continue opens a demo
+          inside Stackr, labelled as a demo: nothing is sent to Swapped, no payment is taken and no
+          crypto is sent. In the live checkout Swapped, not Stackr, collects your payment details
+          and any identity documents, and handles them under its own privacy policy. Stackr does not
+          see or store them, and never holds your funds.
         </p>
       </LegalSection>
 

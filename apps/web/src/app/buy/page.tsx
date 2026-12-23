@@ -52,6 +52,16 @@ interface Destination {
 
 const LINKED_DESTINATION_ID = 'linked';
 
+/**
+ * Whether two addresses on a chain name the same account. Ethereum hex differs
+ * only by checksum case. Every other chain is compared exactly, because in
+ * base58 a change of case is a different address.
+ */
+function sameAddress(chain: string | undefined, a: string, b: string | undefined): boolean {
+  if (b === undefined) return false;
+  return chain === 'eth' ? a.toLowerCase() === b.toLowerCase() : a === b;
+}
+
 function BuyFlow() {
   const wallets = useAtomValue(walletsAtom);
   // The extension and the native app open this page with ?asset=&address= for
@@ -73,14 +83,18 @@ function BuyFlow() {
     ? wallets.filter((wallet) => wallet.chain === asset.chain)
     : [];
   const linkedAddress = linked.asset?.chain === asset?.chain ? linked.address : undefined;
-  const linkedMatch = tracked.find(
-    ({ address }) => address.toLowerCase() === linkedAddress?.toLowerCase()
+  const linkedMatch = tracked.find(({ address }) =>
+    sameAddress(asset?.chain, address, linkedAddress)
   );
   // A linked address the visitor does not track could be someone else's, so it
   // is offered but never chosen for them: they must pick it themselves.
   const untracked: Destination | undefined =
     linkedAddress !== undefined && !linkedMatch
-      ? { id: LINKED_DESTINATION_ID, label: 'Address from your link', address: linkedAddress }
+      ? {
+          id: `${LINKED_DESTINATION_ID}:${linkedAddress}`,
+          label: 'Address from your link',
+          address: linkedAddress,
+        }
       : undefined;
   const eligible = untracked ? [untracked, ...tracked] : tracked;
   const preselected = untracked ? undefined : (linkedMatch ?? tracked[0]);

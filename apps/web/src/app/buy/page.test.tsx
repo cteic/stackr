@@ -277,6 +277,75 @@ feature('buy page', () => {
     );
   });
 
+  scenario('a second link to another untracked address is not chosen for the visitor', () => {
+    const first = '0x52908400098527886e0f7030069857d2e4169ee7';
+    const second = '0x8617e340b3d01fa5f11f306f4090fd50e238070d';
+    given('a link for ETH to an untracked address, which the visitor picks', () => {
+      query = `asset=ETH_ETHEREUM&address=${first}`;
+    });
+    const view = render(<BuyPage />);
+    fireEvent.click(screen.getByRole('radio', { name: /Address from your link/ }));
+    when('the same page gets a link to a different untracked address', () => {
+      query = `asset=ETH_ETHEREUM&address=${second}`;
+      view.rerender(<BuyPage />);
+    });
+    then('the new address is listed but not selected, and Continue is disabled', () => {
+      expect(screen.getByText(second)).toBeTruthy();
+      expect(screen.getByRole('radio', { name: /Address from your link/ })).toHaveProperty(
+        'checked',
+        false
+      );
+      expect(screen.getByRole('button', { name: 'Continue to Swapped' })).toHaveProperty(
+        'disabled',
+        true
+      );
+    });
+  });
+
+  scenario('a Solana link that differs from a tracked address only by case is untracked', () => {
+    const tracked: Wallet = {
+      id: '33333333-3333-4333-8333-333333333333',
+      label: 'Solana main',
+      chain: 'sol',
+      address: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+    const linkedAddress = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1V';
+    given('a tracked Solana wallet and a link whose address changes one letter case', () => {
+      store.set(walletsAtom, [tracked]);
+      query = `asset=SOL_SOLANA&address=${linkedAddress}`;
+    });
+    when('the page opens', () => render(<BuyPage />));
+    then('the linked address is offered with the warning and nothing is selected', () => {
+      expect(screen.getByText(linkedAddress)).toBeTruthy();
+      expect(screen.getByText(/Check it is yours/)).toBeTruthy();
+      expect(screen.getByRole('radio', { name: /Solana main/ })).toHaveProperty('checked', false);
+      expect(screen.getByRole('button', { name: 'Continue to Swapped' })).toHaveProperty(
+        'disabled',
+        true
+      );
+    });
+  });
+
+  scenario('an Ethereum link in another checksum case still matches the tracked wallet', () => {
+    const tracked: Wallet = {
+      id: '44444444-4444-4444-8444-444444444444',
+      label: 'Ether main',
+      chain: 'eth',
+      address: '0x52908400098527886E0F7030069857D2E4169EE7',
+      createdAt: '2026-01-01T00:00:00.000Z',
+    };
+    given('a tracked Ethereum wallet and a link to it in lower case', () => {
+      store.set(walletsAtom, [tracked]);
+      query = `asset=ETH_ETHEREUM&address=${tracked.address.toLowerCase()}`;
+    });
+    when('the page opens', () => render(<BuyPage />));
+    then('the tracked wallet is selected with no warning', () => {
+      expect(screen.getByRole('radio', { name: /Ether main/ })).toHaveProperty('checked', true);
+      expect(screen.queryByText(/Check it is yours/)).toBeNull();
+    });
+  });
+
   scenario('a link to an address already tracked selects that wallet with no warning', () => {
     given('two tracked Bitcoin wallets and a link to the second', () => {
       store.set(walletsAtom, [BTC_COLD, BTC_HOT]);
