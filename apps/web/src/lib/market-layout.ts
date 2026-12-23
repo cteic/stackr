@@ -128,6 +128,99 @@ export function moveModuleTo(
   return mergeVisible(order, visibleNext);
 }
 
+/** Where a module sits on the desktop grid, in grid lines and spans. */
+export interface ModulePlacement {
+  column: number;
+  columnSpan: number;
+  row: number;
+  rowSpan: number;
+}
+
+/** The desktop grid is twelve columns; a band of modules is three rows tall. */
+export const GRID_COLUMNS = 12;
+const BAND_ROWS = 3;
+
+const NATURAL_WIDTH: Record<MarketModuleId, number> = {
+  price: 9,
+  book: 3,
+  depth: 9,
+  candles: 6,
+  'stock-to-flow': 6,
+};
+
+/** Which module in a band widens to fill the columns its neighbours leave. */
+const STRETCH_ORDER: readonly MarketModuleId[] = [
+  'price',
+  'candles',
+  'stock-to-flow',
+  'depth',
+  'book',
+];
+
+interface Band {
+  ids: MarketModuleId[];
+  /** The depth chart sits under the price chart, which closes the band. */
+  stacked: boolean;
+}
+
+/**
+ * Split the shown modules, in order, into bands that fit across the grid. A
+ * depth chart that follows the price chart in the same band goes under it,
+ * and nothing follows it in that band, so the band still reads in order.
+ */
+function bands(visible: readonly MarketModuleId[]): Band[] {
+  const result: Band[] = [];
+  let current: Band | null = null;
+  let width = 0;
+  for (const id of visible) {
+    if (current && !current.stacked && id === 'depth' && current.ids.includes('price')) {
+      current.ids.push(id);
+      current.stacked = true;
+      continue;
+    }
+    if (!current || current.stacked || width + NATURAL_WIDTH[id] > GRID_COLUMNS) {
+      current = { ids: [], stacked: false };
+      result.push(current);
+      width = 0;
+    }
+    current.ids.push(id);
+    width += NATURAL_WIDTH[id];
+  }
+  return result;
+}
+
+/**
+ * Desktop placements for the shown modules in the user's order. Bands fill
+ * the grid top to bottom and each band fills its row left to right, so the
+ * modules read in the saved order and leave no empty cells. The default
+ * order puts the price chart large, the book beside it at full height and
+ * the depth chart under the price chart.
+ */
+export function moduleLayout(
+  visible: readonly MarketModuleId[]
+): ReadonlyMap<MarketModuleId, ModulePlacement> {
+  const placements = new Map<MarketModuleId, ModulePlacement>();
+  let row = 1;
+  for (const band of bands(visible)) {
+    const across = band.ids.filter((id) => !(band.stacked && id === 'depth'));
+    const used = across.reduce((sum, id) => sum + NATURAL_WIDTH[id], 0);
+    const stretch = STRETCH_ORDER.find((id) => across.includes(id));
+    const height = across.length === 1 && across[0] === 'depth' ? 1 : BAND_ROWS;
+    let column = 1;
+    for (const id of across) {
+      const columnSpan = NATURAL_WIDTH[id] + (id === stretch ? GRID_COLUMNS - used : 0);
+      const underPrice = id === 'price' && band.stacked;
+      placements.set(id, { column, columnSpan, row, rowSpan: underPrice ? height - 1 : height });
+      if (underPrice) {
+        placements.set('depth', { column, columnSpan, row: row + height - 1, rowSpan: 1 });
+      }
+      column += columnSpan;
+    }
+    row += height;
+  }
+  return placements;
+}
+
 /**
  * The cockpit's module order. The server and the first client render use the
  * default; the saved order is applied after mount, so hydration matches.

@@ -66,10 +66,11 @@ interface Quote {
 function findQuote(quotes: readonly unknown[], chain: 'btc' | 'stx'): Quote | null {
   for (const quote of quotes) {
     if (!isRecord(quote) || quote.chain !== chain || quote.currency !== 'eur') continue;
-    const { fiatPrice, usdPrice, change24h } = quote;
+    const { fiatPrice, change24h } = quote;
     // When the source has no euro figure it repeats the dollar one under a
-    // euro label. A euro price equal to the dollar price is that fallback.
-    if (fiatPrice === usdPrice) continue;
+    // euro label and marks it. A euro price equal to the dollar price with no
+    // marker is a real quote.
+    if (quote.fiatPriceMissing === true) continue;
     if (!isPrice(fiatPrice)) continue;
     // A change the source never sent arrives as 0 with a marker. It is shown
     // as no change at all, never as a live 0%. A real 0 has no marker.

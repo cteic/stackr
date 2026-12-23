@@ -1,3 +1,4 @@
+import { knownChange24h } from '@/lib/price-change';
 import { absoluteUrl, resolveSiteUrl } from '@/lib/site';
 import {
   chainMeta,
@@ -140,7 +141,7 @@ export async function getWalletSummary(
     rawBalance: balance.rawBalance,
     currency,
     price: price?.fiatPrice ?? null,
-    change24h: price?.change24h ?? null,
+    change24h: price === null ? null : knownChange24h(price),
     value,
     valueFormatted: value === null ? null : formatFiat(value, currency),
     explorerUrl: getExplorerUrl(chain, 'address', address),

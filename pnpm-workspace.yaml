@@ -100,6 +100,8 @@ overrides:
   decode-uri-component: ^0.5.1
   picomatch@<2.3.2: 2.3.2
   picomatch@>=4.0.0 <4.0.4: 4.0.4
+  es-toolkit@>=1.26.0 <1.53.1: ^1.53.1
+  react-native-svg>css-select: ^7.0.0
 
 # Baseline allowlist for the CI `pnpm audit --prod --audit-level high` gate.
 # Each entry is a high or critical advisory with no fix reachable from our direct
