@@ -24,3 +24,6 @@ export const SWAPPED_FRAME_ORIGINS: readonly string[] = [
  */
 export const SWAPPED_FRAME_ALLOW =
   'accelerometer; autoplay; camera; encrypted-media; gyroscope; payment; clipboard-read; clipboard-write';
+
+/** How long the checkout request may take, body included, before it counts as failed. */
+export const SWAPPED_CHECKOUT_TIMEOUT_MS = 15_000;

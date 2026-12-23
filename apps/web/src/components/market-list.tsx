@@ -1,10 +1,13 @@
 'use client';
 
 import { assetId, getMarketChangeClass, type ChartAsset } from '@/lib/chart-assets';
+import { knownChange24h } from '@/lib/price-change';
 import type { Chain, Currency, Price } from '@stackr/models';
 import { usePrices } from '@stackr/queries';
 import { formatChange, formatFiat } from '@stackr/services';
 import { Card } from '@stackr/ui';
+
+import { MissingChange } from './missing-change';
 
 interface MarketListProps {
   options: ChartAsset[];
@@ -29,6 +32,7 @@ interface MarketRowProps {
 
 function MarketRow({ option, active, price, currency, onSelect }: MarketRowProps) {
   const id = assetId(option);
+  const change = price ? knownChange24h(price) : null;
   return (
     <li>
       <button
@@ -43,9 +47,11 @@ function MarketRow({ option, active, price, currency, onSelect }: MarketRowProps
         {price && (
           <span className="flex flex-col items-end font-mono">
             <span>{formatFiat(price.fiatPrice, currency)}</span>
-            <span className={getMarketChangeClass(price.change24h)}>
-              {formatChange(price.change24h)}
-            </span>
+            {change === null ? (
+              <MissingChange />
+            ) : (
+              <span className={getMarketChangeClass(change)}>{formatChange(change)}</span>
+            )}
           </span>
         )}
       </button>

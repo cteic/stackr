@@ -186,6 +186,30 @@ test('reorders modules from the keyboard and keeps the order after a reload', as
 
   await page.getByRole('button', { name: 'Reset layout' }).click();
   await expect(modules.first()).toHaveAttribute('data-module', 'price');
+
+  // On a desktop the moved module moves on screen too. The book leaves the
+  // space beside the price chart instead of packing back into it.
+  const book = page.locator('[data-module="book"]');
+  const price = page.locator('[data-module="price"]');
+  const bookBefore = await book.boundingBox();
+  expect(bookBefore).not.toBeNull();
+  await page.getByRole('button', { name: 'Move Order book later' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status').filter({ hasText: 'moved' })).toHaveText(
+    'Order book moved to position 3 of 5'
+  );
+  await expect
+    .poll(async () => {
+      const box = await book.boundingBox();
+      return box !== null && bookBefore !== null && Math.abs(box.y - bookBefore.y) > 1;
+    })
+    .toBe(true);
+  const bookAfter = await book.boundingBox();
+  const priceAfter = await price.boundingBox();
+  expect(bookAfter && priceAfter && bookAfter.y >= priceAfter.y + priceAfter.height).toBe(true);
+
+  await page.getByRole('button', { name: 'Reset layout' }).click();
+  await expect.poll(async () => (await book.boundingBox())?.y).toBe(bookBefore?.y);
 });
 
 test('keeps every module and the footer reachable in a short desktop window', async ({ page }) => {
@@ -227,11 +251,38 @@ test('keeps every module and the footer reachable in a short desktop window', as
 
 test('stacks the panels on a phone without sideways scroll', async ({ page }) => {
   await mockCoinGecko(page);
+  await mockKrakenOhlc(page);
+  await page.route('**/api/btc-history', (route) => route.fulfill({ json: mockBtcHistory }));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/market');
   await page.getByRole('button', { name: 'Live' }).click();
   await expect(page.getByText('Order Book · BTC/USD')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Assets' })).toBeHidden();
+
+  // Every module bitcoin supports is on the phone, one under the other.
+  const modules = page.locator('[data-module]');
+  await expect
+    .poll(() => modules.evaluateAll((all) => all.map((m) => m.getAttribute('data-module'))))
+    .toEqual(['price', 'book', 'depth', 'candles', 'stock-to-flow']);
+  const boxes = await modules.evaluateAll((all) =>
+    all.map((m) => {
+      const box = m.getBoundingClientRect();
+      return { top: box.top + window.scrollY, bottom: box.bottom + window.scrollY };
+    })
+  );
+  for (let index = 1; index < boxes.length; index++) {
+    const previous = boxes[index - 1];
+    const current = boxes[index];
+    expect(previous && current && current.top >= previous.bottom - 1, `module ${index}`).toBe(true);
+  }
+
+  // The lazy modules load their charts once scrolled to.
+  await page.getByRole('region', { name: 'Heikin Ashi' }).scrollIntoViewIfNeeded();
+  await expect(page.getByTestId('candle-chart').locator('svg')).toBeVisible();
+  await page.getByRole('region', { name: 'Stock-to-Flow' }).scrollIntoViewIfNeeded();
+  await expect(
+    page.getByTestId('stock-to-flow-chart').getByRole('img', { name: /stock-to-flow model/ })
+  ).toBeVisible();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth
