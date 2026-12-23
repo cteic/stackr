@@ -33,6 +33,8 @@ export interface ReceiveViewProps {
   bottomInset: number;
   onCopyAddress: (value: string) => Promise<void>;
   onShareAddress: () => void;
+  /** Opens the card checkout for this address. Absent on a chain with nothing to buy. */
+  onBuy?: () => void;
   onBack: () => void;
 }
 
@@ -42,6 +44,7 @@ export function ReceiveView({
   bottomInset,
   onCopyAddress,
   onShareAddress,
+  onBuy,
   onBack,
 }: ReceiveViewProps) {
   if (!request.ok) {
@@ -103,6 +106,17 @@ export function ReceiveView({
             </Button>
           </Row>
         </Card>
+
+        {onBuy && (
+          <Card gap="2">
+            <Button variant="primary" onPress={onBuy}>
+              Buy with card
+            </Button>
+            <Value tone="muted" fontSize="2">
+              Opens stackr.ie and sends it this address. The checkout is run by Swapped.
+            </Value>
+          </Card>
+        )}
 
         <Button variant="ghost" onPress={onBack}>
           Back
