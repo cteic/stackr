@@ -11,6 +11,13 @@
     "binding": "ASSETS",
   },
   "routes": [{ "pattern": "stackr.ie", "custom_domain": true }],
+  // A preview link for every pull request. A Worker with `routes` has its
+  // workers.dev host off, and preview links follow that default unless this is
+  // set. Cloudflare builds each PR branch as a new version, and with this on,
+  // that version gets its own workers.dev URL, posted on the PR. The link is
+  // public and runs with the production bindings and secrets. robots-txt.ts
+  // already marks any host but stackr.ie as not indexable.
+  "preview_urls": true,
   // Fleet-wide per-client rate limiting for the /api/* proxies (Workers Rate
   // Limiting binding — "unsafe" is Cloudflare's namespace for beta bindings,
   // not a safety judgement). Enforced atomically per colo, which actually
