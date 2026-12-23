@@ -2,7 +2,12 @@ import type { WalletSignRequest } from '@stackr/wallet-link';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { Signer } from './contracts/signer';
-import { assessMessagePayload, executeSign, renderSignDisplay } from './link-signing';
+import {
+  assessMessagePayload,
+  executeSign,
+  executeSignWithDeviceAuth,
+  renderSignDisplay,
+} from './link-signing';
 
 function request(overrides: Partial<WalletSignRequest>): WalletSignRequest {
   return { id: 'req-1', chain: 'stx', kind: 'message', payload: 'Sign in to Stackr', ...overrides };
@@ -25,6 +30,71 @@ function fakeSigner(overrides: Partial<Signer> = {}): Signer {
   };
   return { ...base, ...overrides };
 }
+
+describe('executeSignWithDeviceAuth', () => {
+  it('asks for device authentication first, and signs only after it passes', async () => {
+    const order: string[] = [];
+    const signer = fakeSigner({
+      signMessage: vi.fn(() => {
+        order.push('sign');
+        return Promise.resolve({ signature: 'deadbeef', publicKey: '02aa' });
+      }),
+    });
+    const result = await executeSignWithDeviceAuth({
+      signer,
+      request: request({ chain: 'btc', payload: 'hello' }),
+      authenticate: () => {
+        order.push('authenticate');
+        return Promise.resolve('passed');
+      },
+    });
+
+    expect(order).toEqual(['authenticate', 'sign']);
+    expect(result).toEqual({ status: 'approved', signature: 'deadbeef' });
+  });
+
+  it('signs nothing when device authentication fails or is cancelled', async () => {
+    const signer = fakeSigner();
+    const result = await executeSignWithDeviceAuth({
+      signer,
+      request: request({}),
+      authenticate: () => Promise.resolve('failed'),
+    });
+
+    expect(signer.signMessage).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      status: 'rejected',
+      reason: 'device authentication was not confirmed',
+    });
+  });
+
+  it('signs nothing on a device with no passcode or biometric lock', async () => {
+    const signer = fakeSigner();
+    const result = await executeSignWithDeviceAuth({
+      signer,
+      request: request({}),
+      authenticate: () => Promise.resolve('unavailable'),
+    });
+
+    expect(signer.signMessage).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      status: 'rejected',
+      reason: 'a device passcode or biometric lock is needed to sign',
+    });
+  });
+
+  it('signs nothing when the authentication check itself throws', async () => {
+    const signer = fakeSigner();
+    const result = await executeSignWithDeviceAuth({
+      signer,
+      request: request({}),
+      authenticate: () => Promise.reject(new Error('native module missing')),
+    });
+
+    expect(signer.signMessage).not.toHaveBeenCalled();
+    expect(result.status).toBe('rejected');
+  });
+});
 
 describe('executeSign', () => {
   it('signs a message on a locally-derived chain via the on-device signer', async () => {
