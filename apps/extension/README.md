@@ -39,6 +39,6 @@ STACKR_SOLANA_RPC_URL=https://rpc.example.org pnpm --filter @stackr/extension bu
 
 This setting is for keyless endpoints only. The URL is inlined into the public bundle, so it must be a bare `https` origin with no path, query, fragment or credentials: providers put keys in any of those. Any other value fails the build with the reason. A keyed endpoint needs a server-side proxy.
 
-## Browser check (manual)
+## Browser check
 
-`pnpm --filter @stackr/extension test:e2e` builds `dist-dev/`, loads it into Playwright's Chromium in headless mode and runs vault setup, lock and unlock, provider injection, and the connect, reject and locked-account checks against a local page. Install the browser once with `pnpm --filter @stackr/web exec playwright install chromium`. Set `STACKR_E2E_CHROMIUM` to use another Chromium binary, or `STACKR_E2E_HEADED=1` to watch it run. It is not in CI yet: it has only been run on macOS.
+`pnpm --filter @stackr/extension test:e2e` builds `dist-dev/`, loads it into Playwright's Chromium in headless mode and runs vault setup, lock and unlock, provider injection, and the connect, reject and locked-account checks against a local page. Install the browser once with `pnpm --filter @stackr/web exec playwright install chromium`. Set `STACKR_E2E_CHROMIUM` to use another Chromium binary, or `STACKR_E2E_HEADED=1` to watch it run. CI runs it on pull requests and on `dev` in `.github/workflows/extension-e2e.yml`.

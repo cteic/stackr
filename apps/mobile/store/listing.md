@@ -70,9 +70,9 @@ Character limits are the stores' own and are respected below.
 > end-to-end encrypted before it reaches our relay. The website never receives
 > your recovery phrase or private keys.
 >
-> KEYS STAY IN HARDWARE-BACKED STORAGE
-> Your recovery phrase lives in the Secure Enclave and Keychain on iPhone, and
-> in the Keystore on Android. It is never sent to a server, never written to
+> KEYS STAY IN THE DEVICE KEYSTORE
+> Your recovery phrase lives in the Keychain on iPhone, and in the Keystore on
+> Android. It is never sent to a server, never written to
 > logs, and sensitive screens enable OS capture protection (screenshots on Android and screen recording on iOS). Because
 > every account derives from a standard BIP-39 phrase, you can restore your
 > wallet in any compatible self-custody wallet at any time.
@@ -108,7 +108,7 @@ Paste this into the App Review notes field on the build.
 > Stackr Wallet is a non-custodial self-custody wallet and portfolio tracker.
 >
 > - Keys are generated locally on the device from a standard BIP-39 phrase and
->   stored in the Secure Enclave and Keychain. They are never transmitted to our
+>   stored in the Keychain (iOS) and Keystore (Android). They are never transmitted to our
 >   servers. We cannot access, move, freeze or recover a user's funds.
 > - There is no exchange function in the iOS binary. The app does not buy, sell,
 >   swap or trade cryptocurrency, and it offers no in-app purchase. Guideline

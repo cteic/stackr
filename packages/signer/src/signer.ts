@@ -95,8 +95,10 @@ function parsePayload<Schema extends z.ZodTypeAny>(
 /**
  * The signing facade the app talks to. Fails closed: every operation other
  * than `initialize`/`isInitialized` throws `not_initialized` until a mnemonic
- * has been stored. Key material is re-derived per call and wiped in a
- * `finally` — nothing secret survives between calls.
+ * has been stored. Key material is re-derived per call. The seed and private
+ * key byte buffers are wiped in a `finally`. The mnemonic, and the hex private
+ * key the Ethereum and Stacks paths hand to their libraries, are strings:
+ * they cannot be wiped and are left to the garbage collector.
  */
 export function createSigner(storage: SecureStorage): StackrSigner {
   async function requireMnemonic(): Promise<string> {

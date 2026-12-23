@@ -54,8 +54,9 @@ jobs:
 
       # Dependency audit gate (#97): fail on high/critical advisories in
       # PRODUCTION dependencies. Known-unfixable transitive advisories are
-      # allow-listed in root package.json (`pnpm.auditConfig.ignoreGhsas`) and
-      # tracked under #69; any NEW high/critical fails the build.
+      # allow-listed in pnpm-workspace.yaml (`auditConfig.ignoreGhsas`), each
+      # with its reason, and tracked under #69; any NEW high/critical fails
+      # the build.
       # `pnpm audit` renders every dependency path to every advisory, and the
       # Expo/Metro graph in apps/mobile produces thousands per advisory (4425
       # for js-yaml alone). Path enumeration, not resolution, is what exhausts
