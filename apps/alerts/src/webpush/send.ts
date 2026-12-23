@@ -1,5 +1,6 @@
 import { base64UrlDecode, utf8Bytes } from '../base64url.js';
 import { encryptPushPayload } from './encrypt.js';
+import { isAllowedPushEndpoint } from './endpoint.js';
 import { vapidAuthorizationHeader, type VapidKeys } from './vapid.js';
 
 /** Push services keep undelivered alerts this long; a liquidation warning goes stale fast. */
@@ -22,7 +23,10 @@ export interface PushSendResult {
   gone: boolean;
 }
 
-/** Encrypt and deliver one payload to one subscription endpoint. */
+/**
+ * Encrypt and deliver one payload to one subscription endpoint. An endpoint
+ * that is not a known push service gets no request and reports status 0.
+ */
 export async function sendWebPush(
   target: PushTarget,
   payloadJson: string,
@@ -30,6 +34,12 @@ export async function sendWebPush(
   now: Date,
   fetchImpl: FetchLike = fetch
 ): Promise<PushSendResult> {
+  // The endpoint is a URL its owner wrote: nothing is sent, or signed for,
+  // unless it is a browser vendor's push service over https.
+  if (!isAllowedPushEndpoint(target.endpoint)) {
+    return { ok: false, status: 0, gone: false };
+  }
+
   const body = await encryptPushPayload(
     utf8Bytes(payloadJson),
     base64UrlDecode(target.p256dh),

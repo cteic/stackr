@@ -76,6 +76,33 @@ function makeDeps({
   };
 }
 
+describe('fetchPushSubscriptions', () => {
+  it('uses at most ten of one user rows, newest first, and leaves other users alone', async () => {
+    const otherUser = '44444444-4444-4444-8444-444444444444';
+    const rowId = (n: number) => `33333333-3333-4333-8333-${String(n).padStart(12, '0')}`;
+    const flood = Array.from({ length: 25 }, (_, n) => ({ ...pushRow(), id: rowId(n) }));
+    const other = { ...pushRow(), id: rowId(99), user_id: otherUser };
+    const requested: string[] = [];
+    const config = {
+      url: 'https://supabase.example.test',
+      serviceRoleKey: 'test-key',
+      fetchImpl: async (url: string) => {
+        requested.push(url);
+        return Response.json([...flood, other]);
+      },
+    };
+
+    const { rows } = await fetchPushSubscriptions(config, [USER, otherUser]);
+
+    expect(rows.filter((row) => row.user_id === USER).map((row) => row.id)).toEqual(
+      flood.slice(0, 10).map((row) => row.id)
+    );
+    expect(rows.filter((row) => row.user_id === otherUser)).toEqual([other]);
+    expect(requested).toHaveLength(1);
+    expect(requested[0]).toContain('order=created_at.desc');
+  });
+});
+
 describe('runSweep', () => {
   it('skips malformed claimed and push rows without dropping valid deliveries', async () => {
     const otherUser = '44444444-4444-4444-8444-444444444444';
