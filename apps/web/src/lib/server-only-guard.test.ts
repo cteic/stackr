@@ -7,6 +7,19 @@ const GUARD = /^import 'server-only';$/m;
 /** Reads a Worker binding or secret, so the module can only be meant for the server. */
 const READS_SERVER_ENV = /getCloudflareContext/;
 
+/** Source with comments removed, so a commented-out import or call counts for nothing. */
+function withoutComments(source: string): string {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .split('\n')
+    .filter((line) => !line.trimStart().startsWith('//'))
+    .join('\n');
+}
+
+function readCode(file: string): string {
+  return withoutComments(readFileSync(file, 'utf8'));
+}
+
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const full = path.join(dir, entry.name);
@@ -23,7 +36,7 @@ function isRouteHandler(file: string): boolean {
 
 describe('server-only guard', () => {
   const shared = sourceFiles(SRC).filter(
-    (file) => !isRouteHandler(file) && READS_SERVER_ENV.test(readFileSync(file, 'utf8'))
+    (file) => !isRouteHandler(file) && READS_SERVER_ENV.test(readCode(file))
   );
 
   it('finds the shared modules that read server bindings', () => {
@@ -34,7 +47,15 @@ describe('server-only guard', () => {
   it.each(shared.map((file) => [path.relative(SRC, file), file]))(
     '%s imports server-only, so a client import fails the build',
     (_, file) => {
-      expect(readFileSync(file, 'utf8')).toMatch(GUARD);
+      expect(readCode(file)).toMatch(GUARD);
     }
   );
+
+  it('does not count an import inside a comment as the guard', () => {
+    const blockComment = "/*\nimport 'server-only';\n*/\nexport const value = 1;\n";
+    const lineComment = "// import 'server-only';\nexport const value = 1;\n";
+    expect(withoutComments(blockComment)).not.toMatch(GUARD);
+    expect(withoutComments(lineComment)).not.toMatch(GUARD);
+    expect(withoutComments("import 'server-only';\nexport const value = 1;\n")).toMatch(GUARD);
+  });
 });
