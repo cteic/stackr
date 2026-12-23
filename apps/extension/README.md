@@ -8,6 +8,7 @@ Manifest V3 browser extension for Chrome, Brave, and Chromium browsers. Shares `
 - **Multi-chain accounts:** Bitcoin (Taproot P2TR), Stacks (Leather BIP-44), Ethereum (EIP-1193/EIP-6963), Solana, and Sui, with one-click copy and Receive QR codes.
 - **Browser-verified origin approvals:** Chrome supplies `sender.origin` directly on every dapp connection and signing request. Grants are per site and per chain, survive the worker stopping, and can be revoked from the Requests tab.
 - **Sends with the fee you approved:** BTC, STX, ETH, SOL and SUI sends show the fee and total debit before Confirm and sign exactly that quote. An uncertain broadcast offers Check again, which re-sends the same signed transaction and never treats a refusal as not sent.
+- **Prompts that show what is signed:** A typed-data prompt (`eth_signTypedData_v4`) lists only the fields named in `types[primaryType]`, names the network from the chain id, and warns about permits, Permit2 approvals and unlimited amounts. A key the signature does not cover is dropped before the prompt and before the signer. A PSBT prompt checks the wallet's own inputs for inscriptions and runes first: it warns when a coin carries one and refuses when the indexer fails. No indexer ships configured today, so the prompt says the coins could not be checked and flags any coin of 10,000 sats or less.
 - **Provider standards:**
   - Bitcoin: WBIP-004 (`window.stackr.btc`, `window.btc` fallback)
   - Stacks: SIP-030 (`window.stackr.stacks`, `window.StacksProvider` fallback)
