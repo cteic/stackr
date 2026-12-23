@@ -137,6 +137,40 @@ describe('tools/call with a valid address', () => {
     expect(fetchBalance).toHaveBeenCalledWith('eth', VITALIK);
   });
 
+  it('reports a missing 24h change as null, not as a live 0', async () => {
+    fetchBalance.mockResolvedValue({
+      chain: 'eth',
+      address: VITALIK,
+      rawBalance: '1000000000000000000',
+      balance: '1',
+      updatedAt: '2026-08-18T00:00:00.000Z',
+    });
+    fetchPrices.mockResolvedValue([
+      {
+        chain: 'eth',
+        usdPrice: 2000,
+        fiatPrice: 2000,
+        currency: 'usd',
+        change24h: 0,
+        change24hMissing: true,
+        updatedAt: '2026-08-18T00:00:00.000Z',
+      },
+    ]);
+
+    const body = await envelope(
+      await POST(
+        rpc({
+          jsonrpc: '2.0',
+          id: 11,
+          method: 'tools/call',
+          params: { name: 'get_wallet_summary', arguments: { chain: 'eth', address: VITALIK } },
+        })
+      )
+    );
+
+    expect(JSON.parse(toolText(body))).toMatchObject({ price: 2000, change24h: null });
+  });
+
   it('still answers with the balance when the price lookup fails', async () => {
     fetchBalance.mockResolvedValue({
       chain: 'btc',
