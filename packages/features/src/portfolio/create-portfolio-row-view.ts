@@ -71,12 +71,12 @@ export function createPortfolioRowView(input: PortfolioRowInput): PortfolioRowVi
       ? maskFiat(formatFiat(fiatValue, settings.currency), settings.hideBalance)
       : null;
 
-  const changeText = price ? formatChange(price.change24h) : null;
-  const changeDirection: ChangeDirection | null = price
-    ? price.change24h >= 0
-      ? 'positive'
-      : 'negative'
-    : null;
+  // A change the source never sent arrives as 0 with a marker: no change is
+  // shown, never a live +0.00%. A real 0 has no marker.
+  const change = price && price.change24hMissing !== true ? price.change24h : null;
+  const changeText = change === null ? null : formatChange(change);
+  let changeDirection: ChangeDirection | null = null;
+  if (change !== null) changeDirection = change >= 0 ? 'positive' : 'negative';
 
   return {
     title: wallet.label,

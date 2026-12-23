@@ -70,13 +70,24 @@ export function ValueChart({ series, summary }: ValueChartProps) {
   );
 }
 
-export function Sparkline({ series, up }: { series: readonly number[]; up: boolean }) {
+export interface SparklineProps {
+  series: readonly number[];
+  /** The 24h change in percent. Null when unknown, which draws a neutral line. */
+  changePercent: number | null;
+}
+
+function sparklineStroke(changePercent: number | null): string {
+  if (changePercent === null) return 'var(--color-muted-foreground)';
+  return changePercent >= 0 ? 'var(--color-success)' : 'var(--color-destructive)';
+}
+
+export function Sparkline({ series, changePercent }: SparklineProps) {
   return (
     <svg aria-hidden viewBox="0 0 120 40" className="hidden h-10 w-28 md:block">
       <path
         d={linePath(series, 120, 40, 4)}
         fill="none"
-        stroke={up ? 'var(--color-success)' : 'var(--color-destructive)'}
+        stroke={sparklineStroke(changePercent)}
         strokeWidth="1.6"
         strokeLinejoin="round"
       />

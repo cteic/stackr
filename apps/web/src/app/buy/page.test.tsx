@@ -1,6 +1,7 @@
+import { SWAPPED_CHECKOUT_TIMEOUT_MS } from '@/lib/swapped-ramp';
 import { walletsAtom } from '@/lib/wallet-store';
 import type { Wallet } from '@stackr/models';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { getDefaultStore } from 'jotai';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, describe as feature, it as scenario, vi } from 'vitest';
@@ -44,8 +45,8 @@ function stubRoute(response: () => Response) {
   return fetchMock;
 }
 
-function sentBody(fetchMock: ReturnType<typeof stubRoute>): unknown {
-  const body = fetchMock.mock.calls[0]?.[1]?.body;
+function sentBody(fetchMock: ReturnType<typeof stubRoute>, call = 0): unknown {
+  const body = fetchMock.mock.calls[call]?.[1]?.body;
   return typeof body === 'string' ? JSON.parse(body) : undefined;
 }
 
@@ -58,6 +59,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   vi.unstubAllGlobals();
 });
@@ -143,22 +145,103 @@ feature('buy page', () => {
 
   scenario('a failed request can be retried', async () => {
     given('a tracked Bitcoin wallet', () => store.set(walletsAtom, [BTC_COLD]));
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => {
-        throw new Error('offline');
-      })
-    );
+    let attempts = 0;
+    const fetchMock = stubRoute(() => {
+      attempts += 1;
+      if (attempts === 1) throw new Error('offline');
+      return Response.json({ mode: 'live', url: SIGNED_URL });
+    });
     render(<BuyPage />);
     when('Continue is pressed while offline', pressContinue);
     await screen.findByRole('alert');
-    then('Continue is enabled again', async () =>
-      waitFor(() =>
-        expect(screen.getByRole('button', { name: 'Continue to Swapped' })).toHaveProperty(
-          'disabled',
-          false
-        )
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Continue to Swapped' })).toHaveProperty(
+        'disabled',
+        false
       )
+    );
+    when('Continue is pressed again', pressContinue);
+    const frame = await screen.findByTitle('Buy crypto with Swapped');
+    then('a second request was sent and its checkout is framed', () => {
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(frame.getAttribute('src')).toBe(SIGNED_URL);
+    });
+  });
+
+  scenario('a request that stalls times out and can be retried', async () => {
+    given('a tracked Bitcoin wallet', () => store.set(walletsAtom, [BTC_COLD]));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_input: RequestInfo | URL, init?: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+          })
+      )
+    );
+    render(<BuyPage />);
+    when('Continue is pressed and no answer comes', pressContinue);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(SWAPPED_CHECKOUT_TIMEOUT_MS);
+    });
+    vi.useRealTimers();
+    then('the page reports a failure and Continue is enabled again', () => {
+      expect(screen.getByRole('alert').textContent).toContain('could not be opened');
+      expect(screen.getByRole('button', { name: 'Continue to Swapped' })).toHaveProperty(
+        'disabled',
+        false
+      );
+    });
+  });
+
+  scenario('changing the wallet while a request is open drops its answer', async () => {
+    given('two tracked Bitcoin wallets', () => store.set(walletsAtom, [BTC_COLD, BTC_HOT]));
+    const answers: Array<(response: Response) => void> = [];
+    const fetchMock = vi.fn(
+      (_input: RequestInfo | URL, _init?: RequestInit) =>
+        new Promise<Response>((resolve) => {
+          answers.push(resolve);
+        })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    render(<BuyPage />);
+    when('Continue is pressed for the first wallet, then the second is picked', () => {
+      pressContinue();
+      fireEvent.click(screen.getByRole('radio', { name: /Hot wallet/ }));
+    });
+    await act(async () => {
+      answers[0]?.(Response.json({ mode: 'live', url: SIGNED_URL }));
+      await Promise.resolve();
+    });
+    then('the first answer is not framed and Continue is ready', () => {
+      expect(screen.queryByTitle('Buy crypto with Swapped')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Continue to Swapped' })).toHaveProperty(
+        'disabled',
+        false
+      );
+    });
+    when('Continue is pressed again', pressContinue);
+    await act(async () => {
+      answers[1]?.(Response.json({ mode: 'live', url: SIGNED_URL }));
+      await Promise.resolve();
+    });
+    await screen.findByTitle('Buy crypto with Swapped');
+    then('the checkout is for the second wallet', () => {
+      expect(sentBody(fetchMock, 1)).toEqual({ asset: 'BTC_BITCOIN', address: BTC_HOT.address });
+      expect(screen.getByText(/Delivering .* to Hot wallet/)).toBeTruthy();
+    });
+  });
+
+  scenario('an open checkout keeps naming the address it was made for', async () => {
+    given('a tracked Bitcoin wallet', () => store.set(walletsAtom, [BTC_COLD]));
+    stubRoute(() => Response.json({ mode: 'live', url: SIGNED_URL }));
+    render(<BuyPage />);
+    when('Continue is pressed', pressContinue);
+    await screen.findByTitle('Buy crypto with Swapped');
+    when('the wallet is then removed from the list', () => act(() => store.set(walletsAtom, [])));
+    then('the caption still names it', () =>
+      expect(screen.getByText(/Delivering .* to Cold storage/)).toBeTruthy()
     );
   });
 

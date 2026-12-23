@@ -3,7 +3,11 @@
 import { NarrowPage } from '@/components/narrow-page';
 import { SwappedDemoCheckout } from '@/components/swapped-demo-checkout';
 import { Segmented } from '@/components/tour/tour-ui';
-import { SWAPPED_FRAME_ALLOW, SWAPPED_FRAME_ORIGINS } from '@/lib/swapped-ramp';
+import {
+  SWAPPED_CHECKOUT_TIMEOUT_MS,
+  SWAPPED_FRAME_ALLOW,
+  SWAPPED_FRAME_ORIGINS,
+} from '@/lib/swapped-ramp';
 import { walletsAtom } from '@/lib/wallet-store';
 import { findRampAsset, parseBuyQuery, RAMP_ASSETS } from '@stackr/features/ramp';
 import { chainMeta } from '@stackr/models';
@@ -11,13 +15,20 @@ import { Button, Callout, Card, NonCustodialNotice } from '@stackr/ui';
 import { useAtomValue } from 'jotai';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Suspense, useState } from 'react';
+import { Suspense, useRef, useState } from 'react';
 
 const ASSET_OPTIONS = RAMP_ASSETS.map(({ code, label }) => ({ value: code, label }));
 const DEFAULT_ASSET = RAMP_ASSETS[0];
 
 /** What the page shows once Continue succeeds: Swapped's widget, or the demo. */
 type Checkout = { mode: 'live'; url: string } | { mode: 'demo' };
+
+/** The asset and address a checkout was requested for, kept as they were sent. */
+interface Delivery {
+  assetLabel: string;
+  walletLabel: string;
+  address: string;
+}
 
 /**
  * The answer comes from our own route, but a live URL is about to become an
@@ -52,6 +63,10 @@ function BuyFlow() {
   const [checkout, setCheckout] = useState<Checkout | null>(null);
   const [failed, setFailed] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [delivery, setDelivery] = useState<Delivery | null>(null);
+  // The request in flight. A new choice or a new request replaces it, and an
+  // answer to a replaced request is dropped.
+  const pending = useRef<AbortController | null>(null);
 
   const asset = findRampAsset(assetCode) ?? DEFAULT_ASSET;
   const tracked: Destination[] = asset
@@ -72,7 +87,19 @@ function BuyFlow() {
   const wallet = eligible.find(({ id }) => id === chosenWalletId) ?? preselected;
   const chainName = asset ? chainMeta[asset.chain].name : '';
 
+  function cancelPending() {
+    pending.current?.abort();
+    pending.current = null;
+    setStarting(false);
+  }
+
+  function chooseWallet(id: string) {
+    cancelPending();
+    setChosenWalletId(id);
+  }
+
   function chooseAsset(code: string) {
+    cancelPending();
     setAssetCode(code);
     setChosenWalletId(null);
     setCheckout(null);
@@ -81,6 +108,15 @@ function BuyFlow() {
 
   async function start() {
     if (!asset || !wallet) return;
+    pending.current?.abort();
+    const controller = new AbortController();
+    pending.current = controller;
+    const timer = setTimeout(() => controller.abort(), SWAPPED_CHECKOUT_TIMEOUT_MS);
+    const submitted: Delivery = {
+      assetLabel: asset.label,
+      walletLabel: wallet.label,
+      address: wallet.address,
+    };
     setStarting(true);
     setFailed(false);
     try {
@@ -88,17 +124,24 @@ function BuyFlow() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ asset: asset.code, address: wallet.address }),
+        signal: controller.signal,
       });
       const next = response.ok ? readCheckout(await response.json()) : null;
+      if (pending.current !== controller) return;
       if (next === null) {
         setFailed(true);
         return;
       }
+      setDelivery(submitted);
       setCheckout(next);
     } catch {
-      setFailed(true);
+      if (pending.current === controller) setFailed(true);
     } finally {
-      setStarting(false);
+      clearTimeout(timer);
+      if (pending.current === controller) {
+        pending.current = null;
+        setStarting(false);
+      }
     }
   }
 
@@ -142,7 +185,7 @@ function BuyFlow() {
                     type="radio"
                     name="ramp-wallet"
                     checked={candidate.id === wallet?.id}
-                    onChange={() => setChosenWalletId(candidate.id)}
+                    onChange={() => chooseWallet(candidate.id)}
                   />
                   <span className="min-w-0">
                     <span className="block text-sm font-medium">{candidate.label}</span>
@@ -190,15 +233,15 @@ function BuyFlow() {
                 className="mx-auto block h-[482px] w-full max-w-[400px] rounded-[28px] border-0"
               />
               <p className="mt-3 text-center text-xs text-muted-foreground">
-                Delivering {asset?.label} to {wallet?.label}. This checkout is run by Swapped, not
-                Stackr.
+                Delivering {delivery?.assetLabel} to {delivery?.walletLabel}. This checkout is run
+                by Swapped, not Stackr.
               </p>
             </>
           ) : (
             <SwappedDemoCheckout
-              assetLabel={asset?.label ?? ''}
-              walletLabel={wallet?.label ?? ''}
-              address={wallet?.address ?? ''}
+              assetLabel={delivery?.assetLabel ?? ''}
+              walletLabel={delivery?.walletLabel ?? ''}
+              address={delivery?.address ?? ''}
             />
           )}
           <Button variant="ghost" className="mx-auto mt-2 block" onClick={() => setCheckout(null)}>
