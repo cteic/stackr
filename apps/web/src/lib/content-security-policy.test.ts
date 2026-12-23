@@ -52,4 +52,36 @@ describe('Content-Security-Policy', () => {
       expect(connectSrc?.split(' ')).toContain(new URL(url).origin);
     }
   );
+
+  it('frames the Swapped checkout from its live and sandbox hosts only', async () => {
+    const rules = (await nextConfig.headers?.()) ?? [];
+    const policy = rules
+      .flatMap((rule) => rule.headers)
+      .find((header) => header.key === 'Content-Security-Policy')?.value;
+    const frameSrc = policy?.split('; ').find((part) => part.startsWith('frame-src '));
+    expect(frameSrc?.split(' ')).toContain('https://widget.swapped.com');
+    expect(frameSrc?.split(' ')).toContain('https://sandbox.swapped.com');
+    expect(frameSrc?.split(' ')).not.toContain('https:');
+  });
+
+  it('opens the camera to Swapped on /buy and nowhere else', async () => {
+    const rules = (await nextConfig.headers?.()) ?? [];
+    // The header a browser gets: every rule whose source matches the path
+    // applies in order, and on a shared key the later rule wins.
+    function permissionsFor(pathname: string): string | undefined {
+      let value: string | undefined;
+      for (const rule of rules) {
+        if (!new RegExp(`^${rule.source}$`).test(pathname)) continue;
+        const header = rule.headers.find((item) => item.key === 'Permissions-Policy');
+        if (header) value = header.value;
+      }
+      return value;
+    }
+    expect(permissionsFor('/buy')).toBe(
+      'camera=(self "https://widget.swapped.com" "https://sandbox.swapped.com"), microphone=(), geolocation=()'
+    );
+    for (const pathname of ['/', '/account', '/trade', '/demo/buy', '/buy/receipt']) {
+      expect(permissionsFor(pathname)).toBe('camera=(), microphone=(), geolocation=()');
+    }
+  });
 });

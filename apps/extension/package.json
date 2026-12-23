@@ -14,6 +14,7 @@
     "clean": "rm -rf dist dist-dev"
   },
   "dependencies": {
+    "@stackr/features": "workspace:*",
     "@stackr/models": "workspace:*",
     "@stackr/services": "workspace:*",
     "@stackr/signer": "workspace:*",

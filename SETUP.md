@@ -44,6 +44,8 @@ where possible.
 | `HELIUS_API_KEY`       | Higher-rate Solana RPC + SPL token metadata (server-only, via `/api/rpc/solana`) |
 | `ETHERSCAN_API_KEY`    | Higher-rate ETH balances + transactions (server-only, via `/api/etherscan`)      |
 | `ALPHAVANTAGE_API_KEY` | Stock quotes / search / price history (server-only, via `/api/stocks`)           |
+| `SWAPPED_PUBLIC_KEY`   | Swapped Ramp merchant key for `/buy` (server-only, via `/api/ramp/swapped`)      |
+| `SWAPPED_SECRET_KEY`   | Signs the Swapped Ramp widget URL (server-only, via `/api/ramp/swapped`)         |
 
 Public (`NEXT_PUBLIC_`) vars go in `.env.local`. Server-only secrets —
 `ALCHEMY_API_KEY`, `HELIUS_API_KEY`, `ETHERSCAN_API_KEY`,
