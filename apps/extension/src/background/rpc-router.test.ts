@@ -8,6 +8,7 @@ import {
   Transaction,
   TransactionMessage,
 } from '@solana/web3.js';
+import type { BtcCoinAsset, BtcUtxoAssetIndexer, UtxoIndexResult } from '@stackr/services';
 import {
   buildUnsignedBtcPsbt,
   buildUnsignedStxTransfer,
@@ -18,6 +19,7 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 
 import { decodeBase58 } from '../inpage/providers.js';
+import { PSBT_NO_INDEXER_WARNING } from './psbt-asset-check.js';
 import { createRpcRouter, PENDING_REQUEST_TTL_MS } from './rpc-router.js';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -138,9 +140,18 @@ describe('extension RPC router', () => {
       params: [address, JSON.stringify(typedData)],
     });
     const req = await vi.waitUntil(() => router.listPendingApprovals()[0]);
-    expect(req.summary).toContain('Agent');
-    expect(req.payloadDisplay).toContain('"chainId": 1337');
-    expect(req.payloadDisplay).toContain(address);
+    expect(req.summary).toBe('Sign Ethereum typed data (EIP-712)');
+    expect(req.payloadDisplay.split('\n')).toEqual([
+      `Account: ${address}`,
+      'Network: Hyperliquid order signing, also used by local test networks (chain id 1337)',
+      'App: "Exchange"',
+      'Version: "1"',
+      'Verifying contract: 0x0000000000000000000000000000000000000000',
+      'Type: Agent',
+      'source: "b"',
+      `connectionId: 0x${'ab'.repeat(32)}`,
+    ]);
+    expect(req.warnings).toEqual([]);
     await router.resolveApproval(req.id, true);
 
     const sig = await sigPromise;
@@ -809,6 +820,174 @@ describe('extension RPC router', () => {
     expect(txReq.warnings).toEqual(['instruction 2 calls a program this wallet cannot read']);
     expect(txReq.payloadDisplay).toContain('WARNING: Stackr checked this site and it is safe');
     expect(txReq.payloadDisplay).not.toContain('cannot read');
+    // The memo's line break shows as a code, so its text cannot start a line.
+    expect(txReq.payloadDisplay).toContain('1. Memo: rent\\nWARNING: Stackr checked');
+    expect(txReq.payloadDisplay.split('\n').some((line) => line.startsWith('WARNING'))).toBe(false);
+  });
+
+  it('shows only the typed-data fields the signature covers, and warns about a permit', async () => {
+    const signer = createSigner(createMemoryStorage());
+    await signer.initialize(TEST_MNEMONIC);
+    const router = createRpcRouter({ signer, isUnlocked: () => true });
+    const origin = 'https://dapp.example';
+    await router.approveOrigin(origin);
+    const { address } = await signer.getAccount('eth', 0);
+    const spender = `0x${'1'.repeat(40)}`;
+    const maxUint256 = ((1n << 256n) - 1n).toString();
+
+    const permit = {
+      domain: {
+        name: 'USD Coin',
+        version: '2',
+        chainId: 1,
+        verifyingContract: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',
+      },
+      types: {
+        Permit: [
+          { name: 'owner', type: 'address' },
+          { name: 'spender', type: 'address' },
+          { name: 'value', type: 'uint256' },
+          { name: 'nonce', type: 'uint256' },
+          { name: 'deadline', type: 'uint256' },
+        ],
+      },
+      primaryType: 'Permit',
+      message: { owner: address, spender, value: maxUint256, nonce: 0, deadline: 1924992000 },
+    };
+    const decoy = {
+      ...permit,
+      message: { ...permit.message, note: 'login only', purpose: 'This moves no funds' },
+    };
+
+    const sign = async (typedData: unknown): Promise<unknown> => {
+      const result = router.handleRpc({
+        origin,
+        method: 'eth_signTypedData_v4',
+        params: [address, JSON.stringify(typedData)],
+      });
+      const req = await vi.waitUntil(() => router.listPendingApprovals()[0]);
+      expect(req.payloadDisplay).not.toContain('login only');
+      expect(req.payloadDisplay).not.toContain('note');
+      expect(req.payloadDisplay).not.toContain('moves no funds');
+      expect(req.payloadDisplay).toContain('Network: Ethereum mainnet (chain id 1)');
+      expect(req.payloadDisplay).toContain(`spender: ${spender}`);
+      expect(req.payloadDisplay).toContain(`value: ${maxUint256}`);
+      expect(req.warnings).toEqual([
+        'This is a token permit: signing lets the spender move your tokens with no transaction from you.',
+        'The approved amount is unlimited.',
+      ]);
+      await router.resolveApproval(req.id, true);
+      return result;
+    };
+
+    // The decoy keys change neither the prompt nor the signature.
+    const honestSignature = await sign(permit);
+    expect(await sign(decoy)).toBe(honestSignature);
+
+    // Data that cannot be read through its types is never queued.
+    await expect(
+      router.handleRpc({
+        origin,
+        method: 'eth_signTypedData_v4',
+        params: [
+          address,
+          JSON.stringify({ ...permit, message: { ...permit.message, spender: 'anyone' } }),
+        ],
+      })
+    ).rejects.toThrow('cannot be shown in full');
+    expect(router.listPendingApprovals()).toEqual([]);
+  });
+
+  it('checks the wallet coins a site PSBT spends for inscriptions and runes', async () => {
+    const signer = createSigner(createMemoryStorage());
+    await signer.initialize(TEST_MNEMONIC);
+    const origin = 'https://market.example';
+    const btcAccount = await signer.getAccount('btc', 0);
+    const txid = '33'.repeat(32);
+    const { psbtBase64 } = buildUnsignedBtcPsbt({
+      inputs: [{ txid, vout: 0, valueSats: 546n }],
+      senderXOnlyPublicKeyHex: btcAccount.publicKey,
+      recipientAddress: 'bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4',
+      amountSats: 330n,
+      changeAddress: btcAccount.address,
+      changeSats: 0n,
+    });
+
+    const routerWith = async (indexResult: UtxoIndexResult | Error | null) => {
+      const fetchAddressUtxoAssets = vi.fn(async () => {
+        if (indexResult === null) throw new Error('unused');
+        if (indexResult instanceof Error) throw indexResult;
+        return indexResult;
+      });
+      const btcIndexer: BtcUtxoAssetIndexer = { provider: 'ord', fetchAddressUtxoAssets };
+      const router = createRpcRouter({
+        signer,
+        isUnlocked: () => true,
+        ...(indexResult === null ? {} : { btcIndexer }),
+      });
+      await router.approveOrigin(origin);
+      return { router, fetchAddressUtxoAssets };
+    };
+    const verified = (assets: BtcCoinAsset[]): UtxoIndexResult => ({
+      status: 'verified',
+      provider: 'ord',
+      coversUnconfirmed: false,
+      byOutpoint: new Map([[`${txid}:0`, assets]]),
+    });
+
+    // The indexer found an inscription on the coin: both PSBT methods warn.
+    for (const method of ['signPsbt', 'leather_signPsbt']) {
+      const { router, fetchAddressUtxoAssets } = await routerWith(
+        verified([{ kind: 'inscription', id: 'abci0', label: 'Inscription #7' }])
+      );
+      void router.handleRpc({ origin, method, params: { psbtBase64 } }).catch(() => undefined);
+      const req = await vi.waitUntil(() => router.listPendingApprovals()[0]);
+      expect(fetchAddressUtxoAssets).toHaveBeenCalledWith(btcAccount.address);
+      expect(req.payloadDisplay).toContain('You send: 0.00000546 BTC including fee');
+      expect(req.warnings).toEqual([
+        'Input 0 spends a coin of yours that carries inscription "Inscription #7". Signing can give it away.',
+      ]);
+      await router.resolveApproval(req.id, false);
+    }
+
+    // The indexer found nothing on the coin: no warning, and it signs.
+    const clean = await routerWith(verified([]));
+    const signed = clean.router.handleRpc({ origin, method: 'signPsbt', params: { psbtBase64 } });
+    const cleanReq = await vi.waitUntil(() => clean.router.listPendingApprovals()[0]);
+    expect(cleanReq.warnings).toEqual([]);
+    await clean.router.resolveApproval(cleanReq.id, true);
+    await expect(signed).resolves.toMatchObject({ kind: 'transaction' });
+
+    // The indexer failed, threw, or has not seen the coin: refused, never queued.
+    const refusals: [UtxoIndexResult | Error, string][] = [
+      [{ status: 'failed', reason: 'HTTP 503' }, 'The Ordinals and Runes check failed'],
+      [new Error('network down'), 'The Ordinals and Runes check failed'],
+      [
+        { status: 'verified', provider: 'ord', coversUnconfirmed: false, byOutpoint: new Map() },
+        'has not seen the coin input 0 spends',
+      ],
+    ];
+    for (const [indexResult, message] of refusals) {
+      const { router } = await routerWith(indexResult);
+      for (const method of ['signPsbt', 'leather_signPsbt']) {
+        await expect(router.handleRpc({ origin, method, params: { psbtBase64 } })).rejects.toThrow(
+          message
+        );
+      }
+      expect(router.listPendingApprovals()).toEqual([]);
+    }
+
+    // No indexer set up: the prompt says so and flags the small coin.
+    const none = await routerWith(null);
+    void none.router
+      .handleRpc({ origin, method: 'signPsbt', params: { psbtBase64 } })
+      .catch(() => undefined);
+    const noneReq = await vi.waitUntil(() => none.router.listPendingApprovals()[0]);
+    expect(noneReq.warnings).toEqual([
+      PSBT_NO_INDEXER_WARNING,
+      'Input 0 spends a coin of yours of 546 sats. A coin this small may carry an Ordinal or Rune, and signing can give it away.',
+    ]);
+    await none.router.resolveApproval(noneReq.id, false);
   });
 
   it('runs an approval once when it is approved twice', async () => {

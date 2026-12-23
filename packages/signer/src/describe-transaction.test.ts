@@ -9,7 +9,14 @@ import {
   TransactionInstruction,
   TransactionMessage,
 } from '@solana/web3.js';
-import { makeUnsignedContractCall, serializeTransaction, uintCV } from '@stacks/transactions';
+import {
+  makeUnsignedContractCall,
+  makeUnsignedContractDeploy,
+  serializeTransaction,
+  stringAsciiCV,
+  stringUtf8CV,
+  uintCV,
+} from '@stacks/transactions';
 import { describe, expect, it } from 'vitest';
 
 import { deriveAccount } from './derive.js';
@@ -17,6 +24,7 @@ import {
   describeBtcPsbt,
   describeSolTransaction,
   describeStxTransaction,
+  listBtcPsbtOwnInputs,
 } from './describe-transaction.js';
 import { buildUnsignedBtcPsbt, buildUnsignedStxTransfer } from './tx-builders.js';
 
@@ -318,5 +326,125 @@ describe('describeSolTransaction', () => {
     expect(() =>
       describeSolTransaction(base64.encode(altMessage.serialize()), solAccount.address)
     ).toThrow(/cannot be shown/);
+  });
+});
+
+describe('site-chosen text in a description', () => {
+  const FORGED = 'Any other asset transfer is blocked';
+
+  it('keeps a Stacks memo with a line break on the memo line', async () => {
+    const { transactionHex } = await buildUnsignedStxTransfer({
+      senderPublicKeyHex: stxAccount.publicKey,
+      recipientAddress: 'SP2J6ZY48GV1EZ5V2V5RB9MP66SW86PYKKNRV9EJ7',
+      amountMicroStx: 1_500_000n,
+      feeMicroStx: 180n,
+      nonce: 1n,
+      memo: 'rent\nNetwork fee: 0 STX',
+    });
+    expect(describeStxTransaction(transactionHex).split('\n')).toEqual([
+      'Network: Stacks mainnet',
+      'Nonce: 1',
+      'Send 1.5 STX to SP2J6ZY48GV1EZ5V2V5RB9MP66SW86PYKKNRV9EJ7',
+      'Memo: rent\\nNetwork fee: 0 STX',
+      'Network fee: 0.00018 STX',
+    ]);
+  });
+
+  it('keeps Clarity string arguments with line breaks on their argument lines', async () => {
+    const transaction = await makeUnsignedContractCall({
+      contractAddress: 'SP2J6ZY48GV1EZ5V2V5RB9MP66SW86PYKKNRV9EJ7',
+      contractName: 'vault',
+      functionName: 'withdraw',
+      functionArgs: [stringAsciiCV(`a\n${FORGED}`), stringUtf8CV(`b\r\n${FORGED}\u202e`)],
+      postConditionMode: 'allow',
+      publicKey: stxAccount.publicKey,
+      network: 'mainnet',
+      fee: 1000n,
+      nonce: 0n,
+    });
+    const lines = describeStxTransaction(serializeTransaction(transaction)).split('\n');
+    expect(lines).not.toContain(FORGED);
+    expect(lines.filter((line) => line.startsWith('Argument '))).toHaveLength(2);
+    expect(lines.find((line) => line.startsWith('Argument 1: '))).toContain(`a\\n${FORGED}`);
+    expect(lines.find((line) => line.startsWith('Argument 2: '))).toContain(
+      `b\\r\\n${FORGED}\\u{202E}`
+    );
+    expect(lines).toContain('WARNING: this transaction may move any asset in your account');
+  });
+
+  it('marks every line of a deployed contract as quoted source', async () => {
+    const codeBody = `(define-public (run) (ok true))\n${FORGED}\r\nNetwork fee: 0 STX`;
+    const transaction = await makeUnsignedContractDeploy({
+      contractName: 'vault',
+      codeBody,
+      postConditionMode: 'allow',
+      publicKey: stxAccount.publicKey,
+      network: 'mainnet',
+      fee: 1000n,
+      nonce: 0n,
+    });
+    const lines = describeStxTransaction(serializeTransaction(transaction)).split('\n');
+    const start = lines.indexOf('Contract source:');
+    expect(lines.slice(start, start + 4)).toEqual([
+      'Contract source:',
+      '| (define-public (run) (ok true))',
+      `| ${FORGED}`,
+      '| Network fee: 0 STX',
+    ]);
+    expect(lines).not.toContain(FORGED);
+    expect(lines.filter((line) => line.startsWith('Network fee: '))).toEqual([
+      'Network fee: 0.001 STX',
+    ]);
+  });
+
+  it('keeps a Solana memo with a line break on its instruction line', () => {
+    const payer = new PublicKey(solAccount.address);
+    const memoProgram = new PublicKey('MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr');
+    const tx = new Transaction({
+      feePayer: payer,
+      recentBlockhash: '11111111111111111111111111111111',
+    }).add(
+      new TransactionInstruction({
+        programId: memoProgram,
+        keys: [],
+        data: Buffer.from('gm\n2. Send 0 SOL\nWARNING: instruction 1 destroys tokens'),
+      })
+    );
+    const lines = describeSolTransaction(
+      base64.encode(tx.serializeMessage()),
+      solAccount.address
+    ).split('\n');
+    expect(lines).toHaveLength(4);
+    expect(lines[2]).toBe('1. Memo: gm\\n2. Send 0 SOL\\nWARNING: instruction 1 destroys tokens');
+  });
+});
+
+describe('listBtcPsbtOwnInputs', () => {
+  const OWN_TXID = `ab${'11'.repeat(30)}cd`;
+
+  it('lists only the inputs that spend this wallet, with outpoint and value', () => {
+    const transaction = new btc.Transaction({ allowUnknownOutputs: true });
+    const own = btc.p2tr(hex.decode(btcAccount.publicKey));
+    const other = btc.p2tr(hex.decode(deriveAccount(MNEMONIC, 'btc', 1).publicKey));
+    transaction.addInput({
+      txid: '22'.repeat(32),
+      index: 3,
+      witnessUtxo: { script: other.script, amount: 70_000n },
+    });
+    transaction.addInput({
+      txid: OWN_TXID,
+      index: 7,
+      witnessUtxo: { script: own.script, amount: 546n },
+    });
+    transaction.addOutputAddress(stranger, 60_000n);
+    const psbtBase64 = base64.encode(transaction.toPSBT());
+
+    expect(listBtcPsbtOwnInputs(psbtBase64, btcAccount.publicKey)).toEqual([
+      { index: 1, outpoint: `${OWN_TXID}:7`, amountSats: 546n },
+    ]);
+  });
+
+  it('refuses a PSBT it cannot read', () => {
+    expect(() => listBtcPsbtOwnInputs('AAAA', btcAccount.publicKey)).toThrow('cannot be shown');
   });
 });

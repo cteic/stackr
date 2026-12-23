@@ -121,6 +121,7 @@ export {
 } from './hyperliquid-signing.js';
 export {
   BTC_DUST_THRESHOLD_SATS,
+  BTC_HELD_BACK_MAX_SATS,
   fetchBtcUtxos,
   fetchBtcFeeRates,
   estimateTaprootVbytes,
