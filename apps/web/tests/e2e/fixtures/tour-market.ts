@@ -41,6 +41,23 @@ export function isTourMarketRequest(url: URL): boolean {
   return hasExactParams(url, { vs_currency: ['eur'], days: ['1', '7', '30'] });
 }
 
+/** The parts of a Playwright request the exemption reads. */
+export interface ObservedRequest {
+  method(): string;
+  url(): string;
+  postData(): string | null;
+}
+
+/**
+ * True only for a bodyless GET of an exact tour lookup. A POST, or any
+ * request with a body, to the same URL could carry an address, so it is
+ * never exempt from the request check.
+ */
+export function isExemptTourRequest(request: ObservedRequest): boolean {
+  if (request.method() !== 'GET' || (request.postData() ?? '') !== '') return false;
+  return isTourMarketRequest(new URL(request.url()));
+}
+
 /** The price lookup and the book both fail: the tour must show its labelled sample. */
 export async function blockTourMarket(page: Page) {
   await page.route('**/api.coingecko.com/**', (route) => route.abort());

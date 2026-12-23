@@ -5,9 +5,11 @@ import { STORED_THEMES, storeTheme } from './fixtures/stored-theme';
 import { storeDemoWallet } from './fixtures/stored-wallets';
 import {
   blockTourMarket,
+  isExemptTourRequest,
   isTourMarketRequest,
   LIVE_TOTAL,
   serveTourMarket,
+  type ObservedRequest,
 } from './fixtures/tour-market';
 
 // The two-asset tour holds sample balances in memory. The only requests it
@@ -21,7 +23,7 @@ function recordDataRequests(page: Page): string[] {
     const appOrigin = new URL(page.url() === 'about:blank' ? request.url() : page.url()).origin;
     const isData =
       url.origin !== appOrigin || url.pathname.startsWith('/api/') || url.pathname === '/mcp';
-    if (isData && !url.protocol.startsWith('data') && !isTourMarketRequest(url)) {
+    if (isData && !url.protocol.startsWith('data') && !isExemptTourRequest(request)) {
       requests.push(`${request.method()} ${url}`);
     }
   });
@@ -715,6 +717,37 @@ test.describe('Afterlight tour market data', () => {
     for (const url of refused) expect(isTourMarketRequest(new URL(url)), url).toBe(false);
   });
 
+  test('only a bodyless GET of an allowed lookup is exempt, never a request with a body', () => {
+    const url = `https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,blockstack&vs_currencies=eur,usd&include_24hr_change=true`;
+    function observed(method: string, body: string | null): ObservedRequest {
+      return { method: () => method, url: () => url, postData: () => body };
+    }
+    expect(isExemptTourRequest(observed('GET', null))).toBe(true);
+    expect(isExemptTourRequest(observed('POST', '{"address":"bc1qexample"}'))).toBe(false);
+    expect(isExemptTourRequest(observed('POST', null))).toBe(false);
+    expect(isExemptTourRequest(observed('GET', 'address=bc1qexample'))).toBe(false);
+  });
+
+  test('an address-bearing POST to an allowed lookup URL is recorded and fails the check', async ({
+    page,
+  }) => {
+    await serveTourMarket(page);
+    const requests = recordDataRequests(page);
+    await page.goto('/demo');
+    await expect(total(page)).toHaveText(LIVE_TOTAL);
+    // The tour's own lookups are exempt.
+    expect(requests).toEqual([]);
+
+    const url = `https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,blockstack&vs_currencies=eur,usd&include_24hr_change=true`;
+    await page.evaluate(async (target) => {
+      await fetch(target, {
+        method: 'POST',
+        body: JSON.stringify({ address: 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq' }),
+      }).catch(() => undefined);
+    }, url);
+    await expect.poll(() => requests).toEqual([`POST ${url}`]);
+  });
+
   test('with live market data, sample balances are valued at the live price on every screen', async ({
     page,
   }) => {
@@ -722,8 +755,7 @@ test.describe('Afterlight tour market data', () => {
     const requests = recordDataRequests(page);
     const market: string[] = [];
     page.on('request', (request) => {
-      const url = new URL(request.url());
-      if (isTourMarketRequest(url)) market.push(url.toString());
+      if (isExemptTourRequest(request)) market.push(request.url());
     });
 
     await page.goto('/demo');
