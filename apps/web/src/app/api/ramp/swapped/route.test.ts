@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto';
-import { afterEach, expect, describe as feature, it as scenario, vi } from 'vitest';
+import { afterEach, beforeEach, expect, describe as feature, it as scenario, vi } from 'vitest';
 
 import { bdd } from '../../../../lib/bdd';
 
@@ -45,6 +45,13 @@ async function errorOf(response: Response): Promise<unknown> {
     ? payload.error
     : undefined;
 }
+
+// The test process may carry real Swapped keys. Every scenario starts with none,
+// and the ones that need keys set them with configure().
+beforeEach(() => {
+  vi.stubEnv('SWAPPED_PUBLIC_KEY', '');
+  vi.stubEnv('SWAPPED_SECRET_KEY', '');
+});
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -110,7 +117,7 @@ feature('POST /api/ramp/swapped', () => {
     const response = await when('no Swapped keys are set', () =>
       POST(rampRequest({ asset: 'BTC_BITCOIN', address: BTC_ADDRESS }))
     );
-    then('it answers 200 with mode demo and no URL', async () => {
+    await then('it answers 200 with mode demo and no URL', async () => {
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({ mode: 'demo' });
     });
@@ -121,7 +128,7 @@ feature('POST /api/ramp/swapped', () => {
     const response = await when('a valid request arrives', () =>
       POST(rampRequest({ asset: 'BTC_BITCOIN', address: BTC_ADDRESS }))
     );
-    then('it stays in demo mode', async () =>
+    await then('it stays in demo mode', async () =>
       expect(await response.json()).toEqual({ mode: 'demo' })
     );
   });
@@ -138,7 +145,7 @@ feature('POST /api/ramp/swapped', () => {
     const response = await when('the request names an unlisted asset', () =>
       POST(rampRequest({ asset: 'DOGE', address: BTC_ADDRESS }))
     );
-    then('it answers 400', async () => {
+    await then('it answers 400', async () => {
       expect(response.status).toBe(400);
       expect(await errorOf(response)).toBe('asset not supported');
     });
@@ -149,7 +156,7 @@ feature('POST /api/ramp/swapped', () => {
     const response = await when('BTC is sent to an Ethereum address', () =>
       POST(rampRequest({ asset: 'BTC_BITCOIN', address: ETH_ADDRESS }))
     );
-    then('it answers 400', async () => {
+    await then('it answers 400', async () => {
       expect(response.status).toBe(400);
       expect(await errorOf(response)).toBe('address not valid for this asset');
     });
