@@ -1,6 +1,7 @@
 import type { NextConfig } from 'next';
 
 import { ordinalsFrameOrigins } from './src/lib/ordinals-content-origin';
+import { SWAPPED_FRAME_ORIGINS } from './src/lib/swapped-ramp';
 
 // Modules swapped out for watch-only stubs in the mobile build. Mobile is
 // watch-only by design (no wallet-connect, no signing), and these modules pull
@@ -87,11 +88,13 @@ const scriptSrc = [
 // HTML inscriptions are framed only from the public Ordinals content origin(s),
 // not from any https site. The origin is read at build time, so set
 // ORDINALS_CONTENT_ORIGIN for the build when it differs from the default.
+// The Swapped Ramp checkout on /buy is framed from Swapped's two fixed hosts.
 const frameSrc = [
   "frame-src 'self'",
   'https://*.walletconnect.com',
   'https://*.walletconnect.org',
   'https://*.reown.com',
+  ...SWAPPED_FRAME_ORIGINS,
   ...ordinalsFrameOrigins(process.env.ORDINALS_CONTENT_ORIGIN),
 ].join(' ');
 
@@ -128,12 +131,21 @@ const securityHeaders = [
   { key: 'Content-Security-Policy', value: contentSecurityPolicy },
 ];
 
+// The Swapped checkout runs its identity check with the camera, and a frame can
+// only be handed a feature its parent holds. So /buy alone opens camera to
+// itself and Swapped's hosts; every other route keeps camera=().
+const buyPermissionsPolicy = `camera=(self ${SWAPPED_FRAME_ORIGINS.map((origin) => `"${origin}"`).join(' ')}), microphone=(), geolocation=()`;
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   reactCompiler: true,
   // `headers()` is unsupported (and ignored, with a build warning) under
   async headers() {
-    return [{ source: '/(.*)', headers: securityHeaders }];
+    return [
+      { source: '/(.*)', headers: securityHeaders },
+      // Later rules win on a shared key, so this replaces only Permissions-Policy.
+      { source: '/buy', headers: [{ key: 'Permissions-Policy', value: buyPermissionsPolicy }] },
+    ];
   },
 };
 
