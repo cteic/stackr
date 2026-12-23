@@ -13,6 +13,9 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, 'src'),
+      // `server-only` throws when loaded outside a server build. Tests run the
+      // server modules directly, so they get an empty module in its place.
+      'server-only': path.resolve(__dirname, 'src/test-stubs/server-only.ts'),
     },
   },
 });

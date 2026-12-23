@@ -1,3 +1,5 @@
+import 'server-only';
+
 import {
   DEFAULT_ORDINALS_CONTENT_ORIGIN,
   parseOrdinalsContentOrigin,
