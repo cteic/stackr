@@ -2,6 +2,7 @@
 
 import { ChainCoin } from '@/components/chain-coin';
 import { Header } from '@/components/header';
+import { MissingChange } from '@/components/missing-change';
 import { getDemoGoldPrice } from '@/lib/demo-portfolio';
 import { toTroyOunces } from '@/lib/gold';
 import { useGoldPrice } from '@/lib/gold-price-queries';
@@ -12,8 +13,15 @@ import {
   updateHoldingAtom,
 } from '@/lib/holdings-store';
 import { maskFiat } from '@/lib/mask-fiat';
+import { knownChange24h } from '@/lib/price-change';
 import { currencyAtom, hideBalanceAtom } from '@/lib/settings-store';
-import { assetCategoryMeta, chainMeta, currencyMeta, goldUnitMeta } from '@stackr/models';
+import {
+  assetCategoryMeta,
+  chainMeta,
+  currencyMeta,
+  goldUnitMeta,
+  type Price,
+} from '@stackr/models';
 import { usePrices, useStockQuotes } from '@stackr/queries';
 import { formatChange, formatCrypto, formatFiat } from '@stackr/services';
 import { Badge, Button, Card, Input } from '@stackr/ui';
@@ -25,6 +33,22 @@ const FOCUS_RING =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background rounded-sm';
 const REMOVE_BUTTON_CLASS = `text-xs text-muted-foreground hover:text-destructive transition-colors ${FOCUS_RING}`;
 const LINK_BUTTON_CLASS = `text-xs text-muted-foreground hover:text-foreground transition-colors ${FOCUS_RING}`;
+
+function CryptoChangeBadge({ price }: { price: Price }) {
+  const change = knownChange24h(price);
+  if (change === null) {
+    return (
+      <div className="mt-0.5 text-xs">
+        <MissingChange />
+      </div>
+    );
+  }
+  return (
+    <Badge variant={change >= 0 ? 'success' : 'error'} className="mt-0.5">
+      {formatChange(change)}
+    </Badge>
+  );
+}
 
 export default function HoldingsPage() {
   const holdings = useAtomValue(holdingsAtom);
@@ -292,12 +316,7 @@ export default function HoldingsPage() {
                                       hideBalance
                                     )}
                                   </div>
-                                  <Badge
-                                    variant={price.change24h >= 0 ? 'success' : 'error'}
-                                    className="mt-0.5"
-                                  >
-                                    {formatChange(price.change24h)}
-                                  </Badge>
+                                  <CryptoChangeBadge price={price} />
                                 </>
                               ) : (
                                 <span className="text-sm text-muted-foreground">-</span>

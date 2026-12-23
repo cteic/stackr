@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto';
-import { afterEach, expect, describe as feature, it as scenario, vi } from 'vitest';
+import { afterEach, beforeEach, expect, describe as feature, it as scenario, vi } from 'vitest';
 
 import { bdd } from '../../../../lib/bdd';
 
@@ -46,7 +46,33 @@ async function errorOf(response: Response): Promise<unknown> {
     : undefined;
 }
 
+// The test process may carry real Swapped keys. Every scenario starts with none,
+// and the ones that need keys set them with configure().
+beforeEach(() => {
+  vi.stubEnv('SWAPPED_PUBLIC_KEY', '');
+  vi.stubEnv('SWAPPED_SECRET_KEY', '');
+});
+
 afterEach(() => vi.unstubAllEnvs());
+
+/** A body that streams `chunks` chunks of `chunkBytes` bytes, counting how many were pulled. */
+function countingStream(chunks: number, chunkBytes: number) {
+  const counter = { pulled: 0, cancelled: false };
+  const stream = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (counter.pulled >= chunks) {
+        controller.close();
+        return;
+      }
+      counter.pulled += 1;
+      controller.enqueue(new Uint8Array(chunkBytes).fill(0x20));
+    },
+    cancel() {
+      counter.cancelled = true;
+    },
+  });
+  return { stream, counter };
+}
 
 feature('POST /api/ramp/swapped', () => {
   scenario('a tracked address gets a signed widget URL', async () => {
@@ -110,7 +136,7 @@ feature('POST /api/ramp/swapped', () => {
     const response = await when('no Swapped keys are set', () =>
       POST(rampRequest({ asset: 'BTC_BITCOIN', address: BTC_ADDRESS }))
     );
-    then('it answers 200 with mode demo and no URL', async () => {
+    await then('it answers 200 with mode demo and no URL', async () => {
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({ mode: 'demo' });
     });
@@ -121,7 +147,7 @@ feature('POST /api/ramp/swapped', () => {
     const response = await when('a valid request arrives', () =>
       POST(rampRequest({ asset: 'BTC_BITCOIN', address: BTC_ADDRESS }))
     );
-    then('it stays in demo mode', async () =>
+    await then('it stays in demo mode', async () =>
       expect(await response.json()).toEqual({ mode: 'demo' })
     );
   });
@@ -138,7 +164,7 @@ feature('POST /api/ramp/swapped', () => {
     const response = await when('the request names an unlisted asset', () =>
       POST(rampRequest({ asset: 'DOGE', address: BTC_ADDRESS }))
     );
-    then('it answers 400', async () => {
+    await then('it answers 400', async () => {
       expect(response.status).toBe(400);
       expect(await errorOf(response)).toBe('asset not supported');
     });
@@ -149,7 +175,7 @@ feature('POST /api/ramp/swapped', () => {
     const response = await when('BTC is sent to an Ethereum address', () =>
       POST(rampRequest({ asset: 'BTC_BITCOIN', address: ETH_ADDRESS }))
     );
-    then('it answers 400', async () => {
+    await then('it answers 400', async () => {
       expect(response.status).toBe(400);
       expect(await errorOf(response)).toBe('address not valid for this asset');
     });
@@ -168,6 +194,98 @@ feature('POST /api/ramp/swapped', () => {
       expect(notJson.status).toBe(400);
       expect(wrongShape.status).toBe(400);
       expect(tooLarge.status).toBe(413);
+    });
+  });
+
+  scenario('the size cap counts UTF-8 bytes, not characters', async () => {
+    given('both Swapped keys are configured', configure);
+    const body = JSON.stringify({
+      asset: 'BTC_BITCOIN',
+      address: BTC_ADDRESS,
+      extra: 'é'.repeat(500),
+    });
+    and('the body is under 1 KB in characters but over it in bytes', () => {
+      expect(body.length).toBeLessThanOrEqual(1024);
+      expect(new TextEncoder().encode(body).byteLength).toBeGreaterThan(1024);
+    });
+    const response = await when('the multibyte body is posted', () => POST(rampRequest(body)));
+    then('it answers 413', () => expect(response.status).toBe(413));
+  });
+
+  scenario('a declared Content-Length over the cap is refused before reading', async () => {
+    given('both Swapped keys are configured', configure);
+    const response = await when('a small valid body claims to be 5000 bytes', () =>
+      POST(
+        rampRequest({ asset: 'BTC_BITCOIN', address: BTC_ADDRESS }, { 'content-length': '5000' })
+      )
+    );
+    then('it answers 413', () => expect(response.status).toBe(413));
+  });
+
+  scenario('an oversized streamed body is cancelled, not buffered whole', async () => {
+    given('both Swapped keys are configured', configure);
+    const { stream, counter } = countingStream(100, 512);
+    // Node needs `duplex: 'half'` for a stream body; the DOM RequestInit type does not list it.
+    const init = {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'sec-fetch-site': 'same-origin',
+        'cf-connecting-ip': '203.0.113.20',
+      },
+      body: stream,
+      duplex: 'half',
+    };
+    const response = await when('a 50 KB body streams in with no Content-Length', () =>
+      POST(new Request('https://stackr.ie/api/ramp/swapped', init))
+    );
+    then('it answers 413', () => expect(response.status).toBe(413));
+    and('it stopped reading soon after the cap', () => {
+      expect(counter.cancelled).toBe(true);
+      expect(counter.pulled).toBeLessThan(10);
+    });
+  });
+
+  scenario('a Solana base58 string that is not a 32-byte key is refused', async () => {
+    given('both Swapped keys are configured', configure);
+    const sol = await when('SOL is sent to 44 z characters', () =>
+      POST(rampRequest({ asset: 'SOL_SOLANA', address: 'z'.repeat(44) }))
+    );
+    const usdc = await when('USDC on Solana is sent to 44 z characters', () =>
+      POST(rampRequest({ asset: 'USDC_SOLANA', address: 'z'.repeat(44) }))
+    );
+    await then('both answer 400', async () => {
+      expect(sol.status).toBe(400);
+      expect(await errorOf(sol)).toBe('address not valid for this asset');
+      expect(usdc.status).toBe(400);
+      expect(await errorOf(usdc)).toBe('address not valid for this asset');
+    });
+  });
+
+  scenario('a Bitcoin address with a bad checksum is refused', async () => {
+    given('both Swapped keys are configured', configure);
+    const response = await when('the last character of a bech32 address is changed', () =>
+      POST(rampRequest({ asset: 'BTC_BITCOIN', address: `${BTC_ADDRESS.slice(0, -1)}g` }))
+    );
+    await then('it answers 400', async () => {
+      expect(response.status).toBe(400);
+      expect(await errorOf(response)).toBe('address not valid for this asset');
+    });
+  });
+
+  scenario('a real Solana address still gets a signed URL', async () => {
+    given('both Swapped keys are configured', configure);
+    const response = await when('the page asks to buy USDC to a Solana address', () =>
+      POST(
+        rampRequest({
+          asset: 'USDC_SOLANA',
+          address: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+        })
+      )
+    );
+    await then('it answers 200 in live mode', async () => {
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ mode: 'live' });
     });
   });
 

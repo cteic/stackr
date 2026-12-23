@@ -66,17 +66,22 @@ describe('Content-Security-Policy', () => {
 
   it('opens the camera to Swapped on /buy and nowhere else', async () => {
     const rules = (await nextConfig.headers?.()) ?? [];
-    const permissions = (source: string) =>
-      rules
-        .find((rule) => rule.source === source)
-        ?.headers.find((header) => header.key === 'Permissions-Policy')?.value;
-    expect(permissions('/(.*)')).toBe('camera=(), microphone=(), geolocation=()');
-    expect(permissions('/buy')).toBe(
+    // The header a browser gets: every rule whose source matches the path
+    // applies in order, and on a shared key the later rule wins.
+    function permissionsFor(pathname: string): string | undefined {
+      let value: string | undefined;
+      for (const rule of rules) {
+        if (!new RegExp(`^${rule.source}$`).test(pathname)) continue;
+        const header = rule.headers.find((item) => item.key === 'Permissions-Policy');
+        if (header) value = header.value;
+      }
+      return value;
+    }
+    expect(permissionsFor('/buy')).toBe(
       'camera=(self "https://widget.swapped.com" "https://sandbox.swapped.com"), microphone=(), geolocation=()'
     );
-    // The site-wide rule must come first: on a shared key the later rule wins.
-    expect(rules.findIndex((rule) => rule.source === '/buy')).toBeGreaterThan(
-      rules.findIndex((rule) => rule.source === '/(.*)')
-    );
+    for (const pathname of ['/', '/account', '/trade', '/demo/buy', '/buy/receipt']) {
+      expect(permissionsFor(pathname)).toBe('camera=(), microphone=(), geolocation=()');
+    }
   });
 });
