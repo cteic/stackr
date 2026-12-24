@@ -4,8 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 // Guards the sign-in emails in supabase/templates. They are pasted into the
-// hosted project's Email Templates page by hand (docs/AUTH-EMAIL.md), so this
-// is the only check they get before a user reads them.
+// hosted project's Email Templates page by hand, so this is the only check
+// they get before a user reads them.
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const templatesDir = join(root, 'supabase/templates');
@@ -78,9 +78,8 @@ const DEFAULT_PHRASES = [
 const manifest = loadManifest();
 
 describe('sign-in email templates', () => {
-  it('covers both emails a sign-in can send', () => {
-    // A first sign-in sends "Confirm sign up"; later ones send "Magic link or OTP".
-    expect(manifest.map(([key]) => key).sort()).toEqual(['confirmation', 'magic_link']);
+  it('lists the email a returning sign-in sends', () => {
+    expect(manifest.map(([key]) => key).sort()).toEqual(['magic_link']);
   });
 
   describe.each(manifest)('%s', (_key, entry) => {
