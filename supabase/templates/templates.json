@@ -1,0 +1,12 @@
+{
+  "magic_link": {
+    "dashboard_name": "Magic link or OTP",
+    "subject": "Your Stackr sign-in link",
+    "content_path": "magic-link.html"
+  },
+  "confirmation": {
+    "dashboard_name": "Confirm sign up",
+    "subject": "Confirm your email to sign in to Stackr",
+    "content_path": "confirm-signup.html"
+  }
+}
