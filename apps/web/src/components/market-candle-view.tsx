@@ -142,7 +142,7 @@ export function MarketCandleView({ chain, tokenizedSymbol }: MarketCandleViewPro
         data-testid="candle-chart-slot"
         className="relative h-[600px] xl:h-auto xl:min-h-[360px] xl:flex-1"
       >
-        <div className="absolute inset-0">
+        <div className="absolute inset-0 overflow-x-clip">
           <CandleChartBody
             isLoading={query.isLoading}
             isError={query.isError}
