@@ -1,8 +1,7 @@
 'use client';
 
 import { OUTLINE_CLASS, PageHead, Panel } from '@/components/tour/tour-ui';
-import { tourViewAtom } from '@/lib/tour/tour-store';
-import { useAtomValue } from 'jotai';
+import { useTourView } from '@/lib/tour/use-tour-market';
 import { ChevronLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -11,7 +10,7 @@ const SAMPLE_ADDRESS = { btc: 'Sample Bitcoin address', stx: 'Sample Stacks addr
 
 export default function TourWalletPage() {
   const params = useParams<{ asset: string }>();
-  const view = useAtomValue(tourViewAtom);
+  const view = useTourView();
   const holding = view.holdings.find((entry) => entry.asset === params.asset);
 
   if (!holding) {

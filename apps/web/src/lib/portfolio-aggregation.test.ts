@@ -96,6 +96,25 @@ feature('crypto portfolio aggregation', () => {
     });
   });
 
+  scenario('a held chain with no 24h change hides the weighted change', () => {
+    let result: ReturnType<typeof aggregateCryptoPositions>;
+    when('one priced chain arrives with its change missing', () => {
+      result = aggregateCryptoPositions(
+        [
+          { chain: 'btc', quantity: 3 },
+          { chain: 'eth', quantity: 1 },
+        ],
+        [price('btc', 100, 10), { ...price('eth', 100, 0), change24hMissing: true }]
+      );
+    });
+    then('the total still counts every priced position', () => {
+      expect(result.cryptoTotal).toBe(400);
+    });
+    and('no change is claimed, rather than one diluted by a stand-in 0', () => {
+      expect(result.weightedChange).toBeUndefined();
+    });
+  });
+
   scenario('an empty portfolio has no total or change', () => {
     let result: ReturnType<typeof aggregateCryptoPositions>;
     when('there are no positions', () => {

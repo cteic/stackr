@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.5.0](https://github.com/cteic/stackr/compare/v0.4.1...v0.5.0) (2026-12-22)
+
+
+### Features
+
+* **web:** add the Afterlight theme, landing and two-asset tour ([b8fa0e5](https://github.com/cteic/stackr/commit/b8fa0e524de6596a957c82b84a7996ee11c07cc7))
+* **web:** add units, motion, and wallet, activity and agent routes ([f77a3fc](https://github.com/cteic/stackr/commit/f77a3fc3130fe6c872ca30c848aa33dc378b2f31))
+* **web:** make Afterlight the first-visit theme ([3201458](https://github.com/cteic/stackr/commit/320145895101c55ac286e12376e3bf4b9ef3be7c))
+
 ## [0.4.1](https://github.com/cteic/stackr/compare/v0.4.0...v0.4.1) (2026-12-22)
 
 

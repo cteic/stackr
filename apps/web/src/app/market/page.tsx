@@ -1,8 +1,8 @@
 'use client';
 
-import { AlternateChart, ChartViewSwitch } from '@/components/chart-view-switch';
 import { Header } from '@/components/header';
 import { MarketChartGrid } from '@/components/market-chart-grid';
+import { MarketList } from '@/components/market-list';
 import {
   appendLiveTicks,
   assetId,
@@ -11,22 +11,25 @@ import {
   CHART_RANGES,
   cryptoPair,
   findAsset,
+  getMarketChangeClass,
   isRangeAllowed,
   toDataPoints,
 } from '@/lib/chart-assets';
-import { availableChartViews, resolveChartView, type ChartView } from '@/lib/chart-views';
 import {
   generateSyntheticHistoryForPrice,
   generateSyntheticPriceHistory,
 } from '@/lib/demo-portfolio';
 import { holdingsAtom } from '@/lib/holdings-store';
+import { supportedModules, useModuleOrder } from '@/lib/market-layout';
 import { currencyAtom } from '@/lib/settings-store';
 import { useLiveOrderbookFallback } from '@/lib/use-live-orderbook-fallback';
+import { useMediaQuery } from '@/lib/use-media-query';
 import { useSyntheticPriceSeeds } from '@/lib/use-synthetic-price-seeds';
 import { connectedAddressesAtom, walletsAtom } from '@/lib/wallet-store';
 import { calculatePriceStudies, type PriceStudySelection } from '@stackr/charts/core';
 import type { Chain } from '@stackr/models';
 import { useLiveTicks, useOrderbook, usePriceHistory, useStockPriceHistory } from '@stackr/queries';
+import { formatChange, formatFiat } from '@stackr/services';
 import {
   Select,
   SelectContent,
@@ -64,7 +67,6 @@ export default function MarketsPage() {
   const [mode, setMode] = useState<'mock' | 'live'>('live');
   // Invented prices are only ever shown on request, never by the book fallback.
   const [syntheticPrices, setSyntheticPrices] = useState(false);
-  const [requestedView, setRequestedView] = useState<ChartView>('price');
   const [selection, setSelection] = useState<PriceStudySelection>({
     bollinger: false,
     ema: false,
@@ -77,8 +79,10 @@ export default function MarketsPage() {
 
   const selected = findAsset(options, selectedId) ?? options[0];
   const range = CHART_RANGES.find((r) => r.days === rangeDays) ?? CHART_RANGES[1];
-  // A view the new asset does not support falls back to the price line.
-  const view = resolveChartView(requestedView, selected);
+  const { order, update: setOrder, reset: resetLayout } = useModuleOrder();
+  // The asset rail shows from the xl breakpoint only. Below it the rail is not
+  // mounted at all, so its quote request never runs on a phone.
+  const showAssetRail = useMediaQuery('(min-width: 80rem)');
 
   // Stocks are daily-only — fall back off 24H whenever a stock becomes active.
   useEffect(() => {
@@ -192,6 +196,29 @@ export default function MarketsPage() {
   const first = points[0]?.y;
   const changePct = points.length > 1 && first && last ? ((last - first) / first) * 100 : undefined;
 
+  const rangeControls = (
+    <div role="group" aria-label="Time range" className="flex flex-wrap items-center gap-1">
+      {CHART_RANGES.map((r) => {
+        const allowed = selected ? isRangeAllowed(selected, r) : true;
+        const active = r.days === rangeDays;
+        return (
+          <button
+            key={r.label}
+            onClick={() => setRangeDays(r.days)}
+            disabled={!allowed}
+            className={`rounded-md border px-2.5 py-1 text-xs transition-colors ${
+              active
+                ? 'border-primary/30 bg-primary/15 text-primary'
+                : 'border-input bg-secondary text-muted-foreground hover:text-foreground'
+            } ${allowed ? 'cursor-pointer' : 'cursor-not-allowed opacity-40'}`}
+          >
+            {r.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+
   const cryptoOptions = options.filter((option) => option.kind === 'crypto');
   const tokenizedOptions = options.filter((option) => option.kind === 'tokenized');
   const stockOptions = options.filter((option) => option.kind === 'stock');
@@ -199,52 +226,81 @@ export default function MarketsPage() {
   return (
     <>
       <Header />
-      <main className="page-shell">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-2xl font-bold">Markets</h1>
-          <div className="flex items-center gap-2">
-            <Select
-              value={selected ? assetId(selected) : ''}
-              onValueChange={(value) => setSelectedId(value)}
-            >
-              <SelectTrigger className="h-10 w-auto gap-2 text-sm font-semibold" aria-label="Asset">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
+      <main
+        data-market-terminal
+        className="page-shell max-w-none xl:flex xl:min-h-[34rem] xl:flex-1 xl:flex-col xl:gap-1.5 xl:p-1.5"
+      >
+        <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-3 xl:mb-0 xl:rounded-lg xl:border xl:bg-card xl:px-3 xl:py-2">
+          <h1 className="text-2xl font-bold xl:text-base">Markets</h1>
+          <Select
+            value={selected ? assetId(selected) : ''}
+            onValueChange={(value) => setSelectedId(value)}
+          >
+            <SelectTrigger className="h-10 w-auto gap-2 text-sm font-semibold" aria-label="Asset">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectLabel>Crypto</SelectLabel>
+                {cryptoOptions.map((option) => (
+                  <SelectItem key={assetId(option)} value={assetId(option)}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+              {tokenizedOptions.length > 0 && (
                 <SelectGroup>
-                  <SelectLabel>Crypto</SelectLabel>
-                  {cryptoOptions.map((option) => (
+                  <SelectLabel>ETFs &amp; Funds (Kraken)</SelectLabel>
+                  {tokenizedOptions.map((option) => (
                     <SelectItem key={assetId(option)} value={assetId(option)}>
                       {option.label}
                     </SelectItem>
                   ))}
                 </SelectGroup>
-                {tokenizedOptions.length > 0 && (
-                  <SelectGroup>
-                    <SelectLabel>ETFs &amp; Funds (Kraken)</SelectLabel>
-                    {tokenizedOptions.map((option) => (
-                      <SelectItem key={assetId(option)} value={assetId(option)}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                )}
-                {stockOptions.length > 0 && (
-                  <SelectGroup>
-                    <SelectLabel>Stocks</SelectLabel>
-                    {stockOptions.map((option) => (
-                      <SelectItem key={assetId(option)} value={assetId(option)}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                )}
-              </SelectContent>
-            </Select>
+              )}
+              {stockOptions.length > 0 && (
+                <SelectGroup>
+                  <SelectLabel>Stocks</SelectLabel>
+                  {stockOptions.map((option) => (
+                    <SelectItem key={assetId(option)} value={assetId(option)}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              )}
+            </SelectContent>
+          </Select>
+          {last !== undefined && (
+            <dl className="flex items-baseline gap-2">
+              <dt className="sr-only">Last price</dt>
+              <dd data-testid="last-price" className="font-mono text-lg font-semibold">
+                {formatFiat(last, quoteCurrency)}
+              </dd>
+              {changePct !== undefined && (
+                <>
+                  <dt className="sr-only">Change over {range.label}</dt>
+                  <dd className={`font-mono text-xs ${getMarketChangeClass(changePct)}`}>
+                    {formatChange(changePct)}
+                  </dd>
+                  <dd aria-hidden="true" className="text-xs text-muted-foreground">
+                    {range.label}
+                  </dd>
+                </>
+              )}
+            </dl>
+          )}
+          <div className="flex flex-wrap items-center gap-2 xl:ml-auto">
+            <button
+              type="button"
+              onClick={resetLayout}
+              className="cursor-pointer rounded-md border border-input bg-secondary px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
+            >
+              Reset layout
+            </button>
             {hasKrakenFeed && (
               <button
                 onClick={() => showSynthetic(mode === 'live')}
-                className={`cursor-pointer rounded-md border px-3 py-2 text-xs transition-colors ${
+                className={`cursor-pointer rounded-md border px-3 py-1.5 text-xs transition-colors ${
                   mode === 'live'
                     ? 'border-success/30 bg-success/15 text-success'
                     : 'border-input bg-secondary text-muted-foreground'
@@ -256,58 +312,32 @@ export default function MarketsPage() {
           </div>
         </div>
 
-        <div
-          className={`mb-4 flex flex-wrap items-center gap-2 ${view === 'price' ? '' : 'hidden'}`}
-        >
-          {CHART_RANGES.map((r) => {
-            const allowed = selected ? isRangeAllowed(selected, r) : true;
-            const active = r.days === rangeDays;
-            return (
-              <button
-                key={r.label}
-                onClick={() => setRangeDays(r.days)}
-                disabled={!allowed}
-                className={`rounded-md border px-3 py-1.5 text-xs transition-colors ${
-                  active
-                    ? 'border-primary/30 bg-primary/15 text-primary'
-                    : 'border-input bg-secondary text-muted-foreground hover:text-foreground'
-                } ${allowed ? 'cursor-pointer' : 'cursor-not-allowed opacity-40'}`}
-              >
-                {r.label}
-              </button>
-            );
-          })}
-        </div>
-
         <MarketChartGrid
           isCrypto={hasKrakenFeed}
           assetLabel={selected?.label}
-          quoteCurrency={quoteCurrency}
           pair={pair}
-          last={last}
-          changePct={changePct}
           orderbook={orderbook}
           syntheticChart={syntheticHistory !== undefined}
           syntheticBook={hasKrakenFeed && bookMode === 'mock'}
           noLiveFeed={noLiveFeed}
           selection={selection}
           onToggle={toggleStudy}
-          viewSwitch={
-            <ChartViewSwitch
-              views={availableChartViews(selected)}
-              view={view}
-              onChange={setRequestedView}
-            />
-          }
-          alternateChart={
-            view === 'price' ? undefined : (
-              <AlternateChart
-                view={view}
-                chain={cryptoChain}
-                tokenizedSymbol={tokenizedAsset?.symbol}
+          marketList={
+            showAssetRail ? (
+              <MarketList
+                options={options}
+                selectedId={selectedKey}
+                currency={currency}
+                onSelect={setSelectedId}
               />
-            )
+            ) : undefined
           }
+          modules={supportedModules(selected, { hasBook: hasKrakenFeed, noLiveFeed })}
+          order={order}
+          onOrderChange={setOrder}
+          candleChain={cryptoChain}
+          candleSymbol={tokenizedAsset?.symbol}
+          rangeControls={rangeControls}
           chart={{
             isLoading: syntheticHistory ? false : activeQuery.isLoading,
             isError: syntheticHistory ? false : activeQuery.isError,
