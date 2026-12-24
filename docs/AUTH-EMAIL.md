@@ -192,9 +192,9 @@ what users get.
 2. Sign out and sign in again with the same address. The **Magic link or OTP**
    email should arrive.
 3. Repeat with a Gmail address and an Outlook address. In Gmail, open
-   **Show original** and check DMARC reads `PASS`, and that SPF or DKIM reads
-   `PASS` with the domain chosen in step 2. One of the two is enough for DMARC.
-   Both is better.
+   **Show original** and check DMARC reads `PASS`. That means SPF or DKIM
+   passed and matched the From domain under the policy you published. One of
+   the two is enough. Both reading `PASS` is better.
 4. Check the published records:
 
    ```bash
