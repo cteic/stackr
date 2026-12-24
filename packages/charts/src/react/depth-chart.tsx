@@ -36,7 +36,7 @@ export function DepthChart({
   className,
 }: DepthChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(dimensions?.width ?? 600);
+  const [width, setWidth] = useState(dimensions?.width);
   const height = dimensions?.height ?? 300;
   const margin = { ...defaultMargin, ...dimensions?.margin };
 
@@ -63,7 +63,7 @@ export function DepthChart({
   if (domains !== held) setHeld(domains);
 
   const { bidAreaPath, askAreaPath, bidLine, askLine, midPrice } = useMemo(() => {
-    if (!hasOrders || !domains) {
+    if (!hasOrders || !domains || width === undefined) {
       return { bidAreaPath: '', askAreaPath: '', bidLine: '', askLine: '', midPrice: 0 };
     }
 
@@ -93,6 +93,13 @@ export function DepthChart({
       midPrice: scaleX(mid),
     };
   }, [bids, asks, hasOrders, domains, width, height, margin]);
+
+  // No width is known until the container is measured. Drawing at a guessed
+  // width first would make a narrow page scroll sideways for a moment, so the
+  // chart holds its height and draws nothing until then.
+  if (width === undefined) {
+    return <div ref={containerRef} className={className} style={{ width: '100%', height }} />;
+  }
 
   return (
     <div ref={containerRef} className={className} style={{ width: '100%' }}>

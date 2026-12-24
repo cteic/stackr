@@ -49,7 +49,9 @@ function afterlightColours(): Set<string> {
   if (!block?.[1]) {
     throw new Error('globals.css has no .theme-afterlight block');
   }
-  return new Set(Array.from(block[1].matchAll(/#[0-9a-f]{6}\b/gi), (match) => match[0]));
+  return new Set(
+    Array.from(block[1].matchAll(/#[0-9a-f]{6}\b/gi), (match) => match[0].toLowerCase())
+  );
 }
 
 /** The words a reader sees: tags dropped, white space collapsed. */
@@ -99,21 +101,29 @@ describe('sign-in email templates', () => {
     });
 
     it('has one button, and it opens the sign-in link', () => {
-      const anchors = Array.from(html.matchAll(/<a\b[^>]*>/g), (match) => match[0]);
+      const anchors = Array.from(html.matchAll(/<a\b[^>]*>/gi), (match) => match[0]);
       expect(anchors).toHaveLength(1);
       expect(anchors[0]).toContain(`href="${LINK}"`);
     });
 
     it('shows the link as plain text as well', () => {
       expect(text).toContain(LINK);
-      const outsideAnchors = html.replace(/<a\b[^>]*>[\s\S]*?<\/a>/g, '');
+      const outsideAnchors = html.replace(/<a\b[^>]*>[\s\S]*?<\/a>/gi, '');
       expect(visibleText(outsideAnchors)).toContain(LINK);
     });
 
+    it('hides nothing from the reader', () => {
+      expect(html).not.toContain('<!--');
+      expect(html).not.toMatch(/display\s*:\s*none|visibility\s*:\s*hidden/i);
+      expect(html).not.toMatch(/<[^>]*\shidden[\s=>]/i);
+    });
+
     it('carries no Supabase default wording', () => {
-      const lower = `${entry.subject} ${html}`.toLowerCase();
+      const markup = `${entry.subject} ${html}`.toLowerCase();
+      const words = text.toLowerCase();
       for (const phrase of DEFAULT_PHRASES) {
-        expect(lower, phrase).not.toContain(phrase);
+        expect(markup, phrase).not.toContain(phrase);
+        expect(words, phrase).not.toContain(phrase);
       }
     });
 
@@ -130,9 +140,22 @@ describe('sign-in email templates', () => {
 
     it('takes every colour from the Afterlight theme', () => {
       const allowed = afterlightColours();
-      const used = Array.from(html.matchAll(/#[0-9a-f]{3,8}\b/gi), (match) => match[0]);
+      const used = Array.from(html.matchAll(/#[0-9a-f]{3,8}\b/gi), (match) =>
+        match[0].toLowerCase()
+      );
       expect(used.length).toBeGreaterThan(0);
       for (const colour of used) {
+        expect(allowed, colour).toContain(colour);
+      }
+      // A named colour or an rgb() value has no hex token, so check each colour value as well.
+      const declared = Array.from(
+        html.matchAll(
+          /(?:\b(?:background(?:-color)?|color)\s*:|\b(?:bgcolor|color)\s*=\s*")\s*([^;"]+)/gi
+        ),
+        (match) => (match[1] ?? '').trim().toLowerCase()
+      );
+      expect(declared.length).toBeGreaterThan(0);
+      for (const colour of declared) {
         expect(allowed, colour).toContain(colour);
       }
     });
@@ -144,15 +167,16 @@ describe('sign-in email templates', () => {
     });
 
     it('mentions the recovery phrase only to say Stackr never asks for it', () => {
-      const mentions = text.match(/[^.]*recovery phrase[^.]*\./gi) ?? [];
+      const mentions = text.match(/recovery phrase/gi) ?? [];
       expect(mentions).toHaveLength(1);
-      expect(mentions[0]).toMatch(/will never ask for your recovery phrase/);
+      expect(text).toMatch(/Stackr will never ask for your recovery phrase\b/);
     });
 
     it('fits a phone: fluid width, capped, with a viewport', () => {
       expect(html).toContain('name="viewport"');
-      expect(html).toMatch(/max-width: 480px/);
+      expect(html).toMatch(/style="[^"]*\bmax-width: 480px/);
       expect(html).not.toMatch(/\bwidth="\d+"/);
+      expect(html).not.toMatch(/(?<![-\w])width\s*:\s*\d+(?:px)?\s*[;"]/i);
     });
   });
 });
