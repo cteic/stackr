@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="supported-color-schemes" content="dark" />
+    <title>Confirm your email to sign in to Stackr</title>
+  </head>
+  <body style="margin: 0; padding: 0; background-color: #060a10; color: #f4f7f6">
+    <table
+      role="presentation"
+      width="100%"
+      cellpadding="0"
+      cellspacing="0"
+      border="0"
+      bgcolor="#060a10"
+      style="background-color: #060a10"
+    >
+      <tr>
+        <td align="center" style="padding: 24px 12px">
+          <table
+            role="presentation"
+            width="100%"
+            cellpadding="0"
+            cellspacing="0"
+            border="0"
+            bgcolor="#090f16"
+            style="max-width: 480px; background-color: #090f16; border: 1px solid #263440"
+          >
+            <tr>
+              <td
+                style="
+                  padding: 28px 24px 0 24px;
+                  font-family:
+                    system-ui,
+                    -apple-system,
+                    'Segoe UI',
+                    Roboto,
+                    Helvetica,
+                    Arial,
+                    sans-serif;
+                  font-size: 20px;
+                  line-height: 24px;
+                  font-weight: 800;
+                  letter-spacing: 2px;
+                  color: #ff782f;
+                "
+              >
+                STACKR
+              </td>
+            </tr>
+            <tr>
+              <td
+                style="
+                  padding: 20px 24px 0 24px;
+                  font-family:
+                    system-ui,
+                    -apple-system,
+                    'Segoe UI',
+                    Roboto,
+                    Helvetica,
+                    Arial,
+                    sans-serif;
+                  font-size: 22px;
+                  line-height: 28px;
+                  font-weight: 700;
+                  color: #f4f7f6;
+                "
+              >
+                Confirm your email
+              </td>
+            </tr>
+            <tr>
+              <td
+                style="
+                  padding: 12px 24px 0 24px;
+                  font-family:
+                    system-ui,
+                    -apple-system,
+                    'Segoe UI',
+                    Roboto,
+                    Helvetica,
+                    Arial,
+                    sans-serif;
+                  font-size: 16px;
+                  line-height: 24px;
+                  color: #f4f7f6;
+                "
+              >
+                Press the button to confirm this address and sign in. This link signs you in to your
+                new Stackr account, so do not forward it.
+              </td>
+            </tr>
+            <tr>
+              <td style="padding: 24px 24px 0 24px">
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                  <tr>
+                    <td align="center" bgcolor="#ff782f" style="background-color: #ff782f">
+                      <a
+                        href="{{ .ConfirmationURL }}"
+                        style="
+                          display: inline-block;
+                          padding: 14px 28px;
+                          font-family:
+                            system-ui,
+                            -apple-system,
+                            'Segoe UI',
+                            Roboto,
+                            Helvetica,
+                            Arial,
+                            sans-serif;
+                          font-size: 16px;
+                          line-height: 20px;
+                          font-weight: 700;
+                          color: #090c10;
+                          text-decoration: none;
+                        "
+                        >Confirm and sign in</a
+                      >
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td
+                style="
+                  padding: 24px 24px 0 24px;
+                  font-family:
+                    system-ui,
+                    -apple-system,
+                    'Segoe UI',
+                    Roboto,
+                    Helvetica,
+                    Arial,
+                    sans-serif;
+                  font-size: 14px;
+                  line-height: 21px;
+                  color: #a4b1bf;
+                "
+              >
+                If the button does not work, copy this link into the same browser:
+              </td>
+            </tr>
+            <tr>
+              <td
+                data-link-text
+                style="
+                  padding: 8px 24px 0 24px;
+                  font-family: ui-monospace, Menlo, Consolas, monospace;
+                  font-size: 13px;
+                  line-height: 20px;
+                  color: #f4f7f6;
+                  word-break: break-all;
+                  overflow-wrap: anywhere;
+                "
+              >
+                {{ .ConfirmationURL }}
+              </td>
+            </tr>
+            <tr>
+              <td style="padding: 24px 24px 0 24px">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                  <tr>
+                    <td
+                      height="1"
+                      bgcolor="#263440"
+                      style="
+                        height: 1px;
+                        background-color: #263440;
+                        font-size: 1px;
+                        line-height: 1px;
+                      "
+                    >
+                      &nbsp;
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td
+                style="
+                  padding: 16px 24px 28px 24px;
+                  font-family:
+                    system-ui,
+                    -apple-system,
+                    'Segoe UI',
+                    Roboto,
+                    Helvetica,
+                    Arial,
+                    sans-serif;
+                  font-size: 14px;
+                  line-height: 21px;
+                  color: #a4b1bf;
+                "
+              >
+                The link expires after one hour and works once. Open it in the browser you asked
+                from.<br /><br />
+                Did not ask for this? Ignore this email. No account is confirmed without the
+                link.<br /><br />
+                Stackr will never ask for your recovery phrase or private keys, by email or anywhere
+                else.
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>
