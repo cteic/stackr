@@ -68,6 +68,8 @@ on 2026-12-24. Limits change: read the page again before you sign up.
 Sign-in volume is low. Supabase caps auth email at 30 an hour once custom SMTP
 is on, which is at most 720 a day. Any limit above that is not the constraint.
 A daily cap of 100 is enough until Stackr has more than 100 sign-ins a day.
+A monthly cap can bind first: Resend's 3,000 a month is about 96 a day over a
+31-day month, and each resent link counts as an email.
 
 Whichever you choose:
 
@@ -92,9 +94,10 @@ Three consequences:
 - **Mail from any `stackr.ie` address is rejected today.** `p=reject` tells
   receivers to refuse mail that fails the checks, and `sp=reject` extends that
   to every subdomain.
-- **Alignment is strict.** `adkim=s` and `aspf=s` mean the provider's DKIM
-  signature and bounce domain must match the From domain exactly. A signature
-  for `send.stackr.ie` does not cover `no-reply@stackr.ie`.
+- **Alignment is strict.** `adkim=s` and `aspf=s` mean a DKIM signature or a
+  bounce domain counts only if it matches the From domain exactly. DMARC passes
+  when at least one of the two does. A signature for `send.stackr.ie` does not
+  cover `no-reply@stackr.ie`.
 - **`stackr.ie` receives no mail.** `MX 0 .` is a null MX. A reply to the
   sign-in email bounces. So does mail to any other `stackr.ie` mailbox, which
   is why the privacy page gives `contact@cteic.ie` for account deletion.
@@ -189,8 +192,9 @@ what users get.
 2. Sign out and sign in again with the same address. The **Magic link or OTP**
    email should arrive.
 3. Repeat with a Gmail address and an Outlook address. In Gmail, open
-   **Show original** and check SPF, DKIM and DMARC each read `PASS` with the
-   domain chosen in step 2.
+   **Show original** and check DMARC reads `PASS`, and that SPF or DKIM reads
+   `PASS` with the domain chosen in step 2. One of the two is enough for DMARC.
+   Both is better.
 4. Check the published records:
 
    ```bash
