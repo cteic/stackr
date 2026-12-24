@@ -3,14 +3,14 @@
  * the pages and the sitemap cannot drift apart on a path or a date.
  */
 
-export const SUPPORT_EMAIL = 'support@stackr.ie';
+export const SUPPORT_EMAIL = 'contact@cteic.ie';
 
 export const OPERATOR_NAME = 'cteic';
 
 export const OPERATOR_COUNTRY = 'Ireland';
 
 /** Shown on every legal page; bump when the wording changes. */
-export const LEGAL_LAST_UPDATED = '19 December 2026';
+export const LEGAL_LAST_UPDATED = '24 December 2026';
 
 export interface SiteLink {
   href: string;
@@ -47,8 +47,7 @@ export const SUPPORT_FAQ: readonly FaqEntry[] = [
   },
   {
     question: 'How do I delete my account?',
-    answer:
-      'Email support@stackr.ie from the address you signed in with and we will delete the account together with its watched addresses, alert subscriptions and push subscriptions. Wallets and preferences saved in your browser are removed by clearing the site’s data in your browser. Deleting the account does not touch the keys in Stackr Wallet. Those exist only on your device, so make sure you have your recovery phrase before removing the app.',
+    answer: `Email ${SUPPORT_EMAIL} from the address you signed in with and we will delete the account together with its watched addresses, alert subscriptions and push subscriptions. Wallets and preferences saved in your browser are removed by clearing the site’s data in your browser. Deleting the account does not touch the keys in Stackr Wallet. Those exist only on your device, so make sure you have your recovery phrase before removing the app.`,
   },
   {
     question: 'How do I restore my wallet from a recovery phrase?',

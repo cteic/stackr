@@ -6,7 +6,7 @@ import { LEGAL_LAST_UPDATED, LEGAL_LINKS, SUPPORT_EMAIL, SUPPORT_FAQ } from './l
 /**
  * The legal facts are static data, so the tests pin the contract the rest of
  * the app relies on: the footer routes are real public pages, the support
- * address is on the site's own domain, and the FAQ is complete enough to ship.
+ * address is one that receives mail, and the FAQ is complete enough to ship.
  */
 feature('legal facts', () => {
   scenario('every footer link is a site-relative route listed in the sitemap', () => {
@@ -18,8 +18,16 @@ feature('legal facts', () => {
     expect(new Set(LEGAL_LINKS.map((link) => link.href)).size).toBe(LEGAL_LINKS.length);
   });
 
-  scenario('the support address lives on the production domain', () => {
-    expect(SUPPORT_EMAIL).toBe('support@stackr.ie');
+  scenario('the support address is the operator mailbox that receives mail', () => {
+    expect(SUPPORT_EMAIL).toBe('contact@cteic.ie');
+  });
+
+  scenario('no answer sends a reader to a stackr.ie mailbox, which receives no mail', () => {
+    const deletion = SUPPORT_FAQ.find((entry) => /delete my account/i.test(entry.question));
+    expect(deletion?.answer).toContain(`Email ${SUPPORT_EMAIL} `);
+    SUPPORT_FAQ.forEach((entry) => {
+      expect(entry.answer).not.toMatch(/@stackr\.ie\b/);
+    });
   });
 
   scenario('the last-updated stamp is a full written date', () => {
