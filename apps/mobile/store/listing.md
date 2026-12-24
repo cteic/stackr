@@ -25,7 +25,7 @@ Character limits are the stores' own and are respected below.
 | Marketing URL       | https://stackr.ie             |
 | Privacy policy URL  | https://stackr.ie/privacy     |
 | Terms URL           | https://stackr.ie/terms       |
-| Support email       | support@stackr.ie             |
+| Support email       | contact@cteic.ie              |
 | Copyright           | 2026 cteic                    |
 
 ## Promotional text (App Store, 170 max, editable without a new build)
@@ -88,7 +88,7 @@ Character limits are the stores' own and are respected below.
 > addresses are already public on their blockchains. Your keys and recovery
 > phrase never leave your device.
 >
-> Operated by cteic, Ireland. Questions: support@stackr.ie
+> Operated by cteic, Ireland. Questions: contact@cteic.ie
 > Privacy policy: https://stackr.ie/privacy
 > Terms: https://stackr.ie/terms
 
@@ -152,13 +152,13 @@ websites owned by other companies, so no ATT prompt is required.
 Play's definition of "collected" is "transmitted off the device", which is
 narrower than most people assume and is the definition used here.
 
-| Question                                 | Answer                                                                                 |
-| ---------------------------------------- | -------------------------------------------------------------------------------------- |
-| Does the app collect or share user data? | Yes                                                                                    |
-| Is all data encrypted in transit?        | Yes                                                                                    |
-| Can users request data deletion?         | Yes, by emailing support@stackr.ie. Deletion is described at https://stackr.ie/privacy |
-| Committed to the Play Families policy?   | Not applicable. The app is not directed at children.                                   |
-| Independent security review              | No                                                                                     |
+| Question                                 | Answer                                                                                |
+| ---------------------------------------- | ------------------------------------------------------------------------------------- |
+| Does the app collect or share user data? | Yes                                                                                   |
+| Is all data encrypted in transit?        | Yes                                                                                   |
+| Can users request data deletion?         | Yes, by emailing contact@cteic.ie. Deletion is described at https://stackr.ie/privacy |
+| Committed to the Play Families policy?   | Not applicable. The app is not directed at children.                                  |
+| Independent security review              | No                                                                                    |
 
 Data types to declare (default local BIP-39 build):
 
