@@ -1,0 +1,7 @@
+{
+  "magic_link": {
+    "dashboard_name": "Magic link or OTP",
+    "subject": "Your Stackr sign-in link",
+    "content_path": "magic-link.html"
+  }
+}
