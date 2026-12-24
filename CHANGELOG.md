@@ -1,5 +1,64 @@
 # Changelog
 
+## [0.6.0](https://github.com/cteic/stackr/compare/v0.5.0...v0.6.0) (2026-12-24)
+
+
+### Features
+
+* **auth:** add Stackr sign-in email templates and an owner set-up guide ([5e7d6f4](https://github.com/cteic/stackr/commit/5e7d6f4af6ab0ad7db766c51e51d49a4dbbe7e2d))
+* **auth:** add the Stackr confirm sign up email template ([fab8bae](https://github.com/cteic/stackr/commit/fab8bae4a2ab5cc25bc87a4d0a96e1e1ea1f4411))
+* **auth:** add the Stackr confirm sign up email template ([ba9e02a](https://github.com/cteic/stackr/commit/ba9e02ae4bc0dad4182b707b7411b4ce828f1cd4))
+* **auth:** add the Stackr magic link email template ([949597c](https://github.com/cteic/stackr/commit/949597ced2c8086ba234b57160f2aafefb737ea3))
+* **extension,mobile:** add Buy with card to the receive screens ([81e05b0](https://github.com/cteic/stackr/commit/81e05b0510e407143b74b9915c8f0f1a48a59972))
+* **extension,mobile:** add Buy with card to the receive screens ([08a7c88](https://github.com/cteic/stackr/commit/08a7c88794fd92807f1e11acfe7e5a146666983c))
+* **web:** add the /buy page ([fc6c3e9](https://github.com/cteic/stackr/commit/fc6c3e975f32d991815a473d371861f4d616bda4))
+* **web:** add the /buy page ([7e27f34](https://github.com/cteic/stackr/commit/7e27f347dfdf1797b5decbc8f6122f2a3b035ff1))
+* **web:** add the route that signs Swapped Ramp widget URLs ([c2d3b54](https://github.com/cteic/stackr/commit/c2d3b541101a089b5379d6c9bc185cc052761193))
+* **web:** add the route that signs Swapped Ramp widget URLs ([cc1230c](https://github.com/cteic/stackr/commit/cc1230ca8eeee2fc5cb0f9533b2f40526ba98135))
+* **web:** add the Swapped Ramp asset list and widget URL signer ([0b62a00](https://github.com/cteic/stackr/commit/0b62a005f6a13fcd6dc98eefc34f4e17403f01f3))
+* **web:** add the Swapped Ramp asset list and widget URL signer ([c8c1590](https://github.com/cteic/stackr/commit/c8c1590664364bb928a931d180e07037f182c87a))
+* **web:** allow the Swapped frame and add the demo checkout ([c80d548](https://github.com/cteic/stackr/commit/c80d548161cd1c1d2ce638105808e2681a26a84b))
+* **web:** allow the Swapped frame and add the demo checkout ([48aa1f8](https://github.com/cteic/stackr/commit/48aa1f82c02d6997a9cd4e377f250042041813c0))
+* **web:** make markets a full-window cockpit of reorderable modules ([ff92516](https://github.com/cteic/stackr/commit/ff92516f47f7e4c83d8ba86153de3e5a5c3f53a2))
+* **web:** make markets a full-window trading terminal on desktop ([e8a8c8b](https://github.com/cteic/stackr/commit/e8a8c8bb1a7313a841475872ccc22b326ac9ae9c))
+* **web:** make the candle chart the markets hero with a slim book column ([33c6754](https://github.com/cteic/stackr/commit/33c6754bf78c345c0175057529c6a101f87912e4))
+* **web:** make the candle chart the markets hero with a slim book column ([523b579](https://github.com/cteic/stackr/commit/523b5795fd53e015fcf4d9427a7ab693df52734d))
+* **web:** open /buy from a link and add Buy to the More menu ([2c70194](https://github.com/cteic/stackr/commit/2c7019492020452dbd6adf9aaf1115b9b6767b11))
+* **web:** open /buy from a link and add Buy to the More menu ([1b1f498](https://github.com/cteic/stackr/commit/1b1f498f0745ecc0ce934cf6cc46a03c138bc47f))
+* **web:** price the tour model from supplied market data ([9797320](https://github.com/cteic/stackr/commit/97973208b08eea7b16b42545a6d2a1fda2450e48))
+* **web:** show live market data in the tour ([32cfe87](https://github.com/cteic/stackr/commit/32cfe871bb393bb6229c8ca3e579c42eeedd7ee0))
+* **web:** turn markets into a cockpit of reorderable modules ([5d1a6a1](https://github.com/cteic/stackr/commit/5d1a6a1981cb5607976595ed3095782fd49838a8))
+* **web:** value the tour at live market data ([5dfa5f9](https://github.com/cteic/stackr/commit/5dfa5f999d38037755994388f6203a4ab40ce257))
+
+
+### Bug Fixes
+
+* **charts:** draw the depth chart only once its container is measured ([93d9f35](https://github.com/cteic/stackr/commit/93d9f35aedd6a3fd6c4e3936ddebd64a1b999897))
+* **charts:** stop the markets charts overflowing sideways before they are measured ([e2aabb4](https://github.com/cteic/stackr/commit/e2aabb4adabe0289a9752ab5425176aa36720bb8))
+* **deps:** clear the three high advisories published on 2026-12-22 ([ca55f05](https://github.com/cteic/stackr/commit/ca55f051e157f67ffe0ae9702fe2cc4f75bee43e))
+* **deps:** move react-native-svg to css-select 7 and drop the domutils ignores ([272b824](https://github.com/cteic/stackr/commit/272b8247cf73b39a7f5f893c6a25051b0a37a929))
+* **features:** build buy links from the listed asset only ([8e4ec67](https://github.com/cteic/stackr/commit/8e4ec67192510ed52216e04e522ec58282181b90))
+* **features:** show no wallet row change when the source sent none ([cfca033](https://github.com/cteic/stackr/commit/cfca033367ce9982b5df3fae9dae652d4e693c75))
+* **services:** mark a usd stand-in for a missing fiat price ([908c95e](https://github.com/cteic/stackr/commit/908c95ef0b68908c3369ec681032c2d5fdb3243d))
+* **services:** report the 24h change in the requested currency ([b78ae6f](https://github.com/cteic/stackr/commit/b78ae6f4a019ccec50614b2773756da7420291de))
+* **web:** address cockpit and tour review findings from the release PR ([3dd4c7d](https://github.com/cteic/stackr/commit/3dd4c7d2e00cb5b7e1839f267fe11630a21d822e))
+* **web:** address cockpit review findings ([bd8965a](https://github.com/cteic/stackr/commit/bd8965afe44d3e9e08a07184b3b7afd19e6c6d33))
+* **web:** bound the ramp route body read by UTF-8 bytes ([e68a68f](https://github.com/cteic/stackr/commit/e68a68f83236162e82b73cecb4245d7cdfe84785))
+* **web:** check ramp receiving addresses by checksum and key length ([fed46ae](https://github.com/cteic/stackr/commit/fed46ae86eee3bb28605e9ed2913db85fa1332f2))
+* **web:** draw a tour sparkline neutrally when the change is unknown ([8dbfaf7](https://github.com/cteic/stackr/commit/8dbfaf7a0a70cc035b5cb08479f8cd480d005ae8))
+* **web:** give contact@cteic.ie as the address to write to ([6e45bb3](https://github.com/cteic/stackr/commit/6e45bb367f243023a41aac5aea7469c4dda17eaf))
+* **web:** give contact@cteic.ie as the address to write to ([8a77fd2](https://github.com/cteic/stackr/commit/8a77fd2801ed19ff56a22afd6aa36dd98b136ff9))
+* **web:** keep cockpit module title bars on one line on desktop ([fdc3c70](https://github.com/cteic/stackr/commit/fdc3c7062da6c49124da9c8cdf9f4d24403156e7))
+* **web:** keep the buy checkout bound to the submitted address and time out a stalled request ([ee5bf76](https://github.com/cteic/stackr/commit/ee5bf763cc46b241b0002084ab7540e36dcd1233))
+* **web:** keep the candle chart height in its loading and empty states ([b2ad9af](https://github.com/cteic/stackr/commit/b2ad9afafc45dc7d1cff450d07e90c1f1292c283))
+* **web:** keep the candle chart's first frame inside its card on markets ([24b845f](https://github.com/cteic/stackr/commit/24b845f9f9f706635666814716e25729476ec53a))
+* **web:** label every tour market source and value the receipt once ([5ef117a](https://github.com/cteic/stackr/commit/5ef117a7636d9a10c0431150fe7b27dc7efb659b))
+* **web:** match linked buy addresses exactly and key the linked destination by address ([8e539bd](https://github.com/cteic/stackr/commit/8e539bdccb37461c607a1c8d0e671d0f2b9c2734))
+* **web:** place cockpit modules on screen in the saved order ([8e0f5bb](https://github.com/cteic/stackr/commit/8e0f5bb09d3a5470334944336777cd943f5cb818))
+* **web:** refuse absurd market data and stale books in the tour ([b6d4e2c](https://github.com/cteic/stackr/commit/b6d4e2c1513bb23b95a1004b7b40de90d613bdf8))
+* **web:** reject the tour quote on the fiat marker, not on equal prices ([71a05a2](https://github.com/cteic/stackr/commit/71a05a239e61992cdfd1896b0878f06fc5015376))
+* **web:** show a missing 24h change as unavailable, not as +0.00% ([fc2cf98](https://github.com/cteic/stackr/commit/fc2cf98a04101d29708dc514c529151840561dee))
+
 ## [0.5.0](https://github.com/cteic/stackr/compare/v0.4.1...v0.5.0) (2026-12-22)
 
 
